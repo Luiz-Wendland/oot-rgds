@@ -7,9 +7,9 @@ features, save states, private CI or repeated physical performance census.
 ## Existing verified candidate
 
 - Source: 8d0b12e0de2457157b52aa7475bf54538169f507
-- [Public CI 47565206737](https://github.com/Luiz-Wendland/oot-rgds-native/actions/runs/47565206737):
+- Public CI 47565206737 (historical CI run 47565206737; archived record only):
   real-donor-visual and p2-arm64-candidate succeeded.
-- [Candidate artifact 15951947904](https://github.com/Luiz-Wendland/oot-rgds-native/actions/runs/47565206737/artifacts/15951947904):
+- Candidate artifact 15951947904 (historical CI run 47565206737, artifacts 15951947904; archived record only):
   historical source-matched baseline for this audit; Actions artifacts expire.
 - Inner ZIP SHA-256: 0bd603af87eba2d044c152abda46d638f0ac98217a84211f93fd59cfd19d1f01
 - Sealed ELF SHA-256: 9016ba3bc32661e81e219c92ea150ec815c9e3f8aacfac2d88e522eefce02ed7

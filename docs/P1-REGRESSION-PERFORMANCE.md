@@ -7,12 +7,12 @@ the private production full-link run 47465911281 continues to validate
 the frozen P1.5 source, not this test-only commit.
 
 ## Already observed (exact P1.5)
-- [Visual CI 47465835317](https://github.com/Luiz-Wendland/oot-rgds-native/actions/runs/47465835317)
+- Visual CI 47465835317 (historical CI run 47465835317; archived record only)
   passed actual donor GBI/GLES geometry, original interpolation tags,
   skinned vertices, culling, asymmetric textures, all three poses,
   pause/preview, S2DEX background, Lens, TMEM overlap, CI palettes, fog,
   dither, cache rollover, depth and stacked lower composition.
-- [General CI 47465835300](https://github.com/Luiz-Wendland/oot-rgds-native/actions/runs/47465835300)
+- General CI 47465835300 (historical CI run 47465835300; archived record only)
   passed host regressions (including exact 5-bit filter CPU oracle) and
   partial ARM64 census. The census is not a complete game link.
 - Miyoo reference algorithms are pinned in P1-DEPTH, P1-FOG-CLIP,

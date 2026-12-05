@@ -8,11 +8,11 @@ Host regressions are not physical performance or panel acceptance.
 
 ## Evidence
 
-- Issue #5: https://github.com/Luiz-Wendland/oot-rgds-native/issues/5
+- Issue #5: [local record](development/history/report-5.md)
 - Historical matched profiling: #3 and #4. Per-pass GPU timer attribution
   is not trusted; retain the exact baseline identity caveat.
 - Physical session:
-  https://raw.githubusercontent.com/Luiz-Wendland/oot-rgds-native/f9457aba79b992e4a51af7a14b8784ddb8c994a5/evidence/oot-p2-7db4f8c-prep-hotfix-049977d-rgds-plus.log
+  [local record](../evidence/oot-p2-7db4f8c-prep-hotfix-049977d-rgds-plus.log)
 - Game 7db4f8c, preparation 049977d, BananaOS 0.6.0.1, Mali-G52/Panfrost.
   Cache ROM=ok bundle=ok, 1179 external ranges restored, 1024x1536
   stacked drawable, SDL ALSA PCM16 stereo at 32000 Hz, device buffer

@@ -1,7 +1,7 @@
 # Agent 5 — GPU utilization on RG DS Plus
 
 GPU utilization is the primary metric; clock is complementary. Device evidence:
-[issue #1 comment 7397825390](https://github.com/Luiz-Wendland/oot-rgds-native/issues/1#issuecomment-7397825390).
+[issue #1 comment 7397825390](development/history/gpu-overlay.md).
 The tested d883479 overlay already reads per-client engine counters. The
 physical kernel was 7.2.7-banana, with profiling=0. No engine counters were
 present. The updated overlay labels busy time, peak-relative estimates, clocks and per-client GPU buffer memory separately.

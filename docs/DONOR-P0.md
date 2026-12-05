@@ -36,7 +36,7 @@ pointer and does not prove full-game address compatibility.
 
 ## Observed LP64 failure and narrow correction
 
-[First CI run](https://github.com/Luiz-Wendland/oot-rgds-native/actions/runs/47143272612):
+First CI run (historical CI run 47143272612; archived record only):
 the pinned interpreter compiled and linked, and no Citro3D/SVC symbols were
 found by the nm check. The fixture rejected the Gfx size before any GLES draw.
 Inspection of the real header found Gnoop's host-pointer union and

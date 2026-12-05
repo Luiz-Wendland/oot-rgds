@@ -366,7 +366,7 @@
     "physical_commit": "b5258455c2c81b3a6cf86060f389f44d9ee73a22",
     "physical_elf_sha256": "ef4e6e53fc50a3912c80ce0ece29d77f7af9bad40f3fc16522cd9a1ad5452907",
     "logs_sha256": "5226d386e09e742a9b87556f46f921dda20780bb13c505b6f4a3cad257c3c1be",
-    "logs_url": "https://raw.githubusercontent.com/Luiz-Wendland/oot-rgds-native/7963295827ffb2d2998749d2c4e42c8dfea4e0eb/evidence/oot-p21.1-rgds-plus-logs.zip",
+    "logs_url": "evidence/oot-p21.1-rgds-plus-logs.zip",
     "archive_run": 47526696733,
     "archive_artifact": 15935741838,
     "archive_zip_sha256": "04e4b213f7cf3a31378be67f3bddf83c81c47718799f3e8772a42e32705d431a",

@@ -129,8 +129,8 @@ non-destructive archive keeps all existing branches and commits.
   the last two to the active line and adds the synthetic consolidation
   fixtures plus the legacy P0 VROM, low-memory and source/asset manifest gates.
   No workflow is disabled. The initial two runs are
-  [47321249517](https://github.com/Luiz-Wendland/oot-rgds-native/actions/runs/47321249517) and
-  [47321249546](https://github.com/Luiz-Wendland/oot-rgds-native/actions/runs/47321249546).
+  47321249517 (historical CI run 47321249517; archived record only) and
+  47321249546 (historical CI run 47321249546; archived record only).
 - oot-rgds-test (public): no open PR; d94aef2 tree has native-clean.yml.
 - shipwright-rgds (public): no open PR; a0bf49b tree has build-arm64.yml
   and validation.yml.
@@ -174,7 +174,7 @@ any archive action.
    and hardware display paths are not needed. Current code uses its
    own equivalent phase schedule and retains a hidden canonical depth
    draw at 30. Commit 40c9fdc adapts the overdue/anchor cases from RGDS64
-   [645d365 tests/fi-clock.c](https://github.com/Luiz-Wendland/rgds64/blob/645d365b8898b5e25acfa252553f576fd39b0ef1/tests/fi-clock.c)
+   [645d365 tests/fi-clock.c](development/history/fi-clock.c)
    to the current clock fixture (overdue 30 Hz intermediate, forced
    canonical capture, cadence reset). No old runtime is imported.
 3. **Graphical regression cases, not engines.** At RGDS64 645d365,

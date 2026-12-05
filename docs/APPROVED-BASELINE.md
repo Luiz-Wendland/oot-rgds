@@ -44,7 +44,7 @@ attribute subjective smoothness to one switch or claim performance causality.
 Use the baseline to improve the game, rather than treating older experiments
 as competing product lines. Keep one active OoT line. Classify old branches,
 PRs, workflows and shared consumers before archiving them through [issue
-#2](https://github.com/Luiz-Wendland/oot-rgds-native/issues/2) and the
+#2](development/history/consolidation.md) and the
 [cross-repository ledger](UNIFICATION-LEDGER.md). Historical
 evidence is useful; old instructions should not be active entry points.
 

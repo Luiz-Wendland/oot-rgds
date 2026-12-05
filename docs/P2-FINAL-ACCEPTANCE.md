@@ -4,8 +4,8 @@
 
 - Source commit: `7db4f8cb006d0eb7915e0d18dbb7ed8a2f6389b1` (not the
   later documentation commit).
-- Public run: https://github.com/Luiz-Wendland/oot-rgds-native/actions/runs/47547379492
-- Download: https://github.com/Luiz-Wendland/oot-rgds-native/actions/runs/47547379492/artifacts/15943782816
+- Public run: historical CI run 47547379492 (archived record only)
+- Download: historical CI run 47547379492, artifacts 15943782816 (archived record only)
 - Inner archive: `oot-rgds-plus-p2-candidate.zip`. The GitHub artifact
   wraps it with package-report.json and p2-candidate-manifest.json.
 - Inner ZIP SHA-256:
