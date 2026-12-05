@@ -1,6 +1,6 @@
 # Release review
 
-**Current status: private device-test candidate. Public redistribution has not been approved.**
+**Current status: v1.0.0 device-test build. The archive audit does not establish rights to third-party content.**
 
 | Field | Value |
 | --- | --- |
@@ -13,7 +13,7 @@
 
 The hash was calculated locally and matched against the GitHub asset digest. The release includes `SHA256SUMS`.
 
-## Maintainer checks before public distribution
+## Verification and remaining review
 
 - [x] Verify the current archive locally with `sha256sum` and `unzip -t`.
 - [x] Check archive inventory and run the [package audit](building.md).
@@ -22,6 +22,6 @@ The hash was calculated locally and matched against the GitHub asset digest. The
 - [ ] Resolve redistribution terms and include all applicable notices (see [third-party notices](../THIRD_PARTY_NOTICES.md)).
 - [ ] Test fresh preparation, cache reuse, normal gameplay on both screens, settings, save/reload, suspend/resume, audio and normal exit on the exact binary.
 - [ ] Record actual performance at 320 × 240, 640 × 480 and higher resolutions without advertising locked 60 FPS. See [Performance](performance.md).
-- [x] Attach the direct installation ZIP and `SHA256SUMS` to the private device-test release.
+- [x] Attach the direct installation ZIP and `SHA256SUMS` to the v1.0.0 release.
 
 Do not rename internal folders in an already-built ZIP: launchers, verifiers and save paths currently depend on them. Changing paths requires coordinated packaging and migration tests.

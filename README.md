@@ -54,7 +54,7 @@ This was the result of several native ARM32 and ARM64 attempts, a split GPU work
 
 ## Installation
 
-The current package is available for private device testing only. See [Releases](https://github.com/Luiz-Wendland/oot-rgds/releases). See the [changelog](CHANGELOG.md) for this build's details.
+Download the v1.0.0 device-test package from [Releases](https://github.com/Luiz-Wendland/oot-rgds/releases). See the [changelog](CHANGELOG.md) for this build's details.
 
 Requires your own Ocarina of Time USA 1.0 N64 ROM. Game assets are prepared locally. The package is intended to exclude ROMs, generated caches and saves.
 
