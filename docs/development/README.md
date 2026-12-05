@@ -8,7 +8,7 @@
 - Initial release snapshot: [`5b7463962fa8bd7fd521d4dfccc96aa801cbcb18`](https://github.com/Luiz-Wendland/oot-rgds/commit/5b7463962fa8bd7fd521d4dfccc96aa801cbcb18).
 - [Local historical hardware reports and evidence](history/README.md).
 
-Git tree comparison confirmed that the original source, workflows, technical documentation and tests were preserved in the new repository. Only release documentation and branding were added or revised. This snapshot preserves the source and local evidence; historical commit IDs are informational, not dependencies.
+The initial release snapshot was compared against the historical build tree: runtime source, workflows, technical documentation and tests were preserved. Subsequent documentation and CI changes localize the evidence and remove old repository dependencies. This snapshot preserves the source and local evidence; historical commit IDs are informational, not dependencies.
 
 ## Technical references
 

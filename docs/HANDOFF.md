@@ -1,15 +1,15 @@
-# Development handoff — OoT RG DS Native
+# Historical development handoff — 2026-12-04
 
-Updated: 2026-12-04
+Historical record only. The current source and build instructions are in [Building](building.md) and [Development](development/README.md). The old branch names below are retained as historical identifiers, not branches required to build this repository.
 
-## Current source of truth
+## Historical source of truth
 
 **Current integration work:** `feat/romfree-build`, descended from the
 unified P0 and P1.6 history. See [ROM-FREE-BUILD.md](ROM-FREE-BUILD.md)
 for the mandatory independent-build gate before P2. The branch below
 remains the historical pre-P1 baseline; it is not the current candidate.
 
-- Repository: `Luiz-Wendland/oot-rgds-native` (private).
+- Historical development snapshot (before the standalone release repository).
 - Active integrated candidate: `feat/unified-candidate`.
 - This branch includes the unified phases 1–7 and the P0 provenance/reset-test
   correction `6b9594805c5945b2d6f8497c76f035316c3452e2`.

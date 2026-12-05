@@ -9,6 +9,14 @@ These reports and files are retained in this repository, independent of the earl
 - [Report 6: RG DS Plus P2: cold-start asset progress not visible on lower screen with prep hotfix 049977d](report-6.md)
 - [Report 7: P2.R no RG DS Plus: admissão preditiva derruba a cadência; desativá-la recupera o desempenho anterior percebido](report-7.md)
 
+## Other local records
+
+- [Historical consolidation plan](consolidation.md)
+- [GPU overlay report](gpu-overlay.md)
+- [Recorded historical CI run IDs](ci-records.md)
+- [Legacy preparation repack](legacy-prep-hotfix.md)
+- [Archived P1 paired benchmark workflow](p1-perf-audit.yml.txt) (historical only; frozen source revisions are not present here, so this workflow is no longer active. Current regressions use the locally retained evidence.)
+
 ## Local evidence
 
 | File | Original Git blob SHA | Historical source revision |

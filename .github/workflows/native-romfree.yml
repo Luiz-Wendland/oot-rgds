@@ -20,6 +20,7 @@ permissions:
   contents: read
 jobs:
   host-regressions:
+    if: github.event.repository.private == false
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -41,6 +42,7 @@ jobs:
           path: build/menu-preview/*.png
           if-no-files-found: warn
   census:
+    if: github.event.repository.private == false
     name: census (partial ARM64 diagnostics)
     runs-on: ubuntu-24.04
     timeout-minutes: 25
