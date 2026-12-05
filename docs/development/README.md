@@ -4,11 +4,11 @@
 
 ## Source provenance
 
-- Build source: [`45db199f39602d969aca70f3393a5c0a2aec13d7`](https://github.com/Luiz-Wendland/oot-rgds-native/commit/45db199f39602d969aca70f3393a5c0a2aec13d7).
+- Original build revision: `45db199f39602d969aca70f3393a5c0a2aec13d7` (retained as historical metadata).
 - Initial release snapshot: [`5b7463962fa8bd7fd521d4dfccc96aa801cbcb18`](https://github.com/Luiz-Wendland/oot-rgds/commit/5b7463962fa8bd7fd521d4dfccc96aa801cbcb18).
-- Original development repository: [oot-rgds-native](https://github.com/Luiz-Wendland/oot-rgds-native).
+- [Local historical hardware reports and evidence](history/README.md).
 
-Git tree comparison confirmed that the original source, workflows, technical documentation and tests were preserved in the new repository. Only release documentation and branding were added or revised. The old repository retains the original commit history, issues and benchmark evidence.
+Git tree comparison confirmed that the original source, workflows, technical documentation and tests were preserved in the new repository. Only release documentation and branding were added or revised. This snapshot preserves the source and local evidence; historical commit IDs are informational, not dependencies.
 
 ## Technical references
 
@@ -22,4 +22,4 @@ Git tree comparison confirmed that the original source, workflows, technical doc
 - [P2-FINAL-ACCEPTANCE.md](../P2-FINAL-ACCEPTANCE.md)
 - [RELEASE-AUDIT.md](../RELEASE-AUDIT.md)
 
-Historical files remain at their existing paths so scripts, audit tools and evidence links continue to work. Results for older candidates are not certifications of the current package. Preserve original history before archiving previous repositories.
+Historical files remain at their existing paths so scripts, audit tools and evidence links continue to work. Results for older candidates are not certifications of the current package. Earlier commit history is not reproduced by the snapshot.

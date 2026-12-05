@@ -1,7 +1,7 @@
 name: P2 GPU exactness and real donor regression (public host only)
 on:
   push:
-    branches: ['perf/p2-gpu']
+    branches: ['main']
     paths:
       - 'port/**'
       - 'patches/**'
@@ -35,7 +35,7 @@ permissions:
   contents: read
 jobs:
   real-donor-visual:
-    if: github.repository == 'Luiz-Wendland/oot-rgds-native' && github.ref == 'refs/heads/perf/p2-gpu' && github.event.repository.private == false
+    if: github.repository == 'Luiz-Wendland/oot-rgds' && github.ref == 'refs/heads/main' && github.event.repository.private == false
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -54,10 +54,10 @@ jobs:
           python3 tools/p2_candidate_gate.py
           python3 tests/p2r_candidate_fixture.py
           mkdir -p build/p2-evidence
-          curl --fail --location --retry 3 'https://raw.githubusercontent.com/Luiz-Wendland/oot-rgds-native/7963295827ffb2d2998749d2c4e42c8dfea4e0eb/evidence/oot-p21.1-rgds-plus-logs.zip' -o build/p2-evidence/baseline.zip
-          curl --fail --location --retry 3 'https://raw.githubusercontent.com/Luiz-Wendland/oot-rgds-native/406b7a6bd97355a96d878da7430e5467a76cbbbc/evidence/oot-p213-rgds-plus-perfil-logs.zip' -o build/p2-evidence/pilot.zip
+          cp evidence/oot-p21.1-rgds-plus-logs.zip build/p2-evidence/baseline.zip
+          cp evidence/oot-p213-rgds-plus-perfil-logs.zip build/p2-evidence/pilot.zip
           python3 tests/p2_report_fixture.py --baseline build/p2-evidence/baseline.zip --pilot build/p2-evidence/pilot.zip
-          curl --fail --location --retry 3 'https://raw.githubusercontent.com/Luiz-Wendland/oot-rgds-native/f9457aba79b992e4a51af7a14b8784ddb8c994a5/evidence/oot-p2-7db4f8c-prep-hotfix-049977d-rgds-plus.log' -o build/p2-evidence/issue5.log
+          cp evidence/oot-p2-7db4f8c-prep-hotfix-049977d-rgds-plus.log build/p2-evidence/issue5.log
           python3 tests/p2r_session_report_fixture.py --physical build/p2-evidence/issue5.log --output build/p2-evidence/issue5-descriptive.json
       - name: Install desktop GLES fixture dependencies
         run: sudo apt-get update && sudo apt-get install -y build-essential pkg-config python3-pil python3-numpy libsdl2-dev libegl1-mesa-dev libgles2-mesa-dev libgl1-mesa-dri
@@ -132,7 +132,7 @@ jobs:
 
   p2-arm64-candidate:
     needs: real-donor-visual
-    if: github.repository == 'Luiz-Wendland/oot-rgds-native' && github.ref == 'refs/heads/perf/p2-gpu' && github.event.repository.private == false && (inputs.build_arm64 == true || contains(github.event.head_commit.message, '[p2-candidate]'))
+    if: github.repository == 'Luiz-Wendland/oot-rgds' && github.ref == 'refs/heads/main' && github.event.repository.private == false && (inputs.build_arm64 == true || contains(github.event.head_commit.message, '[p2-candidate]'))
     runs-on: ubuntu-24.04
     timeout-minutes: 55
     steps:

@@ -7,7 +7,7 @@
 | Tag | [v1.0.0](https://github.com/Luiz-Wendland/oot-rgds/releases/tag/v1.0.0) |
 | Current asset | `oot-rgds-release-1.0.zip` |
 | SHA-256 (GitHub asset metadata) | `e7150a6a7529311101b53681a48d9ce5cd89d9b39a081ad47a53a82cb8daa94d` |
-| Original source | [`45db199`](https://github.com/Luiz-Wendland/oot-rgds-native/commit/45db199f39602d969aca70f3393a5c0a2aec13d7) |
+| Original source | `45db199` ([local provenance](development/README.md)) |
 | Initial release snapshot | [`5b74639`](https://github.com/Luiz-Wendland/oot-rgds/commit/5b7463962fa8bd7fd521d4dfccc96aa801cbcb18) |
 | Device | RG DS Plus / Banana OS 0.6.0.1 |
 

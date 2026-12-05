@@ -1,6 +1,6 @@
 # Building from Source
 
-This repository contains the source snapshot of [`45db199`](https://github.com/Luiz-Wendland/oot-rgds-native/commit/45db199f39602d969aca70f3393a5c0a2aec13d7) plus release documentation and branding. The original development repository retains the build history. The [v1.0.0 tag](https://github.com/Luiz-Wendland/oot-rgds/tree/v1.0.0) identifies the initial release snapshot, not the original build commit.
+This repository contains the source used for the device-test package. Original build revision: `45db199f39602d969aca70f3393a5c0a2aec13d7`; the [v1.0.0 tag](https://github.com/Luiz-Wendland/oot-rgds/tree/v1.0.0) identifies the local source snapshot. No other maintainer repository is required for the current source build. See [development history](development/README.md).
 
 ## Prerequisites and build
 

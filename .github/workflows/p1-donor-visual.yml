@@ -14,7 +14,7 @@ permissions:
   contents: read
 jobs:
   real-donor-visual:
-    if: github.repository == 'Luiz-Wendland/oot-rgds-native' && (github.ref == 'refs/heads/feat/p1-graphics-fidelity' || github.ref == 'refs/heads/feat/romfree-build')
+    if: github.repository == 'Luiz-Wendland/oot-rgds' && github.ref == 'refs/heads/main' && github.event.repository.private == false
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:

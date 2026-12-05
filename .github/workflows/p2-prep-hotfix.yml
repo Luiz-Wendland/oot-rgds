@@ -1,21 +1,18 @@
-name: Legacy af161d3 preparation repack (historical only)
-# The pinned runtime predates the release menu. Never auto-publish a
-# repack of that ELF alongside a new source-matched runtime candidate.
+name: Legacy preparation regression (public host only)
 on:
   workflow_dispatch:
 permissions:
   contents: read
-  actions: read
 jobs:
-  prep-hotfix:
-    if: github.repository == 'Luiz-Wendland/oot-rgds-native' && github.ref == 'refs/heads/perf/p2-gpu' && github.event.repository.private == false
+  prep-fixtures:
+    if: github.repository == 'Luiz-Wendland/oot-rgds' && github.event.repository.private == false
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Install only desktop setup fixture dependencies
+      - name: Install desktop setup fixture dependencies
         run: sudo apt-get update && sudo apt-get install -y python3-pil libsdl2-2.0-0 libegl1-mesa-dev libgles2-mesa-dev libgl1-mesa-dri binutils
       - name: Verify preparation and actual stacked GLES frames
         run: |
@@ -23,27 +20,8 @@ jobs:
           PYTHONPATH=tools python3 tests/phase1_prep_fixtures.py
           python3 tests/prep_launcher_fixture.py
           python3 tests/prep_ports_probe_fixture.py
-      - uses: actions/download-artifact@v4
-        with:
-          github-token: ${{ github.token }}
-          run-id: '47556889010'
-          name: oot-rgds-plus-p2-candidate
-          path: build/p2-original
-      - name: Repack exact integrated af161d3 ELF and recipe with preparation fix
-        run: |
-          mkdir -p build/p2-hotfix
-          python3 tools/p2_repack_prep.py build/p2-original build/p2-hotfix/oot-rgds-plus-p2-prep-hotfix.zip build/p2-hotfix/hotfix-receipt.json
-          cat build/p2-hotfix/hotfix-receipt.json >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:
-          name: legacy-af161d3-preparation-repack
-          path: |
-            build/p2-hotfix/oot-rgds-plus-p2-prep-hotfix.zip
-            build/p2-hotfix/hotfix-receipt.json
-          if-no-files-found: error
-          retention-days: 7
-      - uses: actions/upload-artifact@v4
-        with:
-          name: prep-hotfix-visual-evidence
+          name: prep-visual-evidence
           path: build/prep-ui/*.png
           retention-days: 7

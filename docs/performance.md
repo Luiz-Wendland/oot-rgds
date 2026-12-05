@@ -8,7 +8,7 @@ The following measurements were collected on a physical RG DS Plus running Banan
 
 ### Controlled benchmark (P1.10, b525845)
 
-[18-pass benchmark and logs](https://github.com/Luiz-Wendland/oot-rgds-native/issues/3). Both displays active, filters off, dithering on, overlay and Panfrost profiling enabled, simple_ondemand. 400 updates per pass.
+[18-pass benchmark and logs](development/history/report-3.md). Both displays active, filters off, dithering on, overlay and Panfrost profiling enabled, simple_ondemand. 400 updates per pass.
 
 | Internal resolution / target | Kakariko | Zora's Domain | Hyrule Field |
 | --- | ---: | ---: | ---: |
@@ -21,7 +21,7 @@ The following measurements were collected on a physical RG DS Plus running Banan
 
 ### Later free-play session (P2.R, af161d3)
 
-[Device report and logs](https://github.com/Luiz-Wendland/oot-rgds-native/issues/7). Predictive budget disabled, audio-first enabled. Medians of complete fixed-mode windows:
+[Device report and logs](development/history/report-7.md). Predictive budget disabled, audio-first enabled. Medians of complete fixed-mode windows:
 
 | Internal resolution / target | Host swaps/s | Logic Hz |
 | --- | ---: | ---: |
