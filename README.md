@@ -42,13 +42,19 @@ Both screens were captured together on an RG DS Plus running Banana OS 0.6.0.1.
 
 Tested for first launch, gameplay and settings on the RG DS Plus running Banana OS 0.6.0.1. Other devices and firmware are untested. The full game and sustained performance have not been certified by these checks.
 
+## Performance
+
+60 FPS is an interpolation target, not guaranteed performance. In historical hardware benchmarks, 320 × 240 reached about 59 host swaps/s. At 640 × 480, Zora's Domain dropped to 39.82 swaps/s; at 1024 × 768 it dropped to 18.76. These are host measurements from earlier builds, not measured physical FPS or certified results for the current package. Sustained 60 FPS has not been established for this configuration.
+
+See [performance results](docs/performance.md) for the full tables and conditions.
+
 ## Installation
 
-The current package is a private device-test build, not a public release. Download it from [Releases](https://github.com/Luiz-Wendland/oot-rgds/releases). See the [changelog](CHANGELOG.md) for this build's details.
+The current package is available for private device testing only. See [Releases](https://github.com/Luiz-Wendland/oot-rgds/releases). See the [changelog](CHANGELOG.md) for this build's details.
 
-Requires your own Ocarina of Time USA 1.0 N64 ROM. The ZIP does not include a ROM, generated cache or saves.
+Requires your own Ocarina of Time USA 1.0 N64 ROM. Game assets are prepared locally. The package is intended to exclude ROMs, generated caches and saves.
 
-See the [installation guide](docs/installation.md) for instructions.
+See the [installation guide](docs/installation.md) for instructions. See [release review](docs/release-review.md) for outstanding checks and [development documentation](docs/development/README.md) for source provenance.
 
 ## Credits
 
