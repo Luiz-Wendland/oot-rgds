@@ -1,8 +1,8 @@
 # Third-party notices
 
 This port builds on the work of other projects. It covers source code and
-distribution tooling only; neither this repository nor the release package
-contains Nintendo ROMs, extracted game data, or saves. On first launch, the
+distribution tooling. Release packages are intended to exclude Nintendo ROMs,
+extracted retail game caches and saves. On first launch, the
 player supplies their own **USA 1.0** N64 ROM (`baserom.z64`), and local
 preparation scripts reconstruct and verify the external data payload on device.
 
@@ -24,8 +24,8 @@ Miyoo MIT grant does not cover that upstream code or Nintendo's data. This
 notice is not a redistribution-rights determination for the combined work.
 
 The structural recipe and native ELF pass a ROM-exclusion audit; that does
-not establish ownership or a license for every derived component. Treat
-these as personal technical review candidates until rights are resolved.
+not establish ownership or a license for every derived component. Public availability does not resolve the outstanding redistribution rights or
+establish permission for the combined work.
 The donor's notices separately credit Zelda64Recomp, RT64 and Ship of
 Harkinian as design references. See its pinned notice for their scope.
 
@@ -309,3 +309,7 @@ given a different name.
 
 $Id$
 ```
+
+## Branding and screenshots
+
+The [repository icon](branding/README.md) and hardware captures depict original game artwork. They are not covered by the port's code license. See [release review](docs/release-review.md) for the remaining distribution and provenance checks.

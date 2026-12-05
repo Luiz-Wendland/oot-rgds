@@ -1,64 +1,90 @@
 <p align="center">
-  <img src="branding/icon.webp" alt="Hylian Shield" height="128" />
+  <img src="branding/icon.webp" alt="Hylian Shield" height="112" />
 </p>
 
 <h1 align="center">OoT RGDS</h1>
 
+<p align="center">A native dual-screen port of The Legend of Zelda: Ocarina of Time for the Anbernic RG DS Plus running Banana OS.</p>
+<p align="center"><em>Journey through Hyrule on the upper display, with a dedicated map, status panel and touch item shortcuts below.</em></p>
+
 <p align="center">
-  A native dual-screen port of The Legend of Zelda: Ocarina of Time for the Anbernic RG DS Plus running Banana OS.
+  <a href="#compatibility-and-performance"><img src="branding/readme/device.svg" alt="RG DS Plus" /></a>
+  <img src="branding/readme/platform.svg" alt="Banana OS · ARM64" />
+  <img src="branding/readme/screens.svg" alt="Dual-screen" />
+  <a href="#license"><img src="branding/readme/license.svg" alt="License notices" /></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/Luiz-Wendland/oot-rgds/releases">Download</a> ·
-  <a href="docs/installation.md">Installation</a> ·
-  <a href="docs/controls.md">Controls</a> ·
-  <a href="docs/building.md">Building</a>
+  <a href="https://github.com/Luiz-Wendland/oot-rgds/releases/latest/download/oot-rgds-prebuilt.zip"><img src="branding/readme/download.svg" alt="Download the latest prebuilt ZIP" width="218" /></a>
+  <a href="docs/installation.md"><img src="branding/readme/install.svg" alt="Installation guide" width="218" /></a>
+  <a href="docs/controls.md"><img src="branding/readme/controls.svg" alt="Controls guide" width="218" /></a>
 </p>
 
-This project builds on [Andresac90's Ocarina of Time N64 3DS Port](https://github.com/Andresac90/OOT-64-3DS-Port). Its native game integration, dual-screen interface and interpolation are the foundation of OoT RGDS.
+<p align="center">
+  <a href="https://github.com/Luiz-Wendland/oot-rgds/releases">Releases</a> ·
+  <a href="CHANGELOG.md">Changelog</a> ·
+  <a href="docs/building.md">Building</a> ·
+  <a href="https://github.com/Luiz-Wendland/oot-rgds/issues">Report an issue</a>
+</p>
+
+| Upper screen — Gameplay | Lower screen — Map and status |
+| :---: | :---: |
+| ![Link in Kokiri Forest on the upper display](docs/screenshots/gameplay.png) | ![Kokiri Forest map and HUD on the lower display](docs/screenshots/map.png) |
+
+<p align="center"><sub>Both displays were captured together on an RG DS Plus running Banana OS 0.6.0.1.</sub></p>
+
+Based on [Andresac90's Ocarina of Time N64 3DS Port](https://github.com/Andresac90/OOT-64-3DS-Port). Its native game integration, dual-screen design and interpolation made this port possible.
 
 ## Features
 
-- Dual-screen support with gameplay on the upper screen.
-- Interactive map, status panel and touchscreen item shortcuts.
-- Original 20 Hz game logic with optional frame interpolation.
-- 20, 30 and 60 FPS presentation targets.
-- Image presets, button remapping and audio settings.
-- Game assets prepared locally from your own ROM on first launch.
+| **Made for two screens** | **Native GPU rendering** |
+| --- | --- |
+| Interactive map, status information and touchscreen item shortcuts. | ARM64 Linux and OpenGL ES / Panfrost, with adjustable internal resolution and original 20 Hz logic. |
 
-| Gameplay (top screen) | Map and HUD (bottom screen) |
-| :---: | :---: |
-| ![Link in Kokiri Forest](docs/screenshots/gameplay.png) | ![Kokiri Forest map and HUD](docs/screenshots/map.png) |
+| **Flexible presentation** | **Local asset preparation** |
+| --- | --- |
+| 20, 30 and 60 FPS presentation targets; image presets, remappable buttons and audio settings. | First-launch preparation from your own USA 1.0 ROM; persistent cache and normal game saves. |
 
-Both screens were captured together on an RG DS Plus running Banana OS 0.6.0.1.
+## Download and installation
+
+| Banana OS · RG DS Plus | |
+| --- | --- |
+| **[Download oot-rgds-prebuilt.zip](https://github.com/Luiz-Wendland/oot-rgds/releases/latest/download/oot-rgds-prebuilt.zip)** | Prebuilt ARM64 package |
+| [SHA256SUMS](https://github.com/Luiz-Wendland/oot-rgds/releases/latest/download/SHA256SUMS) | Verify the ZIP checksum |
+| [Release notes and older versions](https://github.com/Luiz-Wendland/oot-rgds/releases) | Changes and previous builds |
+
+**Required:** your own legally obtained USA 1.0 N64 ROM of The Legend of Zelda: Ocarina of Time.
+
+1. Download and extract the prebuilt ZIP.
+2. Copy the launcher and included game directory together into `/data/roms/ports/`, preserving their names.
+3. Place the ROM at `/data/roms/ports/oot-rgds-plus/baserom.z64`.
+4. Launch **Ocarina of Time** from the Ports menu.
+
+The first launch prepares game assets locally and reuses the generated cache on later launches. No compilation is required for the prebuilt package. No ROM download is provided.
+
+For exact file paths and update instructions, see the [installation guide](docs/installation.md). Keep your existing ROM, settings and saves when updating.
+
+## Compatibility and performance
+
+First launch, gameplay and settings were tested on the **RG DS Plus with Banana OS 0.6.0.1**. Other devices and firmware remain untested.
+
+The 60 FPS option is an interpolation target, not a locked frame rate. Earlier physical-device benchmarks recorded about 59 host swaps/s at 320×240; Zora's Domain dropped to 39.82 at 640×480 and 18.76 at 1024×768. Higher resolutions are substantially more demanding. These measurements are from earlier builds and are not independent measurements of panel FPS or a certification of v1.0.0.
+
+Start with 320×240 and adjust the resolution and target to your preference. [Full performance results](docs/performance.md).
 
 ## Screenshots
 
-| First launch | Title screen | Presets |
+| First launch | Title screen | Image presets |
 | :---: | :---: | :---: |
-| ![Cover and asset preparation progress](docs/screenshots/first-launch.png) | ![Ocarina of Time title screen](docs/screenshots/title.png) | ![My setup in the Presets tab](docs/screenshots/presets.png) |
+| ![Cover and local asset preparation](docs/screenshots/first-launch.png) | ![Ocarina of Time title screen](docs/screenshots/title.png) | ![My setup in the Presets tab](docs/screenshots/presets.png) |
 
-## Compatibility
+[View all device captures](docs/screenshots/).
 
-Tested for first launch, gameplay and settings on the RG DS Plus running Banana OS 0.6.0.1. Other devices and firmware are untested. The full game and sustained performance have not been certified by these checks.
+## Development
 
-## Performance
+This was the result of several native ARM32 and ARM64 attempts, an ARM32/ARM64 GPU worker, RGDS64 and Dobra renderer experiments, and a separate Shipwright investigation. The integrated 3DS-derived native architecture was selected as the strongest engineering foundation for this device.
 
-60 FPS is an interpolation target, not guaranteed performance. In historical hardware benchmarks, 320 × 240 reached about 59 host swaps/s. At 640 × 480, Zora's Domain dropped to 39.82 swaps/s; at 1024 × 768 it dropped to 18.76. These are host measurements from earlier builds, not measured physical FPS or certified results for the current package. Sustained 60 FPS has not been established for this configuration.
-
-See [performance results](docs/performance.md) for the full tables and conditions.
-
-## Development history
-
-This was the result of several native ARM32 and ARM64 attempts, a split GPU worker, renderer experiments and a separate Shipwright investigation. We ultimately chose the 3DS donor's integrated native architecture because it was the strongest basis for faithful dual-screen gameplay on this hardware. The failures, measured limitations and reasoning are documented in the [development retrospective](docs/development/history/architecture.md), with [local historical evidence](docs/development/history/README.md).
-
-## Installation
-
-Download the v1.0.0 device-test package from [Releases](https://github.com/Luiz-Wendland/oot-rgds/releases). See the [changelog](CHANGELOG.md) for this build's details.
-
-Requires your own Ocarina of Time USA 1.0 N64 ROM. Game assets are prepared locally. The package is intended to exclude ROMs, generated caches and saves.
-
-See the [installation guide](docs/installation.md) for instructions. See [release review](docs/release-review.md) for outstanding checks and [development documentation](docs/development/README.md) for source provenance.
+[Development retrospective](docs/development/history/architecture.md) · [Historical evidence](docs/development/history/README.md) · [Build guide](docs/building.md) · [Release review](docs/release-review.md) · [Contributing](CONTRIBUTING.md)
 
 ## Credits
 
@@ -69,6 +95,10 @@ See the [installation guide](docs/installation.md) for instructions. See [releas
 - [Zelda64Recomp](https://github.com/Zelda64Recomp/Zelda64Recomp) and [RT64](https://github.com/rt64/rt64) — interpolation references credited by the 3DS donor.
 - [JorreFog/BananaLinux](https://github.com/JorreFog/BananaLinux) — Banana OS and the handheld platform.
 
-See [third-party notices](THIRD_PARTY_NOTICES.md) and the [original donor's credits](https://github.com/Andresac90/OOT-64-3DS-Port#credits) for additional attribution and applicable terms.
+Additional attribution: [third-party notices](THIRD_PARTY_NOTICES.md) and the [original 3DS donor credits](https://github.com/Andresac90/OOT-64-3DS-Port#credits).
 
-Ocarina of Time belongs to Nintendo. This is an unofficial fan project. Public redistribution clearance remains under review.
+## License
+
+This project contains components with different licensing terms. See [LICENSE](LICENSE) and the detailed [third-party notices](THIRD_PARTY_NOTICES.md). No repository-wide redistribution grant for the combined work has been established.
+
+The Legend of Zelda: Ocarina of Time belongs to Nintendo. This is an unofficial fan project, not affiliated with Nintendo or Anbernic. Game content, artwork and trademarks are not licensed by the port's code license. See the [release review](docs/release-review.md) for outstanding provenance and redistribution checks.
