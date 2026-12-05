@@ -1,0 +1,428 @@
+diff --git a/src/code/z_demo.c b/src/code/z_demo.c
+index f487417ef..c6d97c2e9 100644
+--- a/src/code/z_demo.c
++++ b/src/code/z_demo.c
+@@ -29,6 +29,10 @@
+ #include "play_state.h"
+ #include "player.h"
+ #include "save.h"
++#ifdef PORT_RGDS_NATIVE
++#include "message.h"
++#include "one_point_cutscene.h"
++#endif
+ 
+ #include "assets/scenes/indoors/tokinoma/tokinoma_scene.h"
+ 
+@@ -213,12 +217,41 @@ void Cutscene_StopManual(PlayState* play, CutsceneContext* csCtx) {
+ }
+ 
+ void Cutscene_UpdateManual(PlayState* play, CutsceneContext* csCtx) {
++#ifdef PORT_RGDS_NATIVE
++    {
++        extern int PortRgds_SkipCutsceneEnabled(void);
++        extern void PortRgds_SettingsTrace(const char*, unsigned, unsigned, unsigned, unsigned);
++        if (PortRgds_SkipCutsceneEnabled() && gSaveContext.gameMode == GAMEMODE_NORMAL &&
++            gSaveContext.fileNum < 3 && csCtx->state == CS_STATE_IDLE &&
++            play->transitionTrigger == TRANS_TRIGGER_OFF && play->msgCtx.msgMode == MSGMODE_NONE &&
++            play->activeCamId != CAM_ID_MAIN &&
++            CHECK_BTN_ALL(play->state.input[0].press.button, BTN_START)) {
++            Camera* activeCam = play->cameraPtrs[play->activeCamId];
++            Player* player = GET_PLAYER(play);
++            if (activeCam != NULL && activeCam->timer > 5 && activeCam->csId != 0 &&
++                activeCam->csId != 0x7FFF && player != NULL &&
++                player->csAction == PLAYER_CSACTION_NONE) {
++                OnePointCutscene_EndCutscene(play, play->activeCamId);
++                play->state.input[0].press.button &= ~BTN_START;
++                PortRgds_SettingsTrace("START onepoint", activeCam->csId, activeCam->timer,
++                                       play->activeCamId, play->sceneId);
++            }
++        }
++    }
++#endif
+     if (gSaveContext.save.cutsceneIndex < CS_INDEX_0) {
+         sManualCutsceneHandlers[csCtx->state](play, csCtx);
+     }
+ }
+ 
+ void Cutscene_UpdateScripted(PlayState* play, CutsceneContext* csCtx) {
++#ifdef PORT_RGDS_NATIVE
++    if (CHECK_BTN_ALL(play->state.input[0].press.button, BTN_START) && csCtx->state != CS_STATE_IDLE) {
++        extern void PortRgds_SettingsTrace(const char*, unsigned, unsigned, unsigned, unsigned);
++        PortRgds_SettingsTrace("START scripted", play->sceneId, csCtx->curFrame, csCtx->state,
++                               gSaveContext.save.cutsceneIndex);
++    }
++#endif
+ #if DEBUG_FEATURES
+     {
+         Input* input = &play->state.input[0];
+@@ -611,6 +644,28 @@ void CutsceneCmd_Destination(PlayState* play, CutsceneContext* csCtx, CsCmdDesti
+         titleDemoSkipped = true;
+     }
+ 
++#ifdef PORT_RGDS_NATIVE
++    /* Universal cutscene skip when PortRgds_SkipCutsceneEnabled() is active.
++     * Keep the vanilla destination switch. */
++    {
++        extern int PortRgds_SkipCutsceneEnabled(void);
++        extern void PortRgds_SettingsTrace(const char*, unsigned, unsigned, unsigned, unsigned);
++        if (CHECK_BTN_ALL(play->state.input[0].press.button, BTN_START)) {
++            PortRgds_SettingsTrace("START destination", cmd->destination, csCtx->curFrame,
++                                   csCtx->state, PortRgds_SkipCutsceneEnabled());
++        }
++        if (PortRgds_SkipCutsceneEnabled() && gSaveContext.gameMode == GAMEMODE_NORMAL &&
++            gSaveContext.fileNum < 3 && csCtx->state == CS_STATE_RUN && csCtx->curFrame > 20 &&
++            csCtx->curFrame < cmd->startFrame && play->transitionTrigger == TRANS_TRIGGER_OFF &&
++            CHECK_BTN_ALL(play->state.input[0].press.button, BTN_START)) {
++            /* Enter the existing destination path, not the title-demo path. */
++            titleDemoSkipped = true;
++            play->state.input[0].press.button &= ~BTN_START;
++            PortRgds_SettingsTrace("START accepted", cmd->destination, csCtx->curFrame,
++                                   cmd->startFrame, gSaveContext.fileNum);
++        }
++    }
++#endif
+     if ((csCtx->curFrame == cmd->startFrame) || titleDemoSkipped ||
+         (DEBUG_FEATURES && (csCtx->curFrame > 20) && CHECK_BTN_ALL(play->state.input[0].press.button, BTN_START) &&
+          (gSaveContext.fileNum != 0xFEDC))) {
+@@ -2168,6 +2223,258 @@ void Cutscene_EnsureNormalized(void* script) {
+ /* --- END PORT ------------------------------------------------------------------- */
+ #endif
+ 
++#ifdef PORT_RGDS_NATIVE
++static s32 Cutscene_CamSplineByteSize(u8* script) {
++    s32 size = sizeof(CsCmdCam);
++    script += sizeof(CsCmdCam);
++    for (;;) {
++        u8 stop = (CS_CAM_CONTINUE_FLAG(script) == CS_CAM_STOP);
++        script += sizeof(CutsceneCameraPoint);
++        size += sizeof(CutsceneCameraPoint);
++        if (stop) {
++            break;
++        }
++    }
++    return size;
++}
++
++static s32 Cutscene_TrySkipScripted(PlayState* play, CutsceneContext* csCtx, u8* csScriptStart,
++                                    u8* scriptBody, s32 totalEntries, s32 csFrameCount) {
++    extern int PortRgds_SkipCutsceneEnabled(void);
++    extern void PortRgds_SettingsTrace(const char*, unsigned, unsigned, unsigned, unsigned);
++    u16 origFrame = csCtx->curFrame;
++    s32 pass;
++    s32 hasDest = false;
++    s32 hasUnreachedOcarina = false;
++    CsCmdDestination* destCmd = NULL;
++
++    if (!PortRgds_SkipCutsceneEnabled() || gSaveContext.gameMode != GAMEMODE_NORMAL ||
++        gSaveContext.fileNum >= 3 || csCtx->state != CS_STATE_RUN || origFrame <= 20 ||
++        play->transitionTrigger != TRANS_TRIGGER_OFF ||
++        !CHECK_BTN_ALL(play->state.input[0].press.button, BTN_START)) {
++        return false;
++    }
++
++    if (sCurOcarinaAction != 0) {
++        return false;
++    }
++
++    /* Pass 0: inspect script for destination / unreached ocarina action before mutating state.
++     * Pass 1: fast-forward remaining non-visual commands (flags, time, lighting, destination). */
++    for (pass = 0; pass < 2; pass++) {
++        u8* p = scriptBody;
++        s16 i;
++        s32 cmdType;
++        s32 cmdEntries;
++        s16 j;
++
++        if (pass == 1) {
++            if (!hasDest && hasUnreachedOcarina) {
++                return false;
++            }
++            play->state.input[0].press.button &= ~BTN_START;
++        }
++
++        for (i = 0; i < totalEntries; i++) {
++            if (p < csScriptStart || (p - csScriptStart) > 0x40000) {
++                break;
++            }
++            MemCpy(&cmdType, p, sizeof(cmdType));
++            p += sizeof(cmdType);
++            if (cmdType == CS_CMD_END_OF_SCRIPT) {
++                break;
++            }
++
++            switch (cmdType) {
++                case CS_CMD_MISC:
++                    MemCpy(&cmdEntries, p, sizeof(cmdEntries));
++                    p += sizeof(cmdEntries);
++                    for (j = 0; j < cmdEntries; j++) {
++                        CsCmdMisc* m = (CsCmdMisc*)p;
++                        if (pass == 1 && (m->endFrame > origFrame || m->startFrame >= origFrame)) {
++                            switch (m->type) {
++                                case CS_MISC_SET_CSFLAG_0:
++                                    CutsceneFlags_Set(play, 0);
++                                    if (gSaveContext.save.entranceIndex == ENTR_TEMPLE_OF_TIME_0) {
++                                        CutsceneFlags_Set(play, 2);
++                                    }
++                                    break;
++                                case CS_MISC_SET_CSFLAG_1:
++                                    CutsceneFlags_Set(play, 1);
++                                    break;
++                                case CS_MISC_SET_CSFLAG_3:
++                                    CutsceneFlags_Set(play, 3);
++                                    break;
++                                case CS_MISC_SET_CSFLAG_4:
++                                    CutsceneFlags_Set(play, 4);
++                                    break;
++                                case CS_MISC_SET_FLAG_FAST_WINDMILL:
++                                    SET_EVENTCHKINF(EVENTCHKINF_65);
++                                    break;
++                                case CS_MISC_SET_FLAG_DRAINED_WELL:
++                                    SET_EVENTCHKINF(EVENTCHKINF_DRAINED_WELL);
++                                    break;
++                                case CS_MISC_SET_FLAG_RESTORED_LAKE_HYLIA:
++                                    SET_EVENTCHKINF(EVENTCHKINF_RESTORED_LAKE_HYLIA);
++                                    break;
++                                case CS_MISC_STOP_STORM_AND_ADVANCE_TO_DAY:
++                                    play->envCtx.precipitation[PRECIP_RAIN_MAX] = 0;
++                                    play->envCtx.stormRequest = STORM_REQUEST_STOP;
++                                    if (gSaveContext.save.dayTime < CLOCK_TIME(7, 0)) {
++                                        gSaveContext.save.dayTime = CLOCK_TIME(7, 0);
++                                    }
++                                    gWeatherMode = WEATHER_MODE_CLEAR;
++                                    Audio_SetNatureAmbienceChannelIO(NATURE_CHANNEL_RAIN, CHANNEL_IO_PORT_1, 0);
++                                    break;
++                                case CS_MISC_TIME_ADVANCE_TO_NIGHT:
++                                    if (gSaveContext.save.dayTime < CLOCK_TIME(19, 0) - 1) {
++                                        gSaveContext.save.dayTime = CLOCK_TIME(19, 0) - 1;
++                                    }
++                                    break;
++                                case CS_MISC_RESUME_ALL_ACTORS:
++                                    play->haltAllActors = false;
++                                    break;
++                                case CS_MISC_QUAKE_STOP:
++                                    Quake_RemoveRequest(sQuakeIndex);
++                                    break;
++                                case CS_MISC_SUNSSONG_START:
++                                    gSaveContext.sunsSongState = SUNSSONG_START;
++                                    break;
++                                default:
++                                    break;
++                            }
++                        }
++                        p += sizeof(CsCmdMisc);
++                    }
++                    break;
++
++                case CS_CMD_LIGHT_SETTING:
++                    MemCpy(&cmdEntries, p, sizeof(cmdEntries));
++                    p += sizeof(cmdEntries);
++                    for (j = 0; j < cmdEntries; j++) {
++                        CsCmdLightSetting* ls = (CsCmdLightSetting*)p;
++                        if (pass == 1 && ls->startFrame >= origFrame) {
++                            play->envCtx.lightSettingOverride = ls->settingPlusOne - 1;
++                            play->envCtx.lightBlend = 1.0f;
++                        }
++                        p += sizeof(CsCmdLightSetting);
++                    }
++                    break;
++
++                case CS_CMD_START_SEQ:
++                    MemCpy(&cmdEntries, p, sizeof(cmdEntries));
++                    p += sizeof(cmdEntries) + cmdEntries * (s32)sizeof(CsCmdStartSeq);
++                    break;
++
++                case CS_CMD_STOP_SEQ:
++                    MemCpy(&cmdEntries, p, sizeof(cmdEntries));
++                    p += sizeof(cmdEntries) + cmdEntries * (s32)sizeof(CsCmdStopSeq);
++                    break;
++
++                case CS_CMD_FADE_OUT_SEQ:
++                    MemCpy(&cmdEntries, p, sizeof(cmdEntries));
++                    p += sizeof(cmdEntries) + cmdEntries * (s32)sizeof(CsCmdFadeOutSeq);
++                    break;
++
++                case CS_CMD_RUMBLE_CONTROLLER:
++                    MemCpy(&cmdEntries, p, sizeof(cmdEntries));
++                    p += sizeof(cmdEntries) + cmdEntries * (s32)sizeof(CsCmdRumble);
++                    break;
++
++                case CS_CMD_TIME:
++                    MemCpy(&cmdEntries, p, sizeof(cmdEntries));
++                    p += sizeof(cmdEntries);
++                    for (j = 0; j < cmdEntries; j++) {
++                        CsCmdTime* t = (CsCmdTime*)p;
++                        if (pass == 1 && t->startFrame >= origFrame) {
++                            s16 hours = (t->hour * 60.0f) / (24.0f * 60.0f / 0x10000);
++                            s16 minutes = (t->minute + 1) / (24.0f * 60.0f / 0x10000);
++                            gSaveContext.save.dayTime = hours + minutes;
++                            gSaveContext.skyboxTime = hours + minutes;
++                        }
++                        p += sizeof(CsCmdTime);
++                    }
++                    break;
++
++                case CS_CMD_CAM_EYE_SPLINE:
++                case CS_CMD_CAM_EYE_SPLINE_REL_TO_PLAYER:
++                case CS_CMD_CAM_AT_SPLINE:
++                case CS_CMD_CAM_AT_SPLINE_REL_TO_PLAYER:
++                    p += Cutscene_CamSplineByteSize(p);
++                    break;
++
++                case CS_CMD_CAM_EYE:
++                case CS_CMD_CAM_AT:
++                    p += sizeof(CsCmdCam) + sizeof(CutsceneCameraPoint);
++                    break;
++
++                case CS_CMD_DESTINATION:
++                    p += sizeof(cmdEntries);
++                    if (((CsCmdDestination*)p)->startFrame > origFrame) {
++                        hasDest = true;
++                        if (pass == 1 && destCmd == NULL) {
++                            destCmd = (CsCmdDestination*)p;
++                        }
++                    }
++                    p += sizeof(CsCmdDestination);
++                    break;
++
++                case CS_CMD_TEXT:
++                    MemCpy(&cmdEntries, p, sizeof(cmdEntries));
++                    p += sizeof(cmdEntries);
++                    for (j = 0; j < cmdEntries; j++) {
++                        CsCmdText* tc = (CsCmdText*)p;
++                        if (pass == 0 && tc->textId != CS_TEXT_ID_NONE &&
++                            tc->type == CS_TEXT_OCARINA_ACTION && tc->endFrame > origFrame) {
++                            hasUnreachedOcarina = true;
++                        }
++                        p += sizeof(CsCmdText);
++                    }
++                    break;
++
++                case CS_CMD_TRANSITION:
++                    p += sizeof(cmdEntries) + sizeof(CsCmdTransition);
++                    break;
++
++                default:
++                    MemCpy(&cmdEntries, p, 4);
++                    p += sizeof(cmdEntries);
++                    if (cmdEntries < 0 || cmdEntries > 1000) {
++                        i = totalEntries;
++                        break;
++                    }
++                    p += cmdEntries * 0x30;
++                    break;
++            }
++        }
++    }
++
++    if (destCmd != NULL && play->transitionTrigger == TRANS_TRIGGER_OFF) {
++        csCtx->curFrame = destCmd->startFrame;
++        CutsceneCmd_Destination(play, csCtx, destCmd);
++        PortRgds_SettingsTrace("START skip dest", destCmd->destination, origFrame,
++                               destCmd->startFrame, gSaveContext.fileNum);
++        return true;
++    }
++
++    play->haltAllActors = false;
++    gVisMonoColor.a = 0;
++    play->envCtx.fillScreen = false;
++    sCurTextId = 0;
++    sCurOcarinaAction = 0;
++    if (play->msgCtx.msgMode != MSGMODE_NONE) {
++        Message_CloseTextbox(play);
++    }
++    csCtx->curFrame = csFrameCount + 1;
++    if (csCtx->state != CS_STATE_RUN_UNSTOPPABLE) {
++        csCtx->state = CS_STATE_STOP;
++    }
++    PortRgds_SettingsTrace("START skip script", play->sceneId, origFrame,
++                           csFrameCount, gSaveContext.save.cutsceneIndex);
++    return true;
++}
++#endif
++
+ void Cutscene_ProcessScript(PlayState* play, CutsceneContext* csCtx, u8* script) {
+     s16 i;
+     s32 totalEntries;
+@@ -2199,6 +2506,12 @@ void Cutscene_ProcessScript(PlayState* play, CutsceneContext* csCtx, u8* script)
+     }
+ #endif
+ 
++#ifdef PORT_RGDS_NATIVE
++    if (Cutscene_TrySkipScripted(play, csCtx, csScriptStart, script, totalEntries, csFrameCount)) {
++        return;
++    }
++#endif
++
+ #if DEBUG_FEATURES
+     if (CHECK_BTN_ALL(play->state.input[0].press.button, BTN_DRIGHT)) {
+         csCtx->state = CS_STATE_STOP;
+diff --git a/src/code/z_message.c b/src/code/z_message.c
+index 4ac21e24d..bc04e701c 100644
+--- a/src/code/z_message.c
++++ b/src/code/z_message.c
+@@ -345,6 +345,13 @@ void Message_UpdateOcarinaMemoryGame(PlayState* play) {
+ 
+ u8 Message_ShouldAdvance(PlayState* play) {
+     Input* input = &play->state.input[0];
++#ifdef PORT_RGDS_NATIVE
++    if (CHECK_BTN_ALL(input->press.button, BTN_A)) {
++        extern void PortRgds_SettingsTrace(const char*, unsigned, unsigned, unsigned, unsigned);
++        PortRgds_SettingsTrace("A vanilla advance", play->msgCtx.textId, play->msgCtx.msgMode,
++                               play->msgCtx.textboxEndType, play->msgCtx.textDrawPos);
++    }
++#endif
+ 
+     if (CHECK_BTN_ALL(input->press.button, BTN_A) || CHECK_BTN_ALL(input->press.button, BTN_B) ||
+         CHECK_BTN_ALL(input->press.button, BTN_CUP)) {
+@@ -356,6 +363,13 @@ u8 Message_ShouldAdvance(PlayState* play) {
+ 
+ u8 Message_ShouldAdvanceSilent(PlayState* play) {
+     Input* input = &play->state.input[0];
++#ifdef PORT_RGDS_NATIVE
++    if (CHECK_BTN_ALL(input->press.button, BTN_A)) {
++        extern void PortRgds_SettingsTrace(const char*, unsigned, unsigned, unsigned, unsigned);
++        PortRgds_SettingsTrace("A vanilla advance", play->msgCtx.textId, play->msgCtx.msgMode,
++                               play->msgCtx.textboxEndType, play->msgCtx.textDrawPos);
++    }
++#endif
+ 
+     return CHECK_BTN_ALL(input->press.button, BTN_A) || CHECK_BTN_ALL(input->press.button, BTN_B) ||
+            CHECK_BTN_ALL(input->press.button, BTN_CUP);
+@@ -4305,6 +4319,37 @@ void Message_Update(PlayState* play) {
+                 }
+                 break;
+             case MSGMODE_TEXT_DISPLAYING:
++#ifdef PORT_RGDS_NATIVE
++                /* Reveal only; the donor still owns page/choice/advance. */
++                if (CHECK_BTN_ALL(input->press.button, BTN_A)) {
++                    extern int PortRgds_FastTextEnabled(void);
++                    extern unsigned PortRgds_RevealText(const void*, unsigned, unsigned, int);
++                    extern void PortRgds_SettingsTrace(const char*, unsigned, unsigned, unsigned, unsigned);
++                    unsigned reveal = 0;
++                    PortRgds_SettingsTrace("A displaying", msgCtx->textId, msgCtx->textDrawPos,
++                                           msgCtx->decodedTextLen, PortRgds_FastTextEnabled());
++                    if (PortRgds_FastTextEnabled() && YREG(31) == 0 && !sTextIsCredits) {
++#if OOT_NTSC
++                        if (gSaveContext.language == LANGUAGE_JPN && !sTextIsCredits) {
++                            reveal = PortRgds_RevealText(MSG_BUF_DECODED_WIDE, msgCtx->decodedTextLen, msgCtx->textDrawPos, 1);
++                        } else
++#endif
++                        {
++                            reveal = PortRgds_RevealText(MSG_BUF_DECODED, msgCtx->decodedTextLen, msgCtx->textDrawPos, 0);
++                        }
++                    }
++                    if (reveal != 0) {
++                        sTextboxSkipped = false;
++                        msgCtx->textDrawPos = reveal;
++                        input->press.button &= ~BTN_A;
++                        PortRgds_SettingsTrace("A revealed", msgCtx->textId, reveal, msgCtx->decodedTextLen,
++                                               msgCtx->textUnskippable);
++                        break;
++                    }
++                    PortRgds_SettingsTrace("A unchanged", msgCtx->textId, msgCtx->textDrawPos,
++                                           msgCtx->decodedTextLen, YREG(31));
++                }
++#endif
+                 if (msgCtx->textBoxType != TEXTBOX_TYPE_NONE_BOTTOM && YREG(31) == 0 &&
+                     CHECK_BTN_ALL(input->press.button, BTN_B) && !msgCtx->textUnskippable) {
+                     sTextboxSkipped = true;

@@ -1,0 +1,565 @@
+diff --git a/src/audio/internal/load.c b/src/audio/internal/load.c
+--- a/src/audio/internal/load.c
++++ b/src/audio/internal/load.c
+@@ -200,99 +200,137 @@
+ /**
+  * original name: Nas_WaveDmaCallBack
+  */
+-void* AudioLoad_DmaSampleData(u32 devAddr, u32 size, s32 arg2, u8* dmaIndexRef, s32 medium) {
+-    s32 pad1;
+-    SampleDma* dma;
+-    s32 hasDma = false;
+-    u32 dmaDevAddr;
+-    u32 pad2;
+-    u32 dmaIndex;
+-    u32 transfer;
+-    s32 bufferPos;
+-    u32 i;
+-
+-    if (arg2 != 0 || *dmaIndexRef >= gAudioCtx.sampleDmaListSize1) {
+-        for (i = gAudioCtx.sampleDmaListSize1; i < gAudioCtx.sampleDmaCount; i++) {
+-            dma = &gAudioCtx.sampleDmas[i];
+-            bufferPos = devAddr - dma->devAddr;
+-            if (0 <= bufferPos && (u32)bufferPos <= dma->size - size) {
+-                // We already have a DMA request for this memory range.
+-                if (dma->ttl == 0 && gAudioCtx.sampleDmaReuseQueue2RdPos != gAudioCtx.sampleDmaReuseQueue2WrPos) {
+-                    // Move the DMA out of the reuse queue, by swapping it with the
+-                    // read pos, and then incrementing the read pos.
+-                    if (dma->reuseIndex != gAudioCtx.sampleDmaReuseQueue2RdPos) {
+-                        gAudioCtx.sampleDmaReuseQueue2[dma->reuseIndex] =
+-                            gAudioCtx.sampleDmaReuseQueue2[gAudioCtx.sampleDmaReuseQueue2RdPos];
+-                        gAudioCtx.sampleDmas[gAudioCtx.sampleDmaReuseQueue2[gAudioCtx.sampleDmaReuseQueue2RdPos]]
+-                            .reuseIndex = dma->reuseIndex;
+-                    }
+-                    gAudioCtx.sampleDmaReuseQueue2RdPos++;
+-                }
+-                dma->ttl = 32;
+-                *dmaIndexRef = (u8)i;
+-                return &dma->ramAddr[devAddr - dma->devAddr];
+-            }
+-        }
+-
+-        if (arg2 == 0) {
+-            goto search_short_lived;
+-        }
+-
+-        if (gAudioCtx.sampleDmaReuseQueue2RdPos != gAudioCtx.sampleDmaReuseQueue2WrPos && arg2 != 0) {
+-            // Allocate a DMA from reuse queue 2, unless full.
+-            dmaIndex = gAudioCtx.sampleDmaReuseQueue2[gAudioCtx.sampleDmaReuseQueue2RdPos];
+-            gAudioCtx.sampleDmaReuseQueue2RdPos++;
+-            dma = gAudioCtx.sampleDmas + dmaIndex;
+-            hasDma = true;
+-        }
+-    } else {
+-    search_short_lived:
+-        dma = gAudioCtx.sampleDmas + *dmaIndexRef;
+-        i = 0;
+-    again:
+-        bufferPos = devAddr - dma->devAddr;
+-        if (0 <= bufferPos && (u32)bufferPos <= dma->size - size) {
+-            // We already have DMA for this memory range.
+-            if (dma->ttl == 0) {
+-                // Move the DMA out of the reuse queue, by swapping it with the
+-                // read pos, and then incrementing the read pos.
+-                if (dma->reuseIndex != gAudioCtx.sampleDmaReuseQueue1RdPos) {
+-                    gAudioCtx.sampleDmaReuseQueue1[dma->reuseIndex] =
+-                        gAudioCtx.sampleDmaReuseQueue1[gAudioCtx.sampleDmaReuseQueue1RdPos];
+-                    gAudioCtx.sampleDmas[gAudioCtx.sampleDmaReuseQueue1[gAudioCtx.sampleDmaReuseQueue1RdPos]]
+-                        .reuseIndex = dma->reuseIndex;
+-                }
+-                gAudioCtx.sampleDmaReuseQueue1RdPos++;
+-            }
+-            dma->ttl = 2;
+-            return dma->ramAddr + (devAddr - dma->devAddr);
+-        }
+-        dma = gAudioCtx.sampleDmas + i++;
+-        if (i <= gAudioCtx.sampleDmaListSize1) {
+-            goto again;
+-        }
+-    }
+-
+-    if (!hasDma) {
+-        if (gAudioCtx.sampleDmaReuseQueue1RdPos == gAudioCtx.sampleDmaReuseQueue1WrPos) {
+-            return NULL;
+-        }
+-        // Allocate a DMA from reuse queue 1.
+-        dmaIndex = gAudioCtx.sampleDmaReuseQueue1[gAudioCtx.sampleDmaReuseQueue1RdPos++];
+-        dma = gAudioCtx.sampleDmas + dmaIndex;
+-        hasDma = true;
+-    }
+-
+-    transfer = dma->size;
+-    dmaDevAddr = devAddr & ~0xF;
+-    dma->ttl = 3;
+-    dma->devAddr = dmaDevAddr;
+-    dma->sizeUnused = transfer;
+-    AudioLoad_Dma(&gAudioCtx.curAudioFrameDmaIoMsgBuf[gAudioCtx.curAudioFrameDmaCount++], OS_MESG_PRI_NORMAL, OS_READ,
+-                  dmaDevAddr, dma->ramAddr, transfer, &gAudioCtx.curAudioFrameDmaQueue, medium, "SUPERDMA");
+-    *dmaIndexRef = dmaIndex;
+-    return (devAddr - dmaDevAddr) + dma->ramAddr;
+-}
++void* AudioLoad_DmaSampleData(u32 devAddr, u32 size, s32 arg2, u8* dmaIndexRef, s32 medium) {
++    s32 pad1;
++    SampleDma* dma;
++    s32 hasDma = false;
++    u32 dmaDevAddr;
++    u32 pad2;
++    u32 dmaIndex;
++    u32 transfer;
++    s32 bufferPos;
++    u32 i;
++#ifdef PORT_RGDS_NATIVE
++    s32 dmaSaturated = gAudioCtx.curAudioFrameDmaCount < 0 ||
++        gAudioCtx.curAudioFrameDmaCount >= ARRAY_COUNT(gAudioCtx.curAudioFrameDmaIoMsgBuf) ||
++        gAudioCtx.curAudioFrameDmaCount >= ARRAY_COUNT(gAudioCtx.curAudioFrameDmaMsgBuf);
++    if (!size || !dmaIndexRef || !gAudioCtx.sampleDmas || !gAudioCtx.sampleDmaCount ||
++        gAudioCtx.sampleDmaListSize1 > gAudioCtx.sampleDmaCount) return NULL;
++#endif
++
++    if (arg2 != 0 || *dmaIndexRef >= gAudioCtx.sampleDmaListSize1) {
++        for (i = gAudioCtx.sampleDmaListSize1; i < gAudioCtx.sampleDmaCount; i++) {
++            dma = &gAudioCtx.sampleDmas[i];
++            bufferPos = devAddr - dma->devAddr;
++            if (size <= dma->size && 0 <= bufferPos && (u32)bufferPos <= dma->size - size) {
++                // We already have a DMA request for this memory range.
++                if (dma->ttl == 0 && gAudioCtx.sampleDmaReuseQueue2RdPos != gAudioCtx.sampleDmaReuseQueue2WrPos) {
++                    // Move the DMA out of the reuse queue, by swapping it with the
++                    // read pos, and then incrementing the read pos.
++                    if (dma->reuseIndex != gAudioCtx.sampleDmaReuseQueue2RdPos) {
++                        gAudioCtx.sampleDmaReuseQueue2[dma->reuseIndex] =
++                            gAudioCtx.sampleDmaReuseQueue2[gAudioCtx.sampleDmaReuseQueue2RdPos];
++                        gAudioCtx.sampleDmas[gAudioCtx.sampleDmaReuseQueue2[gAudioCtx.sampleDmaReuseQueue2RdPos]]
++                            .reuseIndex = dma->reuseIndex;
++                    }
++                    gAudioCtx.sampleDmaReuseQueue2RdPos++;
++                }
++                dma->ttl = 32;
++                *dmaIndexRef = (u8)i;
++                return &dma->ramAddr[devAddr - dma->devAddr];
++            }
++        }
++
++        if (arg2 == 0) {
++            goto search_short_lived;
++        }
++
++        if (gAudioCtx.sampleDmaReuseQueue2RdPos != gAudioCtx.sampleDmaReuseQueue2WrPos && arg2 != 0) {
++            // Allocate a DMA from reuse queue 2, unless full.
++            dmaIndex = gAudioCtx.sampleDmaReuseQueue2[gAudioCtx.sampleDmaReuseQueue2RdPos];
++#ifdef PORT_RGDS_NATIVE
++            if (dmaSaturated) return NULL;
++            if (dmaIndex >= gAudioCtx.sampleDmaCount)
++                PortRgds_AudioDmaFault("SUPERDMA", devAddr, size, "invalid long-lived DMA index");
++            dma = gAudioCtx.sampleDmas + dmaIndex;
++            if (size > dma->size || (devAddr & 15u) > dma->size-size) return NULL;
++#endif
++            gAudioCtx.sampleDmaReuseQueue2RdPos++;
++            dma = gAudioCtx.sampleDmas + dmaIndex;
++            hasDma = true;
++        }
++    } else {
++    search_short_lived:
++#ifdef PORT_RGDS_NATIVE
++        if (!gAudioCtx.sampleDmaListSize1) goto allocate_dma;
++        dma = gAudioCtx.sampleDmas + (*dmaIndexRef < gAudioCtx.sampleDmaListSize1 ? *dmaIndexRef : 0);
++#else
++        dma = gAudioCtx.sampleDmas + *dmaIndexRef;
++#endif
++        i = 0;
++    again:
++        bufferPos = devAddr - dma->devAddr;
++        if (size <= dma->size && 0 <= bufferPos && (u32)bufferPos <= dma->size - size) {
++            // We already have DMA for this memory range.
++            if (dma->ttl == 0) {
++                // Move the DMA out of the reuse queue, by swapping it with the
++                // read pos, and then incrementing the read pos.
++                if (dma->reuseIndex != gAudioCtx.sampleDmaReuseQueue1RdPos) {
++                    gAudioCtx.sampleDmaReuseQueue1[dma->reuseIndex] =
++                        gAudioCtx.sampleDmaReuseQueue1[gAudioCtx.sampleDmaReuseQueue1RdPos];
++                    gAudioCtx.sampleDmas[gAudioCtx.sampleDmaReuseQueue1[gAudioCtx.sampleDmaReuseQueue1RdPos]]
++                        .reuseIndex = dma->reuseIndex;
++                }
++                gAudioCtx.sampleDmaReuseQueue1RdPos++;
++            }
++            dma->ttl = 2;
++            return dma->ramAddr + (devAddr - dma->devAddr);
++        }
++        dma = gAudioCtx.sampleDmas + i++;
++        if (i <= gAudioCtx.sampleDmaListSize1) {
++            goto again;
++        }
++    }
++
++#ifdef PORT_RGDS_NATIVE
++allocate_dma:
++    if (!hasDma && dmaSaturated) return NULL;
++#endif
++    if (!hasDma) {
++        if (gAudioCtx.sampleDmaReuseQueue1RdPos == gAudioCtx.sampleDmaReuseQueue1WrPos) {
++            return NULL;
++        }
++        // Allocate a DMA from reuse queue 1.
++#ifdef PORT_RGDS_NATIVE
++        dmaIndex = gAudioCtx.sampleDmaReuseQueue1[gAudioCtx.sampleDmaReuseQueue1RdPos];
++        if (dmaIndex >= gAudioCtx.sampleDmaListSize1)
++            PortRgds_AudioDmaFault("SUPERDMA", devAddr, size, "invalid short-lived DMA index");
++        dma = gAudioCtx.sampleDmas + dmaIndex;
++        if (size > dma->size || (devAddr & 15u) > dma->size-size) return NULL;
++        gAudioCtx.sampleDmaReuseQueue1RdPos++;
++#else
++        dmaIndex = gAudioCtx.sampleDmaReuseQueue1[gAudioCtx.sampleDmaReuseQueue1RdPos++];
++        dma = gAudioCtx.sampleDmas + dmaIndex;
++#endif
++        hasDma = true;
++    }
++
++    transfer = dma->size;
++    dmaDevAddr = devAddr & ~0xF;
++    dma->ttl = 3;
++    dma->devAddr = dmaDevAddr;
++    dma->sizeUnused = transfer;
++#ifdef PORT_RGDS_NATIVE
++    AudioLoad_Dma(&gAudioCtx.curAudioFrameDmaIoMsgBuf[gAudioCtx.curAudioFrameDmaCount], OS_MESG_PRI_NORMAL, OS_READ,
++                  dmaDevAddr, dma->ramAddr, transfer, &gAudioCtx.curAudioFrameDmaQueue, medium, "SUPERDMA");
++    gAudioCtx.curAudioFrameDmaCount++; /* accepted PI request owns exactly one completion */
++#else
++    AudioLoad_Dma(&gAudioCtx.curAudioFrameDmaIoMsgBuf[gAudioCtx.curAudioFrameDmaCount++], OS_MESG_PRI_NORMAL, OS_READ,
++                  dmaDevAddr, dma->ramAddr, transfer, &gAudioCtx.curAudioFrameDmaQueue, medium, "SUPERDMA");
++#endif
++    *dmaIndexRef = dmaIndex;
++    return (devAddr - dmaDevAddr) + dma->ramAddr;
++}
+ 
+ /**
+  * original name: Nas_WaveDmaNew
+@@ -578,7 +616,12 @@
+  */
+ void AudioLoad_AsyncLoad(s32 tableType, s32 id, s32 nChunks, s32 retData, OSMesgQueue* retQueue) {
+     if (AudioLoad_AsyncLoadInner(tableType, id, nChunks, retData, retQueue) == NULL) {
+-        osSendMesg(retQueue, (OSMesg)0xFFFFFFFF, OS_MESG_NOBLOCK);
++#ifdef PORT_RGDS_NATIVE
++        if (osSendMesg(retQueue, (OSMesg)(uintptr_t)0xFFFFFFFFu, OS_MESG_NOBLOCK) != 0)
++            PortRgds_AudioDmaFault("LOADFAIL", 0, 0, "async result queue full");
++#else
++        osSendMesg(retQueue, (OSMesg)0xFFFFFFFF, OS_MESG_NOBLOCK);
++#endif
+     }
+ }
+ 
+@@ -1300,29 +1343,39 @@
+ /**
+  * original name: Nas_FastCopy
+  */
+-void AudioLoad_SyncDma(u32 devAddr, u8* ramAddr, u32 size, s32 medium) {
+-    OSMesgQueue* msgQueue = &gAudioCtx.syncDmaQueue;
+-    OSIoMesg* ioMesg = &gAudioCtx.syncDmaIoMesg;
+-    size = ALIGN16(size);
+-
+-    Audio_InvalDCache(ramAddr, size);
+-
+-    while (true) {
+-        if (size < 0x400) {
+-            break;
+-        }
+-        AudioLoad_Dma(ioMesg, OS_MESG_PRI_HIGH, OS_READ, devAddr, ramAddr, 0x400, msgQueue, medium, "FastCopy");
+-        osRecvMesg(msgQueue, NULL, OS_MESG_BLOCK);
+-        size -= 0x400;
+-        devAddr += 0x400;
+-        ramAddr += 0x400;
+-    }
+-
+-    if (size != 0) {
+-        AudioLoad_Dma(ioMesg, OS_MESG_PRI_HIGH, OS_READ, devAddr, ramAddr, size, msgQueue, medium, "FastCopy");
+-        osRecvMesg(msgQueue, NULL, OS_MESG_BLOCK);
+-    }
+-}
++void AudioLoad_SyncDma(u32 devAddr, u8* ramAddr, u32 size, s32 medium) {
++    OSMesgQueue* msgQueue = &gAudioCtx.syncDmaQueue;
++    OSIoMesg* ioMesg = &gAudioCtx.syncDmaIoMesg;
++    size = ALIGN16(size);
++
++    Audio_InvalDCache(ramAddr, size);
++
++    while (true) {
++        if (size < 0x400) {
++            break;
++        }
++        AudioLoad_Dma(ioMesg, OS_MESG_PRI_HIGH, OS_READ, devAddr, ramAddr, 0x400, msgQueue, medium, "FastCopy");
++#ifdef PORT_RGDS_NATIVE
++        if (osRecvMesg(msgQueue, NULL, OS_MESG_BLOCK) != 0)
++            PortRgds_AudioDmaFault("FastCopy", devAddr, size, "missing synchronous PI completion");
++#else
++        osRecvMesg(msgQueue, NULL, OS_MESG_BLOCK);
++#endif
++        size -= 0x400;
++        devAddr += 0x400;
++        ramAddr += 0x400;
++    }
++
++    if (size != 0) {
++        AudioLoad_Dma(ioMesg, OS_MESG_PRI_HIGH, OS_READ, devAddr, ramAddr, size, msgQueue, medium, "FastCopy");
++#ifdef PORT_RGDS_NATIVE
++        if (osRecvMesg(msgQueue, NULL, OS_MESG_BLOCK) != 0)
++            PortRgds_AudioDmaFault("FastCopy", devAddr, size, "missing synchronous PI completion");
++#else
++        osRecvMesg(msgQueue, NULL, OS_MESG_BLOCK);
++#endif
++    }
++}
+ 
+ /**
+  * original name: Nas_FastDiskCopy
+@@ -1333,42 +1386,62 @@
+ /**
+  * original name: Nas_StartDma
+  */
+-s32 AudioLoad_Dma(OSIoMesg* mesg, u32 priority, s32 direction, u32 devAddr, void* ramAddr, u32 size,
+-                  OSMesgQueue* reqQueue, s32 medium, const char* dmaFuncType) {
+-    OSPiHandle* handle;
+-
+-    if (gAudioCtx.resetTimer > 16) {
+-        return -1;
+-    }
+-
+-    switch (medium) {
+-        case MEDIUM_CART:
+-            handle = gAudioCtx.cartHandle;
+-            break;
+-
+-        case MEDIUM_DISK_DRIVE:
+-            // driveHandle is uninitialized and corresponds to stubbed-out disk drive support.
+-            // SM64 Shindou called osDriveRomInit here.
+-            handle = gAudioCtx.driveHandle;
+-            break;
+-
+-        default:
+-            return 0;
+-    }
+-
+-    if ((size % 0x10) != 0) {
+-        size = ALIGN16(size);
+-    }
+-
+-    mesg->hdr.pri = priority;
+-    mesg->hdr.retQueue = reqQueue;
+-    mesg->dramAddr = ramAddr;
+-    mesg->devAddr = devAddr;
+-    mesg->size = size;
+-    handle->transferInfo.cmdType = 2;
+-    sDmaHandler(handle, mesg, direction);
+-    return 0;
+-}
++s32 AudioLoad_Dma(OSIoMesg* mesg, u32 priority, s32 direction, u32 devAddr, void* ramAddr, u32 size,
++                  OSMesgQueue* reqQueue, s32 medium, const char* dmaFuncType) {
++    OSPiHandle* handle;
++
++#ifdef PORT_RGDS_NATIVE
++    /* The PI shim is synchronous. A rejected request must never create a
++     * phantom completion or leave the donor waiting for nonexistent bytes. */
++    handle = gAudioCtx.cartHandle;
++    if (medium != MEDIUM_CART || direction != OS_READ || !handle || !mesg ||
++        !reqQueue || !reqQueue->msg || reqQueue->msgCount <= 0 ||
++        reqQueue->validCount < 0 || reqQueue->validCount >= reqQueue->msgCount ||
++        !ramAddr || !size || size > 0xfffffff0u || !sDmaHandler)
++        PortRgds_AudioDmaFault(dmaFuncType, devAddr, size, "invalid or saturated PI request");
++#else
++    if (gAudioCtx.resetTimer > 16) {
++        return -1;
++    }
++
++    switch (medium) {
++        case MEDIUM_CART:
++            handle = gAudioCtx.cartHandle;
++            break;
++
++        case MEDIUM_DISK_DRIVE:
++            // driveHandle is uninitialized and corresponds to stubbed-out disk drive support.
++            // SM64 Shindou called osDriveRomInit here.
++            handle = gAudioCtx.driveHandle;
++            break;
++
++        default:
++            return 0;
++    }
++
++#endif
++    if ((size % 0x10) != 0) {
++        size = ALIGN16(size);
++    }
++
++#ifdef PORT_RGDS_NATIVE
++    if (size > 0xffffffffu-devAddr)
++        PortRgds_AudioDmaFault(dmaFuncType, devAddr, size, "cartridge address overflow");
++#endif
++    mesg->hdr.pri = priority;
++    mesg->hdr.retQueue = reqQueue;
++    mesg->dramAddr = ramAddr;
++    mesg->devAddr = devAddr;
++    mesg->size = size;
++    handle->transferInfo.cmdType = 2;
++#ifdef PORT_RGDS_NATIVE
++    if (sDmaHandler(handle, mesg, direction) != 0)
++        PortRgds_AudioDmaFault(dmaFuncType, devAddr, size, "PI request rejected");
++#else
++    sDmaHandler(handle, mesg, direction);
++#endif
++    return 0;
++}
+ 
+ /**
+  * original name: __OfsToLbaOfs
+@@ -1446,7 +1519,13 @@
+     ramAddr = AudioLoad_SearchCaches(tableType, realId);
+     if (ramAddr != NULL) {
+         loadStatus = LOAD_STATUS_COMPLETE;
+-        osSendMesg(retQueue, (OSMesg)MK_ASYNC_MSG(retData, 0, 0, LOAD_STATUS_NOT_LOADED), OS_MESG_NOBLOCK);
++#ifdef PORT_RGDS_NATIVE
++        if (osSendMesg(retQueue, (OSMesg)(uintptr_t)(u32)MK_ASYNC_MSG(retData, 0, 0, LOAD_STATUS_NOT_LOADED),
++                       OS_MESG_NOBLOCK) != 0)
++            PortRgds_AudioDmaFault("CACHEHIT", 0, 0, "async result queue full");
++#else
++        osSendMesg(retQueue, (OSMesg)MK_ASYNC_MSG(retData, 0, 0, LOAD_STATUS_NOT_LOADED), OS_MESG_NOBLOCK);
++#endif
+     } else {
+         table = AudioLoad_GetLoadTable(tableType);
+         size = table->entries[realId].size;
+@@ -1861,7 +1940,13 @@
+         switch (gAudioCtx.slowLoads[i].state) {
+             case SLOW_LOAD_STATE_LOADING:
+                 if (slowLoad->medium != MEDIUM_UNK) {
+-                    osRecvMesg(&slowLoad->msgQueue, NULL, OS_MESG_BLOCK);
++#ifdef PORT_RGDS_NATIVE
++                    if (osRecvMesg(&slowLoad->msgQueue, NULL, OS_MESG_BLOCK) != 0)
++                        PortRgds_AudioDmaFault("SlowCopy", slowLoad->curDevAddr, slowLoad->bytesRemaining,
++                                               "missing slow PI completion");
++#else
++                    osRecvMesg(&slowLoad->msgQueue, NULL, OS_MESG_BLOCK);
++#endif
+                 }
+ 
+                 if (resetStatus != 0) {
+@@ -2117,7 +2202,12 @@
+     doneMsg = (OSMesg)asyncLoad->retMsg;
+     if (1) {}
+     asyncLoad->status = 0;
+-    osSendMesg(asyncLoad->retQueue, doneMsg, OS_MESG_NOBLOCK);
++#ifdef PORT_RGDS_NATIVE
++    if (osSendMesg(asyncLoad->retQueue, doneMsg, OS_MESG_NOBLOCK) != 0)
++        PortRgds_AudioDmaFault("BGCOPY", asyncLoad->curDevAddr, 0, "async result queue full");
++#else
++    osSendMesg(asyncLoad->retQueue, doneMsg, OS_MESG_NOBLOCK);
++#endif
+ }
+ 
+ /**
+@@ -2145,10 +2235,14 @@
+         osRecvMesg(&asyncLoad->msgQueue, NULL, OS_MESG_BLOCK);
+         asyncLoad->status = 0;
+         return;
+-    } else if (osRecvMesg(&asyncLoad->msgQueue, NULL, OS_MESG_NOBLOCK) == -1) {
+-        // If the previous DMA step isn't done, return.
+-        return;
+-    }
++    } else if (osRecvMesg(&asyncLoad->msgQueue, NULL, OS_MESG_NOBLOCK) == -1) {
++        // The native shim has no in-flight PI operation after submission.
++#ifdef PORT_RGDS_NATIVE
++        PortRgds_AudioDmaFault("BGCOPY", asyncLoad->curDevAddr, asyncLoad->bytesRemaining,
++                               "missing asynchronous PI completion");
++#endif
++        return;
++    }
+ 
+     if (asyncLoad->bytesRemaining == 0) {
+         AudioLoad_FinishAsyncLoad(asyncLoad);
+@@ -2392,7 +2486,12 @@
+             return false;
+         }
+ 
+-        preloadIndex = (u32)(uintptr_t)preloadMessage >> 24;
++        preloadIndex = (u32)(uintptr_t)preloadMessage >> 24;
++#ifdef PORT_RGDS_NATIVE
++        if (preloadIndex >= ARRAY_COUNT(gAudioCtx.preloadSampleStack) ||
++            preloadIndex >= gAudioCtx.preloadSampleStackTop)
++            PortRgds_AudioDmaFault("PRELOAD", 0, 0, "invalid preload completion index");
++#endif
+         preload = &gAudioCtx.preloadSampleStack[preloadIndex];
+ 
+         if (!preload->isFree) {
+@@ -2721,8 +2820,12 @@
+     s8* status;
+ 
+     if (osRecvMesg(&sScriptLoadQueue, &scriptMessage, OS_MESG_NOBLOCK) != -1) {
+-        temp = (u32)(uintptr_t)scriptMessage >> 24;
+-        status = sScriptLoadDonePointers[temp];
++        temp = (u32)(uintptr_t)scriptMessage >> 24;
++#ifdef PORT_RGDS_NATIVE
++        if (temp >= ARRAY_COUNT(sScriptLoadDonePointers))
++            PortRgds_AudioDmaFault("SCRIPTLOAD", 0, 0, "invalid or failed script load result");
++#endif
++        status = sScriptLoadDonePointers[temp];
+         if (status != NULL) {
+             *status = 0;
+         }
+diff --git a/src/audio/internal/thread.c b/src/audio/internal/thread.c
+--- a/src/audio/internal/thread.c
++++ b/src/audio/internal/thread.c
+@@ -6,7 +6,10 @@
+ #include "audiothread_cmd.h"
+ #include "ultra64.h"
+ #include "versions.h"
+-#include "audio.h"
++#include "audio.h"
++#ifdef PORT_RGDS_NATIVE
++#include "font64_cache.h"
++#endif
+ 
+ #define SAMPLES_TO_OVERPRODUCE 0x10
+ #define EXTRA_BUFFERED_AI_SAMPLES_TARGET 0x80
+@@ -91,8 +94,11 @@
+         }
+     }
+ 
+-    if (sp5C != 0) {
+-        for (i = 0; i < sp5C; i++) {
++    if (sp5C != 0) {
++#ifdef PORT_RGDS_NATIVE
++        PortRgds_AudioDmaFault("FRAME", 0, sp5C, "missing frame PI completions");
++#endif
++        for (i = 0; i < sp5C; i++) {
+             osRecvMesg(&gAudioCtx.curAudioFrameDmaQueue, NULL, OS_MESG_BLOCK);
+         }
+     }
+diff --git a/port/src/dma_shim.c b/port/src/dma_shim.c
+--- a/port/src/dma_shim.c
++++ b/port/src/dma_shim.c
+@@ -262,12 +262,24 @@
+ 
+ /* Audio loads go through a separate handler pointer on N64; same data here. */
+ s32 DmaMgr_AudioDmaHandler(OSPiHandle* pihandle, OSIoMesg* mb, s32 direction) {
+-    (void)pihandle; (void)direction;
+-    Dma_Copy(mb->dramAddr, (uintptr_t)mb->devAddr, mb->size);
+-    if (mb->hdr.retQueue != NULL) {
+-        osSendMesg(mb->hdr.retQueue, NULL, OS_MESG_NOBLOCK);
+-    }
+-    return 0;
++    (void)pihandle; (void)direction;
++#ifdef PORT_RGDS_NATIVE
++    /* Check admission before touching the destination. SRAM uses its
++     * separate handler; this is the cartridge-copy completion path. */
++    if (!mb || !mb->dramAddr || !mb->size) return -1;
++    if (mb->hdr.retQueue && (!mb->hdr.retQueue->msg ||
++        mb->hdr.retQueue->msgCount <= 0 || mb->hdr.retQueue->validCount < 0 ||
++        mb->hdr.retQueue->validCount >= mb->hdr.retQueue->msgCount)) return -1;
++#endif
++    Dma_Copy(mb->dramAddr, (uintptr_t)mb->devAddr, mb->size);
++    if (mb->hdr.retQueue != NULL) {
++#ifdef PORT_RGDS_NATIVE
++        if (osSendMesg(mb->hdr.retQueue, NULL, OS_MESG_NOBLOCK) != 0) return -1;
++#else
++        osSendMesg(mb->hdr.retQueue, NULL, OS_MESG_NOBLOCK);
++#endif
++    }
++    return 0;
+ }
+ 
+ #if defined(__3DS__) || defined(PORT_RGDS_NATIVE)

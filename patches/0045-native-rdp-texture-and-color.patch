@@ -1,0 +1,211 @@
+diff --git a/port/src/gfx/gfx_pc.c b/port/src/gfx/gfx_pc.c
+index 378af8450..35ff68d20 100644
+--- a/port/src/gfx/gfx_pc.c
++++ b/port/src/gfx/gfx_pc.c
+@@ -118,2 +118,3 @@ struct TextureHashmapNode {
+     uint32_t pal_hash;   /* PORT: CI textures: hash of the palette colors they use (0 otherwise) */
++    bool tlut_ia; /* CI palette interpretation is part of its identity */
+     uint32_t line_size_bytes; /* PORT: the tile's row pitch: same bytes, different width = different texture */
+@@ -206,2 +207,5 @@ static struct RDP {
+     uint32_t color_image_width;
++#ifdef PORT_RGDS_NATIVE
++    uint32_t color_image_size, color_image_format;
++#endif
+     float vp_raw[4];          /* N64 viewport: x, y (bottom origin), width, height, in N64 pixels */
+@@ -699,2 +703,4 @@ static bool gfx_texture_cache_lookup(int tile, struct TextureHashmapNode **n, co
+     uint32_t pal_hash = gfx_ci_palette_hash(fmt, siz);
++    bool tlut_ia = fmt == G_IM_FMT_CI &&
++        (rdp.other_mode_h & (3u << G_MDSFT_TEXTLUT)) == G_TT_IA16;
+     uint32_t mirror_key = tile_mirror_key(sImpTile);
+@@ -711,3 +717,4 @@ static bool gfx_texture_cache_lookup(int tile, struct TextureHashmapNode **n, co
+         if ((*node)->texture_addr == orig_addr && (*node)->fmt == fmt && (*node)->siz == siz && (*node)->size_bytes == size_bytes &&
+-            (*node)->pal_hash == pal_hash && (*node)->line_size_bytes == sImpTile->line_size_bytes &&
++            (*node)->pal_hash == pal_hash && (*node)->tlut_ia == tlut_ia &&
++            (*node)->line_size_bytes == sImpTile->line_size_bytes &&
+             (*node)->source_row_bytes == source_row && (*node)->source_stride_bytes == source_stride &&
+@@ -723,2 +730,5 @@ static bool gfx_texture_cache_lookup(int tile, struct TextureHashmapNode **n, co
+         gfx_texture_cache.pool_pos = 0;
++#ifdef PORT_RGDS_NATIVE
++        memset(gfx_texture_cache.hashmap, 0, sizeof(gfx_texture_cache.hashmap));
++#endif
+ #ifdef __3DS__
+@@ -747,2 +757,3 @@ static bool gfx_texture_cache_lookup(int tile, struct TextureHashmapNode **n, co
+     (*node)->pal_hash = pal_hash;
++    (*node)->tlut_ia = tlut_ia;
+     (*node)->line_size_bytes = sImpTile->line_size_bytes;
+@@ -960,2 +971,14 @@ static void import_texture_ia16(int tile) {
+
++static void decode_ci_color(uint8_t *rgba, uint16_t value) {
++    if ((rdp.other_mode_h & (3u << G_MDSFT_TEXTLUT)) == G_TT_IA16) {
++        rgba[0] = rgba[1] = rgba[2] = (uint8_t)(value >> 8);
++        rgba[3] = (uint8_t)value;
++    } else {
++        rgba[0] = SCALE_5_8(value >> 11);
++        rgba[1] = SCALE_5_8((value >> 6) & 31);
++        rgba[2] = SCALE_5_8((value >> 1) & 31);
++        rgba[3] = (value & 1) ? 255 : 0;
++    }
++}
++
+ static void import_texture_ci4(int tile) {
+@@ -965,10 +988,3 @@ static void import_texture_ci4(int tile) {
+         uint16_t col16 = rdp.tlut[((sImpTile->palette & 15) * 16 + idx) & 0xFF]; /* bank + index */
+-        uint8_t a = col16 & 1;
+-        uint8_t r = col16 >> 11;
+-        uint8_t g = (col16 >> 6) & 0x1f;
+-        uint8_t b = (col16 >> 1) & 0x1f;
+-        rgba32_buf[4*i + 0] = SCALE_5_8(r);
+-        rgba32_buf[4*i + 1] = SCALE_5_8(g);
+-        rgba32_buf[4*i + 2] = SCALE_5_8(b);
+-        rgba32_buf[4*i + 3] = a ? 255 : 0;
++        decode_ci_color(rgba32_buf + 4*i, col16);
+     }
+@@ -985,10 +1001,3 @@ static void import_texture_ci8(int tile) {
+         uint16_t col16 = rdp.tlut[idx];
+-        uint8_t a = col16 & 1;
+-        uint8_t r = col16 >> 11;
+-        uint8_t g = (col16 >> 6) & 0x1f;
+-        uint8_t b = (col16 >> 1) & 0x1f;
+-        rgba32_buf[4*i + 0] = SCALE_5_8(r);
+-        rgba32_buf[4*i + 1] = SCALE_5_8(g);
+-        rgba32_buf[4*i + 2] = SCALE_5_8(b);
+-        rgba32_buf[4*i + 3] = a ? 255 : 0;
++        decode_ci_color(rgba32_buf + 4*i, col16);
+     }
+@@ -1108,3 +1117,3 @@ static uint32_t gfx_gather_texture(int tile) {
+     if (dst_stride < row) dst_stride = row;
+-    if (rows * dst_stride > sizeof(sTexStage)) return 0;
++    if (rows > sizeof(sTexStage) / dst_stride) return 0;
+     for (y = 0; y < rows; y++) {
+@@ -1183,4 +1192,23 @@ static void import_texture_impl(int unit, int tile_index) {
+     uint32_t orig_size = rdp.loaded_texture[tile].size_bytes;
++#ifdef PORT_RGDS_NATIVE
++    if (!orig_addr || !orig_size || !sImpTile->line_size_bytes) {
++        rgds_gles_reject_texture(fmt, siz, orig_size, sImpTile->line_size_bytes);
++        return;
++    }
++#endif
+     uint32_t staged = gfx_gather_texture(tile);
++#ifdef PORT_RGDS_NATIVE
++    /* Staging contains source bytes, not the expanded RGBA8 texels.
++     * Reject before a decoder writes or divides by the tile line pitch. */
++    unsigned line = sImpTile->line_size_bytes;
++    unsigned factor = 8u >> siz; /* G_IM_SIZ_4b..32b are 0..3 */
++    if (!staged || staged > sizeof(rgba32_buf) / factor ||
++        (siz >= G_IM_SIZ_16b && line < 2) ||
++        (siz == G_IM_SIZ_32b ? staged / 2u : staged) < line) {
++        rgds_gles_reject_texture(fmt, siz, staged, line);
++        return;
++    }
++#else
+     if (staged == 0) return;
++#endif
+     rdp.loaded_texture[tile].addr = sTexStage; /* decoders read the logical-order staging copy */
+@@ -1223,3 +1251,7 @@ static void import_texture_impl(int unit, int tile_index) {
+     unsupported:
++#ifdef PORT_RGDS_NATIVE
++        rgds_gles_reject_texture(fmt, siz, staged, sImpTile->line_size_bytes);
++#else
+         fprintf(stderr, "[gfx] unsupported texture fmt %d siz %d (skipped)\n", fmt, siz);
++#endif
+     }
+@@ -4020,2 +4052,11 @@ static void gfx_sp_tri1_impl(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_id
+     bool use_fog = (rdp.other_mode_l >> 30) == G_BL_CLR_FOG;
++#ifdef PORT_RGDS_NATIVE
++    uint32_t cycle = rdp.other_mode_h & (3u << G_MDSFT_CYCLETYPE);
++    bool color_cycle = cycle == G_CYC_1CYCLE || cycle == G_CYC_2CYCLE;
++    /* FILL/COPY bypass the blender. The two standard fog macros
++     * select different alpha sources in cycle 1 (shade or fog register). */
++    use_fog = use_fog && color_cycle;
++    const uint32_t fog_prim_c1 = GBL_c1((uint32_t)G_BL_CLR_FOG,G_BL_A_FOG,G_BL_CLR_IN,G_BL_1MA);
++    bool fog_prim = use_fog && (rdp.other_mode_l & 0xcccc0000u) == fog_prim_c1;
++#endif
+     bool texture_edge = (rdp.other_mode_l & CVG_X_ALPHA) == CVG_X_ALPHA;
+@@ -4050,2 +4091,13 @@ static void gfx_sp_tri1_impl(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_id
+         cc_id1 |= RGDS_SHADER_OPT_KEEP_COLOR;
++    if (fog_prim) cc_id1 |= RGDS_SHADER_OPT_FOG_PRIM;
++    if (color_cycle && !blend && rdp.color_image_format == G_IM_FMT_RGBA &&
++        rdp.color_image_size == G_IM_SIZ_16b) {
++        unsigned mode = (rdp.other_mode_h >> G_MDSFT_RGBDITHER) & 3u;
++        static unsigned prev_dither = 4;
++        /* Dither is draw state, not a screen-wide post-process. */
++        if (mode != prev_dither) gfx_flush();
++        rgds_gles_set_rdp_dither(mode);
++        prev_dither = mode;
++        cc_id1 |= RGDS_SHADER_OPT_RGB555;
++    }
+ #endif
+@@ -4115,2 +4167,20 @@ static void gfx_sp_tri1_impl(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_id
+     bool linear_filter = (rdp.other_mode_h & (3U << G_MDSFT_TEXTFILT)) != G_TF_POINT;
++#ifdef PORT_RGDS_NATIVE
++    /* A cached texture may be used by both units with different wrap
++     * or filter. The last sampler stored in the shared node is not
++     * either unit's effective state. Always reapply after an import. */
++    static int unit_filter[2] = {-1,-1};
++    static uint32_t unit_cms[2], unit_cmt[2];
++    /* Reset before either tile import, not between them: the second
++     * import must not recycle the first tile's live texture slot. */
++    if ((used_textures[0] || used_textures[1]) &&
++        (gPortTexCacheFlush || ((rdp.textures_changed[0] || rdp.textures_changed[1]) &&
++          gfx_texture_cache.pool_pos >= sizeof(gfx_texture_cache.pool) / sizeof(gfx_texture_cache.pool[0]) - 1))) {
++        gfx_flush();
++        gPortTexCacheFlush = 0;
++        memset(gfx_texture_cache.hashmap, 0, sizeof(gfx_texture_cache.hashmap));
++        gfx_texture_cache.pool_pos = 0;
++        rdp.textures_changed[0] = rdp.textures_changed[1] = true;
++    }
++#endif
+     for (int i = 0; i < 2; i++) {
+@@ -4119,2 +4189,5 @@ static void gfx_sp_tri1_impl(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_id
+         if (used_textures[i]) {
++#ifdef PORT_RGDS_NATIVE
++            bool imported = rdp.textures_changed[i];
++#endif
+             if (rdp.textures_changed[i]) {
+@@ -4122,2 +4195,5 @@ static void gfx_sp_tri1_impl(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_id
+                 import_texture(i, ti);
++#ifdef PORT_RGDS_NATIVE
++                if (rgds_gles_error()[0]) return;
++#endif
+                 rdp.textures_changed[i] = false;
+@@ -4126,3 +4202,10 @@ static void gfx_sp_tri1_impl(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_id
+             struct TextureHashmapNode* node = rendering_state.textures[i];
++#ifdef PORT_RGDS_NATIVE
++            if (imported || linear_filter != unit_filter[i] || t->cms != unit_cms[i] || t->cmt != unit_cmt[i]) {
++                unit_filter[i] = linear_filter;
++                unit_cms[i] = t->cms;
++                unit_cmt[i] = t->cmt;
++#else
+             if (linear_filter != node->linear_filter || t->cms != node->cms || t->cmt != node->cmt) {
++#endif
+                 gfx_flush();
+@@ -4967,2 +5050,6 @@ static void gfx_dp_set_color_image(uint32_t format, uint32_t size, uint32_t widt
+     rdp.color_image_width = width + 1; /* the command carries width - 1 */
++#ifdef PORT_RGDS_NATIVE
++    rdp.color_image_format = format;
++    rdp.color_image_size = size;
++#endif
+     sTargetDirty = true;
+@@ -4970,2 +5057,12 @@ static void gfx_dp_set_color_image(uint32_t format, uint32_t size, uint32_t widt
+
++/* Both partial SETOTHERMODE_H and the complete RDPSETOTHERMODE may
++ * change TLUT interpretation without reloading palette or index bytes. */
++static void gfx_set_other_mode_h(uint32_t mode) {
++    if ((rdp.other_mode_h ^ mode) & (3u << G_MDSFT_TEXTLUT)) {
++        rdp.textures_changed[0] = true;
++        rdp.textures_changed[1] = true;
++    }
++    rdp.other_mode_h = mode;
++}
++
+ static void gfx_sp_set_other_mode(uint32_t shift, uint32_t num_bits, uint64_t mode) {
+@@ -4975,3 +5072,3 @@ static void gfx_sp_set_other_mode(uint32_t shift, uint32_t num_bits, uint64_t mo
+     rdp.other_mode_l = (uint32_t)om;
+-    rdp.other_mode_h = (uint32_t)(om >> 32);
++    gfx_set_other_mode_h((uint32_t)(om >> 32));
+ }
+@@ -5481,3 +5578,3 @@ static void gfx_run_dl(Gfx* cmd) {
+                  * (e.g. the HUD drew in FILL cycle with the scene's FOG blender -> flat dark boxes). */
+-                rdp.other_mode_h = cmd->words.w0 & 0x00FFFFFFu;
++                gfx_set_other_mode_h(cmd->words.w0 & 0x00FFFFFFu);
+                 rdp.other_mode_l = cmd->words.w1;

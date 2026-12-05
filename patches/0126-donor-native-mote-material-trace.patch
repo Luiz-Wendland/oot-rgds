@@ -1,0 +1,114 @@
+diff --git a/port/src/gfx/gfx_pc.c b/port/src/gfx/gfx_pc.c
+--- a/port/src/gfx/gfx_pc.c
++++ b/port/src/gfx/gfx_pc.c
+@@ -1274,7 +1274,57 @@
+     return h;
+ }
+ 
+-static void interp_group(uint32_t w0, uint32_t w1) {
++#ifdef PORT_RGDS_NATIVE
++/* P1.10.4: first-triangle material-state diagnostic for the 0124
++ * dust-mote child tags. Opt-in only, no ROM bytes, addresses, pixels,
++ * readbacks or per-pose traversal. At most 256 lines per process. */
++static int sP110TraceEnabled = -1, sP110TraceDepth = -1;
++static unsigned sP110TraceSlot, sP110TracePrinted, sP110TraceLines;
++static unsigned sP110TraceTick, sP110TraceFrames;
++
++static void p110_trace_begin(void) {
++    if (sP110TraceEnabled < 0) {
++        const char* e = getenv("RGDS_P110_TRACE");
++        sP110TraceEnabled = e && strcmp(e, "1") == 0;
++        if (sP110TraceEnabled) {
++            fprintf(stderr, "[p110-trace] enabled=1 cap=256\n");
++        }
++    }
++    sP110TraceDepth = -1;
++}
++
++static void p110_trace_first_triangle(void) {
++    if (sP110TraceDepth < 1 || sP110TraceDepth > sGrpDepth ||
++        sP110TracePrinted || sP110TraceLines >= 256) {
++        return;
++    }
++    sP110TracePrinted = 1;
++    unsigned tick = gfx_port_frame_index;
++    if (!sP110TraceFrames || tick != sP110TraceTick) {
++        if (sP110TraceFrames >= 4 ||
++            (sP110TraceFrames && tick - sP110TraceTick < 20)) {
++            return;
++        }
++        sP110TraceTick = tick;
++        sP110TraceFrames++;
++    }
++    const unsigned tile = rdp.first_tile & 7u;
++    const struct TileDesc* t = &rdp.tiles[tile];
++    fprintf(stderr,
++            "[p110-mote] tick=%u slot=%u skip=%u other_h=%08x other_l=%08x geom=%08x combine=%014llx "
++            "prim_alpha=%u env_alpha=%u blend_alpha=%u tile=%u fmt=%u siz=%u uls=%u ult=%u lrs=%u lrt=%u\n",
++            tick, sP110TraceSlot,
++            (unsigned)!!(sGrpFlags[sP110TraceDepth - 1] & PORT_INTERP_SKIP),
++            (unsigned)rdp.other_mode_h, (unsigned)rdp.other_mode_l, (unsigned)rsp.geometry_mode,
++            (unsigned long long)(rdp.combine_mode & 0x00ffffffffffffffULL),
++            (unsigned)rdp.prim_color.a, (unsigned)rdp.env_color.a, (unsigned)rdp.blend_alpha,
++            tile, (unsigned)t->fmt, (unsigned)t->siz, (unsigned)t->uls, (unsigned)t->ult,
++            (unsigned)t->lrs, (unsigned)t->lrt);
++    sP110TraceLines++;
++}
++#endif
++
++static void interp_group(uint32_t w0, uint32_t w1) {
+     int op = (w0 >> 8) & 0xFF;
+     if (op == PORT_INTERP_OP_PUSH) {
+         if (sGrpDepth < INTERP_DEPTH) {
+@@ -1301,9 +1351,20 @@
+             sGrpMtx[sGrpDepth] = 0;
+             sGrpVtx[sGrpDepth] = 0;
+         }
+-        sGrpDepth++;
+-    } else if (op == PORT_INTERP_OP_POP) {
+-        if (sGrpDepth > 0) {
++        sGrpDepth++;
++#ifdef PORT_RGDS_NATIVE
++        if (sP110TraceEnabled == 1 && sGrpDepth > 1 && sGrpDepth <= INTERP_DEPTH &&
++            sP110TraceDepth < 0 && w1 >= 0xD0570000u && w1 < 0xD0570040u) {
++            sP110TraceDepth = sGrpDepth;
++            sP110TraceSlot = w1 - 0xD0570000u;
++            sP110TracePrinted = 0;
++        }
++#endif
++    } else if (op == PORT_INTERP_OP_POP) {
++#ifdef PORT_RGDS_NATIVE
++        if (sGrpDepth == sP110TraceDepth) sP110TraceDepth = -1;
++#endif
++        if (sGrpDepth > 0) {
+             sGrpDepth--;
+         }
+     }
+@@ -1547,8 +1608,11 @@
+     (void)t;
+     sInterpStamp++;
+     sGrpDepth = 0;
+-    sInterpRecord = record;
+-}
++    sInterpRecord = record;
++#ifdef PORT_RGDS_NATIVE
++    p110_trace_begin();
++#endif
++}
+ 
+ /* ---- PORT (2026-09-30): replay (60 fps without walking the display list again) ----
+  * In-between frames used to re-run the whole display list (as costly as the frame itself: 20-35 ms on
+@@ -3801,8 +3865,11 @@
+ #ifdef PORT_ICONGEN
+     if (mesh_capturing()) sMeshDbgTri1++;
+ #endif
+-    gfx_select_target();
+-    gfx_port_tri_count++;
++    gfx_select_target();
++    gfx_port_tri_count++;
++#ifdef PORT_RGDS_NATIVE
++    if (sP110TraceDepth > 0) p110_trace_first_triangle();
++#endif
+ #ifdef __3DS__
+     { extern u32 gPortPerfTrisIn; gPortPerfTrisIn++; gPortPerfRoomTris += sInRoomDl != 0; }
+ #endif

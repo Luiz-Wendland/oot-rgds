@@ -1,0 +1,139 @@
+diff --git a/src/audio/internal/thread.c b/src/audio/internal/thread.c
+--- a/src/audio/internal/thread.c
++++ b/src/audio/internal/thread.c
+@@ -47,7 +47,7 @@
+     s16* curAiBuffer;
+     OSTask_t* task;
+     s32 index;
+-    u32 sp4C;
++    OSMesg commandMessage;
+     s32 sp48;
+     s32 i;
+ 
+@@ -149,9 +149,9 @@
+     j = 0;
+     if (gAudioCtx.resetStatus == 0) {
+         // msg = 0000RREE R = read pos, E = End Pos
+-        while (osRecvMesg(gAudioCtx.threadCmdProcQueueP, (OSMesg*)&sp4C, OS_MESG_NOBLOCK) != -1) {
+-            if (1) {}
+-            AudioThread_ProcessCmds(sp4C);
++        while (osRecvMesg(gAudioCtx.threadCmdProcQueueP, &commandMessage, OS_MESG_NOBLOCK) != -1) {
++            if (1) {}
++            AudioThread_ProcessCmds((u32)(uintptr_t)commandMessage);
+             j++;
+         }
+         if ((j == 0) && (gAudioCtx.threadCmdQueueFinished)) {
+@@ -551,16 +551,18 @@
+     }
+ }
+ 
+-u32 func_800E5E20(u32* out) {
+-    u32 sp1C;
+-
+-    if (osRecvMesg(&gAudioCtx.externalLoadQueue, (OSMesg*)&sp1C, OS_MESG_NOBLOCK) == -1) {
+-        *out = 0;
+-        return 0;
+-    }
+-    *out = sp1C & 0xFFFFFF;
+-    return sp1C >> 0x18;
+-}
++u32 func_800E5E20(u32* out) {
++    OSMesg loadMessage;
++    u32 payload;
++
++    if (osRecvMesg(&gAudioCtx.externalLoadQueue, &loadMessage, OS_MESG_NOBLOCK) == -1) {
++        *out = 0;
++        return 0;
++    }
++    payload = (u32)(uintptr_t)loadMessage;
++    *out = payload & 0xFFFFFF;
++    return payload >> 0x18;
++}
+ 
+ u8* AudioThread_GetFontsForSequence(s32 seqId, u32* outNumFonts) {
+     return AudioLoad_GetFontsForSequence(seqId, outNumFonts);
+@@ -575,12 +577,12 @@
+  * original name: Nap_CheckSpecChange
+  */
+ s32 func_800E5EDC(void) {
+-    s32 pad;
+-    s32 specId;
+-
+-    if (osRecvMesg(gAudioCtx.audioResetQueueP, (OSMesg*)&specId, OS_MESG_NOBLOCK) == -1) {
+-        return 0;
+-    } else if (gAudioCtx.specId != specId) {
++    s32 pad;
++    OSMesg resetMessage;
++
++    if (osRecvMesg(gAudioCtx.audioResetQueueP, &resetMessage, OS_MESG_NOBLOCK) == -1) {
++        return 0;
++    } else if (gAudioCtx.specId != (s32)(u32)(uintptr_t)resetMessage) {
+         return -1;
+     } else {
+         return 1;
+diff --git a/src/audio/internal/load.c b/src/audio/internal/load.c
+--- a/src/audio/internal/load.c
++++ b/src/audio/internal/load.c
+@@ -2190,24 +2190,25 @@
+ s32 AudioLoad_ProcessSamplePreloads(s32 resetStatus) {
+     Sample* sample;
+     AudioPreloadReq* preload;
+-    u32 preloadIndex;
+-    u32 key;
+-    u32 nChunks;
+-    s32 pad;
+-
+-    if (gAudioCtx.preloadSampleStackTop > 0) {
+-        if (resetStatus != 0) {
+-            // Clear result queue and preload stack and return.
+-            osRecvMesg(&gAudioCtx.preloadSampleQueue, (OSMesg*)&preloadIndex, OS_MESG_NOBLOCK);
+-            gAudioCtx.preloadSampleStackTop = 0;
+-            return false;
+-        }
+-        if (osRecvMesg(&gAudioCtx.preloadSampleQueue, (OSMesg*)&preloadIndex, OS_MESG_NOBLOCK) == -1) {
+-            // Previous preload is not done yet.
+-            return false;
+-        }
+-
+-        preloadIndex >>= 24;
++    OSMesg preloadMessage;
++    u32 preloadIndex;
++    u32 key;
++    u32 nChunks;
++    s32 pad;
++
++    if (gAudioCtx.preloadSampleStackTop > 0) {
++        if (resetStatus != 0) {
++            // Clear result queue and preload stack and return.
++            osRecvMesg(&gAudioCtx.preloadSampleQueue, NULL, OS_MESG_NOBLOCK);
++            gAudioCtx.preloadSampleStackTop = 0;
++            return false;
++        }
++        if (osRecvMesg(&gAudioCtx.preloadSampleQueue, &preloadMessage, OS_MESG_NOBLOCK) == -1) {
++            // Previous preload is not done yet.
++            return false;
++        }
++
++        preloadIndex = (u32)(uintptr_t)preloadMessage >> 24;
+         preload = &gAudioCtx.preloadSampleStack[preloadIndex];
+ 
+         if (!preload->isFree) {
+@@ -2525,12 +2526,12 @@
+  * original name: MK_FrameWork
+  */
+ void AudioLoad_ProcessScriptLoads(void) {
+-    u32 temp;
+-    u32 sp20;
+-    s8* status;
+-
+-    if (osRecvMesg(&sScriptLoadQueue, (OSMesg*)&sp20, OS_MESG_NOBLOCK) != -1) {
+-        temp = sp20 >> 24;
++    u32 temp;
++    OSMesg scriptMessage;
++    s8* status;
++
++    if (osRecvMesg(&sScriptLoadQueue, &scriptMessage, OS_MESG_NOBLOCK) != -1) {
++        temp = (u32)(uintptr_t)scriptMessage >> 24;
+         status = sScriptLoadDonePointers[temp];
+         if (status != NULL) {
+             *status = 0;

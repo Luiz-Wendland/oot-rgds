@@ -1,0 +1,40 @@
+diff --git a/src/audio/internal/load.c b/src/audio/internal/load.c
+--- a/src/audio/internal/load.c
++++ b/src/audio/internal/load.c
+@@ -222,7 +222,12 @@
+         for (i = gAudioCtx.sampleDmaListSize1; i < gAudioCtx.sampleDmaCount; i++) {
+             dma = &gAudioCtx.sampleDmas[i];
+             bufferPos = devAddr - dma->devAddr;
+-            if (size <= dma->size && 0 <= bufferPos && (u32)bufferPos <= dma->size - size) {
++            if (
++#ifdef PORT_RGDS_NATIVE
++                /* sizeUnused is zero until a complete PI transfer fills the slot. */
++                dma->ramAddr && dma->sizeUnused == dma->size &&
++#endif
++                size <= dma->size && 0 <= bufferPos && (u32)bufferPos <= dma->size - size) {
+                 // We already have a DMA request for this memory range.
+                 if (dma->ttl == 0 && gAudioCtx.sampleDmaReuseQueue2RdPos != gAudioCtx.sampleDmaReuseQueue2WrPos) {
+                     // Move the DMA out of the reuse queue, by swapping it with the
+@@ -250,7 +255,7 @@
+             dmaIndex = gAudioCtx.sampleDmaReuseQueue2[gAudioCtx.sampleDmaReuseQueue2RdPos];
+ #ifdef PORT_RGDS_NATIVE
+             if (dmaSaturated) return NULL;
+-            if (dmaIndex >= gAudioCtx.sampleDmaCount)
++            if (dmaIndex < gAudioCtx.sampleDmaListSize1 || dmaIndex >= gAudioCtx.sampleDmaCount)
+                 PortRgds_AudioDmaFault("SUPERDMA", devAddr, size, "invalid long-lived DMA index");
+             dma = gAudioCtx.sampleDmas + dmaIndex;
+             if (size > dma->size || (devAddr & 15u) > dma->size-size) return NULL;
+@@ -270,7 +275,12 @@
+         i = 0;
+     again:
+         bufferPos = devAddr - dma->devAddr;
+-        if (size <= dma->size && 0 <= bufferPos && (u32)bufferPos <= dma->size - size) {
++        if (
++#ifdef PORT_RGDS_NATIVE
++            /* sizeUnused is zero until a complete PI transfer fills the slot. */
++            dma->ramAddr && dma->sizeUnused == dma->size &&
++#endif
++            size <= dma->size && 0 <= bufferPos && (u32)bufferPos <= dma->size - size) {
+             // We already have DMA for this memory range.
+             if (dma->ttl == 0) {
+                 // Move the DMA out of the reuse queue, by swapping it with the

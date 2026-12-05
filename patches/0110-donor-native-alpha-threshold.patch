@@ -1,0 +1,63 @@
+diff --git a/port/src/gfx/gfx_cc.h b/port/src/gfx/gfx_cc.h
+--- a/port/src/gfx/gfx_cc.h
++++ b/port/src/gfx/gfx_cc.h
+@@ -48,4 +48,5 @@
+     uint8_t prim[4], env[4], fog[4];
+     uint8_t prim_lod_frac, lod_frac;
++    uint8_t alpha_ref; /* G_SETBLENDCOLOR alpha, native threshold test */
+ };
+ 
+diff --git a/port/src/gfx/gfx_pc.c b/port/src/gfx/gfx_pc.c
+--- a/port/src/gfx/gfx_pc.c
++++ b/port/src/gfx/gfx_pc.c
+@@ -192,3 +192,6 @@
+     struct RGBA env_color, prim_color, fog_color, fill_color;
++#ifdef PORT_RGDS_NATIVE
++    uint8_t blend_alpha;
++#endif
+     struct XYWidthHeight viewport, scissor;
+     bool viewport_or_scissor_changed;
+@@ -3924,5 +3927,10 @@
+     bool texture_edge = (rdp.other_mode_l & CVG_X_ALPHA) == CVG_X_ALPHA;
+     bool alpha_threshold = (rdp.other_mode_l & (3U << G_MDSFT_ALPHACOMPARE)) == G_AC_THRESHOLD;
++#ifdef PORT_RGDS_NATIVE
++    uint32_t alpha_flags = rgds_gles_alpha_flags(color_cycle, blend, texture_edge, alpha_threshold);
++    bool use_alpha = (alpha_flags & SHADER_OPT_ALPHA) != 0;
++#else
+     bool use_alpha = blend || texture_edge;
+     bool cutout = texture_edge || (alpha_threshold && blend);
++#endif
+ 
+@@ -3940,5 +3948,10 @@
+     uint32_t usage = sKeyUsage;
++#ifdef PORT_RGDS_NATIVE
++    uint32_t cc_id1 = (usage & (SHADER_OPT_TEX0 | SHADER_OPT_TEX1)) |
++                      (use_fog ? SHADER_OPT_FOG : 0) | alpha_flags;
++#else
+     uint32_t cc_id1 = (usage & (SHADER_OPT_TEX0 | SHADER_OPT_TEX1)) | (use_alpha ? SHADER_OPT_ALPHA : 0) |
+                       (use_fog ? SHADER_OPT_FOG : 0) | (cutout ? SHADER_OPT_TEXTURE_EDGE : 0);
++#endif
+ #ifdef PORT_RGDS_NATIVE
+     /* Actor_DrawLensActors' HIDE_ACTORS pass: input factor is zero and
+@@ -3960,3 +3973,7 @@
+     struct GfxCombineConsts consts;
+     memset(&consts, 0, sizeof(consts));
++#ifdef PORT_RGDS_NATIVE
++    if (cc_id1 & RGDS_SHADER_OPT_ALPHA_THRESHOLD)
++        consts.alpha_ref = rdp.blend_alpha;
++#endif
+     if (usage & ((1u << (8 + CCS_PRIM)) | (1u << (8 + CCS_PRIMA)))) {
+@@ -5364,6 +5381,13 @@
+             case G_SETFOGCOLOR:
+                 gfx_dp_set_fog_color(C1(24, 8), C1(16, 8), C1(8, 8), C1(0, 8));
+                 break;
++#ifdef PORT_RGDS_NATIVE
++            case G_SETBLENDCOLOR:
++                /* The register persists across draws. Like other constants,
++                 * the next material comparison flushes the old batch. */
++                rdp.blend_alpha = C1(0, 8);
++                break;
++#endif
+             case G_SETFILLCOLOR:
+                 gfx_dp_set_fill_color(cmd->words.w1);
+                 break;

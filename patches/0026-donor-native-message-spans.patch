@@ -1,0 +1,582 @@
+diff --git a/src/code/z_kanfont.c b/src/code/z_kanfont.c
+--- a/src/code/z_kanfont.c
++++ b/src/code/z_kanfont.c
+@@ -6,7 +6,10 @@
+ #include "versions.h"
+ #include "dma.h"
+ #include "font.h"
+-#include "message.h"
++#include "message.h"
++#ifdef PORT_RGDS_NATIVE
++#include "native_messages.h"
++#endif
+ 
+ /**
+  * Loads a texture from kanji for the requested `character` into the character texture buffer
+@@ -66,34 +69,41 @@
+     u16* msgBufWide;
+ 
+ #if OOT_NTSC && !PLATFORM_IQUE
+-#ifdef __3DS__
+-    /* PORT: On N64 the _message_0xXXXX_jpn markers are contiguous, in message-index
+-     * order, inside one ROM segment, so `_message_0xFFFD_jpn - _message_0xFFFC_jpn`
+-     * is message 0xFFFC's byte length and a single segment-offset DMA loads it.
+-     * In this native little-endian build each _message_*_jpn[] is a separately
+-     * linked, scattered array, which breaks that in two ways:
+-     *   (1) the marker subtraction is meaningless (here it comes out to -4, i.e.
+-     *       size 0xfffffffc -> a ~4GB DMA), and
+-     *   (2) wide chars are stored big-endian (ARG2 emits hi,lo), so reading them
+-     *       as native u16 byteswaps every value, including the 0x8170 terminator,
+-     *       and the glyph loop never ends -> fontBuf overrun / crash.
+-     * Read message 0xFFFC straight from its native array, byteswapping BE->native
+-     * and bounding to msgBufWide. */
+-    {
+-        const u8* p = (const u8*)_message_0xFFFC_jpn;
+-        s32 n;
+-        for (n = 0; n < (s32)(sizeof(font->msgBufWide) / sizeof(font->msgBufWide[0])) - 1; n++) {
+-            u16 w = (u16)((p[n * 2] << 8) | p[n * 2 + 1]);
+-            font->msgBufWide[n] = w;
+-            if (w == MESSAGE_WIDE_END) {
+-                break;
+-            }
+-        }
+-        font->msgBufWide[n] = MESSAGE_WIDE_END;
+-        font->msgOffset = 0;
+-        size = font->msgLength = n * 2;
+-        len = n;
+-    }
++#if defined(PORT_RGDS_NATIVE)
++    if (!PortRgds_MessageSpan(RGDS_MSG_JPN, _message_0xFFFC_jpn, &font->msgOffset, &font->msgLength) ||
++        !PortRgds_CopyMessage(RGDS_MSG_JPN, font->msgOffset, font->msgLength,
++                              font->msgBufWide, sizeof(font->msgBufWide)))
++        PortRgds_MessageFault("ordered font span invalid", RGDS_MSG_JPN, 0xFFFC);
++    size = font->msgLength;
++    len = size / 2;
++#elif defined(__3DS__)
++    /* PORT: On N64 the _message_0xXXXX_jpn markers are contiguous, in message-index
++     * order, inside one ROM segment, so `_message_0xFFFD_jpn - _message_0xFFFC_jpn`
++     * is message 0xFFFC's byte length and a single segment-offset DMA loads it.
++     * In this native little-endian build each _message_*_jpn[] is a separately
++     * linked, scattered array, which breaks that in two ways:
++     *   (1) the marker subtraction is meaningless (here it comes out to -4, i.e.
++     *       size 0xfffffffc -> a ~4GB DMA), and
++     *   (2) wide chars are stored big-endian (ARG2 emits hi,lo), so reading them
++     *       as native u16 byteswaps every value, including the 0x8170 terminator,
++     *       and the glyph loop never ends -> fontBuf overrun / crash.
++     * Read message 0xFFFC straight from its native array, byteswapping BE->native
++     * and bounding to msgBufWide. */
++    {
++        const u8* p = (const u8*)_message_0xFFFC_jpn;
++        s32 n;
++        for (n = 0; n < (s32)(sizeof(font->msgBufWide) / sizeof(font->msgBufWide[0])) - 1; n++) {
++            u16 w = (u16)((p[n * 2] << 8) | p[n * 2 + 1]);
++            font->msgBufWide[n] = w;
++            if (w == MESSAGE_WIDE_END) {
++                break;
++            }
++        }
++        font->msgBufWide[n] = MESSAGE_WIDE_END;
++        font->msgOffset = 0;
++        size = font->msgLength = n * 2;
++        len = n;
++    }
+ #else
+     messageDataStart = (const char*)_jpn_message_data_staticSegmentStart;
+     font->msgOffset = _message_0xFFFC_jpn - messageDataStart;
+@@ -113,8 +123,11 @@
+         }
+ 
+         if (font->msgBufWide[codePointIndex] != MESSAGE_WIDE_NEWLINE) {
+-#ifdef __3DS__
+-            /* never let the glyph loop run past fontBuf (320 chars) */
++#if defined(PORT_RGDS_NATIVE)
++            if ((u32)(fontBufIndex * 8) + FONT_CHAR_TEX_SIZE > sizeof(font->fontBuf))
++                PortRgds_MessageFault("ordered glyph buffer overflow", RGDS_MSG_JPN, codePointIndex);
++#elif defined(__3DS__)
++            /* never let the glyph loop run past fontBuf (320 chars) */
+             if ((u32)(fontBufIndex * 8) + FONT_CHAR_TEX_SIZE > sizeof(font->fontBuf)) {
+                 break;
+             }
+diff --git a/src/code/z_message.c b/src/code/z_message.c
+--- a/src/code/z_message.c
++++ b/src/code/z_message.c
+@@ -7,7 +7,10 @@
+ #include "gfxalloc.h"
+ #include "language_array.h"
+ #include "memory_utils.h"
+-#include "message_data_static.h"
++#include "message_data_static.h"
++#ifdef PORT_RGDS_NATIVE
++#include "native_messages.h"
++#endif
+ #if PLATFORM_N64
+ #include "n64dd.h"
+ #endif
+@@ -479,77 +482,103 @@
+ 
+ #if OOT_NTSC
+ 
+-void Message_FindMessageJPN(PlayState* play, u16 textId) {
+-    const char* foundSeg;
+-    const char* nextSeg;
+-    const char* seg;
+-    Font* font = &play->msgCtx.font;
+-    MessageTableEntry* messageTableEntry = sJpnMessageEntryTablePtr;
+-
+-    seg = messageTableEntry->segment;
+-
+-    while (messageTableEntry->textId != 0xFFFF) {
+-        if (messageTableEntry->textId == textId) {
+-            foundSeg = messageTableEntry->segment;
+-            font->charTexBuf[0] = messageTableEntry->typePos;
+-            messageTableEntry++;
+-            nextSeg = messageTableEntry->segment;
+-            font->msgOffset = foundSeg - seg;
+-            font->msgLength = nextSeg - foundSeg;
+-            PRINTF(T(" メッセージが,見つかった！！！ = %x  (data=%x) (data0=%x) (data1=%x) (data2=%x) (data3=%x)\n",
+-                     "Message found!!! = %x  (data=%x) (data0=%x) (data1=%x) (data2=%x) (data3=%x)\n"),
+-                   textId, font->msgOffset, font->msgLength, foundSeg, seg, nextSeg);
+-            return;
+-        }
+-        messageTableEntry++;
+-    }
+-
+-    PRINTF(T(" メッセージが,見つからなかった！！！ = %x\n", "Message not found!!! = %x\n"), textId);
+-    messageTableEntry = sJpnMessageEntryTablePtr;
+-
+-    foundSeg = messageTableEntry->segment;
+-    font->charTexBuf[0] = messageTableEntry->typePos;
+-    messageTableEntry++;
+-    nextSeg = messageTableEntry->segment;
+-
+-    font->msgOffset = foundSeg - seg;
+-    font->msgLength = nextSeg - foundSeg;
+-}
++void Message_FindMessageJPN(PlayState* play, u16 textId) {
++#ifdef PORT_RGDS_NATIVE
++    MessageTableEntry* entry = sJpnMessageEntryTablePtr;
++    MessageTableEntry* first = entry;
++    Font* font = &play->msgCtx.font;
++    while (entry->textId != 0xFFFF && entry->textId != textId) entry++;
++    if (entry->textId == 0xFFFF) {
++        entry = first; /* original NTSC fallback */
++    }
++    if (!PortRgds_MessageSpan(RGDS_MSG_JPN, entry->segment, &font->msgOffset, &font->msgLength))
++        PortRgds_MessageFault("message table span invalid", RGDS_MSG_JPN, textId);
++    font->charTexBuf[0] = entry->typePos;
++#else
++    const char* foundSeg;
++    const char* nextSeg;
++    const char* seg;
++    Font* font = &play->msgCtx.font;
++    MessageTableEntry* messageTableEntry = sJpnMessageEntryTablePtr;
++
++    seg = messageTableEntry->segment;
++
++    while (messageTableEntry->textId != 0xFFFF) {
++        if (messageTableEntry->textId == textId) {
++            foundSeg = messageTableEntry->segment;
++            font->charTexBuf[0] = messageTableEntry->typePos;
++            messageTableEntry++;
++            nextSeg = messageTableEntry->segment;
++            font->msgOffset = foundSeg - seg;
++            font->msgLength = nextSeg - foundSeg;
++            PRINTF(T(" メッセージが,見つかった！！！ = %x  (data=%x) (data0=%x) (data1=%x) (data2=%x) (data3=%x)\n",
++                     "Message found!!! = %x  (data=%x) (data0=%x) (data1=%x) (data2=%x) (data3=%x)\n"),
++                   textId, font->msgOffset, font->msgLength, foundSeg, seg, nextSeg);
++            return;
++        }
++        messageTableEntry++;
++    }
++
++    PRINTF(T(" メッセージが,見つからなかった！！！ = %x\n", "Message not found!!! = %x\n"), textId);
++    messageTableEntry = sJpnMessageEntryTablePtr;
++
++    foundSeg = messageTableEntry->segment;
++    font->charTexBuf[0] = messageTableEntry->typePos;
++    messageTableEntry++;
++    nextSeg = messageTableEntry->segment;
++
++    font->msgOffset = foundSeg - seg;
++    font->msgLength = nextSeg - foundSeg;
++#endif
++}
+ 
+-void Message_FindMessageNES(PlayState* play, u16 textId) {
+-    const char* foundSeg;
+-    const char* nextSeg;
+-    const char* seg;
+-    Font* font = &play->msgCtx.font;
+-    MessageTableEntry* messageTableEntry = sNesMessageEntryTablePtr;
+-
+-    seg = messageTableEntry->segment;
+-    while (messageTableEntry->textId != 0xFFFF) {
+-        if (messageTableEntry->textId == textId) {
+-            foundSeg = messageTableEntry->segment;
+-            font->charTexBuf[0] = messageTableEntry->typePos;
+-            messageTableEntry++;
+-            nextSeg = messageTableEntry->segment;
+-            font->msgOffset = foundSeg - seg;
+-            font->msgLength = nextSeg - foundSeg;
+-            PRINTF(T(" メッセージが,見つかった！！！ = %x  (data=%x) (data0=%x) (data1=%x) (data2=%x) (data3=%x)\n",
+-                     "Message found!!! = %x  (data=%x) (data0=%x) (data1=%x) (data2=%x) (data3=%x)\n"),
+-                   textId, font->msgOffset, font->msgLength, foundSeg, seg, nextSeg);
+-            return;
+-        }
+-        messageTableEntry++;
+-    }
+-
+-    PRINTF(T(" メッセージが,見つからなかった！！！ = %x\n", "Message not found!!! = %x\n"), textId);
+-    messageTableEntry = sNesMessageEntryTablePtr;
+-
+-    foundSeg = messageTableEntry->segment;
+-    font->charTexBuf[0] = messageTableEntry->typePos;
+-    messageTableEntry++;
+-    nextSeg = messageTableEntry->segment;
+-    font->msgOffset = foundSeg - seg;
+-    font->msgLength = nextSeg - foundSeg;
+-}
++void Message_FindMessageNES(PlayState* play, u16 textId) {
++#ifdef PORT_RGDS_NATIVE
++    MessageTableEntry* entry = sNesMessageEntryTablePtr;
++    MessageTableEntry* first = entry;
++    Font* font = &play->msgCtx.font;
++    while (entry->textId != 0xFFFF && entry->textId != textId) entry++;
++    if (entry->textId == 0xFFFF) {
++        entry = first; /* original NTSC fallback */
++    }
++    if (!PortRgds_MessageSpan(RGDS_MSG_NES, entry->segment, &font->msgOffset, &font->msgLength))
++        PortRgds_MessageFault("message table span invalid", RGDS_MSG_NES, textId);
++    font->charTexBuf[0] = entry->typePos;
++#else
++    const char* foundSeg;
++    const char* nextSeg;
++    const char* seg;
++    Font* font = &play->msgCtx.font;
++    MessageTableEntry* messageTableEntry = sNesMessageEntryTablePtr;
++
++    seg = messageTableEntry->segment;
++    while (messageTableEntry->textId != 0xFFFF) {
++        if (messageTableEntry->textId == textId) {
++            foundSeg = messageTableEntry->segment;
++            font->charTexBuf[0] = messageTableEntry->typePos;
++            messageTableEntry++;
++            nextSeg = messageTableEntry->segment;
++            font->msgOffset = foundSeg - seg;
++            font->msgLength = nextSeg - foundSeg;
++            PRINTF(T(" メッセージが,見つかった！！！ = %x  (data=%x) (data0=%x) (data1=%x) (data2=%x) (data3=%x)\n",
++                     "Message found!!! = %x  (data=%x) (data0=%x) (data1=%x) (data2=%x) (data3=%x)\n"),
++                   textId, font->msgOffset, font->msgLength, foundSeg, seg, nextSeg);
++            return;
++        }
++        messageTableEntry++;
++    }
++
++    PRINTF(T(" メッセージが,見つからなかった！！！ = %x\n", "Message not found!!! = %x\n"), textId);
++    messageTableEntry = sNesMessageEntryTablePtr;
++
++    foundSeg = messageTableEntry->segment;
++    font->charTexBuf[0] = messageTableEntry->typePos;
++    messageTableEntry++;
++    nextSeg = messageTableEntry->segment;
++    font->msgOffset = foundSeg - seg;
++    font->msgLength = nextSeg - foundSeg;
++#endif
++}
+ 
+ #else
+ 
+@@ -623,30 +652,42 @@
+ 
+ #endif
+ 
+-void Message_FindCreditsMessage(PlayState* play, u16 textId) {
+-    const char* foundSeg;
+-    const char* nextSeg;
+-    const char* seg;
+-    Font* font = &play->msgCtx.font;
+-    MessageTableEntry* messageTableEntry = sStaffMessageEntryTablePtr;
+-
+-    seg = messageTableEntry->segment;
+-    while (messageTableEntry->textId != 0xFFFF) {
+-        if (messageTableEntry->textId == textId) {
+-            foundSeg = messageTableEntry->segment;
+-            font->charTexBuf[0] = messageTableEntry->typePos;
+-            messageTableEntry++;
+-            nextSeg = messageTableEntry->segment;
+-            font->msgOffset = foundSeg - seg;
+-            font->msgLength = nextSeg - foundSeg;
+-            PRINTF(T(" メッセージが,見つかった！！！ = %x  (data=%x) (data0=%x) (data1=%x) (data2=%x) (data3=%x)\n",
+-                     "Message found!!! = %x  (data=%x) (data0=%x) (data1=%x) (data2=%x) (data3=%x)\n"),
+-                   textId, font->msgOffset, font->msgLength, foundSeg, seg, nextSeg);
+-            return;
+-        }
+-        messageTableEntry++;
+-    }
+-}
++void Message_FindCreditsMessage(PlayState* play, u16 textId) {
++#ifdef PORT_RGDS_NATIVE
++    MessageTableEntry* entry = sStaffMessageEntryTablePtr;
++    Font* font = &play->msgCtx.font;
++    while (entry->textId != 0xFFFF && entry->textId != textId) entry++;
++    if (entry->textId == 0xFFFF) {
++        PortRgds_MessageFault("missing staff message", RGDS_MSG_STAFF, textId);
++    }
++    if (!PortRgds_MessageSpan(RGDS_MSG_STAFF, entry->segment, &font->msgOffset, &font->msgLength))
++        PortRgds_MessageFault("message table span invalid", RGDS_MSG_STAFF, textId);
++    font->charTexBuf[0] = entry->typePos;
++#else
++    const char* foundSeg;
++    const char* nextSeg;
++    const char* seg;
++    Font* font = &play->msgCtx.font;
++    MessageTableEntry* messageTableEntry = sStaffMessageEntryTablePtr;
++
++    seg = messageTableEntry->segment;
++    while (messageTableEntry->textId != 0xFFFF) {
++        if (messageTableEntry->textId == textId) {
++            foundSeg = messageTableEntry->segment;
++            font->charTexBuf[0] = messageTableEntry->typePos;
++            messageTableEntry++;
++            nextSeg = messageTableEntry->segment;
++            font->msgOffset = foundSeg - seg;
++            font->msgLength = nextSeg - foundSeg;
++            PRINTF(T(" メッセージが,見つかった！！！ = %x  (data=%x) (data0=%x) (data1=%x) (data2=%x) (data3=%x)\n",
++                     "Message found!!! = %x  (data=%x) (data0=%x) (data1=%x) (data2=%x) (data3=%x)\n"),
++                   textId, font->msgOffset, font->msgLength, foundSeg, seg, nextSeg);
++            return;
++        }
++        messageTableEntry++;
++    }
++#endif
++}
+ 
+ void Message_SetTextColor(MessageContext* msgCtx, u16 colorParameter) {
+     switch (colorParameter) {
+@@ -2618,99 +2659,119 @@
+         gSaveContext.eventInf[0] = gSaveContext.eventInf[1] = gSaveContext.eventInf[2] = gSaveContext.eventInf[3] = 0;
+     }
+ 
+-    if (sTextIsCredits) {
+-        Message_FindCreditsMessage(play, textId);
+-        msgCtx->msgLength = font->msgLength;
+-#if PLATFORM_N64
+-        if ((B_80121220 != NULL) && (B_80121220->unk_60 != NULL) && B_80121220->unk_60(&play->msgCtx.font)) {
+-
+-        } else {
+-            DMA_REQUEST_SYNC(MSG_BUF, (uintptr_t)_staff_message_data_staticSegmentRomStart + font->msgOffset,
+-                             font->msgLength, "../z_message_PAL.c", UNK_LINE);
+-        }
+-#else
+-        DMA_REQUEST_SYNC(MSG_BUF, (uintptr_t)_staff_message_data_staticSegmentRomStart + font->msgOffset,
+-                         font->msgLength, "../z_message_PAL.c", 1954);
+-#endif
+-    } else {
+-#if OOT_NTSC
+-        if (gSaveContext.language == LANGUAGE_JPN) {
+-            Message_FindMessageJPN(play, textId);
+-            msgCtx->msgLength = font->msgLength;
+-#if PLATFORM_N64
+-            if ((B_80121220 != NULL) && (B_80121220->unk_64 != NULL) && B_80121220->unk_64(&play->msgCtx.font)) {
+-
+-            } else {
+-                DMA_REQUEST_SYNC(MSG_BUF, (uintptr_t)_jpn_message_data_staticSegmentRomStart + font->msgOffset,
+-                                 font->msgLength, "../z_message_PAL.c", UNK_LINE);
+-            }
+-#else
+-            DMA_REQUEST_SYNC(MSG_BUF, (uintptr_t)_jpn_message_data_staticSegmentRomStart + font->msgOffset,
+-                             font->msgLength, "../z_message_PAL.c", UNK_LINE);
+-#endif
+-        } else {
+-            Message_FindMessageNES(play, textId);
+-            msgCtx->msgLength = font->msgLength;
+-#if PLATFORM_N64
+-            if ((B_80121220 != NULL) && (B_80121220->unk_68 != NULL) && B_80121220->unk_68(&play->msgCtx.font)) {
+-
+-            } else {
+-                DMA_REQUEST_SYNC(MSG_BUF, (uintptr_t)_nes_message_data_staticSegmentRomStart + font->msgOffset,
+-                                 font->msgLength, "../z_message_PAL.c", UNK_LINE);
+-            }
+-#else
+-            DMA_REQUEST_SYNC(MSG_BUF, (uintptr_t)_nes_message_data_staticSegmentRomStart + font->msgOffset,
+-                             font->msgLength, "../z_message_PAL.c", UNK_LINE);
+-#endif
+-        }
+-#else
+-        if (gSaveContext.language == LANGUAGE_ENG) {
+-            Message_FindMessagePAL(play, textId);
+-            msgCtx->msgLength = font->msgLength;
+-#if PLATFORM_N64
+-            if ((B_80121220 != NULL) && (B_80121220->unk_64 != NULL) && B_80121220->unk_64(&play->msgCtx.font)) {
+-
+-            } else {
+-                DMA_REQUEST_SYNC(MSG_BUF, (uintptr_t)_nes_message_data_staticSegmentRomStart + font->msgOffset,
+-                                 font->msgLength, "../z_message_PAL.c", UNK_LINE);
+-            }
+-#else
+-            DMA_REQUEST_SYNC(MSG_BUF, (uintptr_t)_nes_message_data_staticSegmentRomStart + font->msgOffset,
+-                             font->msgLength, "../z_message_PAL.c", 1966);
+-#endif
+-        } else if (gSaveContext.language == LANGUAGE_GER) {
+-            Message_FindMessagePAL(play, textId);
+-            msgCtx->msgLength = font->msgLength;
+-#if PLATFORM_N64
+-            //! @bug checks unk_64 != NULL instead of unk_68 != NULL
+-            if ((B_80121220 != NULL) && (B_80121220->unk_64 != NULL) && B_80121220->unk_68(&play->msgCtx.font)) {
+-
+-            } else {
+-                DMA_REQUEST_SYNC(MSG_BUF, (uintptr_t)_ger_message_data_staticSegmentRomStart + font->msgOffset,
+-                                 font->msgLength, "../z_message_PAL.c", UNK_LINE);
+-            }
+-#else
+-            DMA_REQUEST_SYNC(MSG_BUF, (uintptr_t)_ger_message_data_staticSegmentRomStart + font->msgOffset,
+-                             font->msgLength, "../z_message_PAL.c", 1978);
+-#endif
+-        } else {
+-            Message_FindMessagePAL(play, textId);
+-            msgCtx->msgLength = font->msgLength;
+-#if PLATFORM_N64
+-            //! @bug checks unk_64 != NULL instead of unk_6C_PAL != NULL
+-            if ((B_80121220 != NULL) && (B_80121220->unk_64 != NULL) && B_80121220->unk_6C_PAL(&play->msgCtx.font)) {
+-
+-            } else {
+-                DMA_REQUEST_SYNC(MSG_BUF, (uintptr_t)_fra_message_data_staticSegmentRomStart + font->msgOffset,
+-                                 font->msgLength, "../z_message_PAL.c", UNK_LINE);
+-            }
+-#else
+-            DMA_REQUEST_SYNC(MSG_BUF, (uintptr_t)_fra_message_data_staticSegmentRomStart + font->msgOffset,
+-                             font->msgLength, "../z_message_PAL.c", 1990);
+-#endif
+-        }
+-#endif
+-    }
++#ifdef PORT_RGDS_NATIVE
++    {
++        unsigned bank;
++        if (sTextIsCredits) {
++            bank = RGDS_MSG_STAFF;
++            Message_FindCreditsMessage(play, textId);
++        } else if (gSaveContext.language == LANGUAGE_JPN) {
++            bank = RGDS_MSG_JPN;
++            Message_FindMessageJPN(play, textId);
++        } else {
++            bank = RGDS_MSG_NES;
++            Message_FindMessageNES(play, textId);
++        }
++        if (!PortRgds_CopyMessage(bank, font->msgOffset, font->msgLength,
++                                 font->msgBuf, sizeof(font->msgBuf)))
++            PortRgds_MessageFault("textbox message span invalid", bank, textId);
++        msgCtx->msgLength = font->msgLength;
++    }
++#else
++    if (sTextIsCredits) {
++        Message_FindCreditsMessage(play, textId);
++        msgCtx->msgLength = font->msgLength;
++#if PLATFORM_N64
++        if ((B_80121220 != NULL) && (B_80121220->unk_60 != NULL) && B_80121220->unk_60(&play->msgCtx.font)) {
++
++        } else {
++            DMA_REQUEST_SYNC(MSG_BUF, (uintptr_t)_staff_message_data_staticSegmentRomStart + font->msgOffset,
++                             font->msgLength, "../z_message_PAL.c", UNK_LINE);
++        }
++#else
++        DMA_REQUEST_SYNC(MSG_BUF, (uintptr_t)_staff_message_data_staticSegmentRomStart + font->msgOffset,
++                         font->msgLength, "../z_message_PAL.c", 1954);
++#endif
++    } else {
++#if OOT_NTSC
++        if (gSaveContext.language == LANGUAGE_JPN) {
++            Message_FindMessageJPN(play, textId);
++            msgCtx->msgLength = font->msgLength;
++#if PLATFORM_N64
++            if ((B_80121220 != NULL) && (B_80121220->unk_64 != NULL) && B_80121220->unk_64(&play->msgCtx.font)) {
++
++            } else {
++                DMA_REQUEST_SYNC(MSG_BUF, (uintptr_t)_jpn_message_data_staticSegmentRomStart + font->msgOffset,
++                                 font->msgLength, "../z_message_PAL.c", UNK_LINE);
++            }
++#else
++            DMA_REQUEST_SYNC(MSG_BUF, (uintptr_t)_jpn_message_data_staticSegmentRomStart + font->msgOffset,
++                             font->msgLength, "../z_message_PAL.c", UNK_LINE);
++#endif
++        } else {
++            Message_FindMessageNES(play, textId);
++            msgCtx->msgLength = font->msgLength;
++#if PLATFORM_N64
++            if ((B_80121220 != NULL) && (B_80121220->unk_68 != NULL) && B_80121220->unk_68(&play->msgCtx.font)) {
++
++            } else {
++                DMA_REQUEST_SYNC(MSG_BUF, (uintptr_t)_nes_message_data_staticSegmentRomStart + font->msgOffset,
++                                 font->msgLength, "../z_message_PAL.c", UNK_LINE);
++            }
++#else
++            DMA_REQUEST_SYNC(MSG_BUF, (uintptr_t)_nes_message_data_staticSegmentRomStart + font->msgOffset,
++                             font->msgLength, "../z_message_PAL.c", UNK_LINE);
++#endif
++        }
++#else
++        if (gSaveContext.language == LANGUAGE_ENG) {
++            Message_FindMessagePAL(play, textId);
++            msgCtx->msgLength = font->msgLength;
++#if PLATFORM_N64
++            if ((B_80121220 != NULL) && (B_80121220->unk_64 != NULL) && B_80121220->unk_64(&play->msgCtx.font)) {
++
++            } else {
++                DMA_REQUEST_SYNC(MSG_BUF, (uintptr_t)_nes_message_data_staticSegmentRomStart + font->msgOffset,
++                                 font->msgLength, "../z_message_PAL.c", UNK_LINE);
++            }
++#else
++            DMA_REQUEST_SYNC(MSG_BUF, (uintptr_t)_nes_message_data_staticSegmentRomStart + font->msgOffset,
++                             font->msgLength, "../z_message_PAL.c", 1966);
++#endif
++        } else if (gSaveContext.language == LANGUAGE_GER) {
++            Message_FindMessagePAL(play, textId);
++            msgCtx->msgLength = font->msgLength;
++#if PLATFORM_N64
++            //! @bug checks unk_64 != NULL instead of unk_68 != NULL
++            if ((B_80121220 != NULL) && (B_80121220->unk_64 != NULL) && B_80121220->unk_68(&play->msgCtx.font)) {
++
++            } else {
++                DMA_REQUEST_SYNC(MSG_BUF, (uintptr_t)_ger_message_data_staticSegmentRomStart + font->msgOffset,
++                                 font->msgLength, "../z_message_PAL.c", UNK_LINE);
++            }
++#else
++            DMA_REQUEST_SYNC(MSG_BUF, (uintptr_t)_ger_message_data_staticSegmentRomStart + font->msgOffset,
++                             font->msgLength, "../z_message_PAL.c", 1978);
++#endif
++        } else {
++            Message_FindMessagePAL(play, textId);
++            msgCtx->msgLength = font->msgLength;
++#if PLATFORM_N64
++            //! @bug checks unk_64 != NULL instead of unk_6C_PAL != NULL
++            if ((B_80121220 != NULL) && (B_80121220->unk_64 != NULL) && B_80121220->unk_6C_PAL(&play->msgCtx.font)) {
++
++            } else {
++                DMA_REQUEST_SYNC(MSG_BUF, (uintptr_t)_fra_message_data_staticSegmentRomStart + font->msgOffset,
++                                 font->msgLength, "../z_message_PAL.c", UNK_LINE);
++            }
++#else
++            DMA_REQUEST_SYNC(MSG_BUF, (uintptr_t)_fra_message_data_staticSegmentRomStart + font->msgOffset,
++                             font->msgLength, "../z_message_PAL.c", 1990);
++#endif
++        }
++#endif
++    }
++#endif
+     msgCtx->textBoxProperties = font->charTexBuf[0];
+     msgCtx->textBoxType = msgCtx->textBoxProperties >> 4;
+     msgCtx->textBoxPos = msgCtx->textBoxProperties & 0xF;
+diff --git a/src/code/z_play.c b/src/code/z_play.c
+--- a/src/code/z_play.c
++++ b/src/code/z_play.c
+@@ -288,8 +288,8 @@
+ #endif
+ }
+ 
+-#ifdef __3DS__
+-extern void PortDbg(const char* str);
++#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
++extern void PortDbg(const char* str);
+ #else
+ #define PortDbg(str) ((void)0)
+ #endif

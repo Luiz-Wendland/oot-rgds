@@ -1,0 +1,72 @@
+diff --git a/port/src/zbuffer_port.c b/port/src/zbuffer_port.c
+--- a/port/src/zbuffer_port.c
++++ b/port/src/zbuffer_port.c
+@@ -44,32 +44,42 @@
+ }
+ 
+ uint16_t PortZBuf_Read(int x, int y) {
+-    int w, h, sx, sy, u, v;
+-    const uint32_t* depth;
+-    uint32_t d;
+-
+-    Port3ds_RequestDepth(); /* keeps the per-frame readback alive while the game samples depth */
+-    depth = Port3ds_GetDepth(&w, &h);
+-    if (depth == NULL || x < 0 || x >= 320 || y < 0 || y >= 240) {
+-        return N64_Z_FAR;
+-    }
+-    sx = h / 400;
+-    sy = w / 240;
+-    /* Subsample choice and alignment measured against ares' gZBuffer over full frames (5 captures,
+-     * tools/statediff): the pixel's first x subsample and the window-y subsample just above it agree
+-     * best (3.7% of pixels off by >64 z units, vs 4.3% one subsample lower and 8.0% for the last
+-     * subsample; the latter flipped a torch glow at an object edge in Gerudo Training Ground). */
+-    /* PORT (2026-09-27): 3D geometry moved half an N64 pixel right/down (gfx_pc.c gfx_sp_vertex, measured
+-     * RDP triangle offset), so the same samples are one subsample further along both axes */
+-    u = w - 1 - (y * sy);
+-    if (u < 0) {
+-        u = 0;
+-    }
+-    v = (x + 40) * sx + 1;
+-    if (v > h - 1) {
+-        v = h - 1;
+-    }
+-    d = depth[v * w + u] & 0xFFFFFF;
++    int w, h;
++#ifndef PORT_RGDS_NATIVE
++    int sx, sy, u, v;
++#endif
++    const uint32_t* depth;
++    uint32_t d;
++
++    if (x < 0 || x >= 320 || y < 0 || y >= 240) return N64_Z_FAR;
++    Port3ds_RequestDepth(); /* keeps the per-frame readback alive while the game samples depth */
++    depth = Port3ds_GetDepth(&w, &h);
++    if (depth == NULL || x < 0 || x >= 320 || y < 0 || y >= 240) {
++        return N64_Z_FAR;
++    }
++    #ifdef PORT_RGDS_NATIVE
++    /* Native GLES is 320x240, bottom-up, with no 3DS pillarbox or rotation. */
++    if (w != 320 || h != 240) return N64_Z_FAR;
++    d = depth[(h - 1 - y) * w + x] & 0xFFFFFF;
++    #else
++    sx = h / 400;
++    sy = w / 240;
++    /* Subsample choice and alignment measured against ares' gZBuffer over full frames (5 captures,
++     * tools/statediff): the pixel's first x subsample and the window-y subsample just above it agree
++     * best (3.7% of pixels off by >64 z units, vs 4.3% one subsample lower and 8.0% for the last
++     * subsample; the latter flipped a torch glow at an object edge in Gerudo Training Ground). */
++    /* PORT (2026-09-27): 3D geometry moved half an N64 pixel right/down (gfx_pc.c gfx_sp_vertex, measured
++     * RDP triangle offset), so the same samples are one subsample further along both axes */
++    u = w - 1 - (y * sy);
++    if (u < 0) {
++        u = 0;
++    }
++    v = (x + 40) * sx + 1;
++    if (v > h - 1) {
++        v = h - 1;
++    }
++    d = depth[v * w + u] & 0xFFFFFF;
++    #endif
+     if (d >= 0xFFFFFF) {
+         return N64_Z_FAR;
+     }

@@ -1,0 +1,214 @@
+name: P2 GPU exactness and real donor regression (public host only)
+on:
+  push:
+    branches: ['perf/p2-gpu']
+    paths:
+      - 'port/**'
+      - 'patches/**'
+      - 'contracts/**'
+      - 'tests/**'
+      - 'tools/test-donor-renderer.sh'
+      - 'tools/p2_report.py'
+      - 'tools/p2r_session_report.py'
+      - 'tools/p2_shader_audit.py'
+      - 'tools/p2_candidate_gate.py'
+      - 'tools/audit_package.py'
+      - 'tools/package_banana.py'
+      - 'tools/native_romfree_package.py'
+      - 'tools/native_romfree_build.py'
+      - 'tools/native_local_output.py'
+      - 'docs/P2-FEATURES.json'
+      - 'Makefile.native'
+      - 'tools/prep_*.py'
+      - 'tools/run-oot-banana.sh'
+      - 'tools/prepare_*.py'
+      - 'tools/native_romfree_auth.py'
+      - 'Makefile'
+      - '.github/workflows/p2-gpu-regression.yml'
+  workflow_dispatch:
+    inputs:
+      build_arm64:
+        description: 'Build one audited ARM64 P2 test candidate after host gates'
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  real-donor-visual:
+    if: github.repository == 'Luiz-Wendland/oot-rgds-native' && github.ref == 'refs/heads/perf/p2-gpu' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: Andresac90/OOT-64-3DS-Port
+          ref: 2e5f586466b95fd64eb82914a1fc5e83e3de3f94
+          path: donor
+          persist-credentials: false
+      - name: Verify immutable P2 physical evidence and parser negative cases
+        run: |
+          set -euo pipefail
+          python3 tools/p2_candidate_gate.py
+          python3 tests/p2r_candidate_fixture.py
+          mkdir -p build/p2-evidence
+          curl --fail --location --retry 3 'https://raw.githubusercontent.com/Luiz-Wendland/oot-rgds-native/7963295827ffb2d2998749d2c4e42c8dfea4e0eb/evidence/oot-p21.1-rgds-plus-logs.zip' -o build/p2-evidence/baseline.zip
+          curl --fail --location --retry 3 'https://raw.githubusercontent.com/Luiz-Wendland/oot-rgds-native/406b7a6bd97355a96d878da7430e5467a76cbbbc/evidence/oot-p213-rgds-plus-perfil-logs.zip' -o build/p2-evidence/pilot.zip
+          python3 tests/p2_report_fixture.py --baseline build/p2-evidence/baseline.zip --pilot build/p2-evidence/pilot.zip
+          curl --fail --location --retry 3 'https://raw.githubusercontent.com/Luiz-Wendland/oot-rgds-native/f9457aba79b992e4a51af7a14b8784ddb8c994a5/evidence/oot-p2-7db4f8c-prep-hotfix-049977d-rgds-plus.log' -o build/p2-evidence/issue5.log
+          python3 tests/p2r_session_report_fixture.py --physical build/p2-evidence/issue5.log --output build/p2-evidence/issue5-descriptive.json
+      - name: Install desktop GLES fixture dependencies
+        run: sudo apt-get update && sudo apt-get install -y build-essential pkg-config python3-pil python3-numpy libsdl2-dev libegl1-mesa-dev libgles2-mesa-dev libgl1-mesa-dri
+      - name: First-run preparation UI and cache-flow regression
+        run: |
+          set -euo pipefail
+          mkdir -p build/prep-ui
+          SDL_VIDEODRIVER=offscreen EGL_PLATFORM=surfaceless LIBGL_ALWAYS_SOFTWARE=1 python3 tests/prep_ui_fixture.py --snapshots build/prep-ui --gles
+          python3 tests/prep_device_probe_fixture.py
+          python3 tests/prep_launcher_fixture.py
+          python3 tests/prep_ports_probe_fixture.py
+      - name: Native host regressions and reference shader
+        run: |
+          set -euo pipefail
+          mkdir -p build/p2-compose/optimized build/p2-compose/reference build/release-menu
+          RGDS_MENU_PREVIEW_DIR="$PWD/build/release-menu" RGDS_P2_GPU_PROBE_GATE=1 RGDS_P2R_TRANSITION_GATE=1 RGDS_P2_ELISION_DUMP="$PWD/build/p2-compose/elision-optimized.raw" RGDS_P2_COMPOSE_DUMP_DIR="$PWD/build/p2-compose/optimized" make test
+          python3 tests/menu_preview_png.py build/release-menu
+          make build/gles_fixture_cc9_reference.so
+          RGDS_P2_ELISION_DUMP="$PWD/build/p2-compose/elision-reference.raw" RGDS_P2_COMPOSE_DUMP_DIR="$PWD/build/p2-compose/reference" python3 tests/run_gles.py "$PWD/build/gles_fixture_cc9_reference.so"
+          cmp build/p2-compose/elision-optimized.raw build/p2-compose/elision-reference.raw
+          echo "PASS: P2.4 exact complete stacked RGBA and canonical RGBA/D24 across all elision cases"
+          test "$(find build/p2-compose/optimized -name '*.rgba' | wc -l)" -eq 36
+          test "$(find build/p2-compose/reference -name '*.rgba' | wc -l)" -eq 36
+          diff -r build/p2-compose/optimized build/p2-compose/reference
+          echo "PASS: 36 complete composed RGBA images byte-identical to reference"
+          # Focused UBSan on pure timing/renderer fixtures. Keep normal
+          # optimized build and all captured images intact.
+          cc -std=c11 -O2 -g -Wall -Wextra -Werror -fsanitize=undefined -fno-sanitize-recover=undefined -Iport port/frame_clock.c tests/clock_fixture.c -o build/p2-clock-ubsan
+          ./build/p2-clock-ubsan
+          cc -std=c11 -O2 -g -Wall -Wextra -Werror -fsanitize=undefined -fno-sanitize-recover=undefined -Iport tests/audio_pump_clock_fixture.c -o build/p2-audio-clock-ubsan
+          ./build/p2-audio-clock-ubsan
+          cc -std=c11 -O2 -g -Wall -Wextra -Werror -fsanitize=undefined -fno-sanitize-recover=undefined -DRGDS_SETTINGS_TESTING -Iport port/rgds_settings.c tests/rgds_settings_fixture.c -o build/p2-settings-ubsan
+          ./build/p2-settings-ubsan
+          cc -std=c11 -O2 -g -Wall -Wextra -Werror -fsanitize=undefined -fno-sanitize-recover=undefined -Icontracts -Iport tests/agent5_gpu_fixture.c -o build/p2-overlay-ubsan
+          ./build/p2-overlay-ubsan
+      - name: Apply exact donor patch stack
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git -C donor rev-parse HEAD)" = 2e5f586466b95fd64eb82914a1fc5e83e3de3f94
+          for p in "$PWD"/patches/[0-9][0-9][0-9][0-9]-*.patch; do
+            git -C donor apply --check "$p"
+            git -C donor apply "$p"
+          done
+      - name: Run actual GBI interpreter and GLES pixel regressions
+        run: |
+          set -euo pipefail
+          mkdir -p build/p2-shaders/donor
+          RGDS_P2_VARIANT_COMPARE=1 RGDS_P2_TMEM_COMPARE=1 RGDS_P2_SHADER_COMPARE=1 RGDS_P2_SHADER_DUMP_DIR="$PWD/build/p2-shaders/donor" bash tools/test-donor-renderer.sh donor
+          python3 tools/p2_shader_audit.py build/p2-shaders/donor --reference build/p2-shaders/reference --output build/p2-shaders/report.json
+          python3 tests/p110_mote_alpha_probe.py
+          python3 tests/p110_clip_depth_probe.py
+          python3 tools/p110_visual_report.py --self-test
+      - name: Retain generated visual regression evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: p2-generated-visual-evidence
+          path: |
+            build/donor-p0/visual/*.ppm
+            build/donor-p0/visual/*.rgba
+            build/donor-p0/visual/*.d24
+            build/p2-shaders/report.json
+            build/prep-ui/*.png
+            build/release-menu/*.png
+            build/p2-shaders/donor/*.frag
+            build/p2-shaders/donor/census.jsonl
+            build/p2-shaders/reference/*.frag
+            build/p2-shaders/reference/census.jsonl
+          if-no-files-found: warn
+          retention-days: 7
+
+  p2-arm64-candidate:
+    needs: real-donor-visual
+    if: github.repository == 'Luiz-Wendland/oot-rgds-native' && github.ref == 'refs/heads/perf/p2-gpu' && github.event.repository.private == false && (inputs.build_arm64 == true || contains(github.event.head_commit.message, '[p2-candidate]'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: Andresac90/OOT-64-3DS-Port
+          ref: 2e5f586466b95fd64eb82914a1fc5e83e3de3f94
+          path: donor
+          persist-credentials: false
+      - name: Require the complete hash-pinned portable reconstruction contract
+        run: |
+          python3 tools/p2_candidate_gate.py
+          PYTHONPATH=tools python3 tests/p19_recipe_gate.py
+      - name: Install host fixture and target SDK prerequisites
+        run: sudo apt-get update && sudo apt-get install -y build-essential pkg-config python3-pil python3-numpy libsdl2-dev libegl1-mesa-dev libgles2-mesa-dev libgl1-mesa-dri make curl xz-utils squashfs-tools binutils
+      - name: Apply exact donor patch series
+        run: |
+          set -euo pipefail
+          test "$(git -C donor rev-parse HEAD)" = 2e5f586466b95fd64eb82914a1fc5e83e3de3f94
+          for patch in "$PWD"/patches/[0-9][0-9][0-9][0-9]-*.patch; do
+            git -C donor apply --check "$patch"
+            git -C donor apply "$patch"
+          done
+      - name: Prepare isolated BananaOS 0.6.0 SDK
+        run: bash tools/ci_banana_sdk.sh "$RUNNER_TEMP/rgds-sdk"
+      - name: Build actual ARM64 player using only tracked structural metadata
+        shell: bash
+        run: |
+          set -euo pipefail
+          source "$RUNNER_TEMP/rgds-sdk/env.sh"
+          plan="$RUNNER_TEMP/romfree-plan"
+          python3 tools/native_romfree_build.py prepare --donor donor --plan "$plan" --cc "$BANANA_CC"
+          make -C donor -f "$PWD/Makefile.native" -j4 \
+            RGDS_ROMFREE=1 RGDS_ASSET_PLAN="$plan" TARGET_PAGE_SIZE=4096 RGDS_PRIVATE_AUTOSAVE=0 \
+            CC="$BANANA_CC" OBJCOPY="$BANANA_OBJCOPY" \
+            SDL_CFLAGS="$BANANA_SDL_CFLAGS" SDL_LIBS="$BANANA_SDL_LIBS" native-romfree-player
+          cat donor/build/rgds-romfree/player/link-report.json | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Seal and archive-audit ROM-free physical-test candidate (no ROM)
+        if: success()
+        shell: bash
+        run: |
+          set -euo pipefail
+          source "$RUNNER_TEMP/rgds-sdk/env.sh"
+          player=donor/build/rgds-romfree/player
+          strip="$("$BANANA_CC" -print-prog-name=strip)"
+          python3 tools/native_romfree_package.py --runtime "$player/runtime.fixed" \
+            --link-report "$player/link-report.json" --strip "$strip" \
+            --output "$player/oot-rgds-plus-p2-candidate.zip" --report "$player/package-report.json"
+          cat "$player/package-report.json" | tee -a "$GITHUB_STEP_SUMMARY"
+          python3 tests/p19_archive_gate.py "$player/oot-rgds-plus-p2-candidate.zip" "$player/package-report.json" "$player/link-report.json"
+          test -s "$player/oot-rgds-plus-p2-candidate.zip"
+          python3 tools/p2_candidate_gate.py --candidate "$player/oot-rgds-plus-p2-candidate.zip" "$player/package-report.json" "$player/link-report.json" "$player/p2-candidate-manifest.json"
+      - uses: actions/upload-artifact@v4
+        if: success() && github.event.repository.private == false
+        with:
+          name: oot-rgds-plus-p2-candidate
+          path: |
+            donor/build/rgds-romfree/player/oot-rgds-plus-p2-candidate.zip
+            donor/build/rgds-romfree/player/package-report.json
+            donor/build/rgds-romfree/player/link-report.json
+            donor/build/rgds-romfree/player/p2-candidate-manifest.json
+          if-no-files-found: error
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        if: success() && github.event.repository.private == false
+        with:
+          name: p2-source-only-link-report
+          path: donor/build/rgds-romfree/player/link-report.json
+          if-no-files-found: error
+          retention-days: 7
+      - name: Clean all unsealed ELF and build objects
+        if: always()
+        run: |
+          rm -rf donor/build/rgds-romfree "$RUNNER_TEMP/romfree-plan"
+          sudo rm -rf "$RUNNER_TEMP/rgds-sdk"
+

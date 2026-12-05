@@ -1,0 +1,126 @@
+diff --git a/include/z_en_item00.h b/include/z_en_item00.h
+--- a/include/z_en_item00.h
++++ b/include/z_en_item00.h
+@@ -69,8 +69,13 @@
+     /* 0x158 */ s16 unk_158;
+     /* 0x15A */ s16 despawnTimer;
+     /* 0x15C */ f32 scale;
+-    /* 0x160 */ ColliderCylinder collider;
+-} EnItem00; // size = 0x1AC
++    /* 0x160 */ ColliderCylinder collider;
++#ifdef PORT_RGDS_NATIVE
++    /* Runtime-only identity of an opt-in Dampe prize. Actor_Spawn zeroes
++     * the complete profile->instanceSize allocation. No save or scene flag. */
++    u8 rgdsDampeReward;
++#endif
++} EnItem00; // size = 0x1AC
+ 
+ EnItem00* Item_DropCollectible(struct PlayState* play, Vec3f* spawnPos, s16 params);
+ EnItem00* Item_DropCollectible2(struct PlayState* play, Vec3f* spawnPos, s16 params);
+diff --git a/src/overlays/actors/ovl_En_Tk/z_en_tk.c b/src/overlays/actors/ovl_En_Tk/z_en_tk.c
+--- a/src/overlays/actors/ovl_En_Tk/z_en_tk.c
++++ b/src/overlays/actors/ovl_En_Tk/z_en_tk.c
+@@ -590,7 +590,45 @@
+     }
+ }
+ 
+-void EnTk_Dig(EnTk* this, PlayState* play) {
++#ifdef PORT_RGDS_NATIVE
++static int EnTk_RgdsRewardPending(PlayState* play) {
++    Actor* actor = play->actorCtx.actorLists[ACTORCAT_MISC].head;
++    while (actor != NULL) {
++        if (actor->id == ACTOR_EN_ITEM00 && actor->update != NULL && ((EnItem00*)actor)->rgdsDampeReward) {
++            return 1;
++        }
++        actor = actor->next;
++    }
++    return 0;
++}
++
++/* Use the original itemGetInf flag, but set it only on accepted pickup for
++ * opt-in drops. The legacy flag cannot distinguish collected from abandoned:
++ * never clear it, and never grant a second heart based on a guessed migration.
++ * A tagged live reward also blocks duplication if the option is turned off. */
++static void EnTk_RgdsDropReward(EnTk* this, PlayState* play, Vec3f* rewardPos, s32* rewardParams) {
++    extern int PortRgds_FixGravediggingTourEnabled(void);
++    if (this->currentReward == 3 && !GET_ITEMGETINF(ITEMGETINF_1C) &&
++        !EnTk_RgdsRewardPending(play)) {
++        this->currentReward = 4;
++        if (PortRgds_FixGravediggingTourEnabled()) {
++            EnItem00* prize = Item_DropCollectible(play, rewardPos, rewardParams[4]);
++            if (prize != NULL && prize->actor.update != NULL) {
++                prize->rgdsDampeReward = 1;
++            } else {
++                /* Failed spawn consumes neither the prize nor its flag. */
++                this->currentReward = -1;
++                this->validDigHere = 0;
++            }
++            return;
++        }
++        SET_ITEMGETINF(ITEMGETINF_1C);
++    }
++    Item_DropCollectible(play, rewardPos, rewardParams[this->currentReward]);
++}
++#endif
++
++void EnTk_Dig(EnTk* this, PlayState* play) {
+     Vec3f rewardOrigin;
+     Vec3f rewardPos;
+     s32 rewardParams[] = {
+@@ -618,18 +656,22 @@
+             rewardPos.z += this->actor.world.pos.z;
+ 
+             this->currentReward = EnTk_ChooseReward(this);
+-            if (this->currentReward == 3) {
+-                /*
+-                 * Upgrade the purple rupee reward to the heart piece if this
+-                 * is the first grand prize dig.
+-                 */
+-                if (!GET_ITEMGETINF(ITEMGETINF_1C)) {
+-                    SET_ITEMGETINF(ITEMGETINF_1C);
+-                    this->currentReward = 4;
+-                }
+-            }
+-
+-            Item_DropCollectible(play, &rewardPos, rewardParams[this->currentReward]);
++#ifdef PORT_RGDS_NATIVE
++            EnTk_RgdsDropReward(this, play, &rewardPos, rewardParams);
++#else
++            if (this->currentReward == 3) {
++                /*
++                 * Upgrade the purple rupee reward to the heart piece if this
++                 * is the first grand prize dig.
++                 */
++                if (!GET_ITEMGETINF(ITEMGETINF_1C)) {
++                    SET_ITEMGETINF(ITEMGETINF_1C);
++                    this->currentReward = 4;
++                }
++            }
++
++            Item_DropCollectible(play, &rewardPos, rewardParams[this->currentReward]);
++#endif
+         }
+     }
+ 
+diff --git a/src/code/z_en_item00.c b/src/code/z_en_item00.c
+--- a/src/code/z_en_item00.c
++++ b/src/code/z_en_item00.c
+@@ -963,8 +963,16 @@
+         case ITEM00_SHIELD_HYLIAN:
+         case ITEM00_TUNIC_ZORA:
+         case ITEM00_TUNIC_GORON:
+-            if (Actor_HasParent(&this->actor, play)) {
+-                Flags_SetCollectible(play, this->collectibleFlag);
++            if (Actor_HasParent(&this->actor, play)) {
++#ifdef PORT_RGDS_NATIVE
++                /* Complete the tagged reward even if the option was toggled
++                 * off since digging. Ordinary collectible handling is unchanged. */
++                if (*params == ITEM00_HEART_PIECE && this->rgdsDampeReward &&
++                    play->sceneId == SCENE_GRAVEYARD) {
++                    SET_ITEMGETINF(ITEMGETINF_1C);
++                }
++#endif
++                Flags_SetCollectible(play, this->collectibleFlag);
+                 Actor_Kill(&this->actor);
+             }
+             return;

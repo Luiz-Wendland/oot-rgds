@@ -1,0 +1,79 @@
+diff --git a/port/src/gfx/gfx_pc.c b/port/src/gfx/gfx_pc.c
+--- a/port/src/gfx/gfx_pc.c
++++ b/port/src/gfx/gfx_pc.c
+@@ -124,4 +124,5 @@
+ #ifdef PORT_RGDS_NATIVE
+     uint32_t load_tile_pitch; /* LOADTILE bank pitch; 0 for LOADBLOCK */
++    uint8_t wrap_masks; /* effective non-clamped S/T repeat periods */
+ #endif
+     uint16_t width, height;   /* PORT: dimensions uploaded (texture coordinates are normalized to them) */
+@@ -186,4 +187,7 @@
+         uint8_t palette; /* CI4 palette bank (G_SETTILE palette field) */
+         uint8_t cms, cmt;
++#ifdef PORT_RGDS_NATIVE
++        uint8_t masks, maskt;
++#endif
+         uint8_t shifts, shiftt;
+         uint16_t uls, ult, lrs, lrt; // U10.2
+@@ -726,3 +730,5 @@
+     uint32_t load_tile_pitch = rdp.loaded_texture[sImpTile->tmem != 0].load_tile_pitch;
++    uint8_t wrap_masks = ((sImpTile->cms & G_TX_CLAMP) ? 0 : sImpTile->masks) |
++        (((sImpTile->cmt & G_TX_CLAMP) ? 0 : sImpTile->maskt) << 4);
+ #endif
+     uint32_t mirror_key = tile_mirror_key(sImpTile);
+@@ -739,4 +745,5 @@
+ #ifdef PORT_RGDS_NATIVE
+             (*node)->load_tile_pitch == load_tile_pitch &&
++            (*node)->wrap_masks == wrap_masks &&
+ #endif
+             (*node)->mirror_key == mirror_key) {
+@@ -775,4 +782,5 @@
+ #ifdef PORT_RGDS_NATIVE
+     (*node)->load_tile_pitch = load_tile_pitch;
++    (*node)->wrap_masks = wrap_masks;
+ #endif
+     (*node)->mirror_key = mirror_key;
+@@ -870,7 +878,33 @@
+         mesh_keep_texture(sImpNode->texture_id, buf, width, height);
+         return;
+     }
+ #endif
++#ifdef PORT_RGDS_NATIVE
++    /* The donor normalizes UV against the uploaded dimensions. GLES
++     * repeat/mirror uses that same period, not SETTILE's mask. For
++     * masks wholly inside decoded data, compact the decoded prefix
++     * in-place on a cache miss (never per draw or per replay pose).
++     * Keep clamped axes on the existing path, especially the lens.
++     * A larger mask would require reading additional physical TMEM. */
++    if (sImpTile && width && height) {
++        unsigned mw = width, mh = height;
++        if (!(sImpTile->cms & G_TX_CLAMP) && sImpTile->masks) {
++            unsigned period = 1u << sImpTile->masks;
++            if (period < mw) mw = period;
++        }
++        if (!(sImpTile->cmt & G_TX_CLAMP) && sImpTile->maskt) {
++            unsigned period = 1u << sImpTile->maskt;
++            if (period < mh) mh = period;
++        }
++        if (mw != width) {
++            for (unsigned y = 1; y < mh; y++)
++                memmove(buf + (size_t)y * mw * 4,
++                        buf + (size_t)y * width * 4, (size_t)mw * 4);
++        }
++        width = mw;
++        height = mh;
++    }
++#endif
+ #if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
+     {
+         /* PORT (2026-10-12): MIRROR + CLAMP (the Lens of Truth's circle mask): the RDP mirrors within the mask and
+@@ -4520,5 +4554,9 @@
+     t->palette = palette;
+     t->cms = cms;
+     t->cmt = cmt;
++#ifdef PORT_RGDS_NATIVE
++    t->masks = masks & 15u;
++    t->maskt = maskt & 15u;
++#endif
+     t->shifts = shifts;
+     t->shiftt = shiftt;

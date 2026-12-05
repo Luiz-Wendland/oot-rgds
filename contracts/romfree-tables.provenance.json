@@ -1,0 +1,16 @@
+{
+  "format": 1,
+  "source_run": 47469514193,
+  "source_artifact": 15911255712,
+  "source_sha256": "02d67bf69ac52adbcc236dce25ac985ef29c5ce8e74624f7ffb0f5f3ed32a75f",
+  "source_bytes": 48601,
+  "donor": "2e5f586466b95fd64eb82914a1fc5e83e3de3f94",
+  "status": "scalar_build_metadata_no_release_approval",
+  "banks": 7,
+  "fonts": 38,
+  "messages": {
+    "jpn": 2087,
+    "nes": 2115,
+    "staff": 48
+  }
+}

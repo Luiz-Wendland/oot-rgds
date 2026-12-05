@@ -1,0 +1,413 @@
+#define _POSIX_C_SOURCE 200809L
+#include "rgds_panel.h"
+#include "rgds_settings.h"
+#include "rgds_settings_panel.h"
+#include "perf_overlay.h"
+#include "dobra_frame.h"
+#include "banana_platform.h"
+#include "gfx_rgds_gles.h"
+#include "port_minimap.h"
+#include <SDL.h>
+#include <assert.h>
+#include <stdio.h>
+#include <string.h>
+#include <stdlib.h>
+#include <unistd.h>
+PortMinimap gPortMinimap;
+PortFloorMap gPortFloorMap;
+int gPortMinimapOnBottom=1,gPortHudKeys=-1,gPortHudNavi,gPortHudTop=1;
+const unsigned char *gPortHudIconSeg;
+unsigned gPortHudSerial;
+extern unsigned gPortPlaySerial;
+extern int gPortInCutscene;
+extern void PortRgds_ResetGameUI(void);
+extern volatile int gPortAudioResync;
+volatile int gPortTouchOcarina,gPortTouchBoots,gPortTouchPage=-1,gPortFloorReq=-1;
+volatile int gPortTouchAssignC=-1,gPortTouchAssignSlot=-1,gPortTouchEquip=-1;
+void Port_GetHudInfo(PortHudInfo *h){memset(h,0,sizeof *h);h->valid=1;h->touchSafe=1;h->health=h->healthCapacity=48;h->cItem[0]=h->cItem[1]=h->cItem[2]=255;h->cAmmo[0]=h->cAmmo[1]=h->cAmmo[2]=-1;h->keys=-1;}
+const unsigned char *Port_GetItemIcon(int id){(void)id;return NULL;}
+static unsigned char map_bytes[128];
+static void touch(Uint32 type,float x,float y){SDL_Event e={0};e.tfinger.type=type;e.tfinger.touchId=1;e.tfinger.fingerId=0x123456789LL;e.tfinger.x=x;e.tfinger.y=y;assert(SDL_PushEvent(&e)==1);}
+static void mouse_click(int logical_x,int logical_y){
+    SDL_Event e={0};e.button.type=SDL_MOUSEBUTTONDOWN;e.button.button=SDL_BUTTON_LEFT;
+    e.button.x=logical_x*2;e.button.y=480+logical_y*2;assert(SDL_PushEvent(&e)==1);
+    rgds_platform_menu_tick();
+}
+static int settings_tap(struct RgdsSettingsPanel *p,int x,int y){
+    struct RgdsTouch t;
+    rgds_touch_reset(&t);
+    rgds_touch_bottom(&t,RGDS_TOUCH_DOWN,1,x,y);
+    rgds_touch_bottom(&t,RGDS_TOUCH_UP,1,x,y);
+    return rgds_settings_panel_input(p,&t,"options.txt");
+}
+/* Actual production lower-panel painter. Capture no game assets or save data. */
+static void preview_menu(const char *name,struct RgdsSettingsPanel *p){
+    static uint8_t bg[320*240*4],snapshot[320*240*4];
+    memset(bg,0,sizeof bg);p->visible=0;
+    assert(rgds_settings_panel_draw(p,bg,1));
+    memcpy(snapshot,p->rgba,sizeof snapshot);
+    assert(!rgds_settings_panel_draw(p,bg,0));
+    memset(bg,0x75,sizeof bg);p->visible=0;
+    assert(rgds_settings_panel_draw(p,bg,1));
+    assert(!memcmp(snapshot,p->rgba,sizeof snapshot));
+    for(size_t i=3;i<sizeof p->rgba;i+=4)assert(p->rgba[i]==255);
+    const char *dir=getenv("RGDS_MENU_PREVIEW_DIR");if(!dir||!*dir)return;
+    char path[1024];int n=snprintf(path,sizeof path,"%s/%s.ppm",dir,name);
+    assert(n>0&&(size_t)n<sizeof path);
+    FILE *file=fopen(path,"wb");assert(file);
+    assert(fprintf(file,"P6\n320 240\n255\n")>0);
+    for(size_t i=0;i<sizeof p->rgba;i+=4)assert(fwrite(p->rgba+i,1,3,file)==3);
+    assert(!fclose(file));
+}
+static void preview_all_menus(void){
+    static struct RgdsSettingsPanel p;
+    const struct RgdsCapabilities normal=rgds_settings_get_capabilities();
+    rgds_settings_panel_reset(&p);rgds_settings_menu_open(&p.menu);
+    preview_menu("normal-presets",&p);
+    p.menu.category=RGDS_CAT_DISPLAY;preview_menu("normal-display",&p);
+    p.menu.category=RGDS_CAT_ADVANCED;preview_menu("normal-advanced",&p);
+    struct RgdsCapabilities synthetic;memset(synthetic.enabled,1,sizeof synthetic.enabled);
+    rgds_settings_set_capabilities(&synthetic);
+    static const char *const names[]={"presets","display","controls","audio","game","advanced","mapping","extras","gameplay-fixes","visual-fixes","camera-fixes"};
+    for(int cat=0;cat<RGDS_CAT_COUNT;cat++){
+        rgds_settings_menu_open(&p.menu);p.menu.category=cat;
+        struct RgdsSettingsRow rows[RGDS_OPTION_COUNT];
+        int n=rgds_settings_menu_rows(&p.menu,rows,RGDS_OPTION_COUNT);
+        assert(n>0);
+        char name[64];snprintf(name,sizeof name,"synthetic-%s-first",names[cat]);
+        preview_menu(name,&p);
+        if(n>RGDS_MENU_VISIBLE_ROWS){
+            rgds_settings_menu_nav(&p.menu,0,-1,0,0,NULL,NULL,NULL);
+            snprintf(name,sizeof name,"synthetic-%s-last",names[cat]);
+            preview_menu(name,&p);
+        }
+    }
+    rgds_settings_menu_open(&p.menu);p.menu.category=RGDS_CAT_MAPPING;
+    assert(rgds_settings_menu_nav(&p.menu,0,0,0,5,NULL,NULL,NULL)&&p.menu.mapping_active);
+    assert(rgds_settings_menu_nav(&p.menu,0,0,1,0,NULL,NULL,NULL));
+    preview_menu("mapping-conflict",&p);
+    rgds_settings_menu_open(&p.menu);p.menu.category=RGDS_CAT_CONTROLS;p.menu.restore_pending=1;
+    preview_menu("restore-controls",&p);
+    rgds_settings_set_capabilities(&normal);
+    puts("PASS: actual settings painter, all categories and end pages, opaque pixels, no idle redraw");
+}
+int main(void){
+    rgds_settings_capabilities(RGDS_CAP(RGDS_FAST_TEXT)|RGDS_CAP(RGDS_SKIP_CS));
+    assert(rgds_platform_open(1));
+    assert((rgds_settings_available()&RGDS_CAP(RGDS_OVERLAY))&&!rgds_perf_overlay_enabled());
+    assert((rgds_settings_available()&(RGDS_CAP(RGDS_RESOLUTION)|RGDS_CAP(RGDS_DITHER)))==
+        (RGDS_CAP(RGDS_RESOLUTION)|RGDS_CAP(RGDS_DITHER)));
+    preview_all_menus();
+    PortRgds_HudSessionBegin();
+    /* The initial session seed is admitted by the real scene reset. */
+    PortRgds_ResetGameUI();gPortPlaySerial++;gPortHudSerial++;
+    memset(map_bytes,0xff,sizeof map_bytes);
+    gPortMinimap.tex=map_bytes;gPortMinimap.w=gPortMinimap.h=16;
+    gPortMinimap.fmt=PORT_MINIMAP_I4;gPortMinimap.r=100;gPortMinimap.g=gPortMinimap.b=255;
+    gPortMinimap.compass=1;gPortMinimap.playerX=gPortMinimap.playerY=8;gPortMinimap.serial++;
+    touch(SDL_FINGERDOWN,0.9f,0.1f);touch(SDL_FINGERUP,0.9f,0.1f);rgds_platform_logic_input();assert(PortInput_GetPad(NULL,NULL)==0);
+    touch(SDL_FINGERDOWN,0.9f,0.53f);touch(SDL_FINGERUP,0.9f,0.53f);rgds_platform_logic_input();assert(PortInput_GetPad(NULL,NULL)==2);
+    touch(SDL_FINGERDOWN,0.09f,0.94f);touch(SDL_FINGERUP,0.09f,0.94f);rgds_platform_logic_input();assert(gPortTouchOcarina==3);
+    /* The former settings plate cannot steal the following gameplay tap. */
+    touch(SDL_FINGERDOWN,0.1f,0.77f);touch(SDL_FINGERUP,0.1f,0.77f);rgds_platform_logic_input();assert(PortInput_GetPad(NULL,NULL)==0);
+    gPortPlaySerial++;gPortHudSerial++;
+    touch(SDL_FINGERDOWN,0.15f,0.94f);touch(SDL_FINGERUP,0.15f,0.94f);rgds_platform_logic_input();
+    assert(gPortTouchOcarina==3&&PortInput_GetPad(NULL,NULL)==0);
+    gPortPlaySerial++;gPortHudSerial++;gPortMinimap.serial++;rgds_platform_logic_input();
+    struct GfxRenderingAPI *a=&gfx_rgds_gles_api;a->start_frame();uint64_t key=((uint64_t)CCS_SHADE<<12)|((uint64_t)CCS_1<<28)|((uint64_t)CCS_COMB<<44)|((uint64_t)CCS_COMBA<<60);
+    assert(a->create_and_load_new_shader(key,0));float v[39]={-.8f,-.8f,0,1,0,0,0,0,1,0,0,1,0, .8f,-.8f,0,1,0,0,0,0,1,0,0,1,0, 0,.8f,0,1,0,0,0,0,1,0,0,1,0};a->draw_triangles(v,39,1);gfx_rgds_window_api.swap_buffers_begin();
+    int w=0,h=0;
+    uint8_t *before=rgds_platform_debug_capture_stack(&w,&h);
+    assert(before&&w>0&&h>0&&h%2==0);
+    gfx_rgds_window_api.swap_buffers_end();
+    assert(!rgds_platform_should_quit());assert(rgds_platform_swap_requests()==1);assert(rgds_gles_stats().top_frames==1);
+    /* Compare the actual complete lower half of the pre-swap framebuffer,
+     * not just a software buffer. Upper rendering must be able to change
+     * independently while fresh identical panel exports cause no uploads. */
+    size_t bytes=(size_t)w*h*4u,half=bytes/2;
+    uint8_t *after=malloc(bytes);assert(after);
+    uint64_t uploads=rgds_platform_panel_stats().uploads;
+    for(int i=0;i<30;i++){
+        gPortPlaySerial++;gPortHudSerial++;gPortMinimap.serial++;
+        rgds_platform_logic_input();
+        assert(rgds_platform_panel_stats().uploads==uploads);
+        a->start_frame();assert(a->create_and_load_new_shader(key,0));
+        v[0]=(i&1)?-.4f:-.1f;
+        a->draw_triangles(v,39,1);assert(rgds_gles_finish_top());
+        assert(rgds_gles_compose(w,h));
+        assert(rgds_gles_debug_capture_stacked(w,h,after,bytes));
+        assert(!memcmp(before,after,half));
+        assert(memcmp(before+half,after+half,half));
+    }
+    /* Move only the map arrow. A single upload changes pixels strictly in
+     * the lower map rectangle, never in the stone plates or status HUD. */
+    gPortMinimap.playerX=12;gPortMinimap.serial++;gPortPlaySerial++;gPortHudSerial++;
+    rgds_platform_logic_input();
+    assert(rgds_platform_panel_stats().uploads==uploads+1);
+    assert(rgds_gles_compose(w,h)&&rgds_gles_debug_capture_stacked(w,h,after,bytes));
+    DobraLayer layer={1,320,240,0};DobraLayout layout;
+    assert(dobra_layout(w,h,w,h/2,&layer,&layer,&layout));
+    int changed_pixels=0;
+    for(int y=0;y<h/2;y++)for(int x=0;x<w;x++){
+        size_t i=((size_t)y*w+x)*4u;
+        if(!memcmp(before+i,after+i,4))continue;
+        int lx,ly;
+        assert(dobra_touch_map(layout.lower,x,h-1-y,320,240,0,&lx,&ly));
+        assert(lx>=66&&lx<254&&ly>=34&&ly<204);
+        changed_pixels++;
+    }
+    assert(changed_pixels>0);
+    /* Presentation filters affect only the upper screen, never lower or canonical target. */
+    memcpy(before,after,bytes);
+    rgds_gles_set_presentation_filter(1,50);
+    assert(rgds_gles_compose(w,h)&&rgds_gles_debug_capture_stacked(w,h,after,bytes));
+    assert(!memcmp(before,after,half)&&memcmp(before+half,after+half,half));
+    rgds_gles_set_presentation_filter(2,75);
+    assert(rgds_gles_compose(w,h)&&rgds_gles_debug_capture_stacked(w,h,after,bytes));
+    assert(!memcmp(before,after,half)&&memcmp(before+half,after+half,half));
+    rgds_gles_set_presentation_filter(0,0);
+    assert(rgds_gles_compose(w,h)&&rgds_gles_debug_capture_stacked(w,h,after,bytes));
+    assert(!memcmp(before,after,bytes));
+    free(before);free(after);
+    puts("PASS: 30 independent GLES compositions with identical lower pixels and zero redundant uploads; moving map changes only the map region");
+    /* Lower menu -> real registered display consumers.
+     * Isolate persistence; never create options.txt in the source tree. */
+    char cwd[4096],temp[]="/tmp/rgds-integrated-options-XXXXXX";
+    assert(getcwd(cwd,sizeof cwd)&&mkdtemp(temp)&&!chdir(temp));
+    assert(!rgds_platform_menu_open());
+    /* The opener hit box is in lower logical space, never the top display. */
+    touch(SDL_FINGERDOWN,0.03f,0.02f);touch(SDL_FINGERUP,0.03f,0.02f);
+    rgds_platform_logic_input();assert(!rgds_platform_menu_open());
+    uint64_t menu_swaps=rgds_platform_swap_requests();
+    mouse_click(20,10);assert(rgds_platform_menu_open());
+    assert(rgds_platform_swap_requests()==menu_swaps+1);
+    /* Preserve the open menu and pending draft across suspend/resume. */
+    rgds_platform_on_suspend();assert(rgds_platform_on_resume());
+    assert(rgds_platform_menu_open());
+    mouse_click(RGDS_MENU_TAB_X(RGDS_CAT_DISPLAY)+20,RGDS_MENU_TAB_Y+8); /* Display tab */
+    assert(rgds_settings_get(RGDS_RESOLUTION)==0);
+    mouse_click(270,54); /* Next resolution: 320x240 -> 480x360 */
+    mouse_click(270,104); /* Dithering toggle control */
+    mouse_click(275,219);assert(!rgds_platform_menu_open());
+    assert(rgds_settings_get(RGDS_RESOLUTION)==1);
+    assert(rgds_settings_get(RGDS_DITHER)==0);
+    FILE *platform_opts=fopen("options.txt","r");assert(platform_opts);
+    char platform_buf[256];size_t platform_n=fread(platform_buf,1,sizeof(platform_buf)-1,platform_opts);
+    platform_buf[platform_n]=0;assert(!fclose(platform_opts)&&strstr(platform_buf,"resolution=1")&&
+        strstr(platform_buf,"dithering=0"));
+    assert(!unlink("options.txt"));
+    static struct RgdsSettingsPanel settings;
+    rgds_settings_panel_reset(&settings);
+    assert(!settings_tap(&settings,30,130)&&!settings.menu.open);
+    rgds_settings_menu_open(&settings.menu);
+    assert(settings_tap(&settings,RGDS_MENU_TAB_X(RGDS_CAT_GAME)+20,RGDS_MENU_TAB_Y+8)); /* Game */
+    assert(settings.menu.category==RGDS_CAT_GAME);
+    struct RgdsSettings original=settings.menu.draft;
+    struct RgdsTouch gesture;rgds_touch_reset(&gesture);
+    assert(rgds_touch_bottom(&gesture,RGDS_TOUCH_DOWN,7,265,160));
+    assert(rgds_settings_panel_input(&settings,&gesture,"options.txt"));
+    assert(!memcmp(&settings.menu.draft,&original,sizeof original));
+    assert(rgds_touch_bottom(&gesture,RGDS_TOUCH_MOVE,7,265,70));
+    assert(rgds_settings_panel_input(&settings,&gesture,"options.txt"));
+    assert(settings.menu.scroll>0);
+    assert(rgds_touch_bottom(&gesture,RGDS_TOUCH_UP,7,265,70));
+    assert(rgds_settings_panel_input(&settings,&gesture,"options.txt"));
+    assert(!memcmp(&settings.menu.draft,&original,sizeof original));
+    /* Fast same-tick swipe must not toggle even when down and up are batched. */
+    rgds_touch_reset(&gesture);
+    assert(rgds_touch_bottom(&gesture,RGDS_TOUCH_DOWN,8,265,150));
+    assert(rgds_touch_bottom(&gesture,RGDS_TOUCH_UP,8,265,65));
+    assert(rgds_settings_panel_input(&settings,&gesture,"options.txt"));
+    assert(!memcmp(&settings.menu.draft,&original,sizeof original));
+    assert(settings_tap(&settings,RGDS_MENU_TAB_X(RGDS_CAT_AUDIO)+20,RGDS_MENU_TAB_Y+8)); /* Audio */
+    assert(settings.menu.category==RGDS_CAT_AUDIO);
+    rgds_touch_reset(&gesture);
+    assert(rgds_touch_bottom(&gesture,RGDS_TOUCH_DOWN,9,235,56));
+    assert(rgds_settings_panel_input(&settings,&gesture,"options.txt"));
+    assert(settings.menu.draft.value[RGDS_VOL_MASTER]==100);
+    assert(rgds_touch_bottom(&gesture,RGDS_TOUCH_MOVE,9,174,56));
+    assert(rgds_touch_bottom(&gesture,RGDS_TOUCH_UP,9,174,56));
+    assert(rgds_settings_panel_input(&settings,&gesture,"options.txt"));
+    assert(settings.menu.draft.value[RGDS_VOL_MASTER]==0&&rgds_settings_get(RGDS_VOL_MASTER)==100);
+    assert(settings_tap(&settings,40,225)&&!settings.menu.open);
+    assert(rgds_settings_get(RGDS_VOL_MASTER)==100);
+    for(int step=1;step<=3;step++){
+        int mode=step%3;
+        rgds_settings_menu_open(&settings.menu);
+        assert(settings_tap(&settings,RGDS_MENU_TAB_X(RGDS_CAT_ADVANCED)+20,RGDS_MENU_TAB_Y+8)); /* Advanced */
+        assert(settings_tap(&settings,270,60));
+        assert(settings_tap(&settings,275,219)&&!settings.menu.open);
+        assert(rgds_settings_get(RGDS_OVERLAY)==mode&&rgds_perf_overlay_mode()==mode&&rgds_perf_overlay_enabled()==(mode!=0));
+        assert(PortInput_GetPad(NULL,NULL)==0&&gPortTouchOcarina==0&&gPortTouchPage==-1);
+        FILE *opts=fopen("options.txt","r");assert(opts);
+        char line[128],expected[32];int found=0;
+        snprintf(expected,sizeof expected,"overlay_mode=%d\n",mode);
+        while(fgets(line,sizeof line,opts))if(!strcmp(line,expected))found=1;
+        assert(!fclose(opts)&&found);
+    }
+    rgds_settings_menu_open(&settings.menu);
+    assert(settings_tap(&settings,RGDS_MENU_TAB_X(RGDS_CAT_GAME)+20,RGDS_MENU_TAB_Y+8)); /* Game */
+    assert(settings_tap(&settings,270,RGDS_MENU_LIST_Y+7)&&gPortHudTop==2); /* row 0: Upper HUD */
+    assert(settings_tap(&settings,40,219)&&!settings.menu.open&&gPortHudTop==2);
+    rgds_settings_menu_open(&settings.menu);
+    assert(settings_tap(&settings,RGDS_MENU_TAB_X(RGDS_CAT_GAME)+20,RGDS_MENU_TAB_Y+8));
+    assert(settings_tap(&settings,270,RGDS_MENU_LIST_Y+7));
+    assert(settings_tap(&settings,275,219)&&!settings.menu.open);
+    assert(rgds_settings_get(RGDS_TOP_HUD)==0&&gPortHudTop==0);
+    assert(rgds_settings_load("options.txt")&&rgds_settings_get(RGDS_TOP_HUD)==0);
+    rgds_settings_menu_open(&settings.menu);
+    assert(settings_tap(&settings,RGDS_MENU_TAB_X(RGDS_CAT_GAME)+20,RGDS_MENU_TAB_Y+8));
+    assert(settings_tap(&settings,270,RGDS_MENU_LIST_Y+7));
+    assert(settings_tap(&settings,275,219)&&!settings.menu.open);
+    assert(rgds_settings_get(RGDS_TOP_HUD)==1&&gPortHudTop==1);
+    assert(!unlink("options.txt")&&!chdir(cwd)&&!rmdir(temp));
+    gPortPlaySerial++;gPortHudSerial++;gPortInCutscene=1;
+    touch(SDL_FINGERDOWN,0.09f,0.94f);touch(SDL_FINGERUP,0.09f,0.94f);rgds_platform_logic_input();
+    assert(!gPortTouchOcarina&&PortInput_GetPad(NULL,NULL)==0);
+    gPortInCutscene=0;
+    puts("PASS: touch settings toggle real overlay, persist in isolated file, no game action leakage; cutscene gate");
+    /* Reference baseline: caller's environment must not affect it. */
+    assert(setenv("RGDS_P2R_PRIME_MS","32",1)==0);
+    Port3ds_AudioInit();
+    assert(Port3ds_AudioReady());
+    int16_t pcm[512*2]={0};
+    Port3ds_AudioSubmitAi(pcm,512);
+    int queued=Port3ds_AudioQueuedFrames();
+    assert(queued>0 && queued<=256);
+    struct RgdsAudioStats as=rgds_audio_stats();
+    unsigned primed_queue=as.queued_frames;
+    assert(as.submitted_frames==512&&primed_queue>0&&primed_queue<=512&&!as.started&&as.device_buffer_frames);
+    /* The over-capacity submission is rejected before reading pcm. */
+    Port3ds_AudioSubmitAi(pcm,6401);
+    as=rgds_audio_stats();
+    assert(as.rejected_frames==6401&&as.rejected_submissions==1&&as.queued_frames==primed_queue);
+    gPortAudioResync=1;Port3ds_AudioSubmitAi(pcm,512);
+    as=rgds_audio_stats();
+    assert(as.resyncs==1&&as.submitted_frames==1024&&as.queued_frames==primed_queue&&!as.started);
+    Port3ds_AudioSubmitAi(pcm,512);
+    assert(rgds_audio_stats().started);
+    for(int i=0;i<100 && rgds_audio_stats().queued_frames>0;i++)SDL_Delay(10);
+    assert(rgds_audio_stats().queued_frames==0&&Port3ds_AudioQueuedFrames()==0);
+    rgds_audio_observe_queue();
+    struct RgdsAudioQueueWindow qw=rgds_audio_take_queue_window();
+    assert(qw.samples==1&&qw.empty_samples==1&&qw.low_samples==1&&!qw.min_frames&&!qw.max_frames);
+    assert(!rgds_audio_take_queue_window().samples);
+    Port3ds_AudioSubmitAi(pcm,512);
+    as=rgds_audio_stats();
+    assert(as.submitted_frames==2048&&as.empty_queue_observations==1&&as.queued_frames>0&&as.queued_frames<=512&&!as.started);
+    assert(as.prime_target_frames==1024&&as.prime_completions==1);
+    rgds_audio_close();
+    for(unsigned k=0;k<3;k++){
+        const char *profile=k==0?"48":k==1?"64":"invalid";
+        unsigned target=k==0?1536:k==1?2048:1024;
+        assert(setenv("RGDS_P2R_PRIME_MS",profile,1)==0);
+        Port3ds_AudioInit();assert(Port3ds_AudioReady());
+        assert(rgds_audio_stats().prime_target_frames==target);
+        for(unsigned sent=512;sent<=target;sent+=512){
+            Port3ds_AudioSubmitAi(pcm,512);
+            struct RgdsAudioStats now=rgds_audio_stats();
+            assert(now.started==(sent==target)&&now.submitted_frames==sent);
+        }
+        assert(rgds_audio_stats().prime_completions==1);
+        rgds_audio_set_paused(1);
+        rgds_audio_observe_queue();assert(!rgds_audio_take_queue_window().samples);
+        Port3ds_AudioSubmitAi(pcm,512);assert(rgds_audio_stats().submitted_frames==target);
+        rgds_audio_resync();assert(!rgds_audio_stats().started&&!rgds_audio_stats().queued_frames);
+        rgds_audio_set_paused(0);
+        for(unsigned sent=512;sent<=target;sent+=512){
+            Port3ds_AudioSubmitAi(pcm,512);
+            assert(rgds_audio_stats().started==(sent==target));
+        }
+        assert(rgds_audio_stats().prime_completions==2);
+        rgds_audio_close();
+    }
+    assert(unsetenv("RGDS_P2R_PRIME_MS")==0);
+    Port3ds_AudioInit();assert(Port3ds_AudioReady());
+    /* A deliberately composed frame must not survive suspend/resume.
+     * The resume path owns its own fresh stack, and cannot be swapped
+     * again by the old pending token. */
+    a->start_frame();a->draw_triangles(v,39,1);gfx_rgds_window_api.swap_buffers_begin();
+    uint64_t old_swaps=rgds_platform_swap_requests();
+    rgds_platform_on_suspend();
+    assert(!rgds_platform_present_pose()&&rgds_platform_swap_requests()==old_swaps);
+    assert(rgds_platform_on_resume());
+    assert(rgds_platform_swap_requests()==old_swaps+1);
+    assert(!rgds_platform_present_pose()&&rgds_platform_swap_requests()==old_swaps+1);
+    /* Actual sealed GLES record interrupted before its canonical.
+     * Restore resources without publishing the pending intermediate,
+     * then finish the same record and request exactly one new swap. */
+    assert(rgds_gles_record_begin());a->start_frame();
+    float alt[24];for(int i=0;i<3;i++){
+        memcpy(alt+8*i,v+13*i,4*sizeof(float));
+        memcpy(alt+8*i+4,v+13*i,4*sizeof(float));
+    }
+    assert(a->create_and_load_new_shader(key,0));
+    assert(rgds_gles_record_batch(v,alt,3)&&rgds_gles_record_seal());
+    assert(rgds_platform_draw_pose(1));
+    old_swaps=rgds_platform_swap_requests();
+    rgds_platform_on_suspend();
+    assert(rgds_platform_restore_after_resume(0));
+    assert(rgds_platform_swap_requests()==old_swaps);
+    assert(!rgds_platform_present_pose());
+    assert(rgds_platform_draw_pose(3)&&rgds_platform_present_pose());
+    assert(rgds_platform_swap_requests()==old_swaps+1);
+    rgds_gles_record_abort();
+    puts("PASS: deferred resume restores sealed GLES record without stale or duplicate swap");
+#ifdef RGDS_PLATFORM_TESTING
+    /* Real pending GLES stack; inject the F2 detector's completed
+     * request after drawing, before any next N64 input update.
+     * No direct menu swap until its own tick; canonical remains valid. */
+    assert(rgds_gles_record_begin());a->start_frame();
+    assert(a->create_and_load_new_shader(key,0));
+    assert(rgds_gles_record_batch(v,alt,3)&&rgds_gles_record_seal());
+    assert(rgds_platform_draw_pose(1));
+    old_swaps=rgds_platform_swap_requests();
+    assert(!rgds_platform_menu_open());
+    rgds_platform_test_f2_chord();
+    rgds_platform_poll_presentation_state();
+    assert(rgds_platform_menu_open()&&rgds_platform_presentation_blocked());
+    assert(rgds_platform_swap_requests()==old_swaps);
+    assert(!rgds_platform_present_pose());
+    assert(rgds_platform_draw_pose(3));
+    assert(!rgds_platform_present_pose()&&rgds_platform_swap_requests()==old_swaps);
+    rgds_gles_record_abort();
+    rgds_platform_menu_tick();
+    assert(rgds_platform_swap_requests()==old_swaps+1);
+    mouse_click(40,225); /* Cancel: no options.txt write */
+    assert(!rgds_platform_menu_open());
+    rgds_platform_poll_presentation_state();
+    assert(!rgds_platform_menu_open()); /* consumed, not replayed */
+    puts("PASS: F2 menu ownership before next logic, canonical retained, stale swaps refused and no repeat");
+    /* Logic input used to touch GL while a system resume was pending.
+     * Change the HUD serial so an accidental panel pass is detectable. */
+    struct RgdsPanelStats before_resume=rgds_platform_panel_stats();
+    uint64_t before_resume_uploads=rgds_gles_stats().bottom_uploads;
+    old_swaps=rgds_platform_swap_requests();
+    gPortHudSerial++;
+    gPortTouchOcarina=1;gPortTouchAssignC=1;
+    rgds_platform_test_pending_resume();
+    assert(rgds_platform_presentation_blocked());
+    rgds_platform_logic_input();
+    signed char neutral_x=1,neutral_y=1;
+    assert(!PortInput_GetPad(&neutral_x,&neutral_y)&&!neutral_x&&!neutral_y);
+    assert(!gPortTouchOcarina&&gPortTouchAssignC==-1);
+    assert(rgds_platform_panel_stats().updates==before_resume.updates);
+    assert(rgds_gles_stats().bottom_uploads==before_resume_uploads);
+    assert(rgds_platform_swap_requests()==old_swaps);
+    assert(rgds_platform_take_resumed());
+    assert(rgds_platform_restore_after_resume(0));
+    assert(rgds_platform_swap_requests()==old_swaps);
+    rgds_platform_logic_input();
+    assert(rgds_platform_panel_stats().updates==before_resume.updates+1);
+    puts("PASS: pending resume keeps logic input neutral and defers HUD/GL work until restored");
+#endif
+    puts("PASS: SDL raw queue, bounded rejection, explicit resync, measured empty observations, bounded 32/48/64 ms prime profiles, paused/reprime and stale swap token invalidation");
+    uint64_t before_probe=rgds_platform_swap_requests();
+    touch(SDL_FINGERDOWN,1.f,1.f);assert(rgds_platform_probe_frame());
+    assert(rgds_platform_swap_requests()==before_probe+1);
+    touch(SDL_FINGERUP,1.f,1.f);assert(rgds_platform_probe_frame());
+    rgds_platform_close();
+    assert(!Port3ds_AudioReady());
+    puts("PASS: real SDL offscreen/GLES, touch event queue, donor input shim, swap request accounting, SDL dummy PCM queue/drain");
+    return 0;
+}

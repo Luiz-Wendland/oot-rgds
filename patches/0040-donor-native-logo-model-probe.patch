@@ -1,0 +1,65 @@
+diff --git a/port/src/gfx/gfx_pc.c b/port/src/gfx/gfx_pc.c
+--- a/port/src/gfx/gfx_pc.c
++++ b/port/src/gfx/gfx_pc.c
+@@ -23,5 +23,10 @@
+ 
+ uintptr_t gfx_port_segments[16];
+ unsigned int gfx_port_tri_count;
++#ifdef PORT_RGDS_NATIVE
++static const void *sRgdsLogoDl;
++static int sRgdsLogoVisible,sRgdsLogoProbed,sRgdsLogoActive;
++void PortRgds_LogoWatch(const void *dl,int visible){sRgdsLogoDl=dl;sRgdsLogoVisible=visible;}
++#endif
+ unsigned int gfx_port_frame_index;
+ extern uintptr_t gSegments[];
+@@ -5170,5 +5175,13 @@
+                 break;
+             case G_MOVEMEM:
+ #ifdef F3DEX_GBI_2
++#ifdef PORT_RGDS_NATIVE
++                /* Donor documents the logo's raw LookAt at 01:002e50 as
++                 * one-past the original asset. The relocated group has a
++                 * different layout: never read it, keep runtime LookAt. */
++                if(sRgdsLogoActive&&C0(0,8)==G_MV_LIGHT&&
++                   ((C0(8,8)*8==0&&cmd->words.w1==0x01002e50u)||
++                    (C0(8,8)*8==24&&cmd->words.w1==0x01002e60u)))break;
++#endif
+                 gfx_sp_movemem(C0(0, 8), C0(8, 8) * 8, seg_addr(cmd->words.w1));
+ #else
+@@ -5212,6 +5225,23 @@
+ #endif
+                 if (C0(16, 1) == 0) {
+                     // Push return address
++#ifdef PORT_RGDS_NATIVE
++                    Gfx *target=(Gfx *)seg_addr(cmd->words.w1);
++                    if(target&&target==sRgdsLogoDl){
++                        int probe=sNativeRecording&&sRgdsLogoVisible&&!sRgdsLogoProbed;
++                        unsigned before=gfx_port_tri_count;
++                        if(probe){gfx_flush();rgds_gles_record_logo_mark(0);}
++                        sRgdsLogoActive++;
++                        gfx_run_dl(target);
++                        sRgdsLogoActive--;
++                        if(probe){
++                            gfx_flush();rgds_gles_record_logo_mark(1);sRgdsLogoProbed=1;
++                            fprintf(stderr,"[native-logo] actual DL input triangles=%u frame=%u\n",
++                                gfx_port_tri_count-before,gfx_port_frame_index);
++                        }
++                    }else gfx_run_dl(target);
++#else
+                     gfx_run_dl((Gfx *)seg_addr(cmd->words.w1));
++#endif
+                 } else {
+                     cmd = (Gfx *)seg_addr(cmd->words.w1);
+diff --git a/src/overlays/gamestates/ovl_title/z_title.c b/src/overlays/gamestates/ovl_title/z_title.c
+--- a/src/overlays/gamestates/ovl_title/z_title.c
++++ b/src/overlays/gamestates/ovl_title/z_title.c
+@@ -132,5 +132,9 @@
+     Matrix_RotateZYX(0, sTitleRotY, 0, MTXMODE_APPLY);
+ 
+     MATRIX_FINALIZE_AND_LOAD(POLY_OPA_DISP++, this->state.gfxCtx, "../z_title.c", 424);
++#ifdef PORT_RGDS_NATIVE
++    { extern void PortRgds_LogoWatch(const void*,int);
++      PortRgds_LogoWatch(gNintendo64LogoDL,this->coverAlpha==0); }
++#endif
+     gSPDisplayList(POLY_OPA_DISP++, gNintendo64LogoDL);
+     Gfx_SetupDL_39Opa(this->state.gfxCtx);

@@ -1,0 +1,338 @@
+# Experimental native link census, not a release recipe. Run in a patched
+# donor worktree. The donor's ROM-generated files remain local.
+.DEFAULT_GOAL := native-elf
+.DELETE_ON_ERROR:
+NATIVE_ROOT := $(abspath $(dir $(lastword $(MAKEFILE_LIST))))
+BUILD := build/rgds-native
+ifeq ($(RGDS_ROMFREE),1)
+BUILD := build/rgds-romfree
+endif
+VERSION := ntsc-1.0
+ELF := $(BUILD)/oot-rgds-native.elf
+RAW_ELF := $(BUILD)/oot-rgds-native.unfixed.elf
+RAW_LINK_MAP := $(RAW_ELF).map
+RAW_LINK_EVIDENCE := $(RAW_ELF).link.sha256
+LINK_LAYOUT := $(BUILD)/generated/rgds_native.ld
+LINK_TABLE := $(BUILD)/generated/rgds_external_table.o
+LINK_ABI := -no-pie -Wl,-Ttext-segment=0x20000000,-z,max-page-size=65536,--no-undefined
+PYTHON ?= python3
+ARCH := -march=armv8-a
+OPT := -O2 -g -fno-strict-aliasing -funsigned-char -fno-pie
+GCC_INC := $(shell $(CC) $(ARCH) -print-file-name=include)
+GEN_INC := -Ibuild/$(VERSION) -I. -Iextracted/$(VERSION)
+ifneq ($(strip $(RGDS_ASSET_PLAN)),)
+PLAN := $(abspath $(RGDS_ASSET_PLAN))
+PLAN_INC := -I$(PLAN)/generated
+PLAN_DEFS := -DPORT_RGDS_REPACKED_ASSETS
+MAP_OBJ := $(BUILD)/native/native_vrom_map.o
+GROUP_RSP := $(BUILD)/grouped/groups.rsp
+endif
+ifeq ($(RGDS_ROMFREE),1)
+ifeq ($(strip $(PLAN)),)
+$(error Source-only link requires prepared structural contracts)
+endif
+GEN_INC := -I. -I$(PLAN)/declarations
+endif
+GAME_DEFS := $(PLAN_DEFS) -DPORT_RGDS_NATIVE -DCOMPILER_GCC -DNON_MATCHING -DAVOID_UB \
+ -DPLATFORM_N64=1 -DPLATFORM_GC=0 -DPLATFORM_IQUE=0 \
+ -DOOT_VERSION=NTSC_1_0 -DOOT_REVISION=0 -DOOT_REGION=REGION_US \
+ -DLIBULTRA_VERSION=LIBULTRA_VERSION_I -DLIBULTRA_PATCH=1 \
+ -DDEBUG_FEATURES=0 -DNDEBUG -DF3DEX_GBI_2 -D_LANGUAGE_C \
+ -DMML_VERSION=MML_VERSION_OOT -D_MIPS_SZINT=32 -D_MIPS_SZLONG=64 -D_MIPS_SZPTR=64
+AUDIO_REFERENCE := build/$(VERSION)/oot-$(VERSION).elf
+AUDIO_CONSTANTS := $(BUILD)/generated/rgds_audio_constants.h
+AUDIO_SAMPLE_OFFSETS := $(BUILD)/generated/rgds_sample_offsets.ld
+AUDIO_TABLE_OBJS := $(addprefix $(BUILD)/src/audio/tables/,samplebank_table.o sequence_table.o soundfont_table.o)
+GAME_INC := -I$(BUILD)/generated -nostdinc -isystem $(GCC_INC) $(PLAN_INC) -Iport/include -Iport/src \
+ -Iport/src/gfx -Iport/src/gfx/PR -Iinclude -Iinclude/libc -Iinclude/audio -Isrc -I$(NATIVE_ROOT)/port $(GEN_INC)
+GAME_FLAGS := $(ARCH) $(OPT) -std=gnu90 -fno-builtin -fno-toplevel-reorder \
+ -Werror=implicit-function-declaration -Wno-multichar $(GAME_DEFS) $(GAME_INC)
+HOST_FLAGS := $(ARCH) $(OPT) -std=gnu11 $(PLAN_INC) $(PLAN_DEFS) -DPORT_RGDS_NATIVE -D_LANGUAGE_C \
+ -DF3DEX_GBI_2 -Iport/src/gfx -Iport/include -Iinclude \
+ -I$(NATIVE_ROOT)/port $(GEN_INC) $(SDL_CFLAGS)
+# Private opt-in; clean build required when changing this flag.
+ifeq ($(RGDS_PRIVATE_AUTOSAVE),1)
+GAME_FLAGS += -DRGDS_PRIVATE_AUTOSAVE
+HOST_FLAGS += -DRGDS_PRIVATE_AUTOSAVE
+endif
+# The original donor source census, minus the old fixed-address PC RDRAM shim.
+GAME_EXCLUDE := \
+  src/boot/build.c \
+  src/code/fault_gc_drawer.c src/code/z_moji.c \
+  src/boot/z_std_dma.c src/libu64/runtime.c src/libc64/malloc.c \
+  src/code/z_kaleido_manager.c src/code/sched.c src/libu64/loadfragment2_n64.c \
+  src/boot/assert.c src/libc64/sleep.c src/code/sys_cfb.c src/boot/driverominit.c \
+  src/code/z_nulltask.c \
+  %_gc.c %_ique.c %_gc_%.c %_ique_%.c %_mq.c
+# Game + engine + utility libraries. Port shims REPLACE src/libultra/os|io (so those
+# are NOT compiled); src/libultra/gu (pure math) IS. src/libu64, src/libc64, src/buffers
+# are game-side and required.
+GAME_DECOMP := $(filter-out $(GAME_EXCLUDE), \
+    $(shell find src/code src/audio src/overlays src/boot src/libu64 src/libc64 src/buffers \
+                 -name '*.c' ! -name '*.inc.c')) \
+    $(wildcard src/libultra/gu/*.c)
+
+# PORT shims + generated tables compile in the GAME world.
+PORT_GAME_SRCS := \
+  port/src/ultra_shims.c port/src/ultra_shims2.c port/src/ultra_shims3.c \
+  port/src/dma_shim.c port/src/sched_shim.c port/src/arena_shim.c \
+  port/src/boot_globals.c port/src/sleep_shim.c \
+  port/src/syscfb_shim.c port/src/runtime_shim.c port/src/loadfragment_shim.c \
+  port/src/kaleido_shim.c port/src/audio_microcode.c port/src/misc_freestanding.c \
+  port/src/port_link_stubs.c port/src/kanread_port.c \
+  $(filter-out port/src_gen/gameplay_keep_blob.c,$(wildcard port/src_gen/*.c))
+ifneq ($(strip $(PLAN)),)
+PORT_GAME_SRCS := $(filter-out port/src_gen/vrom_map.c,$(PORT_GAME_SRCS))
+endif
+
+
+DONOR_HOST_SRCS := port/src/gfx/gfx_pc.c port/src/jpeg_port.c \
+ port/src/zbuffer_port.c port/src/overlay_statics.c
+NATIVE_MODULES := gfx_rgds_gles rgds_panel banana_platform banana_audio dobra_frame \
+ frame_clock banana_game_loop banana_main native_lowmem font64 font64_cache native_printf native_diag \
+ native_external_boot native_external_load rgds_settings rgds_settings_panel perf_overlay rgds_autosave rgds_savestate
+ifneq ($(strip $(PLAN)),)
+NATIVE_MODULES += native_vrom native_messages
+endif
+ASSET_BUILDDIR := build/$(VERSION)
+ASSET_EXTRACTED := extracted/$(VERSION)
+include port/asset_srcs.mk
+ASSET_SRCS := $(filter-out $(wildcard assets/objects/gameplay_keep/*.c),$(ASSET_SRCS))
+# Convert suffixes after combining the source lists.
+GAME_OBJS := $(addprefix $(BUILD)/,$(patsubst %.c,%.o,$(sort $(GAME_DECOMP) $(PORT_GAME_SRCS))))
+HOST_OBJS := $(addprefix $(BUILD)/,$(DONOR_HOST_SRCS:.c=.o))
+NATIVE_OBJS := $(addprefix $(BUILD)/native/,$(addsuffix .o,$(NATIVE_MODULES)))
+ASSET_OBJS := $(addprefix $(BUILD)/,$(ASSET_SRCS:.c=.o) port/src_gen/gameplay_keep_blob.o)
+VERSION_OBJ := $(BUILD)/native/port_version.o
+CODE_OBJS := $(GAME_OBJS) $(HOST_OBJS) $(NATIVE_OBJS) $(VERSION_OBJ) $(MAP_OBJ)
+OBJS := $(CODE_OBJS) $(ASSET_OBJS)
+.PHONY: native-romfree-inputs
+# Initial independent input stage. This is not a full player link.
+# Do not run native-preflight or asset generation for this target.
+native-romfree-inputs:
+	$(PYTHON) "$(NATIVE_ROOT)/tools/native_romfree_audio.py" --donor "$(CURDIR)" --out "$(BUILD)/romfree/rgds_audio_constants.h" --sizes-root "$(BUILD)/romfree"
+	@echo 'Public audio metadata ready; generated game headers and full link remain pending.'
+.PHONY: native-preflight native-code native-elf native-manifest native-asset-manifest native-assets
+native-asset-manifest:
+	@printf '%s\n' $(sort $(ASSET_SRCS:.c=.o) port/src_gen/gameplay_keep_blob.o)
+ifeq ($(RGDS_ROMFREE),1)
+native-assets:
+	@echo 'Asset compilation disabled in source-only mode.' >&2
+	@exit 2
+else
+native-assets: $(ASSET_OBJS)
+endif
+native-manifest:
+	@printf '%s\n' $(sort $(GAME_DECOMP) $(PORT_GAME_SRCS) $(DONOR_HOST_SRCS))
+	@printf 'native/%s.c\n' $(NATIVE_MODULES)
+.PHONY: native-game-census native-game-flags native-host-census native-host-flags native-code-object-manifest
+native-code-object-manifest:
+	@printf '%s\n' $(CODE_OBJS)
+# ROM-free CI consumes the exact second-pass game source list and flags.
+# No dependency on native-preflight, private assets or target SDL.
+native-game-census:
+	@printf '%s\n' $(sort $(GAME_DECOMP) $(PORT_GAME_SRCS))
+native-game-flags:
+	@printf '%s\n' $(GAME_FLAGS)
+native-host-census:
+	@printf '%s\n' $(DONOR_HOST_SRCS)
+	@printf 'native/%s.c\n' $(NATIVE_MODULES)
+native-host-flags:
+	@printf '%s\n' $(HOST_FLAGS)
+native-preflight:
+	@case "$$($(CC) -dumpmachine)" in aarch64*linux*) ;; *) echo 'AArch64 Linux compiler required'; exit 1;; esac
+	@test -n "$(OBJCOPY)" && test -n "$(SDL_CFLAGS)" && test -n "$(SDL_LIBS)" || { echo 'Set OBJCOPY and target SDL_CFLAGS/SDL_LIBS'; exit 2; }
+	@test "$$(git rev-parse HEAD)" = 2e5f586466b95fd64eb82914a1fc5e83e3de3f94
+ifeq ($(RGDS_ROMFREE),1)
+	@test "$(BUILD)" = build/rgds-romfree
+	@test ! -e extracted && test ! -e build/$(VERSION)
+	@test ! -e baseroms/$(VERSION)/baserom.z64 && test ! -e baseroms/$(VERSION)/baserom-decompressed.z64
+	@test -s "$(PLAN)/romfree-inputs.stamp" && test -s "$(PLAN)/reserve.s"
+else
+	@test -d extracted/$(VERSION) && test -d build/$(VERSION) || { echo 'Run donor asset generation first'; exit 2; }
+endif
+	@grep -q 'PortRgds_RunUpdate' src/code/graph.c
+	@grep -q 'gfx_rgds_record_frame' port/src/gfx/gfx_pc.c
+# Order-only prerequisite prevents starting compilation before validation.
+$(OBJS): | native-preflight
+native-code: $(CODE_OBJS)
+# First-pass asset-only target never needs the audio header. Second pass
+# and code-only targets derive it directly from the private reference ELF.
+$(AUDIO_TABLE_OBJS): $(AUDIO_CONSTANTS)
+ifeq ($(RGDS_ROMFREE),1)
+$(AUDIO_CONSTANTS): $(PLAN)/romfree-inputs.stamp $(NATIVE_ROOT)/tools/native_romfree_audio.py
+	$(PYTHON) "$(NATIVE_ROOT)/tools/native_romfree_audio.py" --donor "$(CURDIR)" --out "$@"
+else
+$(AUDIO_CONSTANTS): $(AUDIO_REFERENCE) port/audio_syms_stub.ld $(NATIVE_ROOT)/tools/native_audio_constants.py $(NATIVE_ROOT)/tools/elfmini.py
+	$(PYTHON) "$(NATIVE_ROOT)/tools/native_audio_constants.py" --reference "$<" --retail-symbols port/audio_syms_stub.ld --out "$@"
+endif
+# z_moji.c is DEBUG_ASSETS-only in the donor retail spec; the USA 1.0
+# manifest deliberately has no debug-only Moji textures.
+$(AUDIO_SAMPLE_OFFSETS): $(AUDIO_REFERENCE) port/audio_syms_stub.ld $(NATIVE_ROOT)/tools/native_audio_offsets.py $(NATIVE_ROOT)/tools/native_audio_constants.py $(NATIVE_ROOT)/tools/elfmini.py
+	$(PYTHON) "$(NATIVE_ROOT)/tools/native_audio_offsets.py" --reference "$<" --retail-symbols port/audio_syms_stub.ld --out "$@"
+ifeq ($(strip $(PLAN)),)
+native-elf:
+	@echo 'A verified first-pass native asset plan is required; use tools/build_native.py --stage elf.'
+	@exit 2
+else
+ifeq ($(RGDS_ROMFREE),1)
+native-elf:
+	@echo 'Private full ELF target disabled; use native-romfree-player.' >&2
+	@exit 2
+else
+native-elf: $(ELF)
+endif
+$(OBJS): $(PLAN)/plan.json $(PLAN)/generated/3ds_segment_consts.h
+ifeq ($(RGDS_ROMFREE),1)
+$(CODE_OBJS): $(PLAN)/romfree-inputs.stamp
+endif
+$(BUILD)/generated/rgds_message_spans.h: $(PLAN)/plan.json $(NATIVE_ROOT)/tools/native_message_spans.py
+	$(PYTHON) "$(NATIVE_ROOT)/tools/native_message_spans.py" --plan "$<" --out "$@"
+$(BUILD)/native/native_messages.o: $(BUILD)/generated/rgds_message_spans.h
+$(BUILD)/native/native_messages.o: HOST_FLAGS += -I$(BUILD)/generated
+$(MAP_OBJ): $(PLAN)/generated/native_vrom_map.c
+	@mkdir -p $(dir $@)
+	$(CC) $(GAME_FLAGS) -MMD -MP -c -o $@ "$(PLAN)/generated/native_vrom_map.c"
+$(GROUP_RSP): $(ASSET_OBJS) $(PLAN)/plan.json $(NATIVE_ROOT)/tools/native_asset_pack.py
+	@mkdir -p "$(BUILD)"
+	@printf '%s\n' $(sort $(ASSET_SRCS:.c=.o) port/src_gen/gameplay_keep_blob.o) > "$(BUILD)/asset-manifest.txt"
+	$(PYTHON) "$(NATIVE_ROOT)/tools/native_asset_pack.py" regroup --donor "$(CURDIR)" --manifest "$(BUILD)/asset-manifest.txt" --cc "$(CC)" --object-root "$(BUILD)" --out "$(BUILD)/grouped" --plan "$(PLAN)/plan.json"
+endif
+$(GAME_OBJS): CC_FLAGS := $(GAME_FLAGS)
+$(GAME_OBJS) $(ASSET_OBJS): LOWER_GFX := 1
+$(HOST_OBJS): CC_FLAGS := $(HOST_FLAGS)
+$(ASSET_OBJS): CC_FLAGS := $(GAME_FLAGS) -fno-zero-initialized-in-bss -Dconst=
+$(BUILD)/port/src_gen/gameplay_keep_blob.o: CC_FLAGS := $(GAME_FLAGS) -O0 -Dconst= -fno-zero-initialized-in-bss
+$(BUILD)/%.o: %.c
+	@mkdir -p $(dir $@)
+	@set -e; input="$<"; quote=; \
+	  if [ "$(RGDS_ROMFREE)" = 1 ] && [ -f "$(PLAN)/sources/$<" ]; then \
+	    input="$(PLAN)/sources/$<"; quote="-iquote$(CURDIR)/$(dir $<)"; \
+	  fi; \
+	  if [ "$(LOWER_GFX)" = 1 ]; then \
+	  trap 'rm -f "$@.raw.i" "$@.fixed.i"' EXIT; \
+	  $(CC) $(CC_FLAGS) $$quote -DPORT_RGDS_STATIC_FIXUPS -E -P -MMD -MP -MF "$(@:.o=.d)" -MT "$@" "$$input" -o "$@.raw.i"; \
+	  $(PYTHON) "$(NATIVE_ROOT)/tools/native_gfx_fixups.py" lower "$@.raw.i" "$@.fixed.i"; \
+	  $(CC) $(CC_FLAGS) -x cpp-output -c -o "$@" "$@.fixed.i"; \
+	else $(CC) $(CC_FLAGS) $$quote -MMD -MP -c -o "$@" "$$input"; fi
+	@case "$@" in $(BUILD)/src/overlays/*/ovl_*/*) ovl=$$(basename $$(dirname $@)); \
+	  $(OBJCOPY) --rename-section .data=ovld_$$ovl --rename-section .bss=ovlb_$$ovl $@ ;; esac
+$(BUILD)/native/%.o: $(NATIVE_ROOT)/port/%.c
+	@mkdir -p $(dir $@)
+	$(CC) $(HOST_FLAGS) -MMD -MP -c -o $@ $<
+.PHONY: native-stamp-force
+native-stamp-force:
+$(BUILD)/generated/rgds_build_stamp.c: native-stamp-force
+	$(PYTHON) "$(NATIVE_ROOT)/tools/native_build_stamp.py" --root "$(NATIVE_ROOT)" --donor "$(CURDIR)" $(if $(PLAN),--plan "$(PLAN)/plan.json") --out "$@"
+$(VERSION_OBJ): $(BUILD)/generated/rgds_build_stamp.c
+	@mkdir -p $(dir $@)
+	$(CC) $(HOST_FLAGS) -MMD -MP -c -o $@ "$<"
+# Low fixed static load address is ONLY a link experiment for 32-bit command
+# operands. It does not solve pointer-bearing asset structs or heap allocation.
+# Positional symbol-only scripts augment the default Linux linker script.
+ifneq ($(strip $(PLAN)),)
+.PHONY: native-layout-force
+native-layout-force:
+$(LINK_LAYOUT): native-layout-force $(NATIVE_ROOT)/Makefile.native $(NATIVE_ROOT)/tools/native_link_layout.py $(PLAN)/plan.json
+	@mkdir -p "$(dir $@)"
+	@set -eu; trap 'rm -f "$@.new"' EXIT; \
+	  $(PYTHON) "$(NATIVE_ROOT)/tools/native_link_layout.py" --plan "$(PLAN)/plan.json" --format linker $(GAME_OBJS) > "$@.new"; \
+	  if ! cmp -s "$@.new" "$@"; then mv "$@.new" "$@"; fi
+$(LINK_TABLE): $(LINK_LAYOUT)
+	@set -eu; trap 'rm -f "$@.s"' EXIT; \
+	  $(PYTHON) "$(NATIVE_ROOT)/tools/native_link_layout.py" --plan "$(PLAN)/plan.json" --format table > "$@.s"; \
+	  $(CC) $(ARCH) -fno-pie -c "$@.s" -o "$@"
+$(RAW_ELF): $(NATIVE_ROOT)/Makefile.native $(CODE_OBJS) $(GROUP_RSP) $(LINK_LAYOUT) $(LINK_TABLE) $(AUDIO_SAMPLE_OFFSETS) $(PLAN)/generated/rom_symbols.ld port/audio_syms_stub.ld port/port_stubs.ld
+	@set -eu; umask 077; \
+	  rm -f "$(RAW_LINK_EVIDENCE)"; \
+	  trap 'rm -f "$(RAW_LINK_MAP).new" "$(RAW_LINK_EVIDENCE).new"' EXIT; \
+	  rm -f "$(RAW_LINK_MAP).new" "$(RAW_LINK_EVIDENCE).new"; \
+	  $(CC) $(ARCH) $(LINK_ABI) -Xlinker -T -Xlinker "$(LINK_LAYOUT)" \
+	    -Xlinker -Map -Xlinker "$(RAW_LINK_MAP).new" \
+	    -o "$@" $(CODE_OBJS) @$(GROUP_RSP) "$(LINK_TABLE)" $(PLAN)/generated/rom_symbols.ld port/audio_syms_stub.ld "$(AUDIO_SAMPLE_OFFSETS)" port/port_stubs.ld \
+	    $(SDL_LIBS) -lm -ldl -pthread; \
+	  chmod 600 "$@"; \
+	  test -s "$(RAW_LINK_MAP).new"; \
+	  mv "$(RAW_LINK_MAP).new" "$(RAW_LINK_MAP)"; \
+	  sha256sum "$@" "$(RAW_LINK_MAP)" > "$(RAW_LINK_EVIDENCE).new"; \
+	  mv "$(RAW_LINK_EVIDENCE).new" "$(RAW_LINK_EVIDENCE)"
+$(ELF): $(RAW_ELF) $(PLAN)/plan.json $(NATIVE_ROOT)/tools/native_gfx_fixups.py $(NATIVE_ROOT)/tools/native_link_audit.py $(NATIVE_ROOT)/tools/native_asset_pack.py $(NATIVE_ROOT)/tools/elfmini.py
+	@rm -f "$@.new"
+	$(PYTHON) "$(NATIVE_ROOT)/tools/native_gfx_fixups.py" elf "$<" "$@.new"
+	$(PYTHON) "$(NATIVE_ROOT)/tools/native_link_audit.py" --elf "$@.new" --plan "$(PLAN)/plan.json" || { rm -f "$@.new"; exit 1; }
+	mv "$@.new" "$@"
+	@echo 'Private ELF with checked Gfx and linked asset layout; NOT runtime validated.'
+endif
+# Independent source-only player. No native-assets, private ELF, MIPS
+# reference, ROM, generated source payload or ignored reference build.
+# This target intentionally cannot produce a sealed/packageable release.
+.PHONY: native-romfree-player
+ifeq ($(RGDS_ROMFREE),1)
+native-romfree-player: $(CODE_OBJS) $(LINK_LAYOUT) $(LINK_TABLE) $(PLAN)/reserve.s $(PLAN)/romfree-inputs.stamp
+	@set -eu; umask 077; \
+	  case "$(TARGET_PAGE_SIZE)" in 4096|16384|65536) ;; *) echo 'Set TARGET_PAGE_SIZE explicitly.' >&2; exit 2;; esac; \
+	  d="$(CURDIR)/$(BUILD)/player"; test ! -e "$$d"; mkdir "$$d"; \
+	  printf '%s\n' $(CODE_OBJS) > "$$d/code-objects.txt"; \
+	  $(PYTHON) "$(NATIVE_ROOT)/tools/native_romfree_build.py" verify-objects --donor "$(CURDIR)" --plan "$(PLAN)" --manifest "$$d/code-objects.txt"; \
+	  $(PYTHON) "$(NATIVE_ROOT)/tools/native_external_objects.py" --manifest "$$d/code-objects.txt" --worktree "$(CURDIR)" --objcopy "$(OBJCOPY)" --stage "$$d"; \
+	  $(CC) $(ARCH) -fno-pie -x assembler-with-cpp -c "$(PLAN)/reserve.s" -o "$$d/reserve.o"; \
+	  $(CC) $(ARCH) $(LINK_ABI) -Wl,--defsym=__rgds_external_boot=gRgdsExternalBootTrust \
+	    -Xlinker -T -Xlinker "$(LINK_LAYOUT)" -Xlinker -Map -Xlinker "$$d/runtime.map" \
+	    -o "$$d/runtime.raw" @"$$d/candidate-objects.rsp" "$$d/reserve.o" "$(LINK_TABLE)" \
+	    "$(PLAN)/generated/rom_symbols.ld" port/audio_syms_stub.ld port/port_stubs.ld \
+	    $(SDL_LIBS) -lm -ldl -pthread; \
+	  chmod 600 "$$d/runtime.raw"; \
+	  $(PYTHON) "$(NATIVE_ROOT)/tools/native_romfree_build.py" verify-link --donor "$(CURDIR)" --plan "$(PLAN)" --elf "$$d/runtime.raw" --out "$$d/runtime.fixed" --page-size "$(TARGET_PAGE_SIZE)" --report "$$d/link-report.json"; \
+	  echo 'Complete independent link, unsealed; do not install or distribute.'
+else
+native-romfree-player:
+	@echo 'Prepare source-only contracts and set RGDS_ROMFREE=1.' >&2
+	@exit 2
+endif
+
+# Alternate local links. The player candidate requires a subsequently sealed
+# trust record; the diagnostic continues to emit only a private data fixture.
+.PHONY: native-external-diagnostic native-external-player
+ifeq ($(RGDS_ROMFREE),1)
+native-external-diagnostic native-external-player:
+	@echo 'Private reference targets are disabled in source-only mode.' >&2
+	@exit 2
+else ifeq ($(strip $(PLAN)),)
+native-external-diagnostic native-external-player:
+	@echo 'Use the exact private build plan; RGDS_ASSET_PLAN is required.' >&2
+	@exit 2
+else
+native-external-diagnostic native-external-player: $(ELF) $(LINK_LAYOUT) $(LINK_TABLE)
+	@set -eu; umask 077; \
+	  case "$(TARGET_PAGE_SIZE)" in 4096|16384|65536) ;; *) echo 'Set TARGET_PAGE_SIZE to the BananaOS page size.' >&2; exit 2;; esac; \
+	  d=$$(mktemp -d "$(CURDIR)/$(BUILD)/$(patsubst native-%,%,$@).XXXXXXXX"); \
+	  echo "Private $@ workspace: $$d"; \
+	  boot=; \
+	  if [ "$@" = native-external-player ]; then \
+	    boot=-Wl,--defsym=__rgds_external_boot=gRgdsExternalBootTrust; \
+	  fi; \
+	  sha256sum -c "$(RAW_LINK_EVIDENCE)"; \
+	  $(PYTHON) "$(NATIVE_ROOT)/tools/native_gfx_fixups.py" verify-fixed "$(RAW_ELF)" "$(ELF)"; \
+	  $(PYTHON) "$(NATIVE_ROOT)/tools/native_link_audit.py" --elf "$(ELF)" --plan "$(PLAN)/plan.json"; \
+	  printf '%s\n' $(CODE_OBJS) > "$$d/code-objects.txt"; \
+	  $(PYTHON) "$(NATIVE_ROOT)/tools/native_external_objects.py" --manifest "$$d/code-objects.txt" --worktree "$(CURDIR)" --objcopy "$(OBJCOPY)" --stage "$$d"; \
+	  $(PYTHON) "$(NATIVE_ROOT)/tools/native_external_reserve.py" --private-elf "$(ELF)" --inline-in-code-objects --format asm > "$$d/reserve.asm"; \
+	  $(CC) $(ARCH) -fno-pie -x assembler-with-cpp -c "$$d/reserve.asm" -o "$$d/reserve.o"; \
+	  $(CC) $(ARCH) $(LINK_ABI) $$boot \
+	    -Xlinker -T -Xlinker "$(LINK_LAYOUT)" -Xlinker -Map -Xlinker "$$d/runtime.map" \
+	    -o "$$d/runtime.raw" @"$$d/candidate-objects.rsp" "$$d/reserve.o" "$(LINK_TABLE)" \
+	    "$(PLAN)/generated/rom_symbols.ld" port/audio_syms_stub.ld "$(AUDIO_SAMPLE_OFFSETS)" port/port_stubs.ld \
+	    $(SDL_LIBS) -lm -ldl -pthread; \
+	  chmod 600 "$$d/runtime.raw"; \
+	  $(PYTHON) "$(NATIVE_ROOT)/tools/native_external_layout.py" --private-elf "$(ELF)" --runtime-elf "$$d/runtime.raw" --page-size "$(TARGET_PAGE_SIZE)" --require-loader-table; \
+	  $(PYTHON) "$(NATIVE_ROOT)/tools/native_gfx_fixups.py" external-elf "$(RAW_ELF)" "$$d/runtime.raw" "$$d/runtime.fixed" --page-size "$(TARGET_PAGE_SIZE)"; \
+	  $(PYTHON) "$(NATIVE_ROOT)/tools/native_link_audit.py" --elf "$$d/runtime.fixed" --plan "$(PLAN)/plan.json" --reservations; \
+	  if [ "$@" = native-external-player ]; then \
+	    echo "Unsealed player candidate: $$d/runtime.fixed"; \
+	  else \
+	    $(PYTHON) "$(NATIVE_ROOT)/tools/native_external_bundle.py" prepare-private --private-raw "$(RAW_ELF)" --runtime-raw "$$d/runtime.raw" --runtime-fixed "$$d/runtime.fixed" --page-size "$(TARGET_PAGE_SIZE)" --private-output "$$d/private-data.bin"; \
+	    echo 'Diagnostic link and private data only. Not executable, not tested, not for distribution.'; \
+	  fi
+endif
+
+-include $(OBJS:.o=.d)

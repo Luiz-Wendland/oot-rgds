@@ -1,0 +1,185 @@
+diff --git a/src/code/z_room.c b/src/code/z_room.c
+--- a/src/code/z_room.c
++++ b/src/code/z_room.c
+@@ -23,6 +23,9 @@
+ #include "play_state.h"
+ #include "player.h"
+ #include "room.h"
++#ifdef PORT_RGDS_NATIVE
++#include "native_scene_bounds.h"
++#endif
+ #include "save.h"
+ #include "skin_matrix.h"
+ 
+@@ -616,12 +619,22 @@
+     u32 cumulRoomSize;
+     s32 pad;
+ 
++#ifdef PORT_RGDS_NATIVE
++    if (!play->roomList.romFiles || !play->roomList.count || play->roomList.count > 128 ||
++        (play->transitionActors.count && !play->transitionActors.list))
++        PortRgds_SceneFault("invalid room inventory",play->roomList.count,play->transitionActors.count);
++#endif
++
+     // Set roomBufferSize to the largest room
+     {
+         RomFile* roomList = play->roomList.romFiles;
+ 
+         for (i = 0; i < play->roomList.count; i++) {
++#ifdef PORT_RGDS_NATIVE
++            roomSize = NativeRoom_RoundedSize(&roomList[i]);
++#else
+             roomSize = roomList[i].vromEnd - roomList[i].vromStart;
++#endif
+             PRINTF("ROOM%d size=%d\n", i, roomSize);
+             if (roomBufferSize < roomSize) {
+                 roomBufferSize = roomSize;
+@@ -639,8 +652,15 @@
+         for (j = 0; j < play->transitionActors.count; j++) {
+             frontRoom = transitionActor->sides[0].room;
+             backRoom = transitionActor->sides[1].room;
++#ifdef PORT_RGDS_NATIVE
++            if (frontRoom >= play->roomList.count || backRoom >= play->roomList.count)
++                PortRgds_SceneFault("transition room index",frontRoom,backRoom);
++            frontRoomSize = frontRoom < 0 ? 0 : NativeRoom_RoundedSize(&roomList[frontRoom]);
++            backRoomSize = backRoom < 0 ? 0 : NativeRoom_RoundedSize(&roomList[backRoom]);
++#else
+             frontRoomSize = (frontRoom < 0) ? 0 : roomList[frontRoom].vromEnd - roomList[frontRoom].vromStart;
+             backRoomSize = (backRoom < 0) ? 0 : roomList[backRoom].vromEnd - roomList[backRoom].vromStart;
++#endif
+             cumulRoomSize = (frontRoom != backRoom) ? frontRoomSize + backRoomSize : frontRoomSize;
+ 
+             PRINTF("DOOR%d=<%d> ROOM1=<%d, %d> ROOM2=<%d, %d>\n", j, cumulRoomSize, frontRoom, frontRoomSize, backRoom,
+@@ -655,7 +675,16 @@
+     PRINTF_COLOR_YELLOW();
+     PRINTF(T("部屋バッファサイズ=%08x(%5.1fK)\n", "Room buffer size=%08x(%5.1fK)\n"), roomBufferSize,
+            roomBufferSize / 1024.0f);
++#ifdef PORT_RGDS_NATIVE
++    if (THA_GetRemaining(&play->state.tha) < 0 ||
++        (u32)THA_GetRemaining(&play->state.tha) < roomBufferSize)
++        PortRgds_SceneFault("room bank allocation",roomBufferSize,THA_GetRemaining(&play->state.tha));
++#endif
+     roomCtx->bufPtrs[0] = GAME_STATE_ALLOC(&play->state, roomBufferSize, "../z_room.c", 946);
++#ifdef PORT_RGDS_NATIVE
++    if (!roomCtx->bufPtrs[0] || ((uintptr_t)roomCtx->bufPtrs[0] & 15u))
++        PortRgds_SceneFault("invalid room bank base",(uintptr_t)roomCtx->bufPtrs[0],roomBufferSize);
++#endif
+     PRINTF(T("部屋バッファ開始ポインタ=%08x\n", "Room buffer initial pointer=%08x\n"), roomCtx->bufPtrs[0]);
+     roomCtx->bufPtrs[1] = (void*)((uintptr_t)roomCtx->bufPtrs[0] + roomBufferSize);
+     PRINTF(T("部屋バッファ終了ポインタ=%08x\n", "Room buffer end pointer=%08x\n"), roomCtx->bufPtrs[1]);
+@@ -669,7 +698,12 @@
+     // Load into a room for the first time.
+     // Since curRoom was initialized to `room = -1` and `segment = NULL` in Play_InitScene, the previous room
+     // will also be initialized to the nulled state when this function completes.
++#ifdef PORT_RGDS_NATIVE
++    if (!Room_RequestNewRoom(play, roomCtx, frontRoom))
++        PortRgds_SceneFault("first room rejected",frontRoom,play->roomList.count);
++#else
+     Room_RequestNewRoom(play, roomCtx, frontRoom);
++#endif
+ 
+     return roomBufferSize;
+ }
+@@ -691,6 +725,37 @@
+  * @returns bool false if the request could not be created.
+  */
+ s32 Room_RequestNewRoom(PlayState* play, RoomContext* roomCtx, s32 roomNum) {
++#ifdef PORT_RGDS_NATIVE
++    const RomFile *file;
++    u32 size, liveSize=0;
++    uintptr_t address;
++    if (roomCtx->status || roomNum<0 || roomNum>=play->roomList.count ||
++        roomNum>127 || roomNum==roomCtx->curRoom.num) return false;
++    if (!play->roomList.romFiles) PortRgds_SceneFault("missing room files",roomNum,0);
++    file=&play->roomList.romFiles[roomNum];
++    size=NativeScene_FileSize(file);
++    if (roomCtx->curRoom.segment) {
++        if (roomCtx->curRoom.num<0 || roomCtx->curRoom.num>=play->roomList.count)
++            PortRgds_SceneFault("invalid live room index",roomCtx->curRoom.num,roomNum);
++        liveSize=NativeScene_FileSize(&play->roomList.romFiles[roomCtx->curRoom.num]);
++    }
++    address=NativeRoom_Address((uintptr_t)roomCtx->bufPtrs[0],(uintptr_t)roomCtx->bufPtrs[1],
++        roomCtx->activeBufPage,size,(uintptr_t)roomCtx->curRoom.segment,liveSize);
++    if (!address) PortRgds_SceneFault("room bank overlap or bounds",roomNum,size);
++    osCreateMesgQueue(&roomCtx->loadQueue,&roomCtx->loadMsg,1);
++    if (DMA_REQUEST_ASYNC(&roomCtx->dmaRequest,(void*)address,file->vromStart,size,0,
++                         &roomCtx->loadQueue,NULL,"../z_room.c",1036)!=0)
++        PortRgds_SceneFault("room DMA admission",roomNum,size);
++    /* Native DMA copies synchronously and posts to the fresh queue.
++     * Only publish the new room state after successful admission. */
++    roomCtx->prevRoom=roomCtx->curRoom;
++    roomCtx->curRoom.num=roomNum;
++    roomCtx->curRoom.segment=NULL;
++    roomCtx->roomRequestAddr=(void*)address;
++    roomCtx->status=1;
++    roomCtx->activeBufPage^=1;
++    return true;
++#else
+     if (roomCtx->status == 0) {
+         u32 size;
+ 
+@@ -725,6 +790,7 @@
+     }
+ 
+     return false;
++#endif
+ }
+ 
+ /**
+@@ -754,6 +820,10 @@
+ void Room_Draw(PlayState* play, Room* room, u32 flags) {
+     if (room->segment != NULL) {
+         gSegments[3] = OS_K0_TO_PHYSICAL(room->segment);
++#ifdef PORT_RGDS_NATIVE
++        if (!room->roomShape || room->roomShape->base.type>=ROOM_SHAPE_TYPE_MAX)
++            PortRgds_SceneFault("invalid room shape",room->num,(uintptr_t)room->roomShape);
++#endif
+         ASSERT(room->roomShape->base.type < ARRAY_COUNTU(sRoomDrawHandlers),
+                "this->ground_shape->polygon.type < number(Room_Draw_Proc)", "../z_room.c", 1125);
+ #ifdef __3DS__
+diff --git a/src/code/z_play.c b/src/code/z_play.c
+--- a/src/code/z_play.c
++++ b/src/code/z_play.c
+@@ -46,6 +46,9 @@
+ #include "frame_advance.h"
+ #include "light.h"
+ #include "play_state.h"
++#ifdef PORT_RGDS_NATIVE
++#include "native_scene_bounds.h"
++#endif
+ #include "player.h"
+ #include "save.h"
+ #include "vis.h"
+@@ -1909,9 +1912,21 @@
+     u32 size;
+     void* allocp;
+ 
++#ifdef PORT_RGDS_NATIVE
++    size = NativeScene_FileSize(file);
++    if (THA_GetRemaining(&this->state.tha)<0 ||
++        (u32)THA_GetRemaining(&this->state.tha)<size)
++        PortRgds_SceneFault("scene file allocation",file->vromStart,size);
++#else
+     size = file->vromEnd - file->vromStart;
++#endif
+     allocp = GAME_STATE_ALLOC(&this->state, size, "../z_play.c", 4692);
++#ifdef PORT_RGDS_NATIVE
++    if (!allocp || DMA_REQUEST_SYNC(allocp,file->vromStart,size,"../z_play.c",4694)!=0)
++        PortRgds_SceneFault("scene file DMA",file->vromStart,size);
++#else
+     DMA_REQUEST_SYNC(allocp, file->vromStart, size, "../z_play.c", 4694);
++#endif
+ 
+     return allocp;
+ }
+@@ -1960,6 +1975,10 @@
+     SceneTableEntry* scene;
+     UNUSED_NDEBUG u32 size;
+ 
++#ifdef PORT_RGDS_NATIVE
++    if (sceneId<0 || sceneId>=SCENE_ID_MAX || spawn<0)
++        PortRgds_SceneFault("scene or spawn index",sceneId,spawn);
++#endif
+ #if PLATFORM_N64
+     if ((B_80121220 != NULL) && (B_80121220->unk_48 != NULL)) {
+         scene = B_80121220->unk_48(sceneId, gSceneTable);

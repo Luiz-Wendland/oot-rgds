@@ -1,0 +1,51 @@
+diff --git a/port/src/gfx/gfx_pc.c b/port/src/gfx/gfx_pc.c
+--- a/port/src/gfx/gfx_pc.c
++++ b/port/src/gfx/gfx_pc.c
+@@ -3927,8 +3927,27 @@
+ #ifdef PORT_RGDS_NATIVE
+     unsigned alpha_mode = (rdp.other_mode_l >> G_MDSFT_ALPHACOMPARE) & 3u;
+     bool coverage_select = (rdp.other_mode_l & ALPHA_CVG_SEL) != 0;
+-    uint32_t alpha_flags = rgds_gles_alpha_flags_full(color_cycle, blend, texture_edge,
++    uint32_t blend_flags = 0;
++    if (color_cycle) {
++        /* Cache only blender mux and FORCE_BL: alpha compare and coverage
++         * have independent state. Unsupported memory feedback stays on
++         * the donor's previous approximation. */
++        static uint32_t last_blend_key = ~0u;
++        static struct RgdsBlendPlan plan;
++        uint32_t blend_key = (rdp.other_mode_l & (0xffff0000u | FORCE_BL)) | (two_cycle ? 1u : 0u);
++        if (last_blend_key != blend_key) {
++            last_blend_key = blend_key;
++            plan = rgds_gles_blend_plan(rdp.other_mode_l, two_cycle);
++        }
++        if (plan.kind != RGDS_BLEND_LEGACY) {
++            blend = plan.kind != RGDS_BLEND_REPLACE;
++            use_fog = plan.fog != 0;
++            fog_prim = plan.fog == 2;
++            blend_flags = rgds_gles_blend_flags(plan);
++        }
++    }
++    uint32_t alpha_flags = rgds_gles_alpha_flags_full(color_cycle, blend && !blend_flags, texture_edge,
+                                                      alpha_mode, coverage_select);
+     bool use_alpha = (alpha_flags & SHADER_OPT_ALPHA) != 0;
+ #else
+     bool use_alpha = blend || texture_edge;
+@@ -3948,6 +3967,6 @@
+ #ifdef PORT_RGDS_NATIVE
+     uint32_t cc_id1 = (usage & (SHADER_OPT_TEX0 | SHADER_OPT_TEX1)) |
+-                      (use_fog ? SHADER_OPT_FOG : 0) | alpha_flags;
++                      (use_fog ? SHADER_OPT_FOG : 0) | alpha_flags | blend_flags;
+ #else
+     uint32_t cc_id1 = (usage & (SHADER_OPT_TEX0 | SHADER_OPT_TEX1)) | (use_alpha ? SHADER_OPT_ALPHA : 0) |
+                       (use_fog ? SHADER_OPT_FOG : 0) | (cutout ? SHADER_OPT_TEXTURE_EDGE : 0);
+@@ -3978,6 +3997,10 @@
+     if (use_fog) {
+         memcpy(consts.fog, &rdp.fog_color, 4);
+     }
++#ifdef PORT_RGDS_NATIVE
++    else if (cc_id1 & RGDS_SHADER_OPT_BLEND_FOG_WEIGHT)
++        consts.fog[3] = rdp.fog_color.a;
++#endif
+     if (usage & (1u << (8 + CCS_PRIMLODF))) {
+         consts.prim_lod_frac = rdp.prim_lod_frac;
+     }

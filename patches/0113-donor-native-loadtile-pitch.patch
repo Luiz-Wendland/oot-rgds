@@ -1,0 +1,98 @@
+diff --git a/port/src/gfx/gfx_pc.c b/port/src/gfx/gfx_pc.c
+--- a/port/src/gfx/gfx_pc.c
++++ b/port/src/gfx/gfx_pc.c
+@@ -120,5 +120,8 @@
+     bool tlut_ia; /* CI palette interpretation is part of its identity */
+     uint32_t line_size_bytes; /* PORT: the tile's row pitch: same bytes, different width = different texture */
+     uint32_t source_row_bytes, source_stride_bytes;
++#ifdef PORT_RGDS_NATIVE
++    uint32_t load_tile_pitch; /* LOADTILE bank pitch; 0 for LOADBLOCK */
++#endif
+     uint16_t width, height;   /* PORT: dimensions uploaded (texture coordinates are normalized to them) */
+     uint32_t mirror_key;      /* MIRROR+CLAMP flags and tile spans, not just sampler flags */
+@@ -178,5 +181,8 @@
+         uint32_t size_bytes;
+         uint32_t line_size_bytes;            /* bytes loaded per row */
+         uint32_t full_image_line_size_bytes; /* source row stride (== line for LOADBLOCK) */
++#ifdef PORT_RGDS_NATIVE
++        uint32_t load_tile_pitch; /* pitch of the load descriptor, not the render descriptor */
++#endif
+     } loaded_texture[2];
+     /* PORT (2026-09-25): the 8 RDP tile descriptors (was: only the render tile). Texture unit i draws
+@@ -720,4 +726,7 @@
+     bool tlut_ia = fmt == G_IM_FMT_CI &&
+         (rdp.other_mode_h & (3u << G_MDSFT_TEXTLUT)) == G_TT_IA16;
++#ifdef PORT_RGDS_NATIVE
++    uint32_t load_tile_pitch = rdp.loaded_texture[sImpTile->tmem != 0].load_tile_pitch;
++#endif
+     uint32_t mirror_key = tile_mirror_key(sImpTile);
+     size_t hash = (uintptr_t)orig_addr;
+@@ -735,5 +744,8 @@
+             (*node)->pal_hash == pal_hash && (*node)->tlut_ia == tlut_ia &&
+             (*node)->line_size_bytes == sImpTile->line_size_bytes &&
+             (*node)->source_row_bytes == source_row && (*node)->source_stride_bytes == source_stride &&
++#ifdef PORT_RGDS_NATIVE
++            (*node)->load_tile_pitch == load_tile_pitch &&
++#endif
+             (*node)->mirror_key == mirror_key) {
+             gfx_rapi->select_texture(tile, (*node)->texture_id);
+@@ -770,5 +782,8 @@
+     (*node)->line_size_bytes = sImpTile->line_size_bytes;
+     (*node)->source_row_bytes = source_row;
+     (*node)->source_stride_bytes = source_stride;
++#ifdef PORT_RGDS_NATIVE
++    (*node)->load_tile_pitch = load_tile_pitch;
++#endif
+     (*node)->mirror_key = mirror_key;
+     (*node)->width = (*node)->height = 0;
+@@ -1110,6 +1125,30 @@
+     uint32_t full = rdp.loaded_texture[tile].full_image_line_size_bytes;
+     uint32_t dst_stride, rows, x, y;
+     uintptr_t sw = gfx_src_swizzle(src);
++#ifdef PORT_RGDS_NATIVE
++    /* Miyoo writes RG and BA in separate TMEM banks for RGBA32.
++     * The logical-order staging buffer interleaves both banks, so its
++     * byte pitch is twice the RDP line. For matching LOADTILE/render
++     * pitches, preserve row boundaries even when source stride == row.
++     * LOADBLOCK remains a contiguous logical-order stream. */
++    uint32_t load_pitch = rdp.loaded_texture[tile].load_tile_pitch;
++    dst_stride = sImpTile->line_size_bytes *
++                 (sImpTile->siz == G_IM_SIZ_32b ? 2u : 1u);
++    if (load_pitch && load_pitch == sImpTile->line_size_bytes &&
++        row && row <= dst_stride && full >= row && size % row == 0 &&
++        (row != dst_stride || row != full)) {
++        rows = size / row;
++        if (!src || !rows || rows > sizeof(sTexStage) / dst_stride) return 0;
++        for (y = 0; y < rows; y++) {
++            for (x = 0; x < row; x++)
++                sTexStage[y * dst_stride + x] = TEX_SRC_BYTE_X(src + (size_t)y * full + x, sw);
++            /* This source-view model does not preserve previously loaded
++             * TMEM padding. Only the texels written by this load are defined. */
++            memset(sTexStage + y * dst_stride + row, 0, dst_stride - row);
++        }
++        return rows * dst_stride;
++    }
++#endif
+     if (row == 0 || full == 0 || row == full) { /* contiguous (LOADBLOCK) */
+         if (size > sizeof(sTexStage)) return 0;
+         for (x = 0; x < size; x++) sTexStage[x] = TEX_SRC_BYTE_X(src + x, sw);
+@@ -4570,6 +4609,9 @@
+     rdp.loaded_texture[slot].addr = rdp.texture_to_load.addr;
+     rdp.loaded_texture[slot].line_size_bytes = rdp.loaded_texture[slot].size_bytes;
+     rdp.loaded_texture[slot].full_image_line_size_bytes = rdp.loaded_texture[slot].size_bytes;
++#ifdef PORT_RGDS_NATIVE
++    rdp.loaded_texture[slot].load_tile_pitch = 0;
++#endif
+     
+     rdp.textures_changed[0] = true;
+     rdp.textures_changed[1] = true;
+@@ -4610,6 +4652,9 @@
+     rdp.loaded_texture[slot].size_bytes = tile_line * tile_height;
+     rdp.loaded_texture[slot].line_size_bytes = tile_line;
+     rdp.loaded_texture[slot].full_image_line_size_bytes = full_line;
++#ifdef PORT_RGDS_NATIVE
++    rdp.loaded_texture[slot].load_tile_pitch = rdp.tiles[tile & 7].line_size_bytes;
++#endif
+     rdp.textures_changed[0] = true;
+     rdp.textures_changed[1] = true;
+ }

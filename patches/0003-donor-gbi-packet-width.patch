@@ -1,0 +1,64 @@
+diff --git a/include/ultra64/gbi.h b/include/ultra64/gbi.h
+--- a/include/ultra64/gbi.h
++++ b/include/ultra64/gbi.h
+@@ -1681,11 +1681,20 @@
+     union {
+         // The exact form of this callback is intentionally left unspecified, a display list
+         // parser may choose the return value and parameters so long as it is consistent.
+-        void       (*callback)();
+-        const char*  str;
+-        unsigned int u32;
+-        float        f32;
+-        void*        addr;
++#ifdef PORT_RGDS_NATIVE
++        /* The packet contains a 32-bit operand, never a host pointer. */
++        unsigned int callback;
++        unsigned int str;
++        unsigned int u32;
++        float        f32;
++        unsigned int addr;
++#else
++        void       (*callback)();
++        const char*  str;
++        unsigned int u32;
++        float        f32;
++        void*        addr;
++#endif
+     } value;
+ } Gnoop;
+ 
+@@ -1888,7 +1897,11 @@
+     unsigned char prim_min_level;
+     unsigned char prim_level;
+     union {
+-        unsigned long color;
++#ifdef PORT_RGDS_NATIVE
++        unsigned int color; /* packed RGBA word */
++#else
++        unsigned long color;
++#endif
+         struct {
+             unsigned char r;
+             unsigned char g;
+@@ -1968,10 +1981,17 @@
+  * Textured rectangles are 128 bits not 64 bits
+  */
+ typedef struct TexRect {
+-    unsigned long w0;
+-    unsigned long w1;
+-    unsigned long w2;
+-    unsigned long w3;
++#ifdef PORT_RGDS_NATIVE
++    unsigned int w0;
++    unsigned int w1;
++    unsigned int w2;
++    unsigned int w3;
++#else
++    unsigned long w0;
++    unsigned long w1;
++    unsigned long w2;
++    unsigned long w3;
++#endif
+ } TexRect;
+ 
+ #ifdef F3DEX_GBI_2

@@ -1,0 +1,75 @@
+name: P1.6 paired host renderer regression and cost audit
+on:
+  push:
+    branches: ['feat/p1-graphics-fidelity']
+    paths:
+      - 'tests/donor_renderer_fixture.c'
+      - 'tools/p1-perf-report.py'
+      - '.github/workflows/p1-perf-audit.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  paired-host:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: af1fcbe7a18aca7118ee6846097cee34238d2af8
+          path: p14
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 03a693447a33bef1f8a0731459d31709471a67d0
+          path: p15
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: Andresac90/OOT-64-3DS-Port
+          ref: 2e5f586466b95fd64eb82914a1fc5e83e3de3f94
+          path: donor
+          persist-credentials: false
+      - name: Install identical host toolchain and software GLES
+        run: sudo apt-get update && sudo apt-get install -y build-essential pkg-config python3-pil libsdl2-dev libegl1-mesa-dev libgles2-mesa-dev libgl1-mesa-dri
+      - name: Compile both frozen production trees with identical benchmark fixture
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p perf-report
+          test "$(git -C p14 rev-parse HEAD)" = af1fcbe7a18aca7118ee6846097cee34238d2af8
+          test "$(git -C p15 rev-parse HEAD)" = 03a693447a33bef1f8a0731459d31709471a67d0
+          test "$(git -C donor rev-parse HEAD)" = 2e5f586466b95fd64eb82914a1fc5e83e3de3f94
+          for v in p14 p15; do
+            cp tests/donor_renderer_fixture.c "$v/tests/donor_renderer_fixture.c"
+            cp -a donor "$v/donor"
+            for p in "$PWD/$v"/patches/[0-9][0-9][0-9][0-9]-*.patch; do
+              git -C "$v/donor" apply --check "$p"
+              git -C "$v/donor" apply "$p"
+            done
+            RGDS_P16_BENCH=point bash "$v/tools/test-donor-renderer.sh" "$v/donor" 2>&1 | tee "perf-report/$v-point-0.log"
+          done
+      - name: Paired trials (alternate order, no ROM or QEMU)
+        shell: bash
+        run: |
+          set -euo pipefail
+          export SDL_VIDEODRIVER=offscreen SDL_AUDIODRIVER=dummy SDL_VIDEO_GL_DRIVER=libGL.so.1 EGL_PLATFORM=surfaceless LIBGL_ALWAYS_SOFTWARE=1
+          for mode in point filter churn; do
+            for i in 0 1 2; do
+              if [[ "$mode" == point && "$i" == 0 ]]; then continue; fi
+              order="p14 p15"; if (( i % 2 )); then order="p15 p14"; fi
+              for v in $order; do
+                RGDS_P16_BENCH="$mode" "$v/build/donor-p0/fixture" 2>&1 | tee "perf-report/$v-$mode-$i.log"
+              done
+            done
+          done
+          python3 tools/p1-perf-report.py perf-report | tee "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: p1-6-host-cost-report
+          path: perf-report/report.json
+          retention-days: 7

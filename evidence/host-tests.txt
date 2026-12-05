@@ -1,0 +1,21 @@
+rm -rf build
+mkdir -p build
+cc -O2 -std=c11 -Wall -Wextra -Werror -Icontracts -Iport -fPIC -shared port/gfx_rgds_gles.c tests/gles_fixture.c -o build/gles_fixture.so
+cc -O2 -std=c11 -Wall -Wextra -Werror -Icontracts -Iport port/rgds_panel.c tests/panel_fixture.c -lm -o build/panel_fixture
+cc -O2 -std=c11 -Wall -Wextra -Werror -Iport port/frame_clock.c tests/clock_fixture.c -o build/clock_fixture
+cc -O2 -std=c11 -Wall -Wextra -Werror -Icontracts -Iport -Icontracts/sdl2 port/gfx_rgds_gles.c port/rgds_panel.c port/banana_platform.c port/banana_audio.c tests/sdl_fixture.c -l:libSDL2-2.0.so.0 -lm -o build/sdl_fixture
+python3 tests/run_gles.py "/mnt/data/oot-rgds-native-work/build/gles_fixture.so"
+GLES renderer: llvmpipe (LLVM 19.1.7, 256 bits)
+PASS: native target, combiner, fog, both 3-point halves, depth, alpha cutout, 3 distinct resident poses, independent top/bottom composition, 16-byte raw indexed palette poses and signed-normal lighting
+./build/panel_fixture
+PASS: swizzled live-data fixtures, map changes, independent physical input, top touch rejection, C buttons, ocarina/boots requests, pause page edges, cutscene gating
+./build/clock_fixture
+scheduler fixture: logic=20 canonical=20 interpolated=40 requested_swaps=60 synthetic draw intervals p95=17.667 p99=17.667 ms
+PASS: exact 20 Hz logic, requested poses 1/3,2/3,1, missed/rejected pose accounting without duplicate swaps
+SDL_VIDEODRIVER=offscreen SDL_AUDIODRIVER=dummy SDL_VIDEO_GL_DRIVER=libGL.so.1 EGL_PLATFORM=surfaceless LIBGL_ALWAYS_SOFTWARE=1 ./build/sdl_fixture
+[platform] stacked drawable 640x960 renderer=llvmpipe (LLVM 19.1.7, 256 bits)
+[audio] SDL queued PCM16 stereo 32000 Hz (device buffer 512)
+[audio] empty_queue_observations=0 drops=0
+PASS: real SDL offscreen/GLES, touch event queue, donor input shim, swap request accounting, SDL dummy PCM queue/drain
+python3 tests/tool_fixtures.py
+PASS: ELF ABI inventory, rooted symlinks, ROM 1.1 and invalid 1.0 rejection

@@ -1,0 +1,18 @@
+diff --git a/port/src/gfx/gfx_pc.c b/port/src/gfx/gfx_pc.c
+--- a/port/src/gfx/gfx_pc.c
++++ b/port/src/gfx/gfx_pc.c
+@@ -3942,2 +3942,14 @@
+                       (use_fog ? SHADER_OPT_FOG : 0) | (cutout ? SHADER_OPT_TEXTURE_EDGE : 0);
++#ifdef PORT_RGDS_NATIVE
++    /* Actor_DrawLensActors' HIDE_ACTORS pass: input factor is zero and
++     * destination factor is one. Preserve memory while still executing
++     * the alpha-tested depth write. Do not reinterpret other blenders. */
++    const uint32_t keep_color_blender =
++        GBL_c1((uint32_t)G_BL_CLR_BL,G_BL_0,G_BL_CLR_MEM,G_BL_1MA) |
++        GBL_c2((uint32_t)G_BL_CLR_BL,G_BL_0,G_BL_CLR_MEM,G_BL_1MA);
++    if (!two_cycle && z_upd && alpha_threshold &&
++        (rdp.other_mode_l & G_ZS_PRIM) && (rdp.other_mode_l & FORCE_BL) &&
++        (rdp.other_mode_l & 0xffff0000u) == keep_color_blender)
++        cc_id1 |= RGDS_SHADER_OPT_KEEP_COLOR;
++#endif
+     if (rendering_state.shader_program == NULL || cc_id0 != rendering_state.cc_id0 || cc_id1 != rendering_state.cc_id1) {

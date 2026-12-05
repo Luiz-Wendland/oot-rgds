@@ -1,0 +1,9 @@
+/build/
+/donor/
+*.z64
+*.n64
+*.v64
+*.sav
+*.zip
+*.ppm
+__pycache__/

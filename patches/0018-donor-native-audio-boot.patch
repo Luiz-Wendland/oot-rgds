@@ -1,0 +1,74 @@
+diff --git a/src/audio/game/general.c b/src/audio/game/general.c
+--- a/src/audio/game/general.c
++++ b/src/audio/game/general.c
+@@ -3146,9 +3146,9 @@
+     }
+ }
+ 
+-#ifdef __3DS__
+-/**
+- * PORT bring-up: the audio thread never runs, so gAudioCtx.seqPlayers[].channels[]
++#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
++/**
++ * PORT bring-up: the audio thread never runs, so gAudioCtx.seqPlayers[].channels[]
+  * are left NULL. Real OoT points them at the zeroed &gAudioCtx.sequenceChannelNone
+  * sentinel, which is why game code derefs channels directly (e.g. Audio_SplitBgmChannels,
+  * Audio_UpdateReverbSetting) without NULL checks. Game logic still calls those audio
+diff --git a/src/audio/internal/load.c b/src/audio/internal/load.c
+--- a/src/audio/internal/load.c
++++ b/src/audio/internal/load.c
+@@ -378,18 +378,42 @@
+ /**
+  * original name: Nas_BankHeaderInit
+  */
+-void AudioLoad_InitTable(AudioTable* table, u32 romAddr, u16 unkMediumParam) {
+-    s32 i;
+-
+-    table->header.unkMediumParam = unkMediumParam;
+-    table->header.romAddr = romAddr;
+-
+-    for (i = 0; i < table->header.numEntries; i++) {
+-        if ((table->entries[i].size != 0) && (table->entries[i].medium == MEDIUM_CART)) {
+-            table->entries[i].romAddr += romAddr;
+-        }
+-    }
+-}
++void AudioLoad_InitTable(AudioTable* table, u32 romAddr, u16 unkMediumParam) {
++    s32 i;
++
++#ifdef PORT_RGDS_NATIVE
++    /* A full AudioLoad_Init may occur again; never rebase static offsets
++     * twice. The pinned retail base cannot change during one process. */
++    if (!table || table->header.numEntries <= 0)
++        font64_fatal(0, "invalid native audio table header");
++    if (table->header.romAddr) {
++        if (table->header.romAddr != romAddr)
++            font64_fatal(0, "audio table ROM base changed after initialization");
++        table->header.unkMediumParam = unkMediumParam;
++        return;
++    }
++    for (i = 0; i < table->header.numEntries; i++) {
++        AudioTableEntry* entry = &table->entries[i];
++        if (!entry->size) {
++            if (entry->romAddr >= (u32)table->header.numEntries ||
++                !table->entries[entry->romAddr].size)
++                font64_fatal(i, "invalid native audio table alias");
++        } else if (entry->medium == MEDIUM_CART &&
++                   (entry->romAddr > 0xffffffffu-romAddr ||
++                    entry->size > 0xffffffffu-romAddr-entry->romAddr)) {
++            font64_fatal(i, "native audio ROM range overflow");
++        }
++    }
++#endif
++    table->header.unkMediumParam = unkMediumParam;
++    table->header.romAddr = romAddr;
++
++    for (i = 0; i < table->header.numEntries; i++) {
++        if ((table->entries[i].size != 0) && (table->entries[i].medium == MEDIUM_CART)) {
++            table->entries[i].romAddr += romAddr;
++        }
++    }
++}
+ 
+ /**
+  * original name: Nas_PreLoadBank

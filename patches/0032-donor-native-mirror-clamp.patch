@@ -1,0 +1,44 @@
+diff --git a/port/src/gfx/gfx_pc.c b/port/src/gfx/gfx_pc.c
+--- a/port/src/gfx/gfx_pc.c
++++ b/port/src/gfx/gfx_pc.c
+@@ -112,3 +112,3 @@
+     uint16_t width, height;   /* PORT: dimensions uploaded (texture coordinates are normalized to them) */
+-    uint8_t mirror_key;       /* PORT: MIRROR+CLAMP per axis (gfx_upload_texture may build the mirrored copy in) */
++    uint32_t mirror_key;      /* MIRROR+CLAMP flags and tile spans, not just sampler flags */
+     
+@@ -666,9 +666,15 @@
+ 
+-static uint8_t tile_mirror_key(const struct TileDesc* t) {
+-    return (uint8_t)(((t->cms & (G_TX_MIRROR | G_TX_CLAMP)) == (G_TX_MIRROR | G_TX_CLAMP)) |
+-                     (((t->cmt & (G_TX_MIRROR | G_TX_CLAMP)) == (G_TX_MIRROR | G_TX_CLAMP)) << 1));
++static uint32_t tile_mirror_key(const struct TileDesc* t) {
++    uint32_t s = (t->cms & (G_TX_MIRROR | G_TX_CLAMP)) == (G_TX_MIRROR | G_TX_CLAMP);
++    uint32_t v = (t->cmt & (G_TX_MIRROR | G_TX_CLAMP)) == (G_TX_MIRROR | G_TX_CLAMP);
++    /* Same texture and sampler can have a one-period or expanded tile.
++     * Cache the span only on axes that need MIRROR+CLAMP. */
++    uint32_t ds = t->lrs >= t->uls ? t->lrs - t->uls : 0;
++    uint32_t dt = t->lrt >= t->ult ? t->lrt - t->ult : 0;
++    return s | (v << 1) | (s ? (ds & 0xfff) << 2 : 0) |
++           (v ? (dt & 0xfff) << 14 : 0);
+ }
+ static bool gfx_texture_cache_lookup(int tile, struct TextureHashmapNode **n, const uint8_t *orig_addr, uint32_t fmt, uint32_t siz, uint32_t size_bytes, uint32_t source_row, uint32_t source_stride) {
+     uint32_t pal_hash = gfx_ci_palette_hash(fmt, siz);
+-    uint8_t mirror_key = tile_mirror_key(sImpTile);
++    uint32_t mirror_key = tile_mirror_key(sImpTile);
+     size_t hash = (uintptr_t)orig_addr;
+@@ -826,5 +832,5 @@
+ #endif
+-#ifdef __3DS__
++#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
+     {
+         /* PORT (2026-10-12): MIRROR + CLAMP (the Lens of Truth's circle mask): the RDP mirrors within the mask and
+          * clamps at the tile's edges; the PICA can only do one of the two, and CLAMP_TO_EDGE alone lost the mirrored
+@@ -837,6 +843,6 @@
+         const struct TileDesc* t = sImpTile;
+         int ms = t != NULL && (t->cms & (G_TX_MIRROR | G_TX_CLAMP)) == (G_TX_MIRROR | G_TX_CLAMP) &&
+-                 (uint32_t)((t->lrs - t->uls) / 4 + 1) > width;
++                 t->lrs >= t->uls && (uint32_t)((t->lrs - t->uls) / 4 + 1) > width;
+         int mt = t != NULL && (t->cmt & (G_TX_MIRROR | G_TX_CLAMP)) == (G_TX_MIRROR | G_TX_CLAMP) &&
+-                 (uint32_t)((t->lrt - t->ult) / 4 + 1) > height;
++                 t->lrt >= t->ult && (uint32_t)((t->lrt - t->ult) / 4 + 1) > height;
+         if ((ms || mt) && (width << ms) * (height << mt) <= 128 * 128) {

@@ -1,0 +1,170 @@
+diff --git a/src/code/z_camera.c b/src/code/z_camera.c
+index db03d6998..16a6366f7 100644
+--- a/src/code/z_camera.c
++++ b/src/code/z_camera.c
+@@ -1853,10 +1853,21 @@ s32 Camera_Normal1(Camera* camera) {
+         }
+ 
+         // crit wiggle
++#ifdef PORT_RGDS_NATIVE
++        {
++            extern s32 PortRgds_CritHealthShakeEnabled(void);
++            if (gSaveContext.save.info.playerData.health <= 16 && ((camera->play->state.frames % 256) == 0) &&
++                PortRgds_CritHealthShakeEnabled()) {
++                wiggleAdj = Rand_ZeroOne() * 10000.0f;
++                camera->inputDir.y = wiggleAdj + camera->inputDir.y;
++            }
++        }
++#else
+         if (gSaveContext.save.info.playerData.health <= 16 && ((camera->play->state.frames % 256) == 0)) {
+             wiggleAdj = Rand_ZeroOne() * 10000.0f;
+             camera->inputDir.y = wiggleAdj + camera->inputDir.y;
+         }
++#endif
+     } else {
+         rwData->swing.swingUpdateRate = roData->unk_0C;
+         rwData->swing.unk_18 = 0;
+diff --git a/src/code/z_lifemeter.c b/src/code/z_lifemeter.c
+index 8ebefa7e6..8d17b984d 100644
+--- a/src/code/z_lifemeter.c
++++ b/src/code/z_lifemeter.c
+@@ -515,9 +515,19 @@ void Health_UpdateBeatingHeart(PlayState* play) {
+         if (interfaceCtx->beatingHeartOscillator <= 0) {
+             interfaceCtx->beatingHeartOscillator = 0;
+             interfaceCtx->beatingHeartOscillatorDirection = 0;
++#ifdef PORT_RGDS_NATIVE
++            {
++                extern s32 PortRgds_LowHealthAlarmEnabled(void);
++                if (!Player_InCsMode(play) && !IS_PAUSED(&play->pauseCtx) && Health_IsCritical() && !Play_InCsMode(play) &&
++                    PortRgds_LowHealthAlarmEnabled()) {
++                    Sfx_PlaySfxCentered(NA_SE_SY_HITPOINT_ALARM);
++                }
++            }
++#else
+             if (!Player_InCsMode(play) && !IS_PAUSED(&play->pauseCtx) && Health_IsCritical() && !Play_InCsMode(play)) {
+                 Sfx_PlaySfxCentered(NA_SE_SY_HITPOINT_ALARM);
+             }
++#endif
+         }
+     } else {
+         interfaceCtx->beatingHeartOscillator++;
+diff --git a/src/code/z_player_lib.c b/src/code/z_player_lib.c
+index 1d7ce551d..28096e467 100644
+--- a/src/code/z_player_lib.c
++++ b/src/code/z_player_lib.c
+@@ -1619,9 +1619,40 @@ void Player_DrawHookshotReticle(PlayState* play, Player* this, f32 arg2) {
+         gSPDisplayList(OVERLAY_DISP++, gLinkAdultHookshotReticleDL);
+ 
+         CLOSE_DISPS(play->state.gfxCtx, "../z_player_lib.c", 2592);
++#ifdef PORT_RGDS_NATIVE
++    } else {
++        extern s32 PortRgds_HookshotRangeEnabled(void);
++        if (PortRgds_HookshotRangeEnabled()) {
++            OPEN_DISPS(play->state.gfxCtx, "../z_player_lib.c", 2593);
++            OVERLAY_DISP = Gfx_SetupDL(OVERLAY_DISP, SETUPDL_36);
++            gDPSetCombineMode(OVERLAY_DISP++, G_CC_PRIMITIVE, G_CC_PRIMITIVE);
++            gDPSetPrimColor(OVERLAY_DISP++, 0, 0, 220, 80, 60, 160);
++            gDPFillRectangle(OVERLAY_DISP++, 155, 119, 158, 121);
++            gDPFillRectangle(OVERLAY_DISP++, 162, 119, 165, 121);
++            gDPFillRectangle(OVERLAY_DISP++, 159, 115, 161, 118);
++            gDPFillRectangle(OVERLAY_DISP++, 159, 122, 161, 125);
++            CLOSE_DISPS(play->state.gfxCtx, "../z_player_lib.c", 2594);
++        }
+     }
++#else
++    }
++#endif
+ }
+ 
++#ifdef PORT_RGDS_NATIVE
++static void PortRgds_DrawBowReticle(PlayState* play) {
++    OPEN_DISPS(play->state.gfxCtx, "../z_player_lib.c", 2595);
++    OVERLAY_DISP = Gfx_SetupDL(OVERLAY_DISP, SETUPDL_36);
++    gDPSetCombineMode(OVERLAY_DISP++, G_CC_PRIMITIVE, G_CC_PRIMITIVE);
++    gDPSetPrimColor(OVERLAY_DISP++, 0, 0, 255, 235, 140, 210);
++    gDPFillRectangle(OVERLAY_DISP++, 154, 119, 158, 121);
++    gDPFillRectangle(OVERLAY_DISP++, 162, 119, 166, 121);
++    gDPFillRectangle(OVERLAY_DISP++, 159, 114, 161, 118);
++    gDPFillRectangle(OVERLAY_DISP++, 159, 122, 161, 126);
++    CLOSE_DISPS(play->state.gfxCtx, "../z_player_lib.c", 2596);
++}
++#endif
++
+ // Coordinates of the player focus position, in the head limb's own model space.
+ Vec3f sPlayerFocusOffsetFromHead = { 1100.0f, -700.0f, 0.0f };
+ 
+@@ -1829,6 +1860,13 @@ void Player_PostLimbDrawGameplay(PlayState* play, s32 limbIndex, Gfx** dList, Ve
+                                                    (this->heldItemAction == PLAYER_IA_HOOKSHOT) ? 38600.0f : 77600.0f);
+                     }
+                 }
++#ifdef PORT_RGDS_NATIVE
++            } else if ((this->heldItemAction >= PLAYER_IA_BOW) && (this->heldItemAction <= PLAYER_IA_SLINGSHOT)) {
++                extern s32 PortRgds_BowReticleEnabled(void);
++                if (func_8002DD78(this) && PortRgds_BowReticleEnabled()) {
++                    PortRgds_DrawBowReticle(play);
++                }
++#endif
+             }
+ 
+             if ((this->unk_862 != 0) || ((func_8002DD6C(this) == 0) && (heldActor != NULL))) {
+diff --git a/src/overlays/actors/ovl_player_actor/z_player.c b/src/overlays/actors/ovl_player_actor/z_player.c
+index a76085813..5d9e825b5 100644
+--- a/src/overlays/actors/ovl_player_actor/z_player.c
++++ b/src/overlays/actors/ovl_player_actor/z_player.c
+@@ -8025,7 +8025,15 @@ s32 func_8083FD78(Player* this, f32* arg1, s16* arg2, PlayState* play) {
+         if (this->focusActor != NULL) {
+             func_8083DB98(this, true);
+         } else {
++#ifdef PORT_RGDS_NATIVE
++            {
++                extern s32 PortRgds_InvertAimYEnabled(void);
++                s32 aimStickY = PortRgds_InvertAimYEnabled() ? -(s32)sControlInput->rel.stick_y : (s32)sControlInput->rel.stick_y;
++                Math_SmoothStepToS(&this->actor.focus.rot.x, aimStickY * 240.0f, 14, 4000, 30);
++            }
++#else
+             Math_SmoothStepToS(&this->actor.focus.rot.x, sControlInput->rel.stick_y * 240.0f, 14, 4000, 30);
++#endif
+             func_80836AB8(this, true);
+         }
+     } else {
+@@ -12470,6 +12478,22 @@ s16 func_8084ABD8(PlayState* play, Player* this, s32 arg2, s16 arg3) {
+     s16 temp2;
+     s16 temp3;
+ 
++#ifdef PORT_RGDS_NATIVE
++    {
++        extern s32 PortRgds_InvertAimYEnabled(void);
++        s32 aimStickY = PortRgds_InvertAimYEnabled() ? -(s32)sControlInput->rel.stick_y : (s32)sControlInput->rel.stick_y;
++        if (!func_8002DD78(this) && !func_808334B4(this) && !arg2) {
++            temp2 = aimStickY * 240.0f;
++            Math_SmoothStepToS(&this->actor.focus.rot.x, temp2, 14, 4000, 30);
++
++            temp2 = sControlInput->rel.stick_x * -16.0f;
++            temp2 = CLAMP(temp2, -3000, 3000);
++            this->actor.focus.rot.y += temp2;
++        } else {
++            temp1 = (this->stateFlags1 & PLAYER_STATE1_23) ? 3500 : 14000;
++            temp3 = ((aimStickY >= 0) ? 1 : -1) *
++                    (s32)((1.0f - Math_CosS(aimStickY * 200)) * 1500.0f);
++#else
+     if (!func_8002DD78(this) && !func_808334B4(this) && !arg2) {
+         temp2 = sControlInput->rel.stick_y * 240.0f;
+         Math_SmoothStepToS(&this->actor.focus.rot.x, temp2, 14, 4000, 30);
+@@ -12481,6 +12505,7 @@ s16 func_8084ABD8(PlayState* play, Player* this, s32 arg2, s16 arg3) {
+         temp1 = (this->stateFlags1 & PLAYER_STATE1_23) ? 3500 : 14000;
+         temp3 = ((sControlInput->rel.stick_y >= 0) ? 1 : -1) *
+                 (s32)((1.0f - Math_CosS(sControlInput->rel.stick_y * 200)) * 1500.0f);
++#endif
+         this->actor.focus.rot.x += temp3;
+         this->actor.focus.rot.x = CLAMP(this->actor.focus.rot.x, -temp1, temp1);
+ 
+@@ -12491,6 +12516,9 @@ s16 func_8084ABD8(PlayState* play, Player* this, s32 arg2, s16 arg3) {
+         temp2 += temp3;
+         this->actor.focus.rot.y = CLAMP(temp2, -temp1, temp1) + this->actor.shape.rot.y;
+     }
++#ifdef PORT_RGDS_NATIVE
++    }
++#endif
+ 
+     this->unk_6AE_rotFlags |= UNK6AE_ROT_FOCUS_Y;
+     return func_80836AB8(this, (play->shootingGalleryStatus != 0) || func_8002DD78(this) || func_808334B4(this)) - arg3;

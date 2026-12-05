@@ -1,0 +1,6949 @@
+{
+  "format": 1,
+  "donor_pin": "2e5f586466b95fd64eb82914a1fc5e83e3de3f94",
+  "compiler_comment": "GCC: (Buildroot 2021.11-18033-g83947c7bb6) 14.3.0",
+  "source_audit_sha256": "fc0703f24cfce5ab6a834721344f42af0d366560b0faf7dd0fc71c6de60c4740",
+  "source_candidate_sha256": "c19c01173caa16ee4824ecf25c7a6fc48b793f7ff4652b1055ed201f9a7e7a7c",
+  "known_good_sealed_elf_sha256": "28674593fe2fbdb4f363cae4c8d838bf06e795059592a978ea1e69f3bdedca7b",
+  "known_good_recipe_sha256": "fc23f428ff455d613cb371c6d6d67e36c64c0733b522b3a21ed3edebb8b414c9",
+  "known_good_zip_sha256": "f26bb9e6f49f6c6807173f9689f56086053d24eb55aa7e5e8fcce0fbf32f6bfe",
+  "initializer_count": 173,
+  "initializers": [
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "symbol": "gGanondorfBigMagicBGCircleDL",
+      "section": "ovld_ovl_Boss_Ganon",
+      "size": 168,
+      "sources": [
+        "assets/overlays/ovl_Boss_Ganon/gGanondorfBigMagicBGCircleDL.inc.c"
+      ],
+      "build_address": 541714072
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "symbol": "gGanondorfBigMagicBGCircleVtx",
+      "section": "ovld_ovl_Boss_Ganon",
+      "size": 64,
+      "sources": [
+        "assets/overlays/ovl_Boss_Ganon/gGanondorfBigMagicBGCircleVtx.inc.c"
+      ],
+      "build_address": 541713704
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "symbol": "gGanondorfDotDL",
+      "section": "ovld_ovl_Boss_Ganon",
+      "size": 200,
+      "sources": [
+        "assets/overlays/ovl_Boss_Ganon/gGanondorfDotDL.inc.c"
+      ],
+      "build_address": 541714240
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "symbol": "gGanondorfDotVtx",
+      "section": "ovld_ovl_Boss_Ganon",
+      "size": 64,
+      "sources": [
+        "assets/overlays/ovl_Boss_Ganon/gGanondorfDotVtx.inc.c"
+      ],
+      "build_address": 541713768
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "symbol": "gGanondorfImpactDarkDL",
+      "section": "ovld_ovl_Boss_Ganon",
+      "size": 280,
+      "sources": [
+        "assets/overlays/ovl_Boss_Ganon/gGanondorfImpactDarkDL.inc.c"
+      ],
+      "build_address": 541715520
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "symbol": "gGanondorfImpactLightDL",
+      "section": "ovld_ovl_Boss_Ganon",
+      "size": 280,
+      "sources": [
+        "assets/overlays/ovl_Boss_Ganon/gGanondorfImpactLightDL.inc.c"
+      ],
+      "build_address": 541715800
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "symbol": "gGanondorfImpactVtx",
+      "section": "ovld_ovl_Boss_Ganon",
+      "size": 416,
+      "sources": [
+        "assets/overlays/ovl_Boss_Ganon/gGanondorfImpactVtx.inc.c"
+      ],
+      "build_address": 541715104
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "symbol": "gGanondorfLightBallMaterialDL",
+      "section": "ovld_ovl_Boss_Ganon",
+      "size": 112,
+      "sources": [
+        "assets/overlays/ovl_Boss_Ganon/gGanondorfLightBallMaterialDL.inc.c"
+      ],
+      "build_address": 541675872
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "symbol": "gGanondorfLightCoreDL",
+      "section": "ovld_ovl_Boss_Ganon",
+      "size": 136,
+      "sources": [
+        "assets/overlays/ovl_Boss_Ganon/gGanondorfLightCoreDL.inc.c"
+      ],
+      "build_address": 541719056
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "symbol": "gGanondorfLightCoreVtx",
+      "section": "ovld_ovl_Boss_Ganon",
+      "size": 48,
+      "sources": [
+        "assets/overlays/ovl_Boss_Ganon/gGanondorfLightCoreVtx.inc.c"
+      ],
+      "build_address": 541719008
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "symbol": "gGanondorfLightFlecksDL",
+      "section": "ovld_ovl_Boss_Ganon",
+      "size": 240,
+      "sources": [
+        "assets/overlays/ovl_Boss_Ganon/gGanondorfLightFlecksDL.inc.c"
+      ],
+      "build_address": 541713832
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "symbol": "gGanondorfLightFlecksVtx",
+      "section": "ovld_ovl_Boss_Ganon",
+      "size": 400,
+      "sources": [
+        "assets/overlays/ovl_Boss_Ganon/gGanondorfLightFlecksVtx.inc.c"
+      ],
+      "build_address": 541713304
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "symbol": "gGanondorfLightRayTriDL",
+      "section": "ovld_ovl_Boss_Ganon",
+      "size": 72,
+      "sources": [
+        "assets/overlays/ovl_Boss_Ganon/gGanondorfLightRayTriDL.inc.c"
+      ],
+      "build_address": 541713232
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "symbol": "gGanondorfLightRayTriVtx",
+      "section": "ovld_ovl_Boss_Ganon",
+      "size": 48,
+      "sources": [
+        "assets/overlays/ovl_Boss_Ganon/gGanondorfLightRayTriVtx.inc.c"
+      ],
+      "build_address": 541713184
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "symbol": "gGanondorfLightStreak10DL",
+      "section": "ovld_ovl_Boss_Ganon",
+      "size": 56,
+      "sources": [
+        "assets/overlays/ovl_Boss_Ganon/gGanondorfLightStreak10DL.inc.c"
+      ],
+      "build_address": 541718736
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "symbol": "gGanondorfLightStreak10Vtx",
+      "section": "ovld_ovl_Boss_Ganon",
+      "size": 160,
+      "sources": [
+        "assets/overlays/ovl_Boss_Ganon/gGanondorfLightStreak10Vtx.inc.c"
+      ],
+      "build_address": 541717784
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "symbol": "gGanondorfLightStreak11DL",
+      "section": "ovld_ovl_Boss_Ganon",
+      "size": 56,
+      "sources": [
+        "assets/overlays/ovl_Boss_Ganon/gGanondorfLightStreak11DL.inc.c"
+      ],
+      "build_address": 541718792
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "symbol": "gGanondorfLightStreak11Vtx",
+      "section": "ovld_ovl_Boss_Ganon",
+      "size": 160,
+      "sources": [
+        "assets/overlays/ovl_Boss_Ganon/gGanondorfLightStreak11Vtx.inc.c"
+      ],
+      "build_address": 541717944
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "symbol": "gGanondorfLightStreak12DL",
+      "section": "ovld_ovl_Boss_Ganon",
+      "size": 160,
+      "sources": [
+        "assets/overlays/ovl_Boss_Ganon/gGanondorfLightStreak12DL.inc.c"
+      ],
+      "build_address": 541718848
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "symbol": "gGanondorfLightStreak12Vtx",
+      "section": "ovld_ovl_Boss_Ganon",
+      "size": 128,
+      "sources": [
+        "assets/overlays/ovl_Boss_Ganon/gGanondorfLightStreak12Vtx.inc.c"
+      ],
+      "build_address": 541718104
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "symbol": "gGanondorfLightStreak1DL",
+      "section": "ovld_ovl_Boss_Ganon",
+      "size": 56,
+      "sources": [
+        "assets/overlays/ovl_Boss_Ganon/gGanondorfLightStreak1DL.inc.c"
+      ],
+      "build_address": 541718232
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "symbol": "gGanondorfLightStreak1Vtx",
+      "section": "ovld_ovl_Boss_Ganon",
+      "size": 160,
+      "sources": [
+        "assets/overlays/ovl_Boss_Ganon/gGanondorfLightStreak1Vtx.inc.c"
+      ],
+      "build_address": 541716344
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "symbol": "gGanondorfLightStreak2DL",
+      "section": "ovld_ovl_Boss_Ganon",
+      "size": 56,
+      "sources": [
+        "assets/overlays/ovl_Boss_Ganon/gGanondorfLightStreak2DL.inc.c"
+      ],
+      "build_address": 541718288
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "symbol": "gGanondorfLightStreak2Vtx",
+      "section": "ovld_ovl_Boss_Ganon",
+      "size": 160,
+      "sources": [
+        "assets/overlays/ovl_Boss_Ganon/gGanondorfLightStreak2Vtx.inc.c"
+      ],
+      "build_address": 541716504
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "symbol": "gGanondorfLightStreak3DL",
+      "section": "ovld_ovl_Boss_Ganon",
+      "size": 56,
+      "sources": [
+        "assets/overlays/ovl_Boss_Ganon/gGanondorfLightStreak3DL.inc.c"
+      ],
+      "build_address": 541718344
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "symbol": "gGanondorfLightStreak3Vtx",
+      "section": "ovld_ovl_Boss_Ganon",
+      "size": 160,
+      "sources": [
+        "assets/overlays/ovl_Boss_Ganon/gGanondorfLightStreak3Vtx.inc.c"
+      ],
+      "build_address": 541716664
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "symbol": "gGanondorfLightStreak4DL",
+      "section": "ovld_ovl_Boss_Ganon",
+      "size": 56,
+      "sources": [
+        "assets/overlays/ovl_Boss_Ganon/gGanondorfLightStreak4DL.inc.c"
+      ],
+      "build_address": 541718400
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "symbol": "gGanondorfLightStreak4Vtx",
+      "section": "ovld_ovl_Boss_Ganon",
+      "size": 160,
+      "sources": [
+        "assets/overlays/ovl_Boss_Ganon/gGanondorfLightStreak4Vtx.inc.c"
+      ],
+      "build_address": 541716824
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "symbol": "gGanondorfLightStreak5DL",
+      "section": "ovld_ovl_Boss_Ganon",
+      "size": 56,
+      "sources": [
+        "assets/overlays/ovl_Boss_Ganon/gGanondorfLightStreak5DL.inc.c"
+      ],
+      "build_address": 541718456
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "symbol": "gGanondorfLightStreak5Vtx",
+      "section": "ovld_ovl_Boss_Ganon",
+      "size": 160,
+      "sources": [
+        "assets/overlays/ovl_Boss_Ganon/gGanondorfLightStreak5Vtx.inc.c"
+      ],
+      "build_address": 541716984
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "symbol": "gGanondorfLightStreak6DL",
+      "section": "ovld_ovl_Boss_Ganon",
+      "size": 56,
+      "sources": [
+        "assets/overlays/ovl_Boss_Ganon/gGanondorfLightStreak6DL.inc.c"
+      ],
+      "build_address": 541718512
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "symbol": "gGanondorfLightStreak6Vtx",
+      "section": "ovld_ovl_Boss_Ganon",
+      "size": 160,
+      "sources": [
+        "assets/overlays/ovl_Boss_Ganon/gGanondorfLightStreak6Vtx.inc.c"
+      ],
+      "build_address": 541717144
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "symbol": "gGanondorfLightStreak7DL",
+      "section": "ovld_ovl_Boss_Ganon",
+      "size": 56,
+      "sources": [
+        "assets/overlays/ovl_Boss_Ganon/gGanondorfLightStreak7DL.inc.c"
+      ],
+      "build_address": 541718568
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "symbol": "gGanondorfLightStreak7Vtx",
+      "section": "ovld_ovl_Boss_Ganon",
+      "size": 160,
+      "sources": [
+        "assets/overlays/ovl_Boss_Ganon/gGanondorfLightStreak7Vtx.inc.c"
+      ],
+      "build_address": 541717304
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "symbol": "gGanondorfLightStreak8DL",
+      "section": "ovld_ovl_Boss_Ganon",
+      "size": 56,
+      "sources": [
+        "assets/overlays/ovl_Boss_Ganon/gGanondorfLightStreak8DL.inc.c"
+      ],
+      "build_address": 541718624
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "symbol": "gGanondorfLightStreak8Vtx",
+      "section": "ovld_ovl_Boss_Ganon",
+      "size": 160,
+      "sources": [
+        "assets/overlays/ovl_Boss_Ganon/gGanondorfLightStreak8Vtx.inc.c"
+      ],
+      "build_address": 541717464
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "symbol": "gGanondorfLightStreak9DL",
+      "section": "ovld_ovl_Boss_Ganon",
+      "size": 56,
+      "sources": [
+        "assets/overlays/ovl_Boss_Ganon/gGanondorfLightStreak9DL.inc.c"
+      ],
+      "build_address": 541718680
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "symbol": "gGanondorfLightStreak9Vtx",
+      "section": "ovld_ovl_Boss_Ganon",
+      "size": 160,
+      "sources": [
+        "assets/overlays/ovl_Boss_Ganon/gGanondorfLightStreak9Vtx.inc.c"
+      ],
+      "build_address": 541717624
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "symbol": "gGanondorfLightning10Tex",
+      "section": "ovld_ovl_Boss_Ganon",
+      "size": 3072,
+      "sources": [
+        "assets/overlays/ovl_Boss_Ganon/gGanondorfLightning10Tex.i8.inc.c"
+      ],
+      "build_address": 541703656
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "symbol": "gGanondorfLightning11Tex",
+      "section": "ovld_ovl_Boss_Ganon",
+      "size": 3072,
+      "sources": [
+        "assets/overlays/ovl_Boss_Ganon/gGanondorfLightning11Tex.i8.inc.c"
+      ],
+      "build_address": 541706728
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "symbol": "gGanondorfLightning12Tex",
+      "section": "ovld_ovl_Boss_Ganon",
+      "size": 3072,
+      "sources": [
+        "assets/overlays/ovl_Boss_Ganon/gGanondorfLightning12Tex.i8.inc.c"
+      ],
+      "build_address": 541709800
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "symbol": "gGanondorfLightning1Tex",
+      "section": "ovld_ovl_Boss_Ganon",
+      "size": 3072,
+      "sources": [
+        "assets/overlays/ovl_Boss_Ganon/gGanondorfLightning1Tex.i8.inc.c"
+      ],
+      "build_address": 541676008
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "symbol": "gGanondorfLightning2Tex",
+      "section": "ovld_ovl_Boss_Ganon",
+      "size": 3072,
+      "sources": [
+        "assets/overlays/ovl_Boss_Ganon/gGanondorfLightning2Tex.i8.inc.c"
+      ],
+      "build_address": 541679080
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "symbol": "gGanondorfLightning3Tex",
+      "section": "ovld_ovl_Boss_Ganon",
+      "size": 3072,
+      "sources": [
+        "assets/overlays/ovl_Boss_Ganon/gGanondorfLightning3Tex.i8.inc.c"
+      ],
+      "build_address": 541682152
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "symbol": "gGanondorfLightning4Tex",
+      "section": "ovld_ovl_Boss_Ganon",
+      "size": 3072,
+      "sources": [
+        "assets/overlays/ovl_Boss_Ganon/gGanondorfLightning4Tex.i8.inc.c"
+      ],
+      "build_address": 541685224
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "symbol": "gGanondorfLightning5Tex",
+      "section": "ovld_ovl_Boss_Ganon",
+      "size": 3072,
+      "sources": [
+        "assets/overlays/ovl_Boss_Ganon/gGanondorfLightning5Tex.i8.inc.c"
+      ],
+      "build_address": 541688296
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "symbol": "gGanondorfLightning6Tex",
+      "section": "ovld_ovl_Boss_Ganon",
+      "size": 3072,
+      "sources": [
+        "assets/overlays/ovl_Boss_Ganon/gGanondorfLightning6Tex.i8.inc.c"
+      ],
+      "build_address": 541691368
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "symbol": "gGanondorfLightning7Tex",
+      "section": "ovld_ovl_Boss_Ganon",
+      "size": 3072,
+      "sources": [
+        "assets/overlays/ovl_Boss_Ganon/gGanondorfLightning7Tex.i8.inc.c"
+      ],
+      "build_address": 541694440
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "symbol": "gGanondorfLightning8Tex",
+      "section": "ovld_ovl_Boss_Ganon",
+      "size": 3072,
+      "sources": [
+        "assets/overlays/ovl_Boss_Ganon/gGanondorfLightning8Tex.i8.inc.c"
+      ],
+      "build_address": 541697512
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "symbol": "gGanondorfLightning9Tex",
+      "section": "ovld_ovl_Boss_Ganon",
+      "size": 3072,
+      "sources": [
+        "assets/overlays/ovl_Boss_Ganon/gGanondorfLightning9Tex.i8.inc.c"
+      ],
+      "build_address": 541700584
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "symbol": "gGanondorfLightningDL",
+      "section": "ovld_ovl_Boss_Ganon",
+      "size": 128,
+      "sources": [
+        "assets/overlays/ovl_Boss_Ganon/gGanondorfLightningDL.inc.c"
+      ],
+      "build_address": 541712936
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "symbol": "gGanondorfLightningVtx",
+      "section": "ovld_ovl_Boss_Ganon",
+      "size": 64,
+      "sources": [
+        "assets/overlays/ovl_Boss_Ganon/gGanondorfLightningVtx.inc.c"
+      ],
+      "build_address": 541712872
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "symbol": "gGanondorfShadowModelDL",
+      "section": "ovld_ovl_Boss_Ganon",
+      "size": 48,
+      "sources": [
+        "assets/overlays/ovl_Boss_Ganon/gGanondorfShadowModelDL.inc.c"
+      ],
+      "build_address": 541673280
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "symbol": "gGanondorfShadowModelVtx",
+      "section": "ovld_ovl_Boss_Ganon",
+      "size": 64,
+      "sources": [
+        "assets/overlays/ovl_Boss_Ganon/gGanondorfShadowModelVtx.inc.c"
+      ],
+      "build_address": 541673184
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "symbol": "gGanondorfShadowSetupDL",
+      "section": "ovld_ovl_Boss_Ganon",
+      "size": 32,
+      "sources": [
+        "assets/overlays/ovl_Boss_Ganon/gGanondorfShadowSetupDL.inc.c"
+      ],
+      "build_address": 541673248
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "symbol": "gGanondorfShockDL",
+      "section": "ovld_ovl_Boss_Ganon",
+      "size": 128,
+      "sources": [
+        "assets/overlays/ovl_Boss_Ganon/gGanondorfShockDL.inc.c"
+      ],
+      "build_address": 541719256
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "symbol": "gGanondorfShockGlowDL",
+      "section": "ovld_ovl_Boss_Ganon",
+      "size": 200,
+      "sources": [
+        "assets/overlays/ovl_Boss_Ganon/gGanondorfShockGlowDL.inc.c"
+      ],
+      "build_address": 541716144
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "symbol": "gGanondorfShockGlowVtx",
+      "section": "ovld_ovl_Boss_Ganon",
+      "size": 64,
+      "sources": [
+        "assets/overlays/ovl_Boss_Ganon/gGanondorfShockGlowVtx.inc.c"
+      ],
+      "build_address": 541716080
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "symbol": "gGanondorfShockVtx",
+      "section": "ovld_ovl_Boss_Ganon",
+      "size": 64,
+      "sources": [
+        "assets/overlays/ovl_Boss_Ganon/gGanondorfShockVtx.inc.c"
+      ],
+      "build_address": 541719192
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "symbol": "gGanondorfShockwaveDL",
+      "section": "ovld_ovl_Boss_Ganon",
+      "size": 248,
+      "sources": [
+        "assets/overlays/ovl_Boss_Ganon/gGanondorfShockwaveDL.inc.c"
+      ],
+      "build_address": 541714856
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "symbol": "gGanondorfShockwaveVtx",
+      "section": "ovld_ovl_Boss_Ganon",
+      "size": 416,
+      "sources": [
+        "assets/overlays/ovl_Boss_Ganon/gGanondorfShockwaveVtx.inc.c"
+      ],
+      "build_address": 541714440
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "symbol": "gGanondorfSquareDL",
+      "section": "ovld_ovl_Boss_Ganon",
+      "size": 24,
+      "sources": [
+        "assets/overlays/ovl_Boss_Ganon/gGanondorfSquareDL.inc.c"
+      ],
+      "build_address": 541675984
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "symbol": "gGanondorfSquareVtx",
+      "section": "ovld_ovl_Boss_Ganon",
+      "size": 64,
+      "sources": [
+        "assets/overlays/ovl_Boss_Ganon/gGanondorfSquareVtx.inc.c"
+      ],
+      "build_address": 541675808
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "symbol": "gGanondorfTriforceDL",
+      "section": "ovld_ovl_Boss_Ganon",
+      "size": 128,
+      "sources": [
+        "assets/overlays/ovl_Boss_Ganon/gGanondorfTriforceDL.inc.c"
+      ],
+      "build_address": 541673392
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "symbol": "gGanondorfTriforceVtx",
+      "section": "ovld_ovl_Boss_Ganon",
+      "size": 64,
+      "sources": [
+        "assets/overlays/ovl_Boss_Ganon/gGanondorfTriforceVtx.inc.c"
+      ],
+      "build_address": 541673328
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "symbol": "gGanondorfUnusedDL",
+      "section": "ovld_ovl_Boss_Ganon",
+      "size": 72,
+      "sources": [
+        "assets/overlays/ovl_Boss_Ganon/gGanondorfUnusedDL.inc.c"
+      ],
+      "build_address": 541713112
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "symbol": "gGanondorfUnusedVtx",
+      "section": "ovld_ovl_Boss_Ganon",
+      "size": 48,
+      "sources": [
+        "assets/overlays/ovl_Boss_Ganon/gGanondorfUnusedVtx.inc.c"
+      ],
+      "build_address": 541713064
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "symbol": "gGanondorfVortexDL",
+      "section": "ovld_ovl_Boss_Ganon",
+      "size": 264,
+      "sources": [
+        "assets/overlays/ovl_Boss_Ganon/gGanondorfVortexDL.inc.c"
+      ],
+      "build_address": 541719736
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "symbol": "gGanondorfVortexVtx",
+      "section": "ovld_ovl_Boss_Ganon",
+      "size": 352,
+      "sources": [
+        "assets/overlays/ovl_Boss_Ganon/gGanondorfVortexVtx.inc.c"
+      ],
+      "build_address": 541719384
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "symbol": "gGanondorfWindowShardMaterialDL",
+      "section": "ovld_ovl_Boss_Ganon",
+      "size": 168,
+      "sources": [
+        "assets/overlays/ovl_Boss_Ganon/gGanondorfWindowShardMaterialDL.inc.c"
+      ],
+      "build_address": 541673568
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "symbol": "gGanondorfWindowShardModelDL",
+      "section": "ovld_ovl_Boss_Ganon",
+      "size": 24,
+      "sources": [
+        "assets/overlays/ovl_Boss_Ganon/gGanondorfWindowShardModelDL.inc.c"
+      ],
+      "build_address": 541673736
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "symbol": "gGanondorfWindowShardModelVtx",
+      "section": "ovld_ovl_Boss_Ganon",
+      "size": 48,
+      "sources": [
+        "assets/overlays/ovl_Boss_Ganon/gGanondorfWindowShardModelVtx.inc.c"
+      ],
+      "build_address": 541673520
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "symbol": "gGanondorfWindowShatterTemplateTex",
+      "section": "ovld_ovl_Boss_Ganon",
+      "size": 2048,
+      "sources": [
+        "assets/overlays/ovl_Boss_Ganon/gGanondorfWindowShatterTemplateTex.i8.inc.c"
+      ],
+      "build_address": 541673760
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "symbol": "ovl_Boss_Ganon_00000090_Tex",
+      "section": "ovld_ovl_Boss_Ganon",
+      "size": 4096,
+      "sources": [
+        "assets/overlays/ovl_Boss_Ganon/ovl_Boss_Ganon_00000090_Tex.i8.inc.c"
+      ],
+      "build_address": 541720688
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "symbol": "ovl_Boss_Ganon_00001150_TLUT",
+      "section": "ovld_ovl_Boss_Ganon",
+      "size": 64,
+      "sources": [
+        "assets/overlays/ovl_Boss_Ganon/ovl_Boss_Ganon_00001190_CITex.tlut.rgba16.inc.c"
+      ],
+      "build_address": 541724784
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "symbol": "ovl_Boss_Ganon_00001190_CITex",
+      "section": "ovld_ovl_Boss_Ganon",
+      "size": 1024,
+      "sources": [
+        "assets/overlays/ovl_Boss_Ganon/ovl_Boss_Ganon_00001190_CITex.ci8.inc.c"
+      ],
+      "build_address": 541724848
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "symbol": "ovl_Boss_Ganon_00001E80_Tex",
+      "section": "ovld_ovl_Boss_Ganon",
+      "size": 4096,
+      "sources": [
+        "assets/overlays/ovl_Boss_Ganon/ovl_Boss_Ganon_00001E80_Tex.i8.inc.c"
+      ],
+      "build_address": 541725872
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "symbol": "ovl_Boss_Ganon_0000C0F8_Tex",
+      "section": "ovld_ovl_Boss_Ganon",
+      "size": 2048,
+      "sources": [
+        "assets/overlays/ovl_Boss_Ganon/ovl_Boss_Ganon_0000C0F8_Tex.ia16.inc.c"
+      ],
+      "build_address": 541729968
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "symbol": "ovl_Boss_Ganon_0000C8F8_Tex",
+      "section": "ovld_ovl_Boss_Ganon",
+      "size": 2048,
+      "sources": [
+        "assets/overlays/ovl_Boss_Ganon/ovl_Boss_Ganon_0000C8F8_Tex.i4.inc.c"
+      ],
+      "build_address": 541732016
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "symbol": "ovl_Boss_Ganon_0000D0F8_Tex",
+      "section": "ovld_ovl_Boss_Ganon",
+      "size": 2048,
+      "sources": [
+        "assets/overlays/ovl_Boss_Ganon/ovl_Boss_Ganon_0000D0F8_Tex.i4.inc.c"
+      ],
+      "build_address": 541734064
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "symbol": "ovl_Boss_Ganon_0000DD68_Tex",
+      "section": "ovld_ovl_Boss_Ganon",
+      "size": 2048,
+      "sources": [
+        "assets/overlays/ovl_Boss_Ganon/ovl_Boss_Ganon_0000DD68_Tex.i8.inc.c"
+      ],
+      "build_address": 541736112
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "symbol": "ovl_Boss_Ganon_0000E800_Tex",
+      "section": "ovld_ovl_Boss_Ganon",
+      "size": 2048,
+      "sources": [
+        "assets/overlays/ovl_Boss_Ganon/ovl_Boss_Ganon_0000E800_Tex.i8.inc.c"
+      ],
+      "build_address": 541738160
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "symbol": "ovl_Boss_Ganon_0000F000_Tex",
+      "section": "ovld_ovl_Boss_Ganon",
+      "size": 1024,
+      "sources": [
+        "assets/overlays/ovl_Boss_Ganon/ovl_Boss_Ganon_0000F000_Tex.i8.inc.c"
+      ],
+      "build_address": 541740208
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "symbol": "ovl_Boss_Ganon_0000F7D0_Tex",
+      "section": "ovld_ovl_Boss_Ganon",
+      "size": 2048,
+      "sources": [
+        "assets/overlays/ovl_Boss_Ganon/ovl_Boss_Ganon_0000F7D0_Tex.i8.inc.c"
+      ],
+      "build_address": 541741232
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "symbol": "ovl_Boss_Ganon_0000FFD0_Tex",
+      "section": "ovld_ovl_Boss_Ganon",
+      "size": 2048,
+      "sources": [
+        "assets/overlays/ovl_Boss_Ganon/ovl_Boss_Ganon_0000FFD0_Tex.i8.inc.c"
+      ],
+      "build_address": 541743280
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "symbol": "ovl_Boss_Ganon_000108D8_Tex",
+      "section": "ovld_ovl_Boss_Ganon",
+      "size": 1536,
+      "sources": [
+        "assets/overlays/ovl_Boss_Ganon/ovl_Boss_Ganon_000108D8_Tex.i8.inc.c"
+      ],
+      "build_address": 541745328
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "symbol": "ovl_Boss_Ganon_00011940_Tex",
+      "section": "ovld_ovl_Boss_Ganon",
+      "size": 512,
+      "sources": [
+        "assets/overlays/ovl_Boss_Ganon/ovl_Boss_Ganon_00011940_Tex.i4.inc.c"
+      ],
+      "build_address": 541746864
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "symbol": "ovl_Boss_Ganon_00011CB8_Tex",
+      "section": "ovld_ovl_Boss_Ganon",
+      "size": 1024,
+      "sources": [
+        "assets/overlays/ovl_Boss_Ganon/ovl_Boss_Ganon_00011CB8_Tex.i8.inc.c"
+      ],
+      "build_address": 541747376
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.o",
+      "symbol": "ovl_Boss_Ganon_000120B8_Tex",
+      "section": "ovld_ovl_Boss_Ganon",
+      "size": 2048,
+      "sources": [
+        "assets/overlays/ovl_Boss_Ganon/ovl_Boss_Ganon_000120B8_Tex.i8.inc.c"
+      ],
+      "build_address": 541748400
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_Boss_Sst/z_boss_sst.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_Boss_Sst/z_boss_sst.o",
+      "symbol": "ovl_Boss_Sst_00000078_Tex",
+      "section": "ovld_ovl_Boss_Sst",
+      "size": 1024,
+      "sources": [
+        "assets/overlays/ovl_Boss_Sst/ovl_Boss_Sst_00000078_Tex.i8.inc.c"
+      ],
+      "build_address": 541757256
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_Boss_Sst/z_boss_sst.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_Boss_Sst/z_boss_sst.o",
+      "symbol": "ovl_Boss_Sst_00000530_Tex",
+      "section": "ovld_ovl_Boss_Sst",
+      "size": 1024,
+      "sources": [
+        "assets/overlays/ovl_Boss_Sst/ovl_Boss_Sst_00000530_Tex.i8.inc.c"
+      ],
+      "build_address": 541758280
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_Boss_Sst/z_boss_sst.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_Boss_Sst/z_boss_sst.o",
+      "symbol": "sBodyStaticDL",
+      "section": "ovld_ovl_Boss_Sst",
+      "size": 24,
+      "sources": [
+        "assets/overlays/ovl_Boss_Sst/sBodyStaticDL.inc.c"
+      ],
+      "build_address": 541756824
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_Boss_Sst/z_boss_sst.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_Boss_Sst/z_boss_sst.o",
+      "symbol": "sHandTrailDL",
+      "section": "ovld_ovl_Boss_Sst",
+      "size": 32,
+      "sources": [
+        "assets/overlays/ovl_Boss_Sst/sHandTrailDL.inc.c"
+      ],
+      "build_address": 541756848
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_Boss_Sst/z_boss_sst.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_Boss_Sst/z_boss_sst.o",
+      "symbol": "sIntroVanishDL",
+      "section": "ovld_ovl_Boss_Sst",
+      "size": 136,
+      "sources": [
+        "assets/overlays/ovl_Boss_Sst/sIntroVanishDL.inc.c"
+      ],
+      "build_address": 541756944
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_Boss_Sst/z_boss_sst.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_Boss_Sst/z_boss_sst.o",
+      "symbol": "sIntroVanishVtx",
+      "section": "ovld_ovl_Boss_Sst",
+      "size": 64,
+      "sources": [
+        "assets/overlays/ovl_Boss_Sst/sIntroVanishVtx.inc.c"
+      ],
+      "build_address": 541756880
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_Boss_Sst/z_boss_sst.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_Boss_Sst/z_boss_sst.o",
+      "symbol": "sShadowDL",
+      "section": "ovld_ovl_Boss_Sst",
+      "size": 128,
+      "sources": [
+        "assets/overlays/ovl_Boss_Sst/sShadowDL.inc.c"
+      ],
+      "build_address": 541757128
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_Boss_Sst/z_boss_sst.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_Boss_Sst/z_boss_sst.o",
+      "symbol": "sShadowVtx",
+      "section": "ovld_ovl_Boss_Sst",
+      "size": 48,
+      "sources": [
+        "assets/overlays/ovl_Boss_Sst/sShadowVtx.inc.c"
+      ],
+      "build_address": 541757080
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_Demo_Shd/z_demo_shd.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_Demo_Shd/z_demo_shd.o",
+      "symbol": "D_809932D0",
+      "section": "ovld_ovl_Demo_Shd",
+      "size": 192,
+      "sources": [
+        "assets/overlays/ovl_Demo_Shd/D_809932D0.inc.c"
+      ],
+      "build_address": 541784464
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_Demo_Shd/z_demo_shd.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_Demo_Shd/z_demo_shd.o",
+      "symbol": "D_80993390",
+      "section": "ovld_ovl_Demo_Shd",
+      "size": 296,
+      "sources": [
+        "assets/overlays/ovl_Demo_Shd/D_80993390.inc.c"
+      ],
+      "build_address": 541784656
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_Demo_Shd/z_demo_shd.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_Demo_Shd/z_demo_shd.o",
+      "symbol": "D_809934B8",
+      "section": "ovld_ovl_Demo_Shd",
+      "size": 328,
+      "sources": [
+        "assets/overlays/ovl_Demo_Shd/D_809934B8.inc.c"
+      ],
+      "build_address": 541784952
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_Demo_Shd/z_demo_shd.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_Demo_Shd/z_demo_shd.o",
+      "symbol": "ovl_Demo_Shd_00000000_Tex",
+      "section": "ovld_ovl_Demo_Shd",
+      "size": 2048,
+      "sources": [
+        "assets/overlays/ovl_Demo_Shd/ovl_Demo_Shd_00000000_Tex.i8.inc.c"
+      ],
+      "build_address": 541785280
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_Demo_Shd/z_demo_shd.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_Demo_Shd/z_demo_shd.o",
+      "symbol": "ovl_Demo_Shd_00000800_Tex",
+      "section": "ovld_ovl_Demo_Shd",
+      "size": 2048,
+      "sources": [
+        "assets/overlays/ovl_Demo_Shd/ovl_Demo_Shd_00000800_Tex.i8.inc.c"
+      ],
+      "build_address": 541787328
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_Demo_Shd/z_demo_shd.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_Demo_Shd/z_demo_shd.o",
+      "symbol": "ovl_Demo_Shd_Vtx_001000",
+      "section": "ovld_ovl_Demo_Shd",
+      "size": 1488,
+      "sources": [
+        "assets/overlays/ovl_Demo_Shd/ovl_Demo_Shd_Vtx_001000.inc.c"
+      ],
+      "build_address": 541781312
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_Demo_Shd/z_demo_shd.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_Demo_Shd/z_demo_shd.o",
+      "symbol": "ovl_Demo_Shd_Vtx_0015D0",
+      "section": "ovld_ovl_Demo_Shd",
+      "size": 1664,
+      "sources": [
+        "assets/overlays/ovl_Demo_Shd/ovl_Demo_Shd_Vtx_0015D0.inc.c"
+      ],
+      "build_address": 541782800
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_En_Bili/z_en_bili.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_En_Bili/z_en_bili.o",
+      "symbol": "D_809C16F0",
+      "section": "ovld_ovl_En_Bili",
+      "size": 16,
+      "sources": [
+        "assets/overlays/ovl_En_Bili/D_809C16F0.inc.c"
+      ],
+      "build_address": 541793912
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_En_Bili/z_en_bili.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_En_Bili/z_en_bili.o",
+      "symbol": "D_809C1700",
+      "section": "ovld_ovl_En_Bili",
+      "size": 16,
+      "sources": [
+        "assets/overlays/ovl_En_Bili/D_809C1700.inc.c"
+      ],
+      "build_address": 541793928
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_En_Clear_Tag/z_en_clear_tag.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_En_Clear_Tag/z_en_clear_tag.o",
+      "symbol": "gArwingBackfireDL",
+      "section": "ovld_ovl_En_Clear_Tag",
+      "size": 128,
+      "sources": [
+        "assets/overlays/ovl_En_Clear_Tag/gArwingBackfireDL.inc.c"
+      ],
+      "build_address": 541800160
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_En_Clear_Tag/z_en_clear_tag.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_En_Clear_Tag/z_en_clear_tag.o",
+      "symbol": "gArwingBackfireVtx",
+      "section": "ovld_ovl_En_Clear_Tag",
+      "size": 48,
+      "sources": [
+        "assets/overlays/ovl_En_Clear_Tag/gArwingBackfireVtx.inc.c"
+      ],
+      "build_address": 541800112
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_En_Clear_Tag/z_en_clear_tag.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_En_Clear_Tag/z_en_clear_tag.o",
+      "symbol": "gArwingDL",
+      "section": "ovld_ovl_En_Clear_Tag",
+      "size": 728,
+      "sources": [
+        "assets/overlays/ovl_En_Clear_Tag/gArwingDL.inc.c"
+      ],
+      "build_address": 541796808
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_En_Clear_Tag/z_en_clear_tag.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_En_Clear_Tag/z_en_clear_tag.o",
+      "symbol": "gArwingDebrisEffectDL",
+      "section": "ovld_ovl_En_Clear_Tag",
+      "size": 24,
+      "sources": [
+        "assets/overlays/ovl_En_Clear_Tag/gArwingDebrisEffectDL.inc.c"
+      ],
+      "build_address": 541800464
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_En_Clear_Tag/z_en_clear_tag.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_En_Clear_Tag/z_en_clear_tag.o",
+      "symbol": "gArwingDebrisEffectMaterialDL",
+      "section": "ovld_ovl_En_Clear_Tag",
+      "size": 128,
+      "sources": [
+        "assets/overlays/ovl_En_Clear_Tag/gArwingDebrisEffectMaterialDL.inc.c"
+      ],
+      "build_address": 541800336
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_En_Clear_Tag/z_en_clear_tag.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_En_Clear_Tag/z_en_clear_tag.o",
+      "symbol": "gArwingDebrisEffectVtx",
+      "section": "ovld_ovl_En_Clear_Tag",
+      "size": 48,
+      "sources": [
+        "assets/overlays/ovl_En_Clear_Tag/gArwingDebrisEffectVtx.inc.c"
+      ],
+      "build_address": 541800288
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_En_Clear_Tag/z_en_clear_tag.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_En_Clear_Tag/z_en_clear_tag.o",
+      "symbol": "gArwingFireEffectDL",
+      "section": "ovld_ovl_En_Clear_Tag",
+      "size": 32,
+      "sources": [
+        "assets/overlays/ovl_En_Clear_Tag/gArwingFireEffectDL.inc.c"
+      ],
+      "build_address": 541800704
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_En_Clear_Tag/z_en_clear_tag.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_En_Clear_Tag/z_en_clear_tag.o",
+      "symbol": "gArwingFireEffectMaterialDL",
+      "section": "ovld_ovl_En_Clear_Tag",
+      "size": 168,
+      "sources": [
+        "assets/overlays/ovl_En_Clear_Tag/gArwingFireEffectMaterialDL.inc.c"
+      ],
+      "build_address": 541800536
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_En_Clear_Tag/z_en_clear_tag.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_En_Clear_Tag/z_en_clear_tag.o",
+      "symbol": "gArwingFireEffectVtx",
+      "section": "ovld_ovl_En_Clear_Tag",
+      "size": 48,
+      "sources": [
+        "assets/overlays/ovl_En_Clear_Tag/gArwingFireEffectVtx.inc.c"
+      ],
+      "build_address": 541800488
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_En_Clear_Tag/z_en_clear_tag.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_En_Clear_Tag/z_en_clear_tag.o",
+      "symbol": "gArwingFlashEffectDL",
+      "section": "ovld_ovl_En_Clear_Tag",
+      "size": 128,
+      "sources": [
+        "assets/overlays/ovl_En_Clear_Tag/gArwingFlashEffectDL.inc.c"
+      ],
+      "build_address": 541800800
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_En_Clear_Tag/z_en_clear_tag.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_En_Clear_Tag/z_en_clear_tag.o",
+      "symbol": "gArwingFlashEffectGroundDL",
+      "section": "ovld_ovl_En_Clear_Tag",
+      "size": 136,
+      "sources": [
+        "assets/overlays/ovl_En_Clear_Tag/gArwingFlashEffectGroundDL.inc.c"
+      ],
+      "build_address": 541800976
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_En_Clear_Tag/z_en_clear_tag.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_En_Clear_Tag/z_en_clear_tag.o",
+      "symbol": "gArwingFlashEffectGroundVtx",
+      "section": "ovld_ovl_En_Clear_Tag",
+      "size": 48,
+      "sources": [
+        "assets/overlays/ovl_En_Clear_Tag/gArwingFlashEffectGroundVtx.inc.c"
+      ],
+      "build_address": 541800928
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_En_Clear_Tag/z_en_clear_tag.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_En_Clear_Tag/z_en_clear_tag.o",
+      "symbol": "gArwingFlashEffectVtx",
+      "section": "ovld_ovl_En_Clear_Tag",
+      "size": 64,
+      "sources": [
+        "assets/overlays/ovl_En_Clear_Tag/gArwingFlashEffectVtx.inc.c"
+      ],
+      "build_address": 541800736
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_En_Clear_Tag/z_en_clear_tag.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_En_Clear_Tag/z_en_clear_tag.o",
+      "symbol": "gArwingLaserDL",
+      "section": "ovld_ovl_En_Clear_Tag",
+      "size": 112,
+      "sources": [
+        "assets/overlays/ovl_En_Clear_Tag/gArwingLaserDL.inc.c"
+      ],
+      "build_address": 541799904
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_En_Clear_Tag/z_en_clear_tag.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_En_Clear_Tag/z_en_clear_tag.o",
+      "symbol": "gArwingLaserVtx",
+      "section": "ovld_ovl_En_Clear_Tag",
+      "size": 96,
+      "sources": [
+        "assets/overlays/ovl_En_Clear_Tag/gArwingLaserVtx.inc.c"
+      ],
+      "build_address": 541800016
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_En_Clear_Tag/z_en_clear_tag.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_En_Clear_Tag/z_en_clear_tag.o",
+      "symbol": "gArwingShadowDL",
+      "section": "ovld_ovl_En_Clear_Tag",
+      "size": 128,
+      "sources": [
+        "assets/overlays/ovl_En_Clear_Tag/gArwingShadowDL.inc.c"
+      ],
+      "build_address": 541801160
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_En_Clear_Tag/z_en_clear_tag.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_En_Clear_Tag/z_en_clear_tag.o",
+      "symbol": "gArwingShadowVtx",
+      "section": "ovld_ovl_En_Clear_Tag",
+      "size": 48,
+      "sources": [
+        "assets/overlays/ovl_En_Clear_Tag/gArwingShadowVtx.inc.c"
+      ],
+      "build_address": 541801112
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_En_Clear_Tag/z_en_clear_tag.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_En_Clear_Tag/z_en_clear_tag.o",
+      "symbol": "gArwingVtx",
+      "section": "ovld_ovl_En_Clear_Tag",
+      "size": 2368,
+      "sources": [
+        "assets/overlays/ovl_En_Clear_Tag/gArwingVtx.inc.c"
+      ],
+      "build_address": 541797536
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_En_Clear_Tag/z_en_clear_tag.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_En_Clear_Tag/z_en_clear_tag.o",
+      "symbol": "ovl_En_Clear_Tag_00000C18_Tex",
+      "section": "ovld_ovl_En_Clear_Tag",
+      "size": 128,
+      "sources": [
+        "assets/overlays/ovl_En_Clear_Tag/ovl_En_Clear_Tag_00000C18_Tex.rgba16.inc.c"
+      ],
+      "build_address": 541801288
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_En_Clear_Tag/z_en_clear_tag.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_En_Clear_Tag/z_en_clear_tag.o",
+      "symbol": "ovl_En_Clear_Tag_00000C98_Tex",
+      "section": "ovld_ovl_En_Clear_Tag",
+      "size": 2048,
+      "sources": [
+        "assets/overlays/ovl_En_Clear_Tag/ovl_En_Clear_Tag_00000C98_Tex.rgba16.inc.c"
+      ],
+      "build_address": 541801416
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_En_Clear_Tag/z_en_clear_tag.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_En_Clear_Tag/z_en_clear_tag.o",
+      "symbol": "ovl_En_Clear_Tag_00001498_Tex",
+      "section": "ovld_ovl_En_Clear_Tag",
+      "size": 4096,
+      "sources": [
+        "assets/overlays/ovl_En_Clear_Tag/ovl_En_Clear_Tag_00001498_Tex.rgba16.inc.c"
+      ],
+      "build_address": 541803464
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_En_Clear_Tag/z_en_clear_tag.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_En_Clear_Tag/z_en_clear_tag.o",
+      "symbol": "ovl_En_Clear_Tag_00002498_Tex",
+      "section": "ovld_ovl_En_Clear_Tag",
+      "size": 2048,
+      "sources": [
+        "assets/overlays/ovl_En_Clear_Tag/ovl_En_Clear_Tag_00002498_Tex.rgba16.inc.c"
+      ],
+      "build_address": 541807560
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_En_Clear_Tag/z_en_clear_tag.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_En_Clear_Tag/z_en_clear_tag.o",
+      "symbol": "ovl_En_Clear_Tag_00002C98_Tex",
+      "section": "ovld_ovl_En_Clear_Tag",
+      "size": 2048,
+      "sources": [
+        "assets/overlays/ovl_En_Clear_Tag/ovl_En_Clear_Tag_00002C98_Tex.rgba16.inc.c"
+      ],
+      "build_address": 541809608
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_En_Clear_Tag/z_en_clear_tag.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_En_Clear_Tag/z_en_clear_tag.o",
+      "symbol": "ovl_En_Clear_Tag_00003498_Tex",
+      "section": "ovld_ovl_En_Clear_Tag",
+      "size": 2048,
+      "sources": [
+        "assets/overlays/ovl_En_Clear_Tag/ovl_En_Clear_Tag_00003498_Tex.rgba16.inc.c"
+      ],
+      "build_address": 541811656
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_En_Clear_Tag/z_en_clear_tag.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_En_Clear_Tag/z_en_clear_tag.o",
+      "symbol": "ovl_En_Clear_Tag_00003D68_Tex",
+      "section": "ovld_ovl_En_Clear_Tag",
+      "size": 512,
+      "sources": [
+        "assets/overlays/ovl_En_Clear_Tag/ovl_En_Clear_Tag_00003D68_Tex.rgba16.inc.c"
+      ],
+      "build_address": 541813704
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_En_Clear_Tag/z_en_clear_tag.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_En_Clear_Tag/z_en_clear_tag.o",
+      "symbol": "ovl_En_Clear_Tag_00004018_Tex",
+      "section": "ovld_ovl_En_Clear_Tag",
+      "size": 256,
+      "sources": [
+        "assets/overlays/ovl_En_Clear_Tag/ovl_En_Clear_Tag_00004018_Tex.i8.inc.c"
+      ],
+      "build_address": 541814216
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_En_Clear_Tag/z_en_clear_tag.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_En_Clear_Tag/z_en_clear_tag.o",
+      "symbol": "ovl_En_Clear_Tag_00004118_Tex",
+      "section": "ovld_ovl_En_Clear_Tag",
+      "size": 512,
+      "sources": [
+        "assets/overlays/ovl_En_Clear_Tag/ovl_En_Clear_Tag_00004118_Tex.rgba16.inc.c"
+      ],
+      "build_address": 541814472
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_En_Clear_Tag/z_en_clear_tag.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_En_Clear_Tag/z_en_clear_tag.o",
+      "symbol": "ovl_En_Clear_Tag_000043E0_Tex",
+      "section": "ovld_ovl_En_Clear_Tag",
+      "size": 1024,
+      "sources": [
+        "assets/overlays/ovl_En_Clear_Tag/ovl_En_Clear_Tag_000043E0_Tex.i4.inc.c"
+      ],
+      "build_address": 541814984
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_En_Clear_Tag/z_en_clear_tag.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_En_Clear_Tag/z_en_clear_tag.o",
+      "symbol": "ovl_En_Clear_Tag_000047E0_Tex",
+      "section": "ovld_ovl_En_Clear_Tag",
+      "size": 512,
+      "sources": [
+        "assets/overlays/ovl_En_Clear_Tag/ovl_En_Clear_Tag_000047E0_Tex.i4.inc.c"
+      ],
+      "build_address": 541816008
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_En_Clear_Tag/z_en_clear_tag.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_En_Clear_Tag/z_en_clear_tag.o",
+      "symbol": "ovl_En_Clear_Tag_00004AD8_Tex",
+      "section": "ovld_ovl_En_Clear_Tag",
+      "size": 4096,
+      "sources": [
+        "assets/overlays/ovl_En_Clear_Tag/ovl_En_Clear_Tag_00004AD8_Tex.i8.inc.c"
+      ],
+      "build_address": 541816520
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_En_Clear_Tag/z_en_clear_tag.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_En_Clear_Tag/z_en_clear_tag.o",
+      "symbol": "ovl_En_Clear_Tag_00005B98_Tex",
+      "section": "ovld_ovl_En_Clear_Tag",
+      "size": 512,
+      "sources": [
+        "assets/overlays/ovl_En_Clear_Tag/ovl_En_Clear_Tag_00005B98_Tex.i4.inc.c"
+      ],
+      "build_address": 541820616
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_En_Clear_Tag/z_en_clear_tag.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_En_Clear_Tag/z_en_clear_tag.o",
+      "symbol": "ovl_En_Clear_Tag_00005E50_Tex",
+      "section": "ovld_ovl_En_Clear_Tag",
+      "size": 1024,
+      "sources": [
+        "assets/overlays/ovl_En_Clear_Tag/ovl_En_Clear_Tag_00005E50_Tex.i8.inc.c"
+      ],
+      "build_address": 541821128
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_En_Sda/z_en_sda.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_En_Sda/z_en_sda.o",
+      "symbol": "D_80AFA398",
+      "section": "ovld_ovl_En_Sda",
+      "size": 64,
+      "sources": [
+        "assets/overlays/ovl_En_Sda/D_80AFA398.inc.c"
+      ],
+      "build_address": 541917456
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_En_Sda/z_en_sda.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_En_Sda/z_en_sda.o",
+      "symbol": "D_80AFA3D8",
+      "section": "ovld_ovl_En_Sda",
+      "size": 32,
+      "sources": [
+        "assets/overlays/ovl_En_Sda/D_80AFA3D8.inc.c"
+      ],
+      "build_address": 541917520
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_En_Sda/z_en_sda.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_En_Sda/z_en_sda.o",
+      "symbol": "D_80AFA3F8",
+      "section": "ovld_ovl_En_Sda",
+      "size": 48,
+      "sources": [
+        "assets/overlays/ovl_En_Sda/D_80AFA3F8.inc.c"
+      ],
+      "build_address": 541917552
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_En_Ssh/z_en_ssh.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_En_Ssh/z_en_ssh.o",
+      "symbol": "D_80B043C0",
+      "section": "ovld_ovl_En_Ssh",
+      "size": 64,
+      "sources": [
+        "assets/overlays/ovl_En_Ssh/D_80B043C0.inc.c"
+      ],
+      "build_address": 541918720
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_En_Ssh/z_en_ssh.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_En_Ssh/z_en_ssh.o",
+      "symbol": "D_80B04400",
+      "section": "ovld_ovl_En_Ssh",
+      "size": 80,
+      "sources": [
+        "assets/overlays/ovl_En_Ssh/D_80B04400.inc.c"
+      ],
+      "build_address": 541918784
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_En_Sth/z_en_sth.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_En_Sth/z_en_sth.o",
+      "symbol": "D_80B0A050",
+      "section": "ovld_ovl_En_Sth",
+      "size": 880,
+      "sources": [
+        "assets/overlays/ovl_En_Sth/D_80B0A050.inc.c"
+      ],
+      "build_address": 541926840
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_En_Sth/z_en_sth.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_En_Sth/z_en_sth.o",
+      "symbol": "D_80B0A3C0",
+      "section": "ovld_ovl_En_Sth",
+      "size": 408,
+      "sources": [
+        "assets/overlays/ovl_En_Sth/D_80B0A3C0.inc.c"
+      ],
+      "build_address": 541927720
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_En_Sth/z_en_sth.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_En_Sth/z_en_sth.o",
+      "symbol": "ovl_En_Sth_Vtx_000F80",
+      "section": "ovld_ovl_En_Sth",
+      "size": 1936,
+      "sources": [
+        "assets/overlays/ovl_En_Sth/ovl_En_Sth_Vtx_000F80.inc.c"
+      ],
+      "build_address": 541923608
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_En_Sth/z_en_sth.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_En_Sth/z_en_sth.o",
+      "symbol": "ovl_En_Sth_Vtx_001710",
+      "section": "ovld_ovl_En_Sth",
+      "size": 1296,
+      "sources": [
+        "assets/overlays/ovl_En_Sth/ovl_En_Sth_Vtx_001710.inc.c"
+      ],
+      "build_address": 541925544
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_En_Sth/z_en_sth.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_En_Sth/z_en_sth.o",
+      "symbol": "sChildDanceAnim",
+      "section": "ovld_ovl_En_Sth",
+      "size": 32,
+      "sources": [
+        "assets/overlays/ovl_En_Sth/sChildDanceAnim.inc.c"
+      ],
+      "build_address": 541928128
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_En_Sth/z_en_sth.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_En_Sth/z_en_sth.o",
+      "symbol": "sChildDanceFrameData",
+      "section": "ovld_ovl_En_Sth",
+      "size": 1448,
+      "sources": [
+        "assets/overlays/ovl_En_Sth/sChildDanceFrameData.inc.c"
+      ],
+      "build_address": 541928192
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_En_Sth/z_en_sth.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_En_Sth/z_en_sth.o",
+      "symbol": "sChildDanceJointIndices",
+      "section": "ovld_ovl_En_Sth",
+      "size": 96,
+      "sources": [
+        "assets/overlays/ovl_En_Sth/sChildDanceJointIndices.inc.c"
+      ],
+      "build_address": 541929640
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_En_Sth/z_en_sth.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_En_Sth/z_en_sth.o",
+      "symbol": "sEar1Tex",
+      "section": "ovld_ovl_En_Sth",
+      "size": 128,
+      "sources": [
+        "assets/overlays/ovl_En_Sth/sEar1Tex.rgba16.inc.c"
+      ],
+      "build_address": 541920024
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_En_Sth/z_en_sth.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_En_Sth/z_en_sth.o",
+      "symbol": "sEar2Tex",
+      "section": "ovld_ovl_En_Sth",
+      "size": 128,
+      "sources": [
+        "assets/overlays/ovl_En_Sth/sEar2Tex.rgba16.inc.c"
+      ],
+      "build_address": 541923224
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_En_Sth/z_en_sth.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_En_Sth/z_en_sth.o",
+      "symbol": "sEyeTex",
+      "section": "ovld_ovl_En_Sth",
+      "size": 2048,
+      "sources": [
+        "assets/overlays/ovl_En_Sth/sEyeTex.rgba16.inc.c"
+      ],
+      "build_address": 541920152
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_En_Sth/z_en_sth.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_En_Sth/z_en_sth.o",
+      "symbol": "sHair1Tex",
+      "section": "ovld_ovl_En_Sth",
+      "size": 256,
+      "sources": [
+        "assets/overlays/ovl_En_Sth/sHair1Tex.rgba16.inc.c"
+      ],
+      "build_address": 541919768
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_En_Sth/z_en_sth.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_En_Sth/z_en_sth.o",
+      "symbol": "sHair2Tex",
+      "section": "ovld_ovl_En_Sth",
+      "size": 256,
+      "sources": [
+        "assets/overlays/ovl_En_Sth/sHair2Tex.rgba16.inc.c"
+      ],
+      "build_address": 541923352
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_En_Sth/z_en_sth.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_En_Sth/z_en_sth.o",
+      "symbol": "sMouthTex",
+      "section": "ovld_ovl_En_Sth",
+      "size": 1024,
+      "sources": [
+        "assets/overlays/ovl_En_Sth/sMouthTex.rgba16.inc.c"
+      ],
+      "build_address": 541922200
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_En_Sth/z_en_sth.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_En_Sth/z_en_sth.o",
+      "symbol": "sNoseTex",
+      "section": "ovld_ovl_En_Sth",
+      "size": 128,
+      "sources": [
+        "assets/overlays/ovl_En_Sth/sNoseTex.rgba16.inc.c"
+      ],
+      "build_address": 541919640
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_En_Sth/z_en_sth.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_En_Sth/z_en_sth.o",
+      "symbol": "sParentDanceAnim",
+      "section": "ovld_ovl_En_Sth",
+      "size": 32,
+      "sources": [
+        "assets/overlays/ovl_En_Sth/sParentDanceAnim.inc.c"
+      ],
+      "build_address": 541928160
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_En_Sth/z_en_sth.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_En_Sth/z_en_sth.o",
+      "symbol": "sParentDanceFrameData",
+      "section": "ovld_ovl_En_Sth",
+      "size": 2084,
+      "sources": [
+        "assets/overlays/ovl_En_Sth/sParentDanceFrameData.inc.c"
+      ],
+      "build_address": 541929736
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_En_Sth/z_en_sth.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_En_Sth/z_en_sth.o",
+      "symbol": "sParentDanceJointIndices",
+      "section": "ovld_ovl_En_Sth",
+      "size": 96,
+      "sources": [
+        "assets/overlays/ovl_En_Sth/sParentDanceJointIndices.inc.c"
+      ],
+      "build_address": 541931824
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_Magic_Wind/z_magic_wind.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_Magic_Wind/z_magic_wind.o",
+      "symbol": "sAnim",
+      "section": "ovld_ovl_Magic_Wind",
+      "size": 32,
+      "sources": [
+        "assets/overlays/ovl_Magic_Wind/sAnim.inc.c"
+      ],
+      "build_address": 541964512
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_Magic_Wind/z_magic_wind.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_Magic_Wind/z_magic_wind.o",
+      "symbol": "sAnim_8095D580_KnotCounts",
+      "section": "ovld_ovl_Magic_Wind",
+      "size": 28,
+      "sources": [
+        "assets/overlays/ovl_Magic_Wind/sAnim_8095D580_KnotCounts.inc.c"
+      ],
+      "build_address": 541964632
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_Magic_Wind/z_magic_wind.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_Magic_Wind/z_magic_wind.o",
+      "symbol": "sAnim_8095D59C_ConstantData",
+      "section": "ovld_ovl_Magic_Wind",
+      "size": 52,
+      "sources": [
+        "assets/overlays/ovl_Magic_Wind/sAnim_8095D59C_ConstantData.inc.c"
+      ],
+      "build_address": 541964664
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_Magic_Wind/z_magic_wind.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_Magic_Wind/z_magic_wind.o",
+      "symbol": "sAnim_8095D5D0_InterpolationData",
+      "section": "ovld_ovl_Magic_Wind",
+      "size": 48,
+      "sources": [
+        "assets/overlays/ovl_Magic_Wind/sAnim_8095D5D0_InterpolationData.inc.c"
+      ],
+      "build_address": 541964720
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_Magic_Wind/z_magic_wind.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_Magic_Wind/z_magic_wind.o",
+      "symbol": "sCylinderVtx",
+      "section": "ovld_ovl_Magic_Wind",
+      "size": 576,
+      "sources": [
+        "assets/overlays/ovl_Magic_Wind/sCylinderVtx.inc.c"
+      ],
+      "build_address": 541959312
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_Magic_Wind/z_magic_wind.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_Magic_Wind/z_magic_wind.o",
+      "symbol": "sInnerCylinderDL",
+      "section": "ovld_ovl_Magic_Wind",
+      "size": 264,
+      "sources": [
+        "assets/overlays/ovl_Magic_Wind/sInnerCylinderDL.inc.c"
+      ],
+      "build_address": 541963984
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_Magic_Wind/z_magic_wind.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_Magic_Wind/z_magic_wind.o",
+      "symbol": "sInnerCylinderLimb",
+      "section": "ovld_ovl_Magic_Wind",
+      "size": 24,
+      "sources": [
+        "assets/overlays/ovl_Magic_Wind/sInnerCylinderLimb.inc.c"
+      ],
+      "build_address": 541964568
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_Magic_Wind/z_magic_wind.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_Magic_Wind/z_magic_wind.o",
+      "symbol": "sOuterCylinderDL",
+      "section": "ovld_ovl_Magic_Wind",
+      "size": 264,
+      "sources": [
+        "assets/overlays/ovl_Magic_Wind/sOuterCylinderDL.inc.c"
+      ],
+      "build_address": 541964248
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_Magic_Wind/z_magic_wind.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_Magic_Wind/z_magic_wind.o",
+      "symbol": "sOuterCylinderLimb",
+      "section": "ovld_ovl_Magic_Wind",
+      "size": 24,
+      "sources": [
+        "assets/overlays/ovl_Magic_Wind/sOuterCylinderLimb.inc.c"
+      ],
+      "build_address": 541964592
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_Magic_Wind/z_magic_wind.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_Magic_Wind/z_magic_wind.o",
+      "symbol": "sRootLimb",
+      "section": "ovld_ovl_Magic_Wind",
+      "size": 24,
+      "sources": [
+        "assets/overlays/ovl_Magic_Wind/sRootLimb.inc.c"
+      ],
+      "build_address": 541964544
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_Magic_Wind/z_magic_wind.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_Magic_Wind/z_magic_wind.o",
+      "symbol": "sSkel",
+      "section": "ovld_ovl_Magic_Wind",
+      "size": 16,
+      "sources": [
+        "assets/overlays/ovl_Magic_Wind/sSkel.inc.c"
+      ],
+      "build_address": 541964616
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_Magic_Wind/z_magic_wind.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_Magic_Wind/z_magic_wind.o",
+      "symbol": "sSkel_Limbs_",
+      "section": "ovld_ovl_Magic_Wind",
+      "size": 24,
+      "sources": [
+        "assets/overlays/ovl_Magic_Wind/sSkel_Limbs_.inc.c"
+      ],
+      "build_address": 541964768
+    },
+    {
+      "object": "build/rgds-native/src/overlays/actors/ovl_Magic_Wind/z_magic_wind.o",
+      "scope_object": "build/rgds-native/src/overlays/actors/ovl_Magic_Wind/z_magic_wind.o",
+      "symbol": "sTex",
+      "section": "ovld_ovl_Magic_Wind",
+      "size": 4096,
+      "sources": [
+        "assets/overlays/ovl_Magic_Wind/sTex.i8.inc.c"
+      ],
+      "build_address": 541959888
+    }
+  ],
+  "reservation_count": 1006,
+  "base_reservations": [
+    {
+      "name": ".rgds_asset_Bmori1_room_0",
+      "address": 550146384,
+      "size": 56400
+    },
+    {
+      "name": ".rgds_asset_Bmori1_room_1",
+      "address": 550202784,
+      "size": 23504
+    },
+    {
+      "name": ".rgds_asset_Bmori1_room_10",
+      "address": 550226288,
+      "size": 21568
+    },
+    {
+      "name": ".rgds_asset_Bmori1_room_11",
+      "address": 550247856,
+      "size": 44128
+    },
+    {
+      "name": ".rgds_asset_Bmori1_room_12",
+      "address": 550291984,
+      "size": 33856
+    },
+    {
+      "name": ".rgds_asset_Bmori1_room_13",
+      "address": 550325840,
+      "size": 35600
+    },
+    {
+      "name": ".rgds_asset_Bmori1_room_14",
+      "address": 550361440,
+      "size": 23616
+    },
+    {
+      "name": ".rgds_asset_Bmori1_room_15",
+      "address": 550385056,
+      "size": 9968
+    },
+    {
+      "name": ".rgds_asset_Bmori1_room_16",
+      "address": 550395024,
+      "size": 20480
+    },
+    {
+      "name": ".rgds_asset_Bmori1_room_17",
+      "address": 550415504,
+      "size": 37376
+    },
+    {
+      "name": ".rgds_asset_Bmori1_room_18",
+      "address": 550452880,
+      "size": 5024
+    },
+    {
+      "name": ".rgds_asset_Bmori1_room_19",
+      "address": 550457904,
+      "size": 1392
+    },
+    {
+      "name": ".rgds_asset_Bmori1_room_2",
+      "address": 550459296,
+      "size": 64224
+    },
+    {
+      "name": ".rgds_asset_Bmori1_room_20",
+      "address": 550523520,
+      "size": 4960
+    },
+    {
+      "name": ".rgds_asset_Bmori1_room_21",
+      "address": 550528480,
+      "size": 6112
+    },
+    {
+      "name": ".rgds_asset_Bmori1_room_22",
+      "address": 550534592,
+      "size": 7728
+    },
+    {
+      "name": ".rgds_asset_Bmori1_room_3",
+      "address": 550542320,
+      "size": 14976
+    },
+    {
+      "name": ".rgds_asset_Bmori1_room_4",
+      "address": 550557296,
+      "size": 13072
+    },
+    {
+      "name": ".rgds_asset_Bmori1_room_5",
+      "address": 550570368,
+      "size": 13904
+    },
+    {
+      "name": ".rgds_asset_Bmori1_room_6",
+      "address": 550584272,
+      "size": 38256
+    },
+    {
+      "name": ".rgds_asset_Bmori1_room_7",
+      "address": 550622528,
+      "size": 77984
+    },
+    {
+      "name": ".rgds_asset_Bmori1_room_8",
+      "address": 550700512,
+      "size": 97344
+    },
+    {
+      "name": ".rgds_asset_Bmori1_room_9",
+      "address": 550797856,
+      "size": 41504
+    },
+    {
+      "name": ".rgds_asset_Bmori1_scene",
+      "address": 550839360,
+      "size": 90384
+    },
+    {
+      "name": ".rgds_asset_FIRE_bs_room_0",
+      "address": 550929744,
+      "size": 17088
+    },
+    {
+      "name": ".rgds_asset_FIRE_bs_room_1",
+      "address": 550946832,
+      "size": 28736
+    },
+    {
+      "name": ".rgds_asset_FIRE_bs_scene",
+      "address": 550975568,
+      "size": 19648
+    },
+    {
+      "name": ".rgds_asset_HAKAdanCH_room_0",
+      "address": 550995216,
+      "size": 87888
+    },
+    {
+      "name": ".rgds_asset_HAKAdanCH_room_1",
+      "address": 551083104,
+      "size": 45936
+    },
+    {
+      "name": ".rgds_asset_HAKAdanCH_room_2",
+      "address": 551129040,
+      "size": 12800
+    },
+    {
+      "name": ".rgds_asset_HAKAdanCH_room_3",
+      "address": 551141840,
+      "size": 7376
+    },
+    {
+      "name": ".rgds_asset_HAKAdanCH_room_4",
+      "address": 551149216,
+      "size": 9408
+    },
+    {
+      "name": ".rgds_asset_HAKAdanCH_room_5",
+      "address": 551158624,
+      "size": 10720
+    },
+    {
+      "name": ".rgds_asset_HAKAdanCH_room_6",
+      "address": 551169344,
+      "size": 12016
+    },
+    {
+      "name": ".rgds_asset_HAKAdanCH_scene",
+      "address": 551181360,
+      "size": 50864
+    },
+    {
+      "name": ".rgds_asset_HAKAdan_bs_room_0",
+      "address": 551232224,
+      "size": 10816
+    },
+    {
+      "name": ".rgds_asset_HAKAdan_bs_room_1",
+      "address": 551243040,
+      "size": 24496
+    },
+    {
+      "name": ".rgds_asset_HAKAdan_bs_scene",
+      "address": 551267536,
+      "size": 10272
+    },
+    {
+      "name": ".rgds_asset_HAKAdan_room_0",
+      "address": 551277808,
+      "size": 45344
+    },
+    {
+      "name": ".rgds_asset_HAKAdan_room_1",
+      "address": 551323152,
+      "size": 6944
+    },
+    {
+      "name": ".rgds_asset_HAKAdan_room_10",
+      "address": 551330096,
+      "size": 30720
+    },
+    {
+      "name": ".rgds_asset_HAKAdan_room_11",
+      "address": 551360816,
+      "size": 15776
+    },
+    {
+      "name": ".rgds_asset_HAKAdan_room_12",
+      "address": 551376592,
+      "size": 22400
+    },
+    {
+      "name": ".rgds_asset_HAKAdan_room_13",
+      "address": 551398992,
+      "size": 4112
+    },
+    {
+      "name": ".rgds_asset_HAKAdan_room_14",
+      "address": 551403104,
+      "size": 22944
+    },
+    {
+      "name": ".rgds_asset_HAKAdan_room_15",
+      "address": 551426048,
+      "size": 29392
+    },
+    {
+      "name": ".rgds_asset_HAKAdan_room_16",
+      "address": 551455440,
+      "size": 10464
+    },
+    {
+      "name": ".rgds_asset_HAKAdan_room_17",
+      "address": 551465904,
+      "size": 11568
+    },
+    {
+      "name": ".rgds_asset_HAKAdan_room_18",
+      "address": 551477472,
+      "size": 53984
+    },
+    {
+      "name": ".rgds_asset_HAKAdan_room_19",
+      "address": 551531456,
+      "size": 11648
+    },
+    {
+      "name": ".rgds_asset_HAKAdan_room_2",
+      "address": 551543104,
+      "size": 43376
+    },
+    {
+      "name": ".rgds_asset_HAKAdan_room_20",
+      "address": 551586480,
+      "size": 7808
+    },
+    {
+      "name": ".rgds_asset_HAKAdan_room_21",
+      "address": 551594288,
+      "size": 46352
+    },
+    {
+      "name": ".rgds_asset_HAKAdan_room_22",
+      "address": 551640640,
+      "size": 10736
+    },
+    {
+      "name": ".rgds_asset_HAKAdan_room_3",
+      "address": 551651376,
+      "size": 10656
+    },
+    {
+      "name": ".rgds_asset_HAKAdan_room_4",
+      "address": 551662032,
+      "size": 7328
+    },
+    {
+      "name": ".rgds_asset_HAKAdan_room_5",
+      "address": 551669360,
+      "size": 23232
+    },
+    {
+      "name": ".rgds_asset_HAKAdan_room_6",
+      "address": 551692592,
+      "size": 30160
+    },
+    {
+      "name": ".rgds_asset_HAKAdan_room_7",
+      "address": 551722752,
+      "size": 6928
+    },
+    {
+      "name": ".rgds_asset_HAKAdan_room_8",
+      "address": 551729680,
+      "size": 20672
+    },
+    {
+      "name": ".rgds_asset_HAKAdan_room_9",
+      "address": 551750352,
+      "size": 52160
+    },
+    {
+      "name": ".rgds_asset_HAKAdan_scene",
+      "address": 551802512,
+      "size": 99648
+    },
+    {
+      "name": ".rgds_asset_HIDAN_room_0",
+      "address": 551902160,
+      "size": 29472
+    },
+    {
+      "name": ".rgds_asset_HIDAN_room_1",
+      "address": 551931632,
+      "size": 51824
+    },
+    {
+      "name": ".rgds_asset_HIDAN_room_10",
+      "address": 551983456,
+      "size": 99664
+    },
+    {
+      "name": ".rgds_asset_HIDAN_room_11",
+      "address": 552083120,
+      "size": 14384
+    },
+    {
+      "name": ".rgds_asset_HIDAN_room_12",
+      "address": 552097504,
+      "size": 11248
+    },
+    {
+      "name": ".rgds_asset_HIDAN_room_13",
+      "address": 552108752,
+      "size": 52336
+    },
+    {
+      "name": ".rgds_asset_HIDAN_room_14",
+      "address": 552161088,
+      "size": 8896
+    },
+    {
+      "name": ".rgds_asset_HIDAN_room_15",
+      "address": 552169984,
+      "size": 4656
+    },
+    {
+      "name": ".rgds_asset_HIDAN_room_16",
+      "address": 552174640,
+      "size": 47600
+    },
+    {
+      "name": ".rgds_asset_HIDAN_room_17",
+      "address": 552222240,
+      "size": 37280
+    },
+    {
+      "name": ".rgds_asset_HIDAN_room_18",
+      "address": 552259520,
+      "size": 15328
+    },
+    {
+      "name": ".rgds_asset_HIDAN_room_19",
+      "address": 552274848,
+      "size": 16960
+    },
+    {
+      "name": ".rgds_asset_HIDAN_room_2",
+      "address": 552291808,
+      "size": 65616
+    },
+    {
+      "name": ".rgds_asset_HIDAN_room_20",
+      "address": 552357424,
+      "size": 28016
+    },
+    {
+      "name": ".rgds_asset_HIDAN_room_21",
+      "address": 552385440,
+      "size": 34160
+    },
+    {
+      "name": ".rgds_asset_HIDAN_room_22",
+      "address": 552419600,
+      "size": 27488
+    },
+    {
+      "name": ".rgds_asset_HIDAN_room_23",
+      "address": 552447088,
+      "size": 28032
+    },
+    {
+      "name": ".rgds_asset_HIDAN_room_24",
+      "address": 552475120,
+      "size": 21952
+    },
+    {
+      "name": ".rgds_asset_HIDAN_room_25",
+      "address": 552497072,
+      "size": 27456
+    },
+    {
+      "name": ".rgds_asset_HIDAN_room_26",
+      "address": 552524528,
+      "size": 26944
+    },
+    {
+      "name": ".rgds_asset_HIDAN_room_3",
+      "address": 552551472,
+      "size": 9552
+    },
+    {
+      "name": ".rgds_asset_HIDAN_room_4",
+      "address": 552561024,
+      "size": 31008
+    },
+    {
+      "name": ".rgds_asset_HIDAN_room_5",
+      "address": 552592032,
+      "size": 41664
+    },
+    {
+      "name": ".rgds_asset_HIDAN_room_6",
+      "address": 552633696,
+      "size": 28688
+    },
+    {
+      "name": ".rgds_asset_HIDAN_room_7",
+      "address": 552662384,
+      "size": 14928
+    },
+    {
+      "name": ".rgds_asset_HIDAN_room_8",
+      "address": 552677312,
+      "size": 39760
+    },
+    {
+      "name": ".rgds_asset_HIDAN_room_9",
+      "address": 552717072,
+      "size": 34768
+    },
+    {
+      "name": ".rgds_asset_HIDAN_scene",
+      "address": 552751840,
+      "size": 109552
+    },
+    {
+      "name": ".rgds_asset_MIZUsin_bs_room_0",
+      "address": 552861392,
+      "size": 17600
+    },
+    {
+      "name": ".rgds_asset_MIZUsin_bs_room_1",
+      "address": 552878992,
+      "size": 45904
+    },
+    {
+      "name": ".rgds_asset_MIZUsin_bs_scene",
+      "address": 552924896,
+      "size": 6912
+    },
+    {
+      "name": ".rgds_asset_MIZUsin_room_0",
+      "address": 552931808,
+      "size": 89664
+    },
+    {
+      "name": ".rgds_asset_MIZUsin_room_1",
+      "address": 553021472,
+      "size": 41488
+    },
+    {
+      "name": ".rgds_asset_MIZUsin_room_10",
+      "address": 553062960,
+      "size": 24640
+    },
+    {
+      "name": ".rgds_asset_MIZUsin_room_11",
+      "address": 553087600,
+      "size": 18960
+    },
+    {
+      "name": ".rgds_asset_MIZUsin_room_12",
+      "address": 553106560,
+      "size": 28208
+    },
+    {
+      "name": ".rgds_asset_MIZUsin_room_13",
+      "address": 553134768,
+      "size": 2656
+    },
+    {
+      "name": ".rgds_asset_MIZUsin_room_14",
+      "address": 553137424,
+      "size": 28400
+    },
+    {
+      "name": ".rgds_asset_MIZUsin_room_15",
+      "address": 553165824,
+      "size": 29840
+    },
+    {
+      "name": ".rgds_asset_MIZUsin_room_16",
+      "address": 553195664,
+      "size": 15152
+    },
+    {
+      "name": ".rgds_asset_MIZUsin_room_17",
+      "address": 553210816,
+      "size": 35568
+    },
+    {
+      "name": ".rgds_asset_MIZUsin_room_18",
+      "address": 553246384,
+      "size": 16720
+    },
+    {
+      "name": ".rgds_asset_MIZUsin_room_19",
+      "address": 553263104,
+      "size": 14736
+    },
+    {
+      "name": ".rgds_asset_MIZUsin_room_2",
+      "address": 553277840,
+      "size": 23568
+    },
+    {
+      "name": ".rgds_asset_MIZUsin_room_20",
+      "address": 553301408,
+      "size": 26608
+    },
+    {
+      "name": ".rgds_asset_MIZUsin_room_21",
+      "address": 553328016,
+      "size": 30000
+    },
+    {
+      "name": ".rgds_asset_MIZUsin_room_22",
+      "address": 553358016,
+      "size": 37264
+    },
+    {
+      "name": ".rgds_asset_MIZUsin_room_3",
+      "address": 553395280,
+      "size": 26528
+    },
+    {
+      "name": ".rgds_asset_MIZUsin_room_4",
+      "address": 553421808,
+      "size": 24672
+    },
+    {
+      "name": ".rgds_asset_MIZUsin_room_5",
+      "address": 553446480,
+      "size": 42608
+    },
+    {
+      "name": ".rgds_asset_MIZUsin_room_6",
+      "address": 553489088,
+      "size": 45920
+    },
+    {
+      "name": ".rgds_asset_MIZUsin_room_7",
+      "address": 553535008,
+      "size": 21952
+    },
+    {
+      "name": ".rgds_asset_MIZUsin_room_8",
+      "address": 553556960,
+      "size": 56768
+    },
+    {
+      "name": ".rgds_asset_MIZUsin_room_9",
+      "address": 553613728,
+      "size": 32880
+    },
+    {
+      "name": ".rgds_asset_MIZUsin_scene",
+      "address": 553646608,
+      "size": 89776
+    },
+    {
+      "name": ".rgds_asset_alley_shop_room_0",
+      "address": 553736384,
+      "size": 158880
+    },
+    {
+      "name": ".rgds_asset_alley_shop_scene",
+      "address": 553895264,
+      "size": 1616
+    },
+    {
+      "name": ".rgds_asset_bdan_boss_room_0",
+      "address": 553896880,
+      "size": 12400
+    },
+    {
+      "name": ".rgds_asset_bdan_boss_room_1",
+      "address": 553909280,
+      "size": 20768
+    },
+    {
+      "name": ".rgds_asset_bdan_boss_scene",
+      "address": 553930048,
+      "size": 3808
+    },
+    {
+      "name": ".rgds_asset_bdan_room_0",
+      "address": 553933856,
+      "size": 16672
+    },
+    {
+      "name": ".rgds_asset_bdan_room_1",
+      "address": 553950528,
+      "size": 24400
+    },
+    {
+      "name": ".rgds_asset_bdan_room_10",
+      "address": 553974928,
+      "size": 14576
+    },
+    {
+      "name": ".rgds_asset_bdan_room_11",
+      "address": 553989504,
+      "size": 14528
+    },
+    {
+      "name": ".rgds_asset_bdan_room_12",
+      "address": 554004032,
+      "size": 15760
+    },
+    {
+      "name": ".rgds_asset_bdan_room_13",
+      "address": 554019792,
+      "size": 11280
+    },
+    {
+      "name": ".rgds_asset_bdan_room_14",
+      "address": 554031072,
+      "size": 25248
+    },
+    {
+      "name": ".rgds_asset_bdan_room_15",
+      "address": 554056320,
+      "size": 10128
+    },
+    {
+      "name": ".rgds_asset_bdan_room_2",
+      "address": 554066448,
+      "size": 37520
+    },
+    {
+      "name": ".rgds_asset_bdan_room_3",
+      "address": 554103968,
+      "size": 29216
+    },
+    {
+      "name": ".rgds_asset_bdan_room_4",
+      "address": 554133184,
+      "size": 16640
+    },
+    {
+      "name": ".rgds_asset_bdan_room_5",
+      "address": 554149824,
+      "size": 24800
+    },
+    {
+      "name": ".rgds_asset_bdan_room_6",
+      "address": 554174624,
+      "size": 17152
+    },
+    {
+      "name": ".rgds_asset_bdan_room_7",
+      "address": 554191776,
+      "size": 13792
+    },
+    {
+      "name": ".rgds_asset_bdan_room_8",
+      "address": 554205568,
+      "size": 14656
+    },
+    {
+      "name": ".rgds_asset_bdan_room_9",
+      "address": 554220224,
+      "size": 15664
+    },
+    {
+      "name": ".rgds_asset_bdan_scene",
+      "address": 554235888,
+      "size": 88576
+    },
+    {
+      "name": ".rgds_asset_bowling_room_0",
+      "address": 554324464,
+      "size": 25152
+    },
+    {
+      "name": ".rgds_asset_bowling_scene",
+      "address": 554349616,
+      "size": 60368
+    },
+    {
+      "name": ".rgds_asset_daiyousei_izumi_room_0",
+      "address": 554409984,
+      "size": 14928
+    },
+    {
+      "name": ".rgds_asset_daiyousei_izumi_scene",
+      "address": 554424912,
+      "size": 57984
+    },
+    {
+      "name": ".rgds_asset_ddan_boss_room_0",
+      "address": 554482896,
+      "size": 20112
+    },
+    {
+      "name": ".rgds_asset_ddan_boss_room_1",
+      "address": 554503008,
+      "size": 15920
+    },
+    {
+      "name": ".rgds_asset_ddan_boss_scene",
+      "address": 554518928,
+      "size": 10496
+    },
+    {
+      "name": ".rgds_asset_ddan_room_0",
+      "address": 554529424,
+      "size": 113056
+    },
+    {
+      "name": ".rgds_asset_ddan_room_1",
+      "address": 554642480,
+      "size": 39776
+    },
+    {
+      "name": ".rgds_asset_ddan_room_10",
+      "address": 554682256,
+      "size": 32432
+    },
+    {
+      "name": ".rgds_asset_ddan_room_11",
+      "address": 554714688,
+      "size": 8416
+    },
+    {
+      "name": ".rgds_asset_ddan_room_12",
+      "address": 554723104,
+      "size": 34704
+    },
+    {
+      "name": ".rgds_asset_ddan_room_13",
+      "address": 554757808,
+      "size": 9440
+    },
+    {
+      "name": ".rgds_asset_ddan_room_14",
+      "address": 554767248,
+      "size": 9456
+    },
+    {
+      "name": ".rgds_asset_ddan_room_15",
+      "address": 554776704,
+      "size": 10416
+    },
+    {
+      "name": ".rgds_asset_ddan_room_16",
+      "address": 554787120,
+      "size": 21936
+    },
+    {
+      "name": ".rgds_asset_ddan_room_2",
+      "address": 554809056,
+      "size": 32272
+    },
+    {
+      "name": ".rgds_asset_ddan_room_3",
+      "address": 554841328,
+      "size": 56944
+    },
+    {
+      "name": ".rgds_asset_ddan_room_4",
+      "address": 554898272,
+      "size": 39088
+    },
+    {
+      "name": ".rgds_asset_ddan_room_5",
+      "address": 554937360,
+      "size": 24384
+    },
+    {
+      "name": ".rgds_asset_ddan_room_6",
+      "address": 554961744,
+      "size": 9312
+    },
+    {
+      "name": ".rgds_asset_ddan_room_7",
+      "address": 554971056,
+      "size": 30528
+    },
+    {
+      "name": ".rgds_asset_ddan_room_8",
+      "address": 555001584,
+      "size": 37984
+    },
+    {
+      "name": ".rgds_asset_ddan_room_9",
+      "address": 555039568,
+      "size": 46512
+    },
+    {
+      "name": ".rgds_asset_ddan_scene",
+      "address": 555086080,
+      "size": 86656
+    },
+    {
+      "name": ".rgds_asset_do_action_static",
+      "address": 555172736,
+      "size": 22272
+    },
+    {
+      "name": ".rgds_asset_drag_room_0",
+      "address": 555195008,
+      "size": 179904
+    },
+    {
+      "name": ".rgds_asset_drag_scene",
+      "address": 555374912,
+      "size": 1184
+    },
+    {
+      "name": ".rgds_asset_enrui_room_0",
+      "address": 555376096,
+      "size": 154576
+    },
+    {
+      "name": ".rgds_asset_enrui_scene",
+      "address": 555530672,
+      "size": 1152
+    },
+    {
+      "name": ".rgds_asset_entra_n_room_0",
+      "address": 555531824,
+      "size": 154592
+    },
+    {
+      "name": ".rgds_asset_entra_n_scene",
+      "address": 555686416,
+      "size": 1264
+    },
+    {
+      "name": ".rgds_asset_entra_room_0",
+      "address": 555687680,
+      "size": 154592
+    },
+    {
+      "name": ".rgds_asset_entra_scene",
+      "address": 555842272,
+      "size": 1152
+    },
+    {
+      "name": ".rgds_asset_face_shop_room_0",
+      "address": 555843424,
+      "size": 190128
+    },
+    {
+      "name": ".rgds_asset_face_shop_scene",
+      "address": 556033552,
+      "size": 1040
+    },
+    {
+      "name": ".rgds_asset_g_pn_01",
+      "address": 556034592,
+      "size": 6912
+    },
+    {
+      "name": ".rgds_asset_g_pn_02",
+      "address": 556041504,
+      "size": 6912
+    },
+    {
+      "name": ".rgds_asset_g_pn_03",
+      "address": 556048416,
+      "size": 6912
+    },
+    {
+      "name": ".rgds_asset_g_pn_04",
+      "address": 556055328,
+      "size": 6912
+    },
+    {
+      "name": ".rgds_asset_g_pn_05",
+      "address": 556062240,
+      "size": 6912
+    },
+    {
+      "name": ".rgds_asset_g_pn_06",
+      "address": 556069152,
+      "size": 6912
+    },
+    {
+      "name": ".rgds_asset_g_pn_07",
+      "address": 556076064,
+      "size": 6912
+    },
+    {
+      "name": ".rgds_asset_g_pn_08",
+      "address": 556082976,
+      "size": 6912
+    },
+    {
+      "name": ".rgds_asset_g_pn_09",
+      "address": 556089888,
+      "size": 6912
+    },
+    {
+      "name": ".rgds_asset_g_pn_10",
+      "address": 556096800,
+      "size": 6912
+    },
+    {
+      "name": ".rgds_asset_g_pn_11",
+      "address": 556103712,
+      "size": 6912
+    },
+    {
+      "name": ".rgds_asset_g_pn_12",
+      "address": 556110624,
+      "size": 6912
+    },
+    {
+      "name": ".rgds_asset_g_pn_13",
+      "address": 556117536,
+      "size": 6912
+    },
+    {
+      "name": ".rgds_asset_g_pn_14",
+      "address": 556124448,
+      "size": 6912
+    },
+    {
+      "name": ".rgds_asset_g_pn_15",
+      "address": 556131360,
+      "size": 6912
+    },
+    {
+      "name": ".rgds_asset_g_pn_16",
+      "address": 556138272,
+      "size": 6912
+    },
+    {
+      "name": ".rgds_asset_g_pn_17",
+      "address": 556145184,
+      "size": 6912
+    },
+    {
+      "name": ".rgds_asset_g_pn_18",
+      "address": 556152096,
+      "size": 6912
+    },
+    {
+      "name": ".rgds_asset_g_pn_19",
+      "address": 556159008,
+      "size": 6912
+    },
+    {
+      "name": ".rgds_asset_g_pn_20",
+      "address": 556165920,
+      "size": 6912
+    },
+    {
+      "name": ".rgds_asset_g_pn_21",
+      "address": 556172832,
+      "size": 6912
+    },
+    {
+      "name": ".rgds_asset_g_pn_22",
+      "address": 556179744,
+      "size": 6912
+    },
+    {
+      "name": ".rgds_asset_g_pn_23",
+      "address": 556186656,
+      "size": 6912
+    },
+    {
+      "name": ".rgds_asset_g_pn_24",
+      "address": 556193568,
+      "size": 6912
+    },
+    {
+      "name": ".rgds_asset_g_pn_25",
+      "address": 556200480,
+      "size": 6912
+    },
+    {
+      "name": ".rgds_asset_g_pn_26",
+      "address": 556207392,
+      "size": 6912
+    },
+    {
+      "name": ".rgds_asset_g_pn_27",
+      "address": 556214304,
+      "size": 6912
+    },
+    {
+      "name": ".rgds_asset_g_pn_28",
+      "address": 556221216,
+      "size": 6912
+    },
+    {
+      "name": ".rgds_asset_g_pn_29",
+      "address": 556228128,
+      "size": 6912
+    },
+    {
+      "name": ".rgds_asset_g_pn_30",
+      "address": 556235040,
+      "size": 6912
+    },
+    {
+      "name": ".rgds_asset_g_pn_31",
+      "address": 556241952,
+      "size": 6912
+    },
+    {
+      "name": ".rgds_asset_g_pn_32",
+      "address": 556248864,
+      "size": 6912
+    },
+    {
+      "name": ".rgds_asset_g_pn_33",
+      "address": 556255776,
+      "size": 6912
+    },
+    {
+      "name": ".rgds_asset_g_pn_34",
+      "address": 556262688,
+      "size": 6912
+    },
+    {
+      "name": ".rgds_asset_g_pn_35",
+      "address": 556269600,
+      "size": 6912
+    },
+    {
+      "name": ".rgds_asset_g_pn_36",
+      "address": 556276512,
+      "size": 6912
+    },
+    {
+      "name": ".rgds_asset_g_pn_37",
+      "address": 556283424,
+      "size": 6912
+    },
+    {
+      "name": ".rgds_asset_g_pn_38",
+      "address": 556290336,
+      "size": 6912
+    },
+    {
+      "name": ".rgds_asset_g_pn_39",
+      "address": 556297248,
+      "size": 6912
+    },
+    {
+      "name": ".rgds_asset_g_pn_40",
+      "address": 556304160,
+      "size": 6912
+    },
+    {
+      "name": ".rgds_asset_g_pn_41",
+      "address": 556311072,
+      "size": 6912
+    },
+    {
+      "name": ".rgds_asset_g_pn_42",
+      "address": 556317984,
+      "size": 6912
+    },
+    {
+      "name": ".rgds_asset_g_pn_43",
+      "address": 556324896,
+      "size": 6912
+    },
+    {
+      "name": ".rgds_asset_g_pn_44",
+      "address": 556331808,
+      "size": 6912
+    },
+    {
+      "name": ".rgds_asset_g_pn_45",
+      "address": 556338720,
+      "size": 6912
+    },
+    {
+      "name": ".rgds_asset_g_pn_46",
+      "address": 556345632,
+      "size": 6912
+    },
+    {
+      "name": ".rgds_asset_g_pn_47",
+      "address": 556352544,
+      "size": 6912
+    },
+    {
+      "name": ".rgds_asset_g_pn_48",
+      "address": 556359456,
+      "size": 6912
+    },
+    {
+      "name": ".rgds_asset_g_pn_49",
+      "address": 556366368,
+      "size": 6912
+    },
+    {
+      "name": ".rgds_asset_g_pn_50",
+      "address": 556373280,
+      "size": 6912
+    },
+    {
+      "name": ".rgds_asset_g_pn_51",
+      "address": 556380192,
+      "size": 6912
+    },
+    {
+      "name": ".rgds_asset_g_pn_52",
+      "address": 556387104,
+      "size": 6912
+    },
+    {
+      "name": ".rgds_asset_g_pn_53",
+      "address": 556394016,
+      "size": 6912
+    },
+    {
+      "name": ".rgds_asset_g_pn_54",
+      "address": 556400928,
+      "size": 6912
+    },
+    {
+      "name": ".rgds_asset_g_pn_55",
+      "address": 556407840,
+      "size": 6912
+    },
+    {
+      "name": ".rgds_asset_g_pn_56",
+      "address": 556414752,
+      "size": 6912
+    },
+    {
+      "name": ".rgds_asset_g_pn_57",
+      "address": 556421664,
+      "size": 6912
+    },
+    {
+      "name": ".rgds_asset_gameplay_dangeon_keep",
+      "address": 556428576,
+      "size": 97088
+    },
+    {
+      "name": ".rgds_asset_gameplay_field_keep",
+      "address": 556525664,
+      "size": 54256
+    },
+    {
+      "name": ".rgds_asset_gameplay_keep",
+      "address": 556579920,
+      "size": 381120
+    },
+    {
+      "name": ".rgds_asset_ganon_boss_room_0",
+      "address": 556961040,
+      "size": 24288
+    },
+    {
+      "name": ".rgds_asset_ganon_boss_scene",
+      "address": 556985328,
+      "size": 31936
+    },
+    {
+      "name": ".rgds_asset_ganon_demo_room_0",
+      "address": 557017264,
+      "size": 16912
+    },
+    {
+      "name": ".rgds_asset_ganon_demo_scene",
+      "address": 557034176,
+      "size": 37248
+    },
+    {
+      "name": ".rgds_asset_ganon_final_room_0",
+      "address": 557071424,
+      "size": 53008
+    },
+    {
+      "name": ".rgds_asset_ganon_final_scene",
+      "address": 557124432,
+      "size": 74384
+    },
+    {
+      "name": ".rgds_asset_ganon_room_0",
+      "address": 557198816,
+      "size": 32560
+    },
+    {
+      "name": ".rgds_asset_ganon_room_1",
+      "address": 557231376,
+      "size": 30672
+    },
+    {
+      "name": ".rgds_asset_ganon_room_2",
+      "address": 557262048,
+      "size": 30896
+    },
+    {
+      "name": ".rgds_asset_ganon_room_3",
+      "address": 557292944,
+      "size": 30608
+    },
+    {
+      "name": ".rgds_asset_ganon_room_4",
+      "address": 557323552,
+      "size": 37168
+    },
+    {
+      "name": ".rgds_asset_ganon_room_5",
+      "address": 557360720,
+      "size": 35696
+    },
+    {
+      "name": ".rgds_asset_ganon_room_6",
+      "address": 557396416,
+      "size": 39936
+    },
+    {
+      "name": ".rgds_asset_ganon_room_7",
+      "address": 557436352,
+      "size": 43008
+    },
+    {
+      "name": ".rgds_asset_ganon_room_8",
+      "address": 557479360,
+      "size": 27712
+    },
+    {
+      "name": ".rgds_asset_ganon_room_9",
+      "address": 557507072,
+      "size": 22912
+    },
+    {
+      "name": ".rgds_asset_ganon_scene",
+      "address": 557529984,
+      "size": 67792
+    },
+    {
+      "name": ".rgds_asset_ganon_sonogo_room_0",
+      "address": 557597776,
+      "size": 32480
+    },
+    {
+      "name": ".rgds_asset_ganon_sonogo_room_1",
+      "address": 557630256,
+      "size": 31760
+    },
+    {
+      "name": ".rgds_asset_ganon_sonogo_room_2",
+      "address": 557662016,
+      "size": 36096
+    },
+    {
+      "name": ".rgds_asset_ganon_sonogo_room_3",
+      "address": 557698112,
+      "size": 22176
+    },
+    {
+      "name": ".rgds_asset_ganon_sonogo_room_4",
+      "address": 557720288,
+      "size": 36176
+    },
+    {
+      "name": ".rgds_asset_ganon_sonogo_scene",
+      "address": 557756464,
+      "size": 32768
+    },
+    {
+      "name": ".rgds_asset_ganon_tou_room_0",
+      "address": 557789232,
+      "size": 80832
+    },
+    {
+      "name": ".rgds_asset_ganon_tou_scene",
+      "address": 557870064,
+      "size": 19696
+    },
+    {
+      "name": ".rgds_asset_ganontika_room_0",
+      "address": 557889760,
+      "size": 37536
+    },
+    {
+      "name": ".rgds_asset_ganontika_room_1",
+      "address": 557927296,
+      "size": 117536
+    },
+    {
+      "name": ".rgds_asset_ganontika_room_10",
+      "address": 558044832,
+      "size": 27648
+    },
+    {
+      "name": ".rgds_asset_ganontika_room_11",
+      "address": 558072480,
+      "size": 27136
+    },
+    {
+      "name": ".rgds_asset_ganontika_room_12",
+      "address": 558099616,
+      "size": 46112
+    },
+    {
+      "name": ".rgds_asset_ganontika_room_13",
+      "address": 558145728,
+      "size": 32192
+    },
+    {
+      "name": ".rgds_asset_ganontika_room_14",
+      "address": 558177920,
+      "size": 41552
+    },
+    {
+      "name": ".rgds_asset_ganontika_room_15",
+      "address": 558219472,
+      "size": 32208
+    },
+    {
+      "name": ".rgds_asset_ganontika_room_16",
+      "address": 558251680,
+      "size": 11920
+    },
+    {
+      "name": ".rgds_asset_ganontika_room_17",
+      "address": 558263600,
+      "size": 34608
+    },
+    {
+      "name": ".rgds_asset_ganontika_room_18",
+      "address": 558298208,
+      "size": 50976
+    },
+    {
+      "name": ".rgds_asset_ganontika_room_19",
+      "address": 558349184,
+      "size": 32192
+    },
+    {
+      "name": ".rgds_asset_ganontika_room_2",
+      "address": 558381376,
+      "size": 30848
+    },
+    {
+      "name": ".rgds_asset_ganontika_room_3",
+      "address": 558412224,
+      "size": 39488
+    },
+    {
+      "name": ".rgds_asset_ganontika_room_4",
+      "address": 558451712,
+      "size": 32016
+    },
+    {
+      "name": ".rgds_asset_ganontika_room_5",
+      "address": 558483728,
+      "size": 30160
+    },
+    {
+      "name": ".rgds_asset_ganontika_room_6",
+      "address": 558513888,
+      "size": 64704
+    },
+    {
+      "name": ".rgds_asset_ganontika_room_7",
+      "address": 558578592,
+      "size": 32016
+    },
+    {
+      "name": ".rgds_asset_ganontika_room_8",
+      "address": 558610608,
+      "size": 37088
+    },
+    {
+      "name": ".rgds_asset_ganontika_room_9",
+      "address": 558647696,
+      "size": 47424
+    },
+    {
+      "name": ".rgds_asset_ganontika_scene",
+      "address": 558695120,
+      "size": 137584
+    },
+    {
+      "name": ".rgds_asset_ganontikasonogo_room_0",
+      "address": 558832704,
+      "size": 97248
+    },
+    {
+      "name": ".rgds_asset_ganontikasonogo_room_1",
+      "address": 558929952,
+      "size": 40832
+    },
+    {
+      "name": ".rgds_asset_ganontikasonogo_scene",
+      "address": 558970784,
+      "size": 19392
+    },
+    {
+      "name": ".rgds_asset_gerudoway_room_0",
+      "address": 558990176,
+      "size": 19904
+    },
+    {
+      "name": ".rgds_asset_gerudoway_room_1",
+      "address": 559010080,
+      "size": 29504
+    },
+    {
+      "name": ".rgds_asset_gerudoway_room_2",
+      "address": 559039584,
+      "size": 16080
+    },
+    {
+      "name": ".rgds_asset_gerudoway_room_3",
+      "address": 559055664,
+      "size": 46000
+    },
+    {
+      "name": ".rgds_asset_gerudoway_room_4",
+      "address": 559101664,
+      "size": 14752
+    },
+    {
+      "name": ".rgds_asset_gerudoway_room_5",
+      "address": 559116416,
+      "size": 20160
+    },
+    {
+      "name": ".rgds_asset_gerudoway_scene",
+      "address": 559136576,
+      "size": 55888
+    },
+    {
+      "name": ".rgds_asset_golon_room_0",
+      "address": 559192464,
+      "size": 156224
+    },
+    {
+      "name": ".rgds_asset_golon_scene",
+      "address": 559348688,
+      "size": 1088
+    },
+    {
+      "name": ".rgds_asset_hairal_niwa_n_room_0",
+      "address": 559349776,
+      "size": 13952
+    },
+    {
+      "name": ".rgds_asset_hairal_niwa_n_scene",
+      "address": 559363728,
+      "size": 37264
+    },
+    {
+      "name": ".rgds_asset_hairal_niwa_room_0",
+      "address": 559400992,
+      "size": 43376
+    },
+    {
+      "name": ".rgds_asset_hairal_niwa_scene",
+      "address": 559444368,
+      "size": 70976
+    },
+    {
+      "name": ".rgds_asset_hakaana2_room_0",
+      "address": 559515344,
+      "size": 26736
+    },
+    {
+      "name": ".rgds_asset_hakaana2_scene",
+      "address": 559542080,
+      "size": 53536
+    },
+    {
+      "name": ".rgds_asset_hakaana_ouke_room_0",
+      "address": 559595616,
+      "size": 43264
+    },
+    {
+      "name": ".rgds_asset_hakaana_ouke_room_1",
+      "address": 559638880,
+      "size": 18672
+    },
+    {
+      "name": ".rgds_asset_hakaana_ouke_room_2",
+      "address": 559657552,
+      "size": 25104
+    },
+    {
+      "name": ".rgds_asset_hakaana_ouke_scene",
+      "address": 559682656,
+      "size": 19664
+    },
+    {
+      "name": ".rgds_asset_hakaana_room_0",
+      "address": 559702320,
+      "size": 31024
+    },
+    {
+      "name": ".rgds_asset_hakaana_scene",
+      "address": 559733344,
+      "size": 2864
+    },
+    {
+      "name": ".rgds_asset_hakasitarelay_room_0",
+      "address": 559736208,
+      "size": 29472
+    },
+    {
+      "name": ".rgds_asset_hakasitarelay_room_1",
+      "address": 559765680,
+      "size": 26496
+    },
+    {
+      "name": ".rgds_asset_hakasitarelay_room_2",
+      "address": 559792176,
+      "size": 34064
+    },
+    {
+      "name": ".rgds_asset_hakasitarelay_room_3",
+      "address": 559826240,
+      "size": 36160
+    },
+    {
+      "name": ".rgds_asset_hakasitarelay_room_4",
+      "address": 559862400,
+      "size": 17632
+    },
+    {
+      "name": ".rgds_asset_hakasitarelay_room_5",
+      "address": 559880032,
+      "size": 17584
+    },
+    {
+      "name": ".rgds_asset_hakasitarelay_room_6",
+      "address": 559897616,
+      "size": 31504
+    },
+    {
+      "name": ".rgds_asset_hakasitarelay_scene",
+      "address": 559929120,
+      "size": 58192
+    },
+    {
+      "name": ".rgds_asset_hiral_demo_room_0",
+      "address": 559987312,
+      "size": 2368
+    },
+    {
+      "name": ".rgds_asset_hiral_demo_scene",
+      "address": 559989680,
+      "size": 17024
+    },
+    {
+      "name": ".rgds_asset_hut_room_0",
+      "address": 560006704,
+      "size": 169488
+    },
+    {
+      "name": ".rgds_asset_hut_scene",
+      "address": 560176192,
+      "size": 1456
+    },
+    {
+      "name": ".rgds_asset_hylia_labo_room_0",
+      "address": 560177648,
+      "size": 30400
+    },
+    {
+      "name": ".rgds_asset_hylia_labo_scene",
+      "address": 560208048,
+      "size": 69936
+    },
+    {
+      "name": ".rgds_asset_ice_doukutu_room_0",
+      "address": 560277984,
+      "size": 34576
+    },
+    {
+      "name": ".rgds_asset_ice_doukutu_room_1",
+      "address": 560312560,
+      "size": 50672
+    },
+    {
+      "name": ".rgds_asset_ice_doukutu_room_10",
+      "address": 560363232,
+      "size": 17552
+    },
+    {
+      "name": ".rgds_asset_ice_doukutu_room_11",
+      "address": 560380784,
+      "size": 22960
+    },
+    {
+      "name": ".rgds_asset_ice_doukutu_room_2",
+      "address": 560403744,
+      "size": 23456
+    },
+    {
+      "name": ".rgds_asset_ice_doukutu_room_3",
+      "address": 560427200,
+      "size": 33088
+    },
+    {
+      "name": ".rgds_asset_ice_doukutu_room_4",
+      "address": 560460288,
+      "size": 30496
+    },
+    {
+      "name": ".rgds_asset_ice_doukutu_room_5",
+      "address": 560490784,
+      "size": 35136
+    },
+    {
+      "name": ".rgds_asset_ice_doukutu_room_6",
+      "address": 560525920,
+      "size": 17168
+    },
+    {
+      "name": ".rgds_asset_ice_doukutu_room_7",
+      "address": 560543088,
+      "size": 22960
+    },
+    {
+      "name": ".rgds_asset_ice_doukutu_room_8",
+      "address": 560566048,
+      "size": 6656
+    },
+    {
+      "name": ".rgds_asset_ice_doukutu_room_9",
+      "address": 560572704,
+      "size": 34576
+    },
+    {
+      "name": ".rgds_asset_ice_doukutu_scene",
+      "address": 560607280,
+      "size": 71712
+    },
+    {
+      "name": ".rgds_asset_icon_item_24_static",
+      "address": 560678992,
+      "size": 46080
+    },
+    {
+      "name": ".rgds_asset_icon_item_dungeon_static",
+      "address": 560725072,
+      "size": 7552
+    },
+    {
+      "name": ".rgds_asset_icon_item_field_static",
+      "address": 560732624,
+      "size": 47408
+    },
+    {
+      "name": ".rgds_asset_icon_item_gameover_static",
+      "address": 560780032,
+      "size": 13056
+    },
+    {
+      "name": ".rgds_asset_icon_item_jpn_static",
+      "address": 560793088,
+      "size": 56448
+    },
+    {
+      "name": ".rgds_asset_icon_item_nes_static",
+      "address": 560849536,
+      "size": 56448
+    },
+    {
+      "name": ".rgds_asset_icon_item_static",
+      "address": 560905984,
+      "size": 559264
+    },
+    {
+      "name": ".rgds_asset_impa_room_0",
+      "address": 561465248,
+      "size": 159744
+    },
+    {
+      "name": ".rgds_asset_impa_scene",
+      "address": 561624992,
+      "size": 3520
+    },
+    {
+      "name": ".rgds_asset_item_name_static",
+      "address": 561628512,
+      "size": 251904
+    },
+    {
+      "name": ".rgds_asset_jpn_message_data_static",
+      "address": 561880416,
+      "size": 242544
+    },
+    {
+      "name": ".rgds_asset_jyasinboss_room_0",
+      "address": 562122960,
+      "size": 4368
+    },
+    {
+      "name": ".rgds_asset_jyasinboss_room_1",
+      "address": 562127328,
+      "size": 32656
+    },
+    {
+      "name": ".rgds_asset_jyasinboss_room_2",
+      "address": 562159984,
+      "size": 16128
+    },
+    {
+      "name": ".rgds_asset_jyasinboss_room_3",
+      "address": 562176112,
+      "size": 47200
+    },
+    {
+      "name": ".rgds_asset_jyasinboss_scene",
+      "address": 562223312,
+      "size": 36768
+    },
+    {
+      "name": ".rgds_asset_jyasinzou_room_0",
+      "address": 562260080,
+      "size": 69632
+    },
+    {
+      "name": ".rgds_asset_jyasinzou_room_1",
+      "address": 562329712,
+      "size": 37744
+    },
+    {
+      "name": ".rgds_asset_jyasinzou_room_10",
+      "address": 562367456,
+      "size": 33344
+    },
+    {
+      "name": ".rgds_asset_jyasinzou_room_11",
+      "address": 562400800,
+      "size": 4208
+    },
+    {
+      "name": ".rgds_asset_jyasinzou_room_12",
+      "address": 562405008,
+      "size": 8400
+    },
+    {
+      "name": ".rgds_asset_jyasinzou_room_13",
+      "address": 562413408,
+      "size": 22704
+    },
+    {
+      "name": ".rgds_asset_jyasinzou_room_14",
+      "address": 562436112,
+      "size": 19744
+    },
+    {
+      "name": ".rgds_asset_jyasinzou_room_15",
+      "address": 562455856,
+      "size": 34048
+    },
+    {
+      "name": ".rgds_asset_jyasinzou_room_16",
+      "address": 562489904,
+      "size": 25136
+    },
+    {
+      "name": ".rgds_asset_jyasinzou_room_17",
+      "address": 562515040,
+      "size": 38544
+    },
+    {
+      "name": ".rgds_asset_jyasinzou_room_18",
+      "address": 562553584,
+      "size": 23904
+    },
+    {
+      "name": ".rgds_asset_jyasinzou_room_19",
+      "address": 562577488,
+      "size": 24176
+    },
+    {
+      "name": ".rgds_asset_jyasinzou_room_2",
+      "address": 562601664,
+      "size": 23696
+    },
+    {
+      "name": ".rgds_asset_jyasinzou_room_20",
+      "address": 562625360,
+      "size": 33376
+    },
+    {
+      "name": ".rgds_asset_jyasinzou_room_21",
+      "address": 562658736,
+      "size": 18112
+    },
+    {
+      "name": ".rgds_asset_jyasinzou_room_22",
+      "address": 562676848,
+      "size": 12624
+    },
+    {
+      "name": ".rgds_asset_jyasinzou_room_23",
+      "address": 562689472,
+      "size": 37456
+    },
+    {
+      "name": ".rgds_asset_jyasinzou_room_24",
+      "address": 562726928,
+      "size": 25904
+    },
+    {
+      "name": ".rgds_asset_jyasinzou_room_25",
+      "address": 562752832,
+      "size": 89280
+    },
+    {
+      "name": ".rgds_asset_jyasinzou_room_26",
+      "address": 562842112,
+      "size": 52224
+    },
+    {
+      "name": ".rgds_asset_jyasinzou_room_27",
+      "address": 562894336,
+      "size": 22368
+    },
+    {
+      "name": ".rgds_asset_jyasinzou_room_28",
+      "address": 562916704,
+      "size": 35488
+    },
+    {
+      "name": ".rgds_asset_jyasinzou_room_3",
+      "address": 562952192,
+      "size": 15312
+    },
+    {
+      "name": ".rgds_asset_jyasinzou_room_4",
+      "address": 562967504,
+      "size": 29456
+    },
+    {
+      "name": ".rgds_asset_jyasinzou_room_5",
+      "address": 562996960,
+      "size": 98368
+    },
+    {
+      "name": ".rgds_asset_jyasinzou_room_6",
+      "address": 563095328,
+      "size": 18576
+    },
+    {
+      "name": ".rgds_asset_jyasinzou_room_7",
+      "address": 563113904,
+      "size": 21952
+    },
+    {
+      "name": ".rgds_asset_jyasinzou_room_8",
+      "address": 563135856,
+      "size": 33040
+    },
+    {
+      "name": ".rgds_asset_jyasinzou_room_9",
+      "address": 563168896,
+      "size": 24192
+    },
+    {
+      "name": ".rgds_asset_jyasinzou_scene",
+      "address": 563193088,
+      "size": 106560
+    },
+    {
+      "name": ".rgds_asset_kakariko3_room_0",
+      "address": 563299648,
+      "size": 173552
+    },
+    {
+      "name": ".rgds_asset_kakariko3_scene",
+      "address": 563473200,
+      "size": 2288
+    },
+    {
+      "name": ".rgds_asset_kakariko_room_0",
+      "address": 563475488,
+      "size": 176176
+    },
+    {
+      "name": ".rgds_asset_kakariko_scene",
+      "address": 563651664,
+      "size": 3952
+    },
+    {
+      "name": ".rgds_asset_kakusiana_room_0",
+      "address": 563655616,
+      "size": 29504
+    },
+    {
+      "name": ".rgds_asset_kakusiana_room_1",
+      "address": 563685120,
+      "size": 21040
+    },
+    {
+      "name": ".rgds_asset_kakusiana_room_10",
+      "address": 563706160,
+      "size": 23248
+    },
+    {
+      "name": ".rgds_asset_kakusiana_room_11",
+      "address": 563729408,
+      "size": 34640
+    },
+    {
+      "name": ".rgds_asset_kakusiana_room_12",
+      "address": 563764048,
+      "size": 32496
+    },
+    {
+      "name": ".rgds_asset_kakusiana_room_13",
+      "address": 563796544,
+      "size": 28528
+    },
+    {
+      "name": ".rgds_asset_kakusiana_room_2",
+      "address": 563825072,
+      "size": 10560
+    },
+    {
+      "name": ".rgds_asset_kakusiana_room_3",
+      "address": 563835632,
+      "size": 20928
+    },
+    {
+      "name": ".rgds_asset_kakusiana_room_4",
+      "address": 563856560,
+      "size": 31232
+    },
+    {
+      "name": ".rgds_asset_kakusiana_room_5",
+      "address": 563887792,
+      "size": 18288
+    },
+    {
+      "name": ".rgds_asset_kakusiana_room_6",
+      "address": 563906080,
+      "size": 23312
+    },
+    {
+      "name": ".rgds_asset_kakusiana_room_7",
+      "address": 563929392,
+      "size": 16480
+    },
+    {
+      "name": ".rgds_asset_kakusiana_room_8",
+      "address": 563945872,
+      "size": 14000
+    },
+    {
+      "name": ".rgds_asset_kakusiana_room_9",
+      "address": 563959872,
+      "size": 23408
+    },
+    {
+      "name": ".rgds_asset_kakusiana_scene",
+      "address": 563983280,
+      "size": 55584
+    },
+    {
+      "name": ".rgds_asset_kanji",
+      "address": 564038864,
+      "size": 508672
+    },
+    {
+      "name": ".rgds_asset_kenjyanoma_room_0",
+      "address": 564547536,
+      "size": 78416
+    },
+    {
+      "name": ".rgds_asset_kenjyanoma_scene",
+      "address": 564625952,
+      "size": 15104
+    },
+    {
+      "name": ".rgds_asset_kinsuta_room_0",
+      "address": 564641056,
+      "size": 57648
+    },
+    {
+      "name": ".rgds_asset_kinsuta_scene",
+      "address": 564698704,
+      "size": 5824
+    },
+    {
+      "name": ".rgds_asset_kokiri_home3_room_0",
+      "address": 564704528,
+      "size": 222832
+    },
+    {
+      "name": ".rgds_asset_kokiri_home3_scene",
+      "address": 564927360,
+      "size": 6208
+    },
+    {
+      "name": ".rgds_asset_kokiri_home4_room_0",
+      "address": 564933568,
+      "size": 231872
+    },
+    {
+      "name": ".rgds_asset_kokiri_home4_scene",
+      "address": 565165440,
+      "size": 6992
+    },
+    {
+      "name": ".rgds_asset_kokiri_home5_room_0",
+      "address": 565172432,
+      "size": 200656
+    },
+    {
+      "name": ".rgds_asset_kokiri_home5_scene",
+      "address": 565373088,
+      "size": 5296
+    },
+    {
+      "name": ".rgds_asset_kokiri_home_room_0",
+      "address": 565378384,
+      "size": 179344
+    },
+    {
+      "name": ".rgds_asset_kokiri_home_scene",
+      "address": 565557728,
+      "size": 3424
+    },
+    {
+      "name": ".rgds_asset_kokiri_shop_room_0",
+      "address": 565561152,
+      "size": 199920
+    },
+    {
+      "name": ".rgds_asset_kokiri_shop_scene",
+      "address": 565761072,
+      "size": 2608
+    },
+    {
+      "name": ".rgds_asset_labo_room_0",
+      "address": 565763680,
+      "size": 182096
+    },
+    {
+      "name": ".rgds_asset_labo_scene",
+      "address": 565945776,
+      "size": 4000
+    },
+    {
+      "name": ".rgds_asset_link_animetion",
+      "address": 565949776,
+      "size": 2515856
+    },
+    {
+      "name": ".rgds_asset_link_home_room_0",
+      "address": 568465632,
+      "size": 163184
+    },
+    {
+      "name": ".rgds_asset_link_home_scene",
+      "address": 568628816,
+      "size": 7424
+    },
+    {
+      "name": ".rgds_asset_mahouya_room_0",
+      "address": 568636240,
+      "size": 27376
+    },
+    {
+      "name": ".rgds_asset_mahouya_scene",
+      "address": 568663616,
+      "size": 43712
+    },
+    {
+      "name": ".rgds_asset_malon_stable_room_0",
+      "address": 568707328,
+      "size": 189120
+    },
+    {
+      "name": ".rgds_asset_malon_stable_scene",
+      "address": 568896448,
+      "size": 1824
+    },
+    {
+      "name": ".rgds_asset_map_48x85_static",
+      "address": 568898272,
+      "size": 138720
+    },
+    {
+      "name": ".rgds_asset_map_grand_static",
+      "address": 569036992,
+      "size": 58192
+    },
+    {
+      "name": ".rgds_asset_map_i_static",
+      "address": 569095184,
+      "size": 975120
+    },
+    {
+      "name": ".rgds_asset_map_name_static",
+      "address": 570070304,
+      "size": 137216
+    },
+    {
+      "name": ".rgds_asset_market_alley_n_room_0",
+      "address": 570207520,
+      "size": 481168
+    },
+    {
+      "name": ".rgds_asset_market_alley_n_scene",
+      "address": 570688688,
+      "size": 5072
+    },
+    {
+      "name": ".rgds_asset_market_alley_room_0",
+      "address": 570693760,
+      "size": 481184
+    },
+    {
+      "name": ".rgds_asset_market_alley_scene",
+      "address": 571174944,
+      "size": 4864
+    },
+    {
+      "name": ".rgds_asset_market_day_room_0",
+      "address": 571179808,
+      "size": 22736
+    },
+    {
+      "name": ".rgds_asset_market_day_scene",
+      "address": 571202544,
+      "size": 10064
+    },
+    {
+      "name": ".rgds_asset_market_night_room_0",
+      "address": 571212608,
+      "size": 22528
+    },
+    {
+      "name": ".rgds_asset_market_night_scene",
+      "address": 571235136,
+      "size": 10032
+    },
+    {
+      "name": ".rgds_asset_market_ruins_room_0",
+      "address": 571245168,
+      "size": 10368
+    },
+    {
+      "name": ".rgds_asset_market_ruins_scene",
+      "address": 571255536,
+      "size": 5840
+    },
+    {
+      "name": ".rgds_asset_men_room_0",
+      "address": 571261376,
+      "size": 65552
+    },
+    {
+      "name": ".rgds_asset_men_room_1",
+      "address": 571326928,
+      "size": 37696
+    },
+    {
+      "name": ".rgds_asset_men_room_10",
+      "address": 571364624,
+      "size": 23792
+    },
+    {
+      "name": ".rgds_asset_men_room_2",
+      "address": 571388416,
+      "size": 20496
+    },
+    {
+      "name": ".rgds_asset_men_room_3",
+      "address": 571408912,
+      "size": 31888
+    },
+    {
+      "name": ".rgds_asset_men_room_4",
+      "address": 571440800,
+      "size": 41440
+    },
+    {
+      "name": ".rgds_asset_men_room_5",
+      "address": 571482240,
+      "size": 20800
+    },
+    {
+      "name": ".rgds_asset_men_room_6",
+      "address": 571503040,
+      "size": 32752
+    },
+    {
+      "name": ".rgds_asset_men_room_7",
+      "address": 571535792,
+      "size": 33696
+    },
+    {
+      "name": ".rgds_asset_men_room_8",
+      "address": 571569488,
+      "size": 33456
+    },
+    {
+      "name": ".rgds_asset_men_room_9",
+      "address": 571602944,
+      "size": 14704
+    },
+    {
+      "name": ".rgds_asset_men_scene",
+      "address": 571617648,
+      "size": 71264
+    },
+    {
+      "name": ".rgds_asset_message_static",
+      "address": 571688912,
+      "size": 16768
+    },
+    {
+      "name": ".rgds_asset_message_texture_static",
+      "address": 571705680,
+      "size": 4608
+    },
+    {
+      "name": ".rgds_asset_miharigoya_room_0",
+      "address": 571710288,
+      "size": 16064
+    },
+    {
+      "name": ".rgds_asset_miharigoya_scene",
+      "address": 571726352,
+      "size": 50800
+    },
+    {
+      "name": ".rgds_asset_moribossroom_room_0",
+      "address": 571777152,
+      "size": 24352
+    },
+    {
+      "name": ".rgds_asset_moribossroom_room_1",
+      "address": 571801504,
+      "size": 56080
+    },
+    {
+      "name": ".rgds_asset_moribossroom_scene",
+      "address": 571857584,
+      "size": 6592
+    },
+    {
+      "name": ".rgds_asset_nakaniwa_room_0",
+      "address": 571864176,
+      "size": 98320
+    },
+    {
+      "name": ".rgds_asset_nakaniwa_scene",
+      "address": 571962496,
+      "size": 15424
+    },
+    {
+      "name": ".rgds_asset_nes_font_static",
+      "address": 571977920,
+      "size": 17792
+    },
+    {
+      "name": ".rgds_asset_nes_message_data_static",
+      "address": 571995712,
+      "size": 233680
+    },
+    {
+      "name": ".rgds_asset_night_shop_room_0",
+      "address": 572229392,
+      "size": 166336
+    },
+    {
+      "name": ".rgds_asset_night_shop_scene",
+      "address": 572395728,
+      "size": 1808
+    },
+    {
+      "name": ".rgds_asset_nintendo_rogo_static",
+      "address": 572397536,
+      "size": 11856
+    },
+    {
+      "name": ".rgds_asset_object_Bb",
+      "address": 572409392,
+      "size": 6928
+    },
+    {
+      "name": ".rgds_asset_object_ahg",
+      "address": 572416320,
+      "size": 23104
+    },
+    {
+      "name": ".rgds_asset_object_am",
+      "address": 572439424,
+      "size": 23600
+    },
+    {
+      "name": ".rgds_asset_object_ane",
+      "address": 572463024,
+      "size": 28736
+    },
+    {
+      "name": ".rgds_asset_object_ani",
+      "address": 572491760,
+      "size": 30656
+    },
+    {
+      "name": ".rgds_asset_object_anubice",
+      "address": 572522416,
+      "size": 15024
+    },
+    {
+      "name": ".rgds_asset_object_aob",
+      "address": 572537440,
+      "size": 22336
+    },
+    {
+      "name": ".rgds_asset_object_b_heart",
+      "address": 572559776,
+      "size": 1600
+    },
+    {
+      "name": ".rgds_asset_object_bba",
+      "address": 572561376,
+      "size": 17184
+    },
+    {
+      "name": ".rgds_asset_object_bdan_objects",
+      "address": 572578560,
+      "size": 52656
+    },
+    {
+      "name": ".rgds_asset_object_bdoor",
+      "address": 572631216,
+      "size": 30144
+    },
+    {
+      "name": ".rgds_asset_object_bg",
+      "address": 572661360,
+      "size": 29552
+    },
+    {
+      "name": ".rgds_asset_object_bigokuta",
+      "address": 572690912,
+      "size": 27888
+    },
+    {
+      "name": ".rgds_asset_object_bird",
+      "address": 572718800,
+      "size": 8720
+    },
+    {
+      "name": ".rgds_asset_object_bji",
+      "address": 572727520,
+      "size": 16928
+    },
+    {
+      "name": ".rgds_asset_object_bl",
+      "address": 572744448,
+      "size": 22720
+    },
+    {
+      "name": ".rgds_asset_object_blkobj",
+      "address": 572767168,
+      "size": 80064
+    },
+    {
+      "name": ".rgds_asset_object_bob",
+      "address": 572847232,
+      "size": 20400
+    },
+    {
+      "name": ".rgds_asset_object_boj",
+      "address": 572867632,
+      "size": 23888
+    },
+    {
+      "name": ".rgds_asset_object_bombf",
+      "address": 572891520,
+      "size": 6656
+    },
+    {
+      "name": ".rgds_asset_object_bombiwa",
+      "address": 572898176,
+      "size": 2816
+    },
+    {
+      "name": ".rgds_asset_object_bowl",
+      "address": 572900992,
+      "size": 13680
+    },
+    {
+      "name": ".rgds_asset_object_box",
+      "address": 572914672,
+      "size": 25008
+    },
+    {
+      "name": ".rgds_asset_object_brob",
+      "address": 572939680,
+      "size": 7040
+    },
+    {
+      "name": ".rgds_asset_object_bubble",
+      "address": 572946720,
+      "size": 4288
+    },
+    {
+      "name": ".rgds_asset_object_bv",
+      "address": 572951008,
+      "size": 123472
+    },
+    {
+      "name": ".rgds_asset_object_bw",
+      "address": 573074480,
+      "size": 8944
+    },
+    {
+      "name": ".rgds_asset_object_bwall",
+      "address": 573083424,
+      "size": 4480
+    },
+    {
+      "name": ".rgds_asset_object_bxa",
+      "address": 573087904,
+      "size": 11248
+    },
+    {
+      "name": ".rgds_asset_object_cne",
+      "address": 573099152,
+      "size": 10848
+    },
+    {
+      "name": ".rgds_asset_object_cob",
+      "address": 573110000,
+      "size": 8864
+    },
+    {
+      "name": ".rgds_asset_object_cow",
+      "address": 573118864,
+      "size": 20352
+    },
+    {
+      "name": ".rgds_asset_object_crow",
+      "address": 573139216,
+      "size": 4400
+    },
+    {
+      "name": ".rgds_asset_object_cs",
+      "address": 573143616,
+      "size": 34336
+    },
+    {
+      "name": ".rgds_asset_object_d_elevator",
+      "address": 573177952,
+      "size": 5056
+    },
+    {
+      "name": ".rgds_asset_object_d_hsblock",
+      "address": 573183008,
+      "size": 6064
+    },
+    {
+      "name": ".rgds_asset_object_d_lift",
+      "address": 573189072,
+      "size": 6192
+    },
+    {
+      "name": ".rgds_asset_object_daiku",
+      "address": 573195264,
+      "size": 35200
+    },
+    {
+      "name": ".rgds_asset_object_ddan_objects",
+      "address": 573230464,
+      "size": 34784
+    },
+    {
+      "name": ".rgds_asset_object_dekubaba",
+      "address": 573265248,
+      "size": 14880
+    },
+    {
+      "name": ".rgds_asset_object_dekujr",
+      "address": 573280128,
+      "size": 13584
+    },
+    {
+      "name": ".rgds_asset_object_dekunuts",
+      "address": 573293712,
+      "size": 14320
+    },
+    {
+      "name": ".rgds_asset_object_demo_6k",
+      "address": 573308032,
+      "size": 15264
+    },
+    {
+      "name": ".rgds_asset_object_demo_kekkai",
+      "address": 573323296,
+      "size": 60816
+    },
+    {
+      "name": ".rgds_asset_object_demo_tre_lgt",
+      "address": 573384112,
+      "size": 16
+    },
+    {
+      "name": ".rgds_asset_object_dh",
+      "address": 573384128,
+      "size": 37424
+    },
+    {
+      "name": ".rgds_asset_object_dnk",
+      "address": 573421552,
+      "size": 12080
+    },
+    {
+      "name": ".rgds_asset_object_dns",
+      "address": 573433632,
+      "size": 14608
+    },
+    {
+      "name": ".rgds_asset_object_dodojr",
+      "address": 573448240,
+      "size": 8672
+    },
+    {
+      "name": ".rgds_asset_object_dodongo",
+      "address": 573456912,
+      "size": 39792
+    },
+    {
+      "name": ".rgds_asset_object_dog",
+      "address": 573496704,
+      "size": 29552
+    },
+    {
+      "name": ".rgds_asset_object_door_gerudo",
+      "address": 573526256,
+      "size": 2512
+    },
+    {
+      "name": ".rgds_asset_object_door_killer",
+      "address": 573528768,
+      "size": 7248
+    },
+    {
+      "name": ".rgds_asset_object_ds",
+      "address": 573536016,
+      "size": 18384
+    },
+    {
+      "name": ".rgds_asset_object_ds2",
+      "address": 573554400,
+      "size": 17120
+    },
+    {
+      "name": ".rgds_asset_object_du",
+      "address": 573571520,
+      "size": 75872
+    },
+    {
+      "name": ".rgds_asset_object_dy_obj",
+      "address": 573647392,
+      "size": 120544
+    },
+    {
+      "name": ".rgds_asset_object_ec",
+      "address": 573767936,
+      "size": 51968
+    },
+    {
+      "name": ".rgds_asset_object_efc_crystal_light",
+      "address": 573819904,
+      "size": 2720
+    },
+    {
+      "name": ".rgds_asset_object_efc_doughnut",
+      "address": 573822624,
+      "size": 4176
+    },
+    {
+      "name": ".rgds_asset_object_efc_erupc",
+      "address": 573826800,
+      "size": 10480
+    },
+    {
+      "name": ".rgds_asset_object_efc_fire_ball",
+      "address": 573837280,
+      "size": 3328
+    },
+    {
+      "name": ".rgds_asset_object_efc_flash",
+      "address": 573840608,
+      "size": 16
+    },
+    {
+      "name": ".rgds_asset_object_efc_lgt_shower",
+      "address": 573840624,
+      "size": 4816
+    },
+    {
+      "name": ".rgds_asset_object_efc_star_field",
+      "address": 573845440,
+      "size": 6096
+    },
+    {
+      "name": ".rgds_asset_object_efc_tw",
+      "address": 573851536,
+      "size": 4912
+    },
+    {
+      "name": ".rgds_asset_object_ei",
+      "address": 573856448,
+      "size": 13616
+    },
+    {
+      "name": ".rgds_asset_object_fa",
+      "address": 573870064,
+      "size": 15248
+    },
+    {
+      "name": ".rgds_asset_object_fd",
+      "address": 573885312,
+      "size": 66624
+    },
+    {
+      "name": ".rgds_asset_object_fd2",
+      "address": 573951936,
+      "size": 72880
+    },
+    {
+      "name": ".rgds_asset_object_fhg",
+      "address": 574024816,
+      "size": 71152
+    },
+    {
+      "name": ".rgds_asset_object_fire",
+      "address": 574095968,
+      "size": 16544
+    },
+    {
+      "name": ".rgds_asset_object_firefly",
+      "address": 574112512,
+      "size": 6592
+    },
+    {
+      "name": ".rgds_asset_object_fish",
+      "address": 574119104,
+      "size": 87920
+    },
+    {
+      "name": ".rgds_asset_object_fr",
+      "address": 574207024,
+      "size": 46528
+    },
+    {
+      "name": ".rgds_asset_object_fu",
+      "address": 574253552,
+      "size": 28000
+    },
+    {
+      "name": ".rgds_asset_object_fw",
+      "address": 574281552,
+      "size": 32736
+    },
+    {
+      "name": ".rgds_asset_object_fz",
+      "address": 574314288,
+      "size": 13520
+    },
+    {
+      "name": ".rgds_asset_object_ganon",
+      "address": 574327808,
+      "size": 66032
+    },
+    {
+      "name": ".rgds_asset_object_ganon2",
+      "address": 574393840,
+      "size": 215920
+    },
+    {
+      "name": ".rgds_asset_object_ganon_anime1",
+      "address": 574609760,
+      "size": 48800
+    },
+    {
+      "name": ".rgds_asset_object_ganon_anime2",
+      "address": 574658560,
+      "size": 67280
+    },
+    {
+      "name": ".rgds_asset_object_ganon_objects",
+      "address": 574725840,
+      "size": 4464
+    },
+    {
+      "name": ".rgds_asset_object_ge1",
+      "address": 574730304,
+      "size": 42368
+    },
+    {
+      "name": ".rgds_asset_object_geff",
+      "address": 574772672,
+      "size": 4016
+    },
+    {
+      "name": ".rgds_asset_object_geldb",
+      "address": 574776688,
+      "size": 47248
+    },
+    {
+      "name": ".rgds_asset_object_gi_arrow",
+      "address": 574823936,
+      "size": 6928
+    },
+    {
+      "name": ".rgds_asset_object_gi_arrowcase",
+      "address": 574830864,
+      "size": 3248
+    },
+    {
+      "name": ".rgds_asset_object_gi_bean",
+      "address": 574834112,
+      "size": 2240
+    },
+    {
+      "name": ".rgds_asset_object_gi_bomb_1",
+      "address": 574836352,
+      "size": 3248
+    },
+    {
+      "name": ".rgds_asset_object_gi_bomb_2",
+      "address": 574839600,
+      "size": 1696
+    },
+    {
+      "name": ".rgds_asset_object_gi_bombpouch",
+      "address": 574841296,
+      "size": 3680
+    },
+    {
+      "name": ".rgds_asset_object_gi_boomerang",
+      "address": 574844976,
+      "size": 3488
+    },
+    {
+      "name": ".rgds_asset_object_gi_boots_2",
+      "address": 574848464,
+      "size": 7104
+    },
+    {
+      "name": ".rgds_asset_object_gi_bosskey",
+      "address": 574855568,
+      "size": 4112
+    },
+    {
+      "name": ".rgds_asset_object_gi_bottle",
+      "address": 574859680,
+      "size": 2288
+    },
+    {
+      "name": ".rgds_asset_object_gi_bottle_letter",
+      "address": 574861968,
+      "size": 3200
+    },
+    {
+      "name": ".rgds_asset_object_gi_bow",
+      "address": 574865168,
+      "size": 3376
+    },
+    {
+      "name": ".rgds_asset_object_gi_bracelet",
+      "address": 574868544,
+      "size": 3056
+    },
+    {
+      "name": ".rgds_asset_object_gi_brokensword",
+      "address": 574871600,
+      "size": 2448
+    },
+    {
+      "name": ".rgds_asset_object_gi_butterfly",
+      "address": 574874048,
+      "size": 3024
+    },
+    {
+      "name": ".rgds_asset_object_gi_clothes",
+      "address": 574877072,
+      "size": 6240
+    },
+    {
+      "name": ".rgds_asset_object_gi_coin",
+      "address": 574883312,
+      "size": 2128
+    },
+    {
+      "name": ".rgds_asset_object_gi_compass",
+      "address": 574885440,
+      "size": 3344
+    },
+    {
+      "name": ".rgds_asset_object_gi_dekupouch",
+      "address": 574888784,
+      "size": 4176
+    },
+    {
+      "name": ".rgds_asset_object_gi_egg",
+      "address": 574892960,
+      "size": 4896
+    },
+    {
+      "name": ".rgds_asset_object_gi_eye_lotion",
+      "address": 574897856,
+      "size": 2416
+    },
+    {
+      "name": ".rgds_asset_object_gi_fire",
+      "address": 574900272,
+      "size": 4064
+    },
+    {
+      "name": ".rgds_asset_object_gi_fish",
+      "address": 574904336,
+      "size": 2384
+    },
+    {
+      "name": ".rgds_asset_object_gi_frog",
+      "address": 574906720,
+      "size": 4368
+    },
+    {
+      "name": ".rgds_asset_object_gi_gerudo",
+      "address": 574911088,
+      "size": 4928
+    },
+    {
+      "name": ".rgds_asset_object_gi_gerudomask",
+      "address": 574916016,
+      "size": 5120
+    },
+    {
+      "name": ".rgds_asset_object_gi_ghost",
+      "address": 574921136,
+      "size": 3504
+    },
+    {
+      "name": ".rgds_asset_object_gi_glasses",
+      "address": 574924640,
+      "size": 4480
+    },
+    {
+      "name": ".rgds_asset_object_gi_gloves",
+      "address": 574929120,
+      "size": 6496
+    },
+    {
+      "name": ".rgds_asset_object_gi_goddess",
+      "address": 574935616,
+      "size": 3152
+    },
+    {
+      "name": ".rgds_asset_object_gi_golonmask",
+      "address": 574938768,
+      "size": 6064
+    },
+    {
+      "name": ".rgds_asset_object_gi_grass",
+      "address": 574944832,
+      "size": 3088
+    },
+    {
+      "name": ".rgds_asset_object_gi_hammer",
+      "address": 574947920,
+      "size": 3264
+    },
+    {
+      "name": ".rgds_asset_object_gi_heart",
+      "address": 574951184,
+      "size": 496
+    },
+    {
+      "name": ".rgds_asset_object_gi_hearts",
+      "address": 574951680,
+      "size": 6064
+    },
+    {
+      "name": ".rgds_asset_object_gi_hookshot",
+      "address": 574957744,
+      "size": 5472
+    },
+    {
+      "name": ".rgds_asset_object_gi_hoverboots",
+      "address": 574963216,
+      "size": 7792
+    },
+    {
+      "name": ".rgds_asset_object_gi_insect",
+      "address": 574971008,
+      "size": 3056
+    },
+    {
+      "name": ".rgds_asset_object_gi_jewel",
+      "address": 574974064,
+      "size": 13952
+    },
+    {
+      "name": ".rgds_asset_object_gi_key",
+      "address": 574988016,
+      "size": 2592
+    },
+    {
+      "name": ".rgds_asset_object_gi_ki_tan_mask",
+      "address": 574990608,
+      "size": 3568
+    },
+    {
+      "name": ".rgds_asset_object_gi_letter",
+      "address": 574994176,
+      "size": 3584
+    },
+    {
+      "name": ".rgds_asset_object_gi_liquid",
+      "address": 574997760,
+      "size": 6352
+    },
+    {
+      "name": ".rgds_asset_object_gi_longsword",
+      "address": 575004112,
+      "size": 2240
+    },
+    {
+      "name": ".rgds_asset_object_gi_m_arrow",
+      "address": 575006352,
+      "size": 3712
+    },
+    {
+      "name": ".rgds_asset_object_gi_magicpot",
+      "address": 575010064,
+      "size": 4560
+    },
+    {
+      "name": ".rgds_asset_object_gi_map",
+      "address": 575014624,
+      "size": 4448
+    },
+    {
+      "name": ".rgds_asset_object_gi_medal",
+      "address": 575019072,
+      "size": 21360
+    },
+    {
+      "name": ".rgds_asset_object_gi_melody",
+      "address": 575040432,
+      "size": 3360
+    },
+    {
+      "name": ".rgds_asset_object_gi_milk",
+      "address": 575043792,
+      "size": 5232
+    },
+    {
+      "name": ".rgds_asset_object_gi_mushroom",
+      "address": 575049024,
+      "size": 3280
+    },
+    {
+      "name": ".rgds_asset_object_gi_niwatori",
+      "address": 575052304,
+      "size": 6640
+    },
+    {
+      "name": ".rgds_asset_object_gi_nuts",
+      "address": 575058944,
+      "size": 4544
+    },
+    {
+      "name": ".rgds_asset_object_gi_ocarina",
+      "address": 575063488,
+      "size": 2992
+    },
+    {
+      "name": ".rgds_asset_object_gi_ocarina_0",
+      "address": 575066480,
+      "size": 3088
+    },
+    {
+      "name": ".rgds_asset_object_gi_pachinko",
+      "address": 575069568,
+      "size": 3168
+    },
+    {
+      "name": ".rgds_asset_object_gi_powder",
+      "address": 575072736,
+      "size": 2944
+    },
+    {
+      "name": ".rgds_asset_object_gi_prescription",
+      "address": 575075680,
+      "size": 3104
+    },
+    {
+      "name": ".rgds_asset_object_gi_purse",
+      "address": 575078784,
+      "size": 7024
+    },
+    {
+      "name": ".rgds_asset_object_gi_rabit_mask",
+      "address": 575085808,
+      "size": 3840
+    },
+    {
+      "name": ".rgds_asset_object_gi_redead_mask",
+      "address": 575089648,
+      "size": 2704
+    },
+    {
+      "name": ".rgds_asset_object_gi_rupy",
+      "address": 575092352,
+      "size": 2048
+    },
+    {
+      "name": ".rgds_asset_object_gi_saw",
+      "address": 575094400,
+      "size": 2944
+    },
+    {
+      "name": ".rgds_asset_object_gi_scale",
+      "address": 575097344,
+      "size": 3568
+    },
+    {
+      "name": ".rgds_asset_object_gi_seed",
+      "address": 575100912,
+      "size": 2752
+    },
+    {
+      "name": ".rgds_asset_object_gi_shield_1",
+      "address": 575103664,
+      "size": 3408
+    },
+    {
+      "name": ".rgds_asset_object_gi_shield_2",
+      "address": 575107072,
+      "size": 4208
+    },
+    {
+      "name": ".rgds_asset_object_gi_shield_3",
+      "address": 575111280,
+      "size": 4800
+    },
+    {
+      "name": ".rgds_asset_object_gi_skj_mask",
+      "address": 575116080,
+      "size": 3296
+    },
+    {
+      "name": ".rgds_asset_object_gi_soldout",
+      "address": 575119376,
+      "size": 1232
+    },
+    {
+      "name": ".rgds_asset_object_gi_soul",
+      "address": 575120608,
+      "size": 4016
+    },
+    {
+      "name": ".rgds_asset_object_gi_stick",
+      "address": 575124624,
+      "size": 1728
+    },
+    {
+      "name": ".rgds_asset_object_gi_sutaru",
+      "address": 575126352,
+      "size": 1616
+    },
+    {
+      "name": ".rgds_asset_object_gi_sword_1",
+      "address": 575127968,
+      "size": 3360
+    },
+    {
+      "name": ".rgds_asset_object_gi_ticketstone",
+      "address": 575131328,
+      "size": 4768
+    },
+    {
+      "name": ".rgds_asset_object_gi_truth_mask",
+      "address": 575136096,
+      "size": 6240
+    },
+    {
+      "name": ".rgds_asset_object_gi_zoramask",
+      "address": 575142336,
+      "size": 5680
+    },
+    {
+      "name": ".rgds_asset_object_gj",
+      "address": 575148016,
+      "size": 43104
+    },
+    {
+      "name": ".rgds_asset_object_gjyo_objects",
+      "address": 575191120,
+      "size": 5664
+    },
+    {
+      "name": ".rgds_asset_object_gla",
+      "address": 575196784,
+      "size": 41072
+    },
+    {
+      "name": ".rgds_asset_object_gm",
+      "address": 575237856,
+      "size": 752
+    },
+    {
+      "name": ".rgds_asset_object_gnd",
+      "address": 575238608,
+      "size": 78704
+    },
+    {
+      "name": ".rgds_asset_object_gnd_magic",
+      "address": 575317312,
+      "size": 4736
+    },
+    {
+      "name": ".rgds_asset_object_gndd",
+      "address": 575322048,
+      "size": 72672
+    },
+    {
+      "name": ".rgds_asset_object_god_lgt",
+      "address": 575394720,
+      "size": 17232
+    },
+    {
+      "name": ".rgds_asset_object_gol",
+      "address": 575411952,
+      "size": 17344
+    },
+    {
+      "name": ".rgds_asset_object_goma",
+      "address": 575429296,
+      "size": 124608
+    },
+    {
+      "name": ".rgds_asset_object_goroiwa",
+      "address": 575553904,
+      "size": 6304
+    },
+    {
+      "name": ".rgds_asset_object_gr",
+      "address": 575560208,
+      "size": 40256
+    },
+    {
+      "name": ".rgds_asset_object_gs",
+      "address": 575600464,
+      "size": 2688
+    },
+    {
+      "name": ".rgds_asset_object_gt",
+      "address": 575603152,
+      "size": 79424
+    },
+    {
+      "name": ".rgds_asset_object_haka",
+      "address": 575682576,
+      "size": 5264
+    },
+    {
+      "name": ".rgds_asset_object_haka_door",
+      "address": 575687840,
+      "size": 14704
+    },
+    {
+      "name": ".rgds_asset_object_haka_objects",
+      "address": 575702544,
+      "size": 121344
+    },
+    {
+      "name": ".rgds_asset_object_hakach_objects",
+      "address": 575823888,
+      "size": 27536
+    },
+    {
+      "name": ".rgds_asset_object_hata",
+      "address": 575851424,
+      "size": 12496
+    },
+    {
+      "name": ".rgds_asset_object_heavy_object",
+      "address": 575863920,
+      "size": 6928
+    },
+    {
+      "name": ".rgds_asset_object_hidan_objects",
+      "address": 575870848,
+      "size": 98368
+    },
+    {
+      "name": ".rgds_asset_object_hintnuts",
+      "address": 575969216,
+      "size": 12912
+    },
+    {
+      "name": ".rgds_asset_object_hni",
+      "address": 575982128,
+      "size": 47312
+    },
+    {
+      "name": ".rgds_asset_object_horse",
+      "address": 576029440,
+      "size": 59616
+    },
+    {
+      "name": ".rgds_asset_object_horse_ganon",
+      "address": 576089056,
+      "size": 51536
+    },
+    {
+      "name": ".rgds_asset_object_horse_link_child",
+      "address": 576140592,
+      "size": 37920
+    },
+    {
+      "name": ".rgds_asset_object_horse_normal",
+      "address": 576178512,
+      "size": 43248
+    },
+    {
+      "name": ".rgds_asset_object_horse_zelda",
+      "address": 576221760,
+      "size": 31360
+    },
+    {
+      "name": ".rgds_asset_object_hs",
+      "address": 576253120,
+      "size": 25392
+    },
+    {
+      "name": ".rgds_asset_object_human",
+      "address": 576278512,
+      "size": 79232
+    },
+    {
+      "name": ".rgds_asset_object_ice_objects",
+      "address": 576357744,
+      "size": 36384
+    },
+    {
+      "name": ".rgds_asset_object_ik",
+      "address": 576394128,
+      "size": 133824
+    },
+    {
+      "name": ".rgds_asset_object_im",
+      "address": 576527952,
+      "size": 74624
+    },
+    {
+      "name": ".rgds_asset_object_in",
+      "address": 576602576,
+      "size": 101936
+    },
+    {
+      "name": ".rgds_asset_object_ingate",
+      "address": 576704512,
+      "size": 4640
+    },
+    {
+      "name": ".rgds_asset_object_jj",
+      "address": 576709152,
+      "size": 48144
+    },
+    {
+      "name": ".rgds_asset_object_js",
+      "address": 576757296,
+      "size": 24576
+    },
+    {
+      "name": ".rgds_asset_object_jya_door",
+      "address": 576781872,
+      "size": 8832
+    },
+    {
+      "name": ".rgds_asset_object_jya_iron",
+      "address": 576790704,
+      "size": 9904
+    },
+    {
+      "name": ".rgds_asset_object_jya_obj",
+      "address": 576800608,
+      "size": 115328
+    },
+    {
+      "name": ".rgds_asset_object_ka",
+      "address": 576915936,
+      "size": 26848
+    },
+    {
+      "name": ".rgds_asset_object_kanban",
+      "address": 576942784,
+      "size": 6064
+    },
+    {
+      "name": ".rgds_asset_object_kibako2",
+      "address": 576948848,
+      "size": 4336
+    },
+    {
+      "name": ".rgds_asset_object_kingdodongo",
+      "address": 576953184,
+      "size": 195600
+    },
+    {
+      "name": ".rgds_asset_object_km1",
+      "address": 577148784,
+      "size": 23120
+    },
+    {
+      "name": ".rgds_asset_object_kusa",
+      "address": 577171904,
+      "size": 896
+    },
+    {
+      "name": ".rgds_asset_object_kw1",
+      "address": 577172800,
+      "size": 26992
+    },
+    {
+      "name": ".rgds_asset_object_kz",
+      "address": 577199792,
+      "size": 34688
+    },
+    {
+      "name": ".rgds_asset_object_light_ring",
+      "address": 577234480,
+      "size": 4736
+    },
+    {
+      "name": ".rgds_asset_object_lightbox",
+      "address": 577239216,
+      "size": 8160
+    },
+    {
+      "name": ".rgds_asset_object_lightswitch",
+      "address": 577247376,
+      "size": 9248
+    },
+    {
+      "name": ".rgds_asset_object_link_boy",
+      "address": 577256624,
+      "size": 227600
+    },
+    {
+      "name": ".rgds_asset_object_link_child",
+      "address": 577484224,
+      "size": 184448
+    },
+    {
+      "name": ".rgds_asset_object_ma1",
+      "address": 577668672,
+      "size": 36464
+    },
+    {
+      "name": ".rgds_asset_object_ma2",
+      "address": 577705136,
+      "size": 40944
+    },
+    {
+      "name": ".rgds_asset_object_mag",
+      "address": 577746080,
+      "size": 128064
+    },
+    {
+      "name": ".rgds_asset_object_mamenoki",
+      "address": 577874144,
+      "size": 10000
+    },
+    {
+      "name": ".rgds_asset_object_mastergolon",
+      "address": 577884144,
+      "size": 304
+    },
+    {
+      "name": ".rgds_asset_object_masterkokiri",
+      "address": 577884448,
+      "size": 1232
+    },
+    {
+      "name": ".rgds_asset_object_masterkokirihead",
+      "address": 577885680,
+      "size": 11424
+    },
+    {
+      "name": ".rgds_asset_object_masterzoora",
+      "address": 577897104,
+      "size": 1984
+    },
+    {
+      "name": ".rgds_asset_object_mb",
+      "address": 577899088,
+      "size": 83248
+    },
+    {
+      "name": ".rgds_asset_object_md",
+      "address": 577982336,
+      "size": 41664
+    },
+    {
+      "name": ".rgds_asset_object_medal",
+      "address": 578024000,
+      "size": 20800
+    },
+    {
+      "name": ".rgds_asset_object_menkuri_objects",
+      "address": 578044800,
+      "size": 35648
+    },
+    {
+      "name": ".rgds_asset_object_mir_ray",
+      "address": 578080448,
+      "size": 7424
+    },
+    {
+      "name": ".rgds_asset_object_mizu_objects",
+      "address": 578087872,
+      "size": 46304
+    },
+    {
+      "name": ".rgds_asset_object_mjin",
+      "address": 578134176,
+      "size": 4800
+    },
+    {
+      "name": ".rgds_asset_object_mjin_dark",
+      "address": 578138976,
+      "size": 4096
+    },
+    {
+      "name": ".rgds_asset_object_mjin_flame",
+      "address": 578143072,
+      "size": 4096
+    },
+    {
+      "name": ".rgds_asset_object_mjin_flash",
+      "address": 578147168,
+      "size": 4096
+    },
+    {
+      "name": ".rgds_asset_object_mjin_ice",
+      "address": 578151264,
+      "size": 4096
+    },
+    {
+      "name": ".rgds_asset_object_mjin_oka",
+      "address": 578155360,
+      "size": 7056
+    },
+    {
+      "name": ".rgds_asset_object_mjin_soul",
+      "address": 578162416,
+      "size": 4096
+    },
+    {
+      "name": ".rgds_asset_object_mjin_wind",
+      "address": 578166512,
+      "size": 4096
+    },
+    {
+      "name": ".rgds_asset_object_mk",
+      "address": 578170608,
+      "size": 24256
+    },
+    {
+      "name": ".rgds_asset_object_mm",
+      "address": 578194864,
+      "size": 33120
+    },
+    {
+      "name": ".rgds_asset_object_mo",
+      "address": 578227984,
+      "size": 31856
+    },
+    {
+      "name": ".rgds_asset_object_mori_hineri1",
+      "address": 578259840,
+      "size": 21792
+    },
+    {
+      "name": ".rgds_asset_object_mori_hineri1a",
+      "address": 578281632,
+      "size": 13552
+    },
+    {
+      "name": ".rgds_asset_object_mori_hineri2",
+      "address": 578295184,
+      "size": 17456
+    },
+    {
+      "name": ".rgds_asset_object_mori_hineri2a",
+      "address": 578312640,
+      "size": 24800
+    },
+    {
+      "name": ".rgds_asset_object_mori_objects",
+      "address": 578337440,
+      "size": 35632
+    },
+    {
+      "name": ".rgds_asset_object_mori_tex",
+      "address": 578373072,
+      "size": 40448
+    },
+    {
+      "name": ".rgds_asset_object_ms",
+      "address": 578413520,
+      "size": 15936
+    },
+    {
+      "name": ".rgds_asset_object_mu",
+      "address": 578429456,
+      "size": 44976
+    },
+    {
+      "name": ".rgds_asset_object_nb",
+      "address": 578474432,
+      "size": 99472
+    },
+    {
+      "name": ".rgds_asset_object_niw",
+      "address": 578573904,
+      "size": 9696
+    },
+    {
+      "name": ".rgds_asset_object_nwc",
+      "address": 578583600,
+      "size": 3488
+    },
+    {
+      "name": ".rgds_asset_object_ny",
+      "address": 578587088,
+      "size": 8560
+    },
+    {
+      "name": ".rgds_asset_object_oA1",
+      "address": 578595648,
+      "size": 18512
+    },
+    {
+      "name": ".rgds_asset_object_oA10",
+      "address": 578614160,
+      "size": 12272
+    },
+    {
+      "name": ".rgds_asset_object_oA11",
+      "address": 578626432,
+      "size": 5696
+    },
+    {
+      "name": ".rgds_asset_object_oA2",
+      "address": 578632128,
+      "size": 22544
+    },
+    {
+      "name": ".rgds_asset_object_oA3",
+      "address": 578654672,
+      "size": 8496
+    },
+    {
+      "name": ".rgds_asset_object_oA4",
+      "address": 578663168,
+      "size": 6256
+    },
+    {
+      "name": ".rgds_asset_object_oA5",
+      "address": 578669424,
+      "size": 6128
+    },
+    {
+      "name": ".rgds_asset_object_oA6",
+      "address": 578675552,
+      "size": 6976
+    },
+    {
+      "name": ".rgds_asset_object_oA7",
+      "address": 578682528,
+      "size": 5776
+    },
+    {
+      "name": ".rgds_asset_object_oA8",
+      "address": 578688304,
+      "size": 6384
+    },
+    {
+      "name": ".rgds_asset_object_oA9",
+      "address": 578694688,
+      "size": 1312
+    },
+    {
+      "name": ".rgds_asset_object_oB1",
+      "address": 578696000,
+      "size": 26608
+    },
+    {
+      "name": ".rgds_asset_object_oB2",
+      "address": 578722608,
+      "size": 16720
+    },
+    {
+      "name": ".rgds_asset_object_oB3",
+      "address": 578739328,
+      "size": 17872
+    },
+    {
+      "name": ".rgds_asset_object_oB4",
+      "address": 578757200,
+      "size": 6576
+    },
+    {
+      "name": ".rgds_asset_object_oE1",
+      "address": 578763776,
+      "size": 26960
+    },
+    {
+      "name": ".rgds_asset_object_oE10",
+      "address": 578790736,
+      "size": 10704
+    },
+    {
+      "name": ".rgds_asset_object_oE11",
+      "address": 578801440,
+      "size": 12784
+    },
+    {
+      "name": ".rgds_asset_object_oE12",
+      "address": 578814224,
+      "size": 14272
+    },
+    {
+      "name": ".rgds_asset_object_oE1s",
+      "address": 578828496,
+      "size": 26128
+    },
+    {
+      "name": ".rgds_asset_object_oE2",
+      "address": 578854624,
+      "size": 23472
+    },
+    {
+      "name": ".rgds_asset_object_oE3",
+      "address": 578878096,
+      "size": 29280
+    },
+    {
+      "name": ".rgds_asset_object_oE4",
+      "address": 578907376,
+      "size": 20752
+    },
+    {
+      "name": ".rgds_asset_object_oE4s",
+      "address": 578928128,
+      "size": 20144
+    },
+    {
+      "name": ".rgds_asset_object_oE5",
+      "address": 578948272,
+      "size": 21952
+    },
+    {
+      "name": ".rgds_asset_object_oE6",
+      "address": 578970224,
+      "size": 11856
+    },
+    {
+      "name": ".rgds_asset_object_oE7",
+      "address": 578982080,
+      "size": 10848
+    },
+    {
+      "name": ".rgds_asset_object_oE8",
+      "address": 578992928,
+      "size": 13264
+    },
+    {
+      "name": ".rgds_asset_object_oE9",
+      "address": 579006192,
+      "size": 12048
+    },
+    {
+      "name": ".rgds_asset_object_oE_anime",
+      "address": 579018240,
+      "size": 20720
+    },
+    {
+      "name": ".rgds_asset_object_oF1d_map",
+      "address": 579038960,
+      "size": 67392
+    },
+    {
+      "name": ".rgds_asset_object_oF1s",
+      "address": 579106352,
+      "size": 35136
+    },
+    {
+      "name": ".rgds_asset_object_o_anime",
+      "address": 579141488,
+      "size": 8704
+    },
+    {
+      "name": ".rgds_asset_object_okuta",
+      "address": 579150192,
+      "size": 15936
+    },
+    {
+      "name": ".rgds_asset_object_opening_demo1",
+      "address": 579166128,
+      "size": 20752
+    },
+    {
+      "name": ".rgds_asset_object_os",
+      "address": 579186880,
+      "size": 18144
+    },
+    {
+      "name": ".rgds_asset_object_os_anime",
+      "address": 579205024,
+      "size": 43872
+    },
+    {
+      "name": ".rgds_asset_object_ossan",
+      "address": 579248896,
+      "size": 39856
+    },
+    {
+      "name": ".rgds_asset_object_ouke_haka",
+      "address": 579288752,
+      "size": 2416
+    },
+    {
+      "name": ".rgds_asset_object_owl",
+      "address": 579291168,
+      "size": 66144
+    },
+    {
+      "name": ".rgds_asset_object_peehat",
+      "address": 579357312,
+      "size": 7600
+    },
+    {
+      "name": ".rgds_asset_object_po_composer",
+      "address": 579364912,
+      "size": 28800
+    },
+    {
+      "name": ".rgds_asset_object_po_field",
+      "address": 579393712,
+      "size": 27424
+    },
+    {
+      "name": ".rgds_asset_object_po_sisters",
+      "address": 579421136,
+      "size": 58592
+    },
+    {
+      "name": ".rgds_asset_object_poh",
+      "address": 579479728,
+      "size": 20992
+    },
+    {
+      "name": ".rgds_asset_object_ps",
+      "address": 579500720,
+      "size": 51648
+    },
+    {
+      "name": ".rgds_asset_object_pu_box",
+      "address": 579552368,
+      "size": 5792
+    },
+    {
+      "name": ".rgds_asset_object_rd",
+      "address": 579558160,
+      "size": 62128
+    },
+    {
+      "name": ".rgds_asset_object_reeba",
+      "address": 579620288,
+      "size": 8096
+    },
+    {
+      "name": ".rgds_asset_object_relay_objects",
+      "address": 579628384,
+      "size": 13952
+    },
+    {
+      "name": ".rgds_asset_object_rl",
+      "address": 579642336,
+      "size": 31744
+    },
+    {
+      "name": ".rgds_asset_object_rr",
+      "address": 579674080,
+      "size": 3584
+    },
+    {
+      "name": ".rgds_asset_object_rs",
+      "address": 579677664,
+      "size": 18672
+    },
+    {
+      "name": ".rgds_asset_object_ru1",
+      "address": 579696336,
+      "size": 81088
+    },
+    {
+      "name": ".rgds_asset_object_ru2",
+      "address": 579777424,
+      "size": 64064
+    },
+    {
+      "name": ".rgds_asset_object_sa",
+      "address": 579841488,
+      "size": 87264
+    },
+    {
+      "name": ".rgds_asset_object_sb",
+      "address": 579928752,
+      "size": 11632
+    },
+    {
+      "name": ".rgds_asset_object_sd",
+      "address": 579940384,
+      "size": 51168
+    },
+    {
+      "name": ".rgds_asset_object_shop_dungen",
+      "address": 579991552,
+      "size": 14880
+    },
+    {
+      "name": ".rgds_asset_object_shopnuts",
+      "address": 580006432,
+      "size": 18176
+    },
+    {
+      "name": ".rgds_asset_object_siofuki",
+      "address": 580024608,
+      "size": 3552
+    },
+    {
+      "name": ".rgds_asset_object_sk2",
+      "address": 580028160,
+      "size": 60304
+    },
+    {
+      "name": ".rgds_asset_object_skb",
+      "address": 580088464,
+      "size": 18704
+    },
+    {
+      "name": ".rgds_asset_object_skj",
+      "address": 580107168,
+      "size": 36800
+    },
+    {
+      "name": ".rgds_asset_object_spot00_break",
+      "address": 580143968,
+      "size": 7792
+    },
+    {
+      "name": ".rgds_asset_object_spot00_objects",
+      "address": 580151760,
+      "size": 7264
+    },
+    {
+      "name": ".rgds_asset_object_spot01_matoya",
+      "address": 580159024,
+      "size": 15584
+    },
+    {
+      "name": ".rgds_asset_object_spot01_matoyab",
+      "address": 580174608,
+      "size": 8752
+    },
+    {
+      "name": ".rgds_asset_object_spot01_objects",
+      "address": 580183360,
+      "size": 9408
+    },
+    {
+      "name": ".rgds_asset_object_spot01_objects2",
+      "address": 580192768,
+      "size": 16
+    },
+    {
+      "name": ".rgds_asset_object_spot02_objects",
+      "address": 580192784,
+      "size": 91808
+    },
+    {
+      "name": ".rgds_asset_object_spot03_object",
+      "address": 580284592,
+      "size": 5776
+    },
+    {
+      "name": ".rgds_asset_object_spot04_objects",
+      "address": 580290368,
+      "size": 5872
+    },
+    {
+      "name": ".rgds_asset_object_spot05_objects",
+      "address": 580296240,
+      "size": 4928
+    },
+    {
+      "name": ".rgds_asset_object_spot06_objects",
+      "address": 580301168,
+      "size": 11760
+    },
+    {
+      "name": ".rgds_asset_object_spot07_object",
+      "address": 580312928,
+      "size": 28032
+    },
+    {
+      "name": ".rgds_asset_object_spot08_obj",
+      "address": 580340960,
+      "size": 22144
+    },
+    {
+      "name": ".rgds_asset_object_spot09_obj",
+      "address": 580363104,
+      "size": 100656
+    },
+    {
+      "name": ".rgds_asset_object_spot11_obj",
+      "address": 580463760,
+      "size": 6848
+    },
+    {
+      "name": ".rgds_asset_object_spot12_obj",
+      "address": 580470608,
+      "size": 9232
+    },
+    {
+      "name": ".rgds_asset_object_spot18_obj",
+      "address": 580479840,
+      "size": 51936
+    },
+    {
+      "name": ".rgds_asset_object_ssh",
+      "address": 580531776,
+      "size": 23872
+    },
+    {
+      "name": ".rgds_asset_object_sst",
+      "address": 580555648,
+      "size": 105808
+    },
+    {
+      "name": ".rgds_asset_object_st",
+      "address": 580661456,
+      "size": 23792
+    },
+    {
+      "name": ".rgds_asset_object_stream",
+      "address": 580685248,
+      "size": 2688
+    },
+    {
+      "name": ".rgds_asset_object_tite",
+      "address": 580687936,
+      "size": 15264
+    },
+    {
+      "name": ".rgds_asset_object_tk",
+      "address": 580703200,
+      "size": 48976
+    },
+    {
+      "name": ".rgds_asset_object_toki_objects",
+      "address": 580752176,
+      "size": 33920
+    },
+    {
+      "name": ".rgds_asset_object_torch2",
+      "address": 580786096,
+      "size": 18560
+    },
+    {
+      "name": ".rgds_asset_object_toryo",
+      "address": 580804656,
+      "size": 29184
+    },
+    {
+      "name": ".rgds_asset_object_tp",
+      "address": 580833840,
+      "size": 7408
+    },
+    {
+      "name": ".rgds_asset_object_tr",
+      "address": 580841248,
+      "size": 78048
+    },
+    {
+      "name": ".rgds_asset_object_trap",
+      "address": 580919296,
+      "size": 9184
+    },
+    {
+      "name": ".rgds_asset_object_triforce_spot",
+      "address": 580928480,
+      "size": 10512
+    },
+    {
+      "name": ".rgds_asset_object_ts",
+      "address": 580938992,
+      "size": 20576
+    },
+    {
+      "name": ".rgds_asset_object_tsubo",
+      "address": 580959568,
+      "size": 6640
+    },
+    {
+      "name": ".rgds_asset_object_tw",
+      "address": 580966208,
+      "size": 237936
+    },
+    {
+      "name": ".rgds_asset_object_vali",
+      "address": 581204144,
+      "size": 18864
+    },
+    {
+      "name": ".rgds_asset_object_vm",
+      "address": 581223008,
+      "size": 16352
+    },
+    {
+      "name": ".rgds_asset_object_wallmaster",
+      "address": 581239360,
+      "size": 41520
+    },
+    {
+      "name": ".rgds_asset_object_warp1",
+      "address": 581280880,
+      "size": 11648
+    },
+    {
+      "name": ".rgds_asset_object_warp2",
+      "address": 581292528,
+      "size": 16
+    },
+    {
+      "name": ".rgds_asset_object_wf",
+      "address": 581292544,
+      "size": 42800
+    },
+    {
+      "name": ".rgds_asset_object_wood02",
+      "address": 581335344,
+      "size": 34816
+    },
+    {
+      "name": ".rgds_asset_object_xc",
+      "address": 581370160,
+      "size": 118048
+    },
+    {
+      "name": ".rgds_asset_object_yabusame_point",
+      "address": 581488208,
+      "size": 3664
+    },
+    {
+      "name": ".rgds_asset_object_ydan_objects",
+      "address": 581491872,
+      "size": 37200
+    },
+    {
+      "name": ".rgds_asset_object_zf",
+      "address": 581529072,
+      "size": 92096
+    },
+    {
+      "name": ".rgds_asset_object_zl1",
+      "address": 581621168,
+      "size": 83328
+    },
+    {
+      "name": ".rgds_asset_object_zl2",
+      "address": 581704496,
+      "size": 69120
+    },
+    {
+      "name": ".rgds_asset_object_zl2_anime1",
+      "address": 581773616,
+      "size": 47232
+    },
+    {
+      "name": ".rgds_asset_object_zl2_anime2",
+      "address": 581820848,
+      "size": 44608
+    },
+    {
+      "name": ".rgds_asset_object_zl4",
+      "address": 581865456,
+      "size": 119248
+    },
+    {
+      "name": ".rgds_asset_parameter_static",
+      "address": 581984704,
+      "size": 15104
+    },
+    {
+      "name": ".rgds_asset_shop1_room_0",
+      "address": 581999808,
+      "size": 170000
+    },
+    {
+      "name": ".rgds_asset_shop1_scene",
+      "address": 582169808,
+      "size": 928
+    },
+    {
+      "name": ".rgds_asset_shrine_n_room_0",
+      "address": 582170736,
+      "size": 338832
+    },
+    {
+      "name": ".rgds_asset_shrine_n_scene",
+      "address": 582509568,
+      "size": 5568
+    },
+    {
+      "name": ".rgds_asset_shrine_r_room_0",
+      "address": 582515136,
+      "size": 338800
+    },
+    {
+      "name": ".rgds_asset_shrine_r_scene",
+      "address": 582853936,
+      "size": 5424
+    },
+    {
+      "name": ".rgds_asset_shrine_room_0",
+      "address": 582859360,
+      "size": 338800
+    },
+    {
+      "name": ".rgds_asset_shrine_scene",
+      "address": 583198160,
+      "size": 5504
+    },
+    {
+      "name": ".rgds_asset_souko_room_0",
+      "address": 583203664,
+      "size": 38384
+    },
+    {
+      "name": ".rgds_asset_souko_room_1",
+      "address": 583242048,
+      "size": 42224
+    },
+    {
+      "name": ".rgds_asset_souko_room_2",
+      "address": 583284272,
+      "size": 33312
+    },
+    {
+      "name": ".rgds_asset_souko_scene",
+      "address": 583317584,
+      "size": 27904
+    },
+    {
+      "name": ".rgds_asset_spot00_room_0",
+      "address": 583345488,
+      "size": 87808
+    },
+    {
+      "name": ".rgds_asset_spot00_scene",
+      "address": 583433296,
+      "size": 174176
+    },
+    {
+      "name": ".rgds_asset_spot01_room_0",
+      "address": 583607472,
+      "size": 41584
+    },
+    {
+      "name": ".rgds_asset_spot01_scene",
+      "address": 583649056,
+      "size": 116336
+    },
+    {
+      "name": ".rgds_asset_spot02_room_0",
+      "address": 583765392,
+      "size": 10288
+    },
+    {
+      "name": ".rgds_asset_spot02_room_1",
+      "address": 583775680,
+      "size": 122928
+    },
+    {
+      "name": ".rgds_asset_spot02_scene",
+      "address": 583898608,
+      "size": 49184
+    },
+    {
+      "name": ".rgds_asset_spot03_room_0",
+      "address": 583947792,
+      "size": 55968
+    },
+    {
+      "name": ".rgds_asset_spot03_room_1",
+      "address": 584003760,
+      "size": 30224
+    },
+    {
+      "name": ".rgds_asset_spot03_scene",
+      "address": 584033984,
+      "size": 46896
+    },
+    {
+      "name": ".rgds_asset_spot04_room_0",
+      "address": 584080880,
+      "size": 112368
+    },
+    {
+      "name": ".rgds_asset_spot04_room_1",
+      "address": 584193248,
+      "size": 35088
+    },
+    {
+      "name": ".rgds_asset_spot04_room_2",
+      "address": 584228336,
+      "size": 21232
+    },
+    {
+      "name": ".rgds_asset_spot04_scene",
+      "address": 584249568,
+      "size": 72352
+    },
+    {
+      "name": ".rgds_asset_spot05_room_0",
+      "address": 584321920,
+      "size": 41168
+    },
+    {
+      "name": ".rgds_asset_spot05_scene",
+      "address": 584363088,
+      "size": 85952
+    },
+    {
+      "name": ".rgds_asset_spot06_room_0",
+      "address": 584449040,
+      "size": 42992
+    },
+    {
+      "name": ".rgds_asset_spot06_scene",
+      "address": 584492032,
+      "size": 112336
+    },
+    {
+      "name": ".rgds_asset_spot07_room_0",
+      "address": 584604368,
+      "size": 25664
+    },
+    {
+      "name": ".rgds_asset_spot07_room_1",
+      "address": 584630032,
+      "size": 52016
+    },
+    {
+      "name": ".rgds_asset_spot07_scene",
+      "address": 584682048,
+      "size": 39504
+    },
+    {
+      "name": ".rgds_asset_spot08_room_0",
+      "address": 584721552,
+      "size": 33712
+    },
+    {
+      "name": ".rgds_asset_spot08_scene",
+      "address": 584755264,
+      "size": 72080
+    },
+    {
+      "name": ".rgds_asset_spot09_room_0",
+      "address": 584827344,
+      "size": 34672
+    },
+    {
+      "name": ".rgds_asset_spot09_scene",
+      "address": 584862016,
+      "size": 70736
+    },
+    {
+      "name": ".rgds_asset_spot10_room_0",
+      "address": 584932752,
+      "size": 9936
+    },
+    {
+      "name": ".rgds_asset_spot10_room_1",
+      "address": 584942688,
+      "size": 34064
+    },
+    {
+      "name": ".rgds_asset_spot10_room_2",
+      "address": 584976752,
+      "size": 19664
+    },
+    {
+      "name": ".rgds_asset_spot10_room_3",
+      "address": 584996416,
+      "size": 23440
+    },
+    {
+      "name": ".rgds_asset_spot10_room_4",
+      "address": 585019856,
+      "size": 9648
+    },
+    {
+      "name": ".rgds_asset_spot10_room_5",
+      "address": 585029504,
+      "size": 28896
+    },
+    {
+      "name": ".rgds_asset_spot10_room_6",
+      "address": 585058400,
+      "size": 15312
+    },
+    {
+      "name": ".rgds_asset_spot10_room_7",
+      "address": 585073712,
+      "size": 9888
+    },
+    {
+      "name": ".rgds_asset_spot10_room_8",
+      "address": 585083600,
+      "size": 10064
+    },
+    {
+      "name": ".rgds_asset_spot10_room_9",
+      "address": 585093664,
+      "size": 15552
+    },
+    {
+      "name": ".rgds_asset_spot10_scene",
+      "address": 585109216,
+      "size": 67344
+    },
+    {
+      "name": ".rgds_asset_spot11_room_0",
+      "address": 585176560,
+      "size": 51616
+    },
+    {
+      "name": ".rgds_asset_spot11_scene",
+      "address": 585228176,
+      "size": 104208
+    },
+    {
+      "name": ".rgds_asset_spot12_room_0",
+      "address": 585332384,
+      "size": 71712
+    },
+    {
+      "name": ".rgds_asset_spot12_room_1",
+      "address": 585404096,
+      "size": 49872
+    },
+    {
+      "name": ".rgds_asset_spot12_scene",
+      "address": 585453968,
+      "size": 66096
+    },
+    {
+      "name": ".rgds_asset_spot13_room_0",
+      "address": 585520064,
+      "size": 2416
+    },
+    {
+      "name": ".rgds_asset_spot13_room_1",
+      "address": 585522480,
+      "size": 76448
+    },
+    {
+      "name": ".rgds_asset_spot13_scene",
+      "address": 585598928,
+      "size": 24336
+    },
+    {
+      "name": ".rgds_asset_spot15_room_0",
+      "address": 585623264,
+      "size": 54048
+    },
+    {
+      "name": ".rgds_asset_spot15_scene",
+      "address": 585677312,
+      "size": 99920
+    },
+    {
+      "name": ".rgds_asset_spot16_room_0",
+      "address": 585777232,
+      "size": 44752
+    },
+    {
+      "name": ".rgds_asset_spot16_scene",
+      "address": 585821984,
+      "size": 126672
+    },
+    {
+      "name": ".rgds_asset_spot17_room_0",
+      "address": 585948656,
+      "size": 27088
+    },
+    {
+      "name": ".rgds_asset_spot17_room_1",
+      "address": 585975744,
+      "size": 75104
+    },
+    {
+      "name": ".rgds_asset_spot17_scene",
+      "address": 586050848,
+      "size": 65856
+    },
+    {
+      "name": ".rgds_asset_spot18_room_0",
+      "address": 586116704,
+      "size": 76048
+    },
+    {
+      "name": ".rgds_asset_spot18_room_1",
+      "address": 586192752,
+      "size": 25456
+    },
+    {
+      "name": ".rgds_asset_spot18_room_2",
+      "address": 586218208,
+      "size": 72464
+    },
+    {
+      "name": ".rgds_asset_spot18_room_3",
+      "address": 586290672,
+      "size": 122464
+    },
+    {
+      "name": ".rgds_asset_spot18_scene",
+      "address": 586413136,
+      "size": 42768
+    },
+    {
+      "name": ".rgds_asset_spot20_room_0",
+      "address": 586455904,
+      "size": 27312
+    },
+    {
+      "name": ".rgds_asset_spot20_scene",
+      "address": 586483216,
+      "size": 74640
+    },
+    {
+      "name": ".rgds_asset_staff_message_data_static",
+      "address": 586557856,
+      "size": 4000
+    },
+    {
+      "name": ".rgds_asset_syatekijyou_room_0",
+      "address": 586561856,
+      "size": 30768
+    },
+    {
+      "name": ".rgds_asset_syatekijyou_scene",
+      "address": 586592624,
+      "size": 50416
+    },
+    {
+      "name": ".rgds_asset_takaraya_room_0",
+      "address": 586643040,
+      "size": 40480
+    },
+    {
+      "name": ".rgds_asset_takaraya_room_1",
+      "address": 586683520,
+      "size": 8288
+    },
+    {
+      "name": ".rgds_asset_takaraya_room_2",
+      "address": 586691808,
+      "size": 8336
+    },
+    {
+      "name": ".rgds_asset_takaraya_room_3",
+      "address": 586700144,
+      "size": 10368
+    },
+    {
+      "name": ".rgds_asset_takaraya_room_4",
+      "address": 586710512,
+      "size": 12416
+    },
+    {
+      "name": ".rgds_asset_takaraya_room_5",
+      "address": 586722928,
+      "size": 12384
+    },
+    {
+      "name": ".rgds_asset_takaraya_room_6",
+      "address": 586735312,
+      "size": 11104
+    },
+    {
+      "name": ".rgds_asset_takaraya_scene",
+      "address": 586746416,
+      "size": 29360
+    },
+    {
+      "name": ".rgds_asset_tent_room_0",
+      "address": 586775776,
+      "size": 210688
+    },
+    {
+      "name": ".rgds_asset_tent_scene",
+      "address": 586986464,
+      "size": 1824
+    },
+    {
+      "name": ".rgds_asset_title_static",
+      "address": 586988288,
+      "size": 234944
+    },
+    {
+      "name": ".rgds_asset_tokinoma_room_0",
+      "address": 587223232,
+      "size": 95568
+    },
+    {
+      "name": ".rgds_asset_tokinoma_room_1",
+      "address": 587318800,
+      "size": 29808
+    },
+    {
+      "name": ".rgds_asset_tokinoma_scene",
+      "address": 587348608,
+      "size": 77360
+    },
+    {
+      "name": ".rgds_asset_turibori_room_0",
+      "address": 587425968,
+      "size": 26560
+    },
+    {
+      "name": ".rgds_asset_turibori_scene",
+      "address": 587452528,
+      "size": 75664
+    },
+    {
+      "name": ".rgds_asset_vr_ALVR_pal_static",
+      "address": 587528192,
+      "size": 1024
+    },
+    {
+      "name": ".rgds_asset_vr_ALVR_static",
+      "address": 587529216,
+      "size": 131072
+    },
+    {
+      "name": ".rgds_asset_vr_DGVR_pal_static",
+      "address": 587660288,
+      "size": 1024
+    },
+    {
+      "name": ".rgds_asset_vr_DGVR_static",
+      "address": 587661312,
+      "size": 131072
+    },
+    {
+      "name": ".rgds_asset_vr_FCVR_pal_static",
+      "address": 587792384,
+      "size": 1024
+    },
+    {
+      "name": ".rgds_asset_vr_FCVR_static",
+      "address": 587793408,
+      "size": 131072
+    },
+    {
+      "name": ".rgds_asset_vr_GLVR_pal_static",
+      "address": 587924480,
+      "size": 1024
+    },
+    {
+      "name": ".rgds_asset_vr_GLVR_static",
+      "address": 587925504,
+      "size": 131072
+    },
+    {
+      "name": ".rgds_asset_vr_IPVR_pal_static",
+      "address": 588056576,
+      "size": 2048
+    },
+    {
+      "name": ".rgds_asset_vr_IPVR_static",
+      "address": 588058624,
+      "size": 262144
+    },
+    {
+      "name": ".rgds_asset_vr_K3VR_pal_static",
+      "address": 588320768,
+      "size": 1536
+    },
+    {
+      "name": ".rgds_asset_vr_K3VR_static",
+      "address": 588322304,
+      "size": 196608
+    },
+    {
+      "name": ".rgds_asset_vr_K4VR_pal_static",
+      "address": 588518912,
+      "size": 1536
+    },
+    {
+      "name": ".rgds_asset_vr_K4VR_static",
+      "address": 588520448,
+      "size": 196608
+    },
+    {
+      "name": ".rgds_asset_vr_K5VR_pal_static",
+      "address": 588717056,
+      "size": 1536
+    },
+    {
+      "name": ".rgds_asset_vr_K5VR_static",
+      "address": 588718592,
+      "size": 196608
+    },
+    {
+      "name": ".rgds_asset_vr_KHVR_pal_static",
+      "address": 588915200,
+      "size": 2048
+    },
+    {
+      "name": ".rgds_asset_vr_KHVR_static",
+      "address": 588917248,
+      "size": 262144
+    },
+    {
+      "name": ".rgds_asset_vr_KKRVR_pal_static",
+      "address": 589179392,
+      "size": 2048
+    },
+    {
+      "name": ".rgds_asset_vr_KKRVR_static",
+      "address": 589181440,
+      "size": 262144
+    },
+    {
+      "name": ".rgds_asset_vr_KR3VR_pal_static",
+      "address": 589443584,
+      "size": 1536
+    },
+    {
+      "name": ".rgds_asset_vr_KR3VR_static",
+      "address": 589445120,
+      "size": 196608
+    },
+    {
+      "name": ".rgds_asset_vr_KSVR_pal_static",
+      "address": 589641728,
+      "size": 1024
+    },
+    {
+      "name": ".rgds_asset_vr_KSVR_static",
+      "address": 589642752,
+      "size": 131072
+    },
+    {
+      "name": ".rgds_asset_vr_LBVR_pal_static",
+      "address": 589773824,
+      "size": 2048
+    },
+    {
+      "name": ".rgds_asset_vr_LBVR_static",
+      "address": 589775872,
+      "size": 262144
+    },
+    {
+      "name": ".rgds_asset_vr_LHVR_pal_static",
+      "address": 590038016,
+      "size": 2048
+    },
+    {
+      "name": ".rgds_asset_vr_LHVR_static",
+      "address": 590040064,
+      "size": 262144
+    },
+    {
+      "name": ".rgds_asset_vr_MDVR_pal_static",
+      "address": 590302208,
+      "size": 2048
+    },
+    {
+      "name": ".rgds_asset_vr_MDVR_static",
+      "address": 590304256,
+      "size": 262144
+    },
+    {
+      "name": ".rgds_asset_vr_MLVR_pal_static",
+      "address": 590566400,
+      "size": 2048
+    },
+    {
+      "name": ".rgds_asset_vr_MLVR_static",
+      "address": 590568448,
+      "size": 262144
+    },
+    {
+      "name": ".rgds_asset_vr_MNVR_pal_static",
+      "address": 590830592,
+      "size": 2048
+    },
+    {
+      "name": ".rgds_asset_vr_MNVR_static",
+      "address": 590832640,
+      "size": 262144
+    },
+    {
+      "name": ".rgds_asset_vr_NSVR_pal_static",
+      "address": 591094784,
+      "size": 1024
+    },
+    {
+      "name": ".rgds_asset_vr_NSVR_static",
+      "address": 591095808,
+      "size": 131072
+    },
+    {
+      "name": ".rgds_asset_vr_RUVR_pal_static",
+      "address": 591226880,
+      "size": 2048
+    },
+    {
+      "name": ".rgds_asset_vr_RUVR_static",
+      "address": 591228928,
+      "size": 262144
+    },
+    {
+      "name": ".rgds_asset_vr_SP1a_pal_static",
+      "address": 591491072,
+      "size": 1024
+    },
+    {
+      "name": ".rgds_asset_vr_SP1a_static",
+      "address": 591492096,
+      "size": 131072
+    },
+    {
+      "name": ".rgds_asset_vr_TTVR_pal_static",
+      "address": 591623168,
+      "size": 1536
+    },
+    {
+      "name": ".rgds_asset_vr_TTVR_static",
+      "address": 591624704,
+      "size": 196608
+    },
+    {
+      "name": ".rgds_asset_vr_ZRVR_pal_static",
+      "address": 591821312,
+      "size": 1024
+    },
+    {
+      "name": ".rgds_asset_vr_ZRVR_static",
+      "address": 591822336,
+      "size": 131072
+    },
+    {
+      "name": ".rgds_asset_vr_cloud0_pal_static",
+      "address": 591953408,
+      "size": 256
+    },
+    {
+      "name": ".rgds_asset_vr_cloud0_static",
+      "address": 591953664,
+      "size": 49152
+    },
+    {
+      "name": ".rgds_asset_vr_cloud1_pal_static",
+      "address": 592002816,
+      "size": 256
+    },
+    {
+      "name": ".rgds_asset_vr_cloud1_static",
+      "address": 592003072,
+      "size": 49152
+    },
+    {
+      "name": ".rgds_asset_vr_cloud2_pal_static",
+      "address": 592052224,
+      "size": 256
+    },
+    {
+      "name": ".rgds_asset_vr_cloud2_static",
+      "address": 592052480,
+      "size": 49152
+    },
+    {
+      "name": ".rgds_asset_vr_cloud3_pal_static",
+      "address": 592101632,
+      "size": 256
+    },
+    {
+      "name": ".rgds_asset_vr_cloud3_static",
+      "address": 592101888,
+      "size": 49152
+    },
+    {
+      "name": ".rgds_asset_vr_fine0_pal_static",
+      "address": 592151040,
+      "size": 256
+    },
+    {
+      "name": ".rgds_asset_vr_fine0_static",
+      "address": 592151296,
+      "size": 49152
+    },
+    {
+      "name": ".rgds_asset_vr_fine1_pal_static",
+      "address": 592200448,
+      "size": 256
+    },
+    {
+      "name": ".rgds_asset_vr_fine1_static",
+      "address": 592200704,
+      "size": 49152
+    },
+    {
+      "name": ".rgds_asset_vr_fine2_pal_static",
+      "address": 592249856,
+      "size": 256
+    },
+    {
+      "name": ".rgds_asset_vr_fine2_static",
+      "address": 592250112,
+      "size": 49152
+    },
+    {
+      "name": ".rgds_asset_vr_fine3_pal_static",
+      "address": 592299264,
+      "size": 256
+    },
+    {
+      "name": ".rgds_asset_vr_fine3_static",
+      "address": 592299520,
+      "size": 49152
+    },
+    {
+      "name": ".rgds_asset_vr_holy0_pal_static",
+      "address": 592348672,
+      "size": 256
+    },
+    {
+      "name": ".rgds_asset_vr_holy0_static",
+      "address": 592348928,
+      "size": 65536
+    },
+    {
+      "name": ".rgds_asset_vr_holy1_pal_static",
+      "address": 592414464,
+      "size": 256
+    },
+    {
+      "name": ".rgds_asset_vr_holy1_static",
+      "address": 592414720,
+      "size": 65536
+    },
+    {
+      "name": ".rgds_asset_ydan_boss_room_0",
+      "address": 592480256,
+      "size": 28752
+    },
+    {
+      "name": ".rgds_asset_ydan_boss_room_1",
+      "address": 592509008,
+      "size": 26704
+    },
+    {
+      "name": ".rgds_asset_ydan_boss_scene",
+      "address": 592535712,
+      "size": 6128
+    },
+    {
+      "name": ".rgds_asset_ydan_room_0",
+      "address": 592541840,
+      "size": 86912
+    },
+    {
+      "name": ".rgds_asset_ydan_room_1",
+      "address": 592628752,
+      "size": 16816
+    },
+    {
+      "name": ".rgds_asset_ydan_room_10",
+      "address": 592645568,
+      "size": 19936
+    },
+    {
+      "name": ".rgds_asset_ydan_room_11",
+      "address": 592665504,
+      "size": 29136
+    },
+    {
+      "name": ".rgds_asset_ydan_room_2",
+      "address": 592694640,
+      "size": 24208
+    },
+    {
+      "name": ".rgds_asset_ydan_room_3",
+      "address": 592718848,
+      "size": 82512
+    },
+    {
+      "name": ".rgds_asset_ydan_room_4",
+      "address": 592801360,
+      "size": 19520
+    },
+    {
+      "name": ".rgds_asset_ydan_room_5",
+      "address": 592820880,
+      "size": 33664
+    },
+    {
+      "name": ".rgds_asset_ydan_room_6",
+      "address": 592854544,
+      "size": 20256
+    },
+    {
+      "name": ".rgds_asset_ydan_room_7",
+      "address": 592874800,
+      "size": 35184
+    },
+    {
+      "name": ".rgds_asset_ydan_room_8",
+      "address": 592909984,
+      "size": 3424
+    },
+    {
+      "name": ".rgds_asset_ydan_room_9",
+      "address": 592913408,
+      "size": 39200
+    },
+    {
+      "name": ".rgds_asset_ydan_scene",
+      "address": 592952608,
+      "size": 56160
+    },
+    {
+      "name": ".rgds_asset_yousei_izumi_tate_room_0",
+      "address": 593008768,
+      "size": 17200
+    },
+    {
+      "name": ".rgds_asset_yousei_izumi_tate_scene",
+      "address": 593025968,
+      "size": 34992
+    },
+    {
+      "name": ".rgds_asset_yousei_izumi_yoko_room_0",
+      "address": 593060960,
+      "size": 16720
+    },
+    {
+      "name": ".rgds_asset_yousei_izumi_yoko_scene",
+      "address": 593077680,
+      "size": 53168
+    },
+    {
+      "name": ".rgds_asset_z_select_static",
+      "address": 593130848,
+      "size": 8704
+    },
+    {
+      "name": ".rgds_asset_zoora_room_0",
+      "address": 593139552,
+      "size": 156240
+    },
+    {
+      "name": ".rgds_asset_zoora_scene",
+      "address": 593295792,
+      "size": 1072
+    },
+    {
+      "name": ".rgds_payload_inline",
+      "address": 549978112,
+      "size": 168272
+    },
+    {
+      "name": ".rgds_payload_non_vrom_assets",
+      "address": 593296864,
+      "size": 415584
+    }
+  ]
+}

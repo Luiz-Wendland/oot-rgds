@@ -1,0 +1,131 @@
+diff --git a/include/port_interp.h b/include/port_interp.h
+--- a/include/port_interp.h
++++ b/include/port_interp.h
+@@ -27,9 +27,9 @@
+ #define PORT_INTERP_ID_LIMB(i) (0x11B00000u + (unsigned)(i))
+ #define PORT_INTERP_ID_POSTLIMB(i) (0x11C00000u + (unsigned)(i))
+ #define PORT_INTERP_ID_SKIN(i) (0x5C100000u + (unsigned)(i))
+-
+-#ifdef __3DS__
+-#define gPortInterpPush(pkt, id, flags)                                                                   \
++
++#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
++#define gPortInterpPush(pkt, id, flags)                                                                   \
+     do {                                                                                                  \
+         Gfx* _g = (Gfx*)(pkt);                                                                            \
+         _g->words.w0 = ((unsigned)(unsigned char)G_NOOP << 24) | (PORT_INTERP_TAG << 16) | (PORT_INTERP_OP_PUSH << 8) | \
+diff --git a/src/code/z_actor.c b/src/code/z_actor.c
+--- a/src/code/z_actor.c
++++ b/src/code/z_actor.c
+@@ -2637,9 +2637,9 @@
+             func_80026400(play, &color, actor->colorFilterTimer, COLORFILTER_GET_DURATION(actor->colorFilterParams));
+         }
+     }
+-
+-#ifdef __3DS__
+-    /* PORT: 60 fps interpolation group (port_interp.h): this actor's transforms, keyed by the actor
++
++#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
++    /* PORT: 60 fps interpolation group (port_interp.h): this actor's transforms, keyed by the actor
+      * instance (Zelda64Recomp actor_transform_tagging.c; Ship of Harkinian RecordOpenChild(actor)) */
+     {
+         /* moved more than 300 units in one update (warp, respawn, cutscene placement): drawn without
+@@ -2666,23 +2666,23 @@
+         }
+     }
+ 
+-    if (actor->shape.shadowDraw != NULL) {
+-#ifdef __3DS__
+-        /* PORT (2026-10-07): the shadow's matrices in a group of their own. In the actor's group they took the
++    if (actor->shape.shadowDraw != NULL) {
++#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
++        /* PORT (2026-10-07): the shadow's matrices in a group of their own. In the actor's group they took the
+          * draw function's places on frames it draws nothing (a blinking rupee about to vanish): the next
+          * frame's rupee blended from the flat, wide shadow matrix and stood up as a huge spike in the
+          * in-between frames (hardware photo). */
+         gPortInterpPush(POLY_OPA_DISP++, PORT_INTERP_ID_SHADOW, 0);
+         gPortInterpPush(POLY_XLU_DISP++, PORT_INTERP_ID_SHADOW, 0);
+ #endif
+-        actor->shape.shadowDraw(actor, lights, play);
+-#ifdef __3DS__
+-        gPortInterpPop(POLY_OPA_DISP++);
++        actor->shape.shadowDraw(actor, lights, play);
++#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
++        gPortInterpPop(POLY_OPA_DISP++);
+         gPortInterpPop(POLY_XLU_DISP++);
+ #endif
+-    }
+-#ifdef __3DS__
+-#ifdef PORT_ACTOR_PROF
++    }
++#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
++#ifdef PORT_ACTOR_PROF
+     gDPNoOpTag(POLY_OPA_DISP++, 0x3D5DFFFF);
+     gDPNoOpTag(POLY_XLU_DISP++, 0x3D5DFFFF);
+ #endif
+diff --git a/src/code/z_view.c b/src/code/z_view.c
+--- a/src/code/z_view.c
++++ b/src/code/z_view.c
+@@ -295,9 +295,9 @@
+         return View_ApplyPerspective(view);
+     }
+ }
+-
+-#ifdef __3DS__
+-#include "port_interp.h"
++
++#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
++#include "port_interp.h"
+ /* PORT: 60 fps interpolation - camera cut detection per view (like Zelda64Recomp
+  * camera_transform_tagging.c should_interpolate_perspective): a jump of the eye or the look-at point, or a
+  * sudden change of the eye's velocity, is a cut and that frame is drawn without blending. */
+@@ -404,9 +404,9 @@
+     view->projection = *projection;
+ 
+     View_StepDistortion(view, projection);
+-
+-#ifdef __3DS__
+-    {
++
++#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
++    {
+         u32 f = Port_ViewInterpFlags(view);
+         gPortInterpPush(POLY_OPA_DISP++, PORT_INTERP_ID_CAMERA, f);
+         gPortInterpPush(POLY_XLU_DISP++, PORT_INTERP_ID_CAMERA, f);
+@@ -452,9 +452,9 @@
+ #endif
+ 
+     gSPMatrix(POLY_OPA_DISP++, viewing, G_MTX_NOPUSH | G_MTX_MUL | G_MTX_PROJECTION);
+-    gSPMatrix(POLY_XLU_DISP++, viewing, G_MTX_NOPUSH | G_MTX_MUL | G_MTX_PROJECTION);
+-#ifdef __3DS__
+-    gPortInterpPop(POLY_OPA_DISP++);
++    gSPMatrix(POLY_XLU_DISP++, viewing, G_MTX_NOPUSH | G_MTX_MUL | G_MTX_PROJECTION);
++#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
++    gPortInterpPop(POLY_OPA_DISP++);
+     gPortInterpPop(POLY_XLU_DISP++);
+ #endif
+ 
+diff --git a/src/code/z_vr_box_draw.c b/src/code/z_vr_box_draw.c
+--- a/src/code/z_vr_box_draw.c
++++ b/src/code/z_vr_box_draw.c
+@@ -43,14 +43,14 @@
+     Matrix_RotateX(skyboxCtx->rot.x, MTXMODE_APPLY);
+     Matrix_RotateY(skyboxCtx->rot.y, MTXMODE_APPLY);
+     Matrix_RotateZ(skyboxCtx->rot.z, MTXMODE_APPLY);
+-    MATRIX_TO_MTX(sSkyboxDrawMatrix, "../z_vr_box_draw.c", 76);
+-#ifdef __3DS__
+-    /* PORT: 60 fps interpolation - the sky box follows the camera eye (Zelda64Recomp sky_transform_tagging.c) */
++    MATRIX_TO_MTX(sSkyboxDrawMatrix, "../z_vr_box_draw.c", 76);
++#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
++    /* PORT: 60 fps interpolation - the sky box follows the camera eye (Zelda64Recomp sky_transform_tagging.c) */
+     gPortInterpPush(POLY_OPA_DISP++, PORT_INTERP_ID_SKYBOX, gPortInterpCameraCut ? PORT_INTERP_SKIP : 0);
+ #endif
+-    gSPMatrix(POLY_OPA_DISP++, sSkyboxDrawMatrix, G_MTX_NOPUSH | G_MTX_LOAD | G_MTX_MODELVIEW);
+-#ifdef __3DS__
+-    gPortInterpPop(POLY_OPA_DISP++);
++    gSPMatrix(POLY_OPA_DISP++, sSkyboxDrawMatrix, G_MTX_NOPUSH | G_MTX_LOAD | G_MTX_MODELVIEW);
++#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
++    gPortInterpPop(POLY_OPA_DISP++);
+ #endif
+ 
+     // Enable magic square RGB dithering and bilinear filtering

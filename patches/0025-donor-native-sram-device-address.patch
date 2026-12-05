@@ -1,0 +1,177 @@
+diff --git a/include/sram.h b/include/sram.h
+--- a/include/sram.h
++++ b/include/sram.h
+@@ -10,6 +10,14 @@
+     /* 0x00 */ u8* readBuff;
+ } SramContext; // size = 0x4
+ 
++/* SRAM is a PI device address, not a host RAM pointer. Preserve the
++ * strict native physical-pointer check for all actual memory operands. */
++#ifdef PORT_RGDS_NATIVE
++#define SRAM_DEVICE_ADDR 0x08000000u
++#else
++#define SRAM_DEVICE_ADDR OS_K1_TO_PHYSICAL(0xA8000000)
++#endif
++
+ #define SRAM_SIZE 0x8000
+ #define SRAM_HEADER_SIZE 0x10
+ 
+diff --git a/src/code/z_sram.c b/src/code/z_sram.c
+--- a/src/code/z_sram.c
++++ b/src/code/z_sram.c
+@@ -42,7 +42,7 @@
+ void Sram_ReadWriteIQue(s32 addr, void* dramAddr, size_t size, s32 direction) {
+     void* sramAddr;
+ 
+-    addr -= OS_K1_TO_PHYSICAL(0xA8000000);
++    addr -= SRAM_DEVICE_ADDR;
+     sramAddr = (void*)(__osBbSramAddress + addr);
+     if (direction == OS_READ) {
+         bcopy(sramAddr, dramAddr, size);
+@@ -635,7 +635,7 @@
+     }
+ 
+     offset = gSramSlotOffsets[gSaveContext.fileNum];
+-    SRAM_WRITE(OS_K1_TO_PHYSICAL(0xA8000000) + offset, &gSaveContext, SLOT_SIZE);
++    SRAM_WRITE(SRAM_DEVICE_ADDR + offset, &gSaveContext, SLOT_SIZE);
+ 
+     ptr = (u16*)&gSaveContext;
+     checksum = 0;
+@@ -648,7 +648,7 @@
+     }
+ 
+     offset = gSramSlotOffsets[gSaveContext.fileNum + 3];
+-    SRAM_WRITE(OS_K1_TO_PHYSICAL(0xA8000000) + offset, &gSaveContext, SLOT_SIZE);
++    SRAM_WRITE(SRAM_DEVICE_ADDR + offset, &gSaveContext, SLOT_SIZE);
+ }
+ 
+ /**
+@@ -669,7 +669,7 @@
+ 
+     PRINTF("ＳＲＡＭ ＳＴＡＲＴ─ＬＯＡＤ\n");
+     bzero(sramCtx->readBuff, SRAM_SIZE);
+-    SRAM_READ(OS_K1_TO_PHYSICAL(0xA8000000), sramCtx->readBuff, SRAM_SIZE);
++    SRAM_READ(SRAM_DEVICE_ADDR, sramCtx->readBuff, SRAM_SIZE);
+ 
+     dayTime = ((void)0, gSaveContext.save.dayTime);
+ 
+@@ -773,7 +773,7 @@
+                 PRINTF("\nCheck_Sum=%x(%x)\n", gSaveContext.save.info.checksum.value, newChecksum);
+ 
+                 i = gSramSlotOffsets[slotNum + 3];
+-                SRAM_WRITE(OS_K1_TO_PHYSICAL(0xA8000000) + i, &gSaveContext, SLOT_SIZE);
++                SRAM_WRITE(SRAM_DEVICE_ADDR + i, &gSaveContext, SLOT_SIZE);
+ 
+                 //! @bug The ??= below is interpreted as a trigraph for # by IDO
+                 PRINTF("??????=%x,%x,%x,%x,%x,%x\n", gSaveContext.save.info.playerData.newf[0],
+@@ -785,7 +785,7 @@
+             }
+ 
+             i = gSramSlotOffsets[slotNum];
+-            SRAM_WRITE(OS_K1_TO_PHYSICAL(0xA8000000) + i, &gSaveContext, SLOT_SIZE);
++            SRAM_WRITE(SRAM_DEVICE_ADDR + i, &gSaveContext, SLOT_SIZE);
+ 
+             PRINTF(T("ぽいんと＝%x(%d)  check_sum=%x(%x)\n", "point=%x(%d) check_sum=%x(%x)\n"), i, slotNum,
+                    gSaveContext.save.info.checksum.value, newChecksum);
+@@ -795,7 +795,7 @@
+     }
+ 
+     bzero(sramCtx->readBuff, SRAM_SIZE);
+-    SRAM_READ(OS_K1_TO_PHYSICAL(0xA8000000), sramCtx->readBuff, SRAM_SIZE);
++    SRAM_READ(SRAM_DEVICE_ADDR, sramCtx->readBuff, SRAM_SIZE);
+     gSaveContext.save.dayTime = dayTime;
+ 
+     PRINTF("SAVECT=%x, NAME=%x, LIFE=%x, ITEM=%x,  64DD=%x,  HEART=%x\n", DEATHS, NAME, HEALTH_CAP, QUEST, N64DD,
+@@ -916,7 +916,7 @@
+     PRINTF("I=%x no=%d\n", offset, gSaveContext.fileNum + 3);
+     MemCpy(sramCtx->readBuff + offset, &gSaveContext, sizeof(Save));
+ 
+-    SRAM_WRITE(OS_K1_TO_PHYSICAL(0xA8000000), sramCtx->readBuff, SRAM_SIZE);
++    SRAM_WRITE(SRAM_DEVICE_ADDR, sramCtx->readBuff, SRAM_SIZE);
+ 
+     PRINTF(T("ＳＡＶＥ終了\n", "SAVE end\n"));
+     PRINTF("z_common_data.file_no = %d\n", gSaveContext.fileNum);
+@@ -952,7 +952,7 @@
+ 
+     offset = gSramSlotOffsets[fileSelect->selectedFileIndex];
+     MemCpy(sramCtx->readBuff + offset, &gSaveContext, sizeof(Save));
+-    SRAM_WRITE(OS_K1_TO_PHYSICAL(0xA8000000) + offset, &gSaveContext, SLOT_SIZE);
++    SRAM_WRITE(SRAM_DEVICE_ADDR + offset, &gSaveContext, SLOT_SIZE);
+ 
+     MemCpy(&fileSelect->n64ddFlags[fileSelect->selectedFileIndex], sramCtx->readBuff + offset + N64DD,
+            sizeof(fileSelect->n64ddFlags[0]));
+@@ -959,7 +959,7 @@
+ 
+     offset = gSramSlotOffsets[fileSelect->selectedFileIndex + 3];
+     MemCpy(sramCtx->readBuff + offset, &gSaveContext, sizeof(Save));
+-    SRAM_WRITE(OS_K1_TO_PHYSICAL(0xA8000000) + offset, &gSaveContext, SLOT_SIZE);
++    SRAM_WRITE(SRAM_DEVICE_ADDR + offset, &gSaveContext, SLOT_SIZE);
+ 
+     PRINTF(T("ＣＬＥＡＲ終了\n", "CLEAR END\n"));
+ }
+@@ -980,7 +980,7 @@
+     offset = gSramSlotOffsets[fileSelect->copyDestFileIndex + 3];
+     MemCpy(sramCtx->readBuff + offset, &gSaveContext, sizeof(Save));
+ 
+-    SRAM_WRITE(OS_K1_TO_PHYSICAL(0xA8000000), sramCtx->readBuff, SRAM_SIZE);
++    SRAM_WRITE(SRAM_DEVICE_ADDR, sramCtx->readBuff, SRAM_SIZE);
+ 
+     offset = gSramSlotOffsets[fileSelect->copyDestFileIndex];
+ 
+@@ -1010,7 +1010,7 @@
+  *  Write the first 16 bytes of the read buffer to the SRAM header
+  */
+ void Sram_WriteSramHeader(SramContext* sramCtx) {
+-    SRAM_WRITE(OS_K1_TO_PHYSICAL(0xA8000000), sramCtx->readBuff, SRAM_HEADER_SIZE);
++    SRAM_WRITE(SRAM_DEVICE_ADDR, sramCtx->readBuff, SRAM_HEADER_SIZE);
+ }
+ 
+ void Sram_InitSram(GameState* gameState, SramContext* sramCtx) {
+@@ -1017,7 +1017,7 @@
+     u16 i;
+ 
+     PRINTF("sram_initialize( Game *game, Sram *sram )\n");
+-    SRAM_READ(OS_K1_TO_PHYSICAL(0xA8000000), sramCtx->readBuff, SRAM_SIZE);
++    SRAM_READ(SRAM_DEVICE_ADDR, sramCtx->readBuff, SRAM_SIZE);
+ 
+     for (i = 0; i < ARRAY_COUNTU(sSramDefaultHeader) - SRAM_HEADER_MAGIC; i++) {
+         if (sSramDefaultHeader[i + SRAM_HEADER_MAGIC] != sramCtx->readBuff[i + SRAM_HEADER_MAGIC]) {
+@@ -1053,7 +1053,7 @@
+         for (i = 0; i < CHECKSUM_SIZE; i++) {
+             sramCtx->readBuff[i] = i;
+         }
+-        SRAM_WRITE(OS_K1_TO_PHYSICAL(0xA8000000), sramCtx->readBuff, SRAM_SIZE);
++        SRAM_WRITE(SRAM_DEVICE_ADDR, sramCtx->readBuff, SRAM_SIZE);
+         PRINTF(T("ＳＲＡＭ破壊！！！！！！\n", "SRAM destruction!!!!!!\n"));
+     }
+ #endif
+diff --git a/src/code/game.c b/src/code/game.c
+--- a/src/code/game.c
++++ b/src/code/game.c
+@@ -527,7 +527,7 @@
+     PRINTF(T("game コンストラクタ終了\n", "game constructor end\n"));
+ }
+ 
+-#ifdef __3DS__
++#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
+ extern void PortDbg(const char* s);
+ #else
+ #define PortDbg(s) ((void)0)
+diff --git a/src/overlays/gamestates/ovl_title/z_title.c b/src/overlays/gamestates/ovl_title/z_title.c
+--- a/src/overlays/gamestates/ovl_title/z_title.c
++++ b/src/overlays/gamestates/ovl_title/z_title.c
+@@ -217,7 +217,13 @@
+     }
+ #endif
+ 
+-    Sram_InitSram(&this->state, &this->sramCtx);
++#ifdef PORT_RGDS_NATIVE
++    { extern void PortDbg(const char*); PortDbg("logo: SRAM init enter"); }
++#endif
++    Sram_InitSram(&this->state, &this->sramCtx);
++#ifdef PORT_RGDS_NATIVE
++    { extern void PortDbg(const char*); PortDbg("logo: SRAM init done"); }
++#endif
+ 
+ #if PLATFORM_N64
+     CIC6105_EnableAudio();

@@ -1,0 +1,287 @@
+diff --git a/src/code/z_map_exp.c b/src/code/z_map_exp.c
+--- a/src/code/z_map_exp.c
++++ b/src/code/z_map_exp.c
+@@ -407,7 +407,7 @@
+     CLOSE_DISPS(play->state.gfxCtx, "../z_map_exp.c", 607);
+ }
+ 
+-#ifdef __3DS__
++#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
+ #include "port_minimap.h"
+ void MapMark_Export(PlayState* play);
+ 
+@@ -420,6 +420,20 @@
+     PortMinimap* m = &gPortMinimap;
+ 
++#if defined(PORT_RGDS_NATIVE) && !defined(__3DS__)
++    /* A deliberate hide is not a missing export. Publish an empty frame
++     * immediately, except during pause when the room snapshot must stay
++     * intact and the game's mapSegment may contain the floor-map DMA. */
++    if (!gPortMinimapOnBottom ||
++        (!IS_PAUSED(&play->pauseCtx) &&
++         (R_MINIMAP_DISABLED || interfaceCtx->minimapAlpha == 0))) {
++        m->tex = NULL;
++        m->w = m->h = 0;
++        m->compass = m->numIcons = m->numMarks = 0;
++        m->serial++;
++        return gPortMinimapOnBottom != 0;
++    }
++#endif
+     if (!gPortMinimapOnBottom) {
+         return false;
+     }
+     if (R_MINIMAP_DISABLED || (interfaceCtx->minimapAlpha == 0)) {
+@@ -517,7 +531,7 @@
+             case SCENE_SHADOW_TEMPLE:
+             case SCENE_BOTTOM_OF_THE_WELL:
+             case SCENE_ICE_CAVERN:
+-#ifdef __3DS__
++#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
+                 if (Minimap_ExportToBottom(play, true)) {
+                 } else
+ #endif
+@@ -579,7 +593,7 @@
+             case SCENE_GORON_CITY:
+             case SCENE_LON_LON_RANCH:
+             case SCENE_OUTSIDE_GANONS_CASTLE:
+-#ifdef __3DS__
++#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
+                 if (Minimap_ExportToBottom(play, false)) {
+                 } else
+ #endif
+@@ -655,7 +669,7 @@
+     return gMapData->floorTexIndexOffset[mapIndex][floor];
+ }
+ 
+-#ifdef __3DS__
++#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
+ PortFloorMap gPortFloorMap = { 0, 0, { 0 }, { 0 }, 0, -1, NULL, { 0 }, -1 };
+ volatile int gPortFloorReq = -1;
+ 
+@@ -778,7 +792,7 @@
+                 }
+ 
+                 VREG(10) = interfaceCtx->mapRoomNum;
+-#ifdef __3DS__
++#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
+                 Map_ExportFloors(play, mapIndex);
+ #endif
+                 break;
+@@ -793,11 +807,11 @@
+                 VREG(30) = gMapData->bossFloor[play->sceneId - SCENE_DEKU_TREE_BOSS];
+                 R_MAP_TEX_INDEX = R_MAP_TEX_INDEX_BASE +
+                                   gMapData->floorTexIndexOffset[play->sceneId - SCENE_DEKU_TREE_BOSS][VREG(30)];
+-#ifdef __3DS__
++#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
+                 Map_ExportFloors(play, play->sceneId - SCENE_DEKU_TREE_BOSS);
+ #endif
+                 break;
+-#ifdef __3DS__
++#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
+             default:
+                 /* PORT (2026-10-12): not a dungeon: say so, fresh, so the touch screen drops the last dungeon's floors
+                  * here (it keeps them while paused, when nothing is reported) */
+diff --git a/src/code/z_map_mark.c b/src/code/z_map_mark.c
+--- a/src/code/z_map_mark.c
++++ b/src/code/z_map_mark.c
+@@ -147,7 +147,7 @@
+     CLOSE_DISPS(play->state.gfxCtx, "../z_map_mark.c", 339);
+ }
+ 
+-#ifdef __3DS__
++#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
+ #include "port_minimap.h"
+ /* PORT: chest/boss marks as data for the touch-screen map (same positions and chest rule as above) */
+ void MapMark_Export(PlayState* play) {
+diff --git a/src/code/z_parameter.c b/src/code/z_parameter.c
+--- a/src/code/z_parameter.c
++++ b/src/code/z_parameter.c
+@@ -28,7 +28,7 @@
+ #include "assets/textures/parameter_static/parameter_static.h"
+ #include "assets/textures/do_action_static/do_action_static.h"
+ #include "assets/textures/icon_item_static/icon_item_static.h"
+-#ifdef __3DS__
++#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
+ #include "port_minimap.h"
+ #endif
+ 
+@@ -3227,12 +3227,14 @@
+ 
+     OPEN_DISPS(play->state.gfxCtx, "../z_parameter.c", 3405);
+ 
+-#ifdef __3DS__
++#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
+     /* PORT: the touch panel draws the B/C item icons from here (valid while this keeps being bumped) */
+     gPortHudIconSeg = interfaceCtx->iconItemSegment;
+     gPortHudSerial++;
+     gPortHudKeys = -1; /* set below where the small-key counter is drawn */
+     gPortHudNavi = interfaceCtx->naviCalling && !IS_PAUSED(&play->pauseCtx) && (play->csCtx.state == CS_STATE_IDLE);
++#endif
++#ifdef __3DS__
+     /* stereo: the whole HUD is a flat layer at screen depth, including its perspective-drawn parts
+      * (the spinning A button, the 3D rupee/heart effects) - G_NOOP tag, see gfx_pc.c */
+     gDPNoOpTag(OVERLAY_DISP++, 0x3D5E3D03);
+@@ -3244,12 +3246,12 @@
+     gSPSegment(OVERLAY_DISP++, 0x0B, interfaceCtx->mapSegment);
+ 
+     if (pauseCtx->debugState == PAUSE_DEBUG_STATE_CLOSED) {
+-#ifdef __3DS__
++#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
+         Gfx* portHudStart;
+ #endif
+         Interface_InitVertices(play);
+         func_8008A994(interfaceCtx);
+-#ifdef __3DS__
++#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
+         portHudStart = OVERLAY_DISP; /* see gPortHudTop below */
+ #endif
+         Health_DrawMeter(play);
+@@ -3276,7 +3278,7 @@
+             case SCENE_GANONS_TOWER_COLLAPSE_INTERIOR:
+             case SCENE_INSIDE_GANONS_CASTLE_COLLAPSE:
+             case SCENE_TREASURE_BOX_SHOP:
+-#ifdef __3DS__
++#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
+                 gPortHudKeys = gSaveContext.save.info.inventory.dungeonKeys[gSaveContext.mapIndex];
+ #endif
+                 if (gSaveContext.save.info.inventory.dungeonKeys[gSaveContext.mapIndex] >= 0) {
+@@ -3365,7 +3367,7 @@
+ 
+         if ((R_PAUSE_BG_PRERENDER_STATE != PAUSE_BG_PRERENDER_PROCESS) &&
+             (R_PAUSE_BG_PRERENDER_STATE != PAUSE_BG_PRERENDER_READY)) {
+-#ifdef __3DS__
++#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
+             /* PORT (2026-10-07): "HUD off" keeps the Z-target reticle: it is gameplay, not HUD. The HUD drawn so
+              * far is dropped here instead of at the end, and the rewind below starts after the reticle. */
+             extern int gPortHudTop;
+@@ -3485,7 +3487,7 @@
+             Interface_DrawActionLabel(play->state.gfxCtx, interfaceCtx->doActionSegment + DO_ACTION_TEX_SIZE);
+         }
+ 
+-#ifdef __3DS__
++#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
+         /* PORT (2026-09-30): optional "HUD off" (touch panel HUD pad): everything above still runs
+          * (minimap export, button states, the icon pointer the panel uses), only its drawing is dropped
+          * by rewinding the overlay list. Hearts, rupees, items and the map are on the touch screen. */
+diff --git a/src/code/z_kaleido_setup.c b/src/code/z_kaleido_setup.c
+--- a/src/code/z_kaleido_setup.c
++++ b/src/code/z_kaleido_setup.c
+@@ -63,7 +63,7 @@
+     PAUSE_EYE_DIST * -PAUSE_ITEM_Z,  // PAUSE_EQUIP
+ };
+ 
+-#ifdef __3DS__
++#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
+ #include "port_minimap.h"
+ #endif
+ 
+@@ -109,7 +109,7 @@
+             R_PAUSE_BUTTON_RIGHT_X = 155;
+ 
+             pauseCtx->pageSwitchTimer = 0;
+-#ifdef __3DS__
++#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
+             if (gPortTouchPage >= 0) { /* PORT: GEAR/MAP/ITEMS touch tabs open that page */
+                 pauseCtx->pageIndex = gPortTouchPage;
+                 gPortTouchPage = -1;
+diff --git a/src/overlays/actors/ovl_player_actor/z_player.c b/src/overlays/actors/ovl_player_actor/z_player.c
+--- a/src/overlays/actors/ovl_player_actor/z_player.c
++++ b/src/overlays/actors/ovl_player_actor/z_player.c
+@@ -2620,7 +2620,7 @@
+     }
+ }
+ 
+-#ifdef __3DS__
++#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
+ #include "inventory.h"
+ /* PORT: bottom-screen touch buttons. The OCARINA button is a virtual fifth item button
+  * that always holds the owned ocarina; the BOOTS button cycles the owned boots. Both are requested by
+@@ -2735,7 +2735,7 @@
+         if (this->itemAction >= PLAYER_IA_FISHING_POLE) {
+             if (!Player_ItemIsInUse(this, B_BTN_ITEM) && !Player_ItemIsInUse(this, C_BTN_ITEM(0)) &&
+                 !Player_ItemIsInUse(this, C_BTN_ITEM(1)) && !Player_ItemIsInUse(this, C_BTN_ITEM(2))
+-#ifdef __3DS__
++#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
+                 && !Player_ItemIsInUse(this, Port_VirtualOcarinaItem(play))
+ #endif
+             ) {
+@@ -2750,7 +2750,7 @@
+             }
+         }
+ 
+-#ifdef __3DS__
++#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
+         if (gPortTouchBoots) {
+             gPortTouchBoots = 0;
+             Port_CycleBoots(play, this);
+diff --git a/src/code/z_play.c b/src/code/z_play.c
+--- a/src/code/z_play.c
++++ b/src/code/z_play.c
+@@ -1515,6 +1515,25 @@
+ #else
+     Gfx_SetupFrame(gfxCtx, 0, 0, 0);
+ #endif
++#if defined(PORT_RGDS_NATIVE) && !defined(__3DS__)
++    {
++        /* Portable UI state: no stereoscopy or 3DS capture requests. */
++        extern int gPortMenuInput, gPortInCutscene;
++        extern unsigned gPortPlaySerial;
++        extern void PortRgds_HudSessionEnd(void);
++        if (IS_PAUSED(&this->pauseCtx)) {
++            gPortMenuInput = 2;
++        }
++        gPortInCutscene = gSaveContext.gameMode != GAMEMODE_NORMAL || GET_PLAYER(this) == NULL || Play_InCsMode(this);
++        if (gSaveContext.gameMode == GAMEMODE_NORMAL) {
++            gPortPlaySerial++;
++        }
++        if (gSaveContext.gameMode != GAMEMODE_NORMAL ||
++            (!this->state.running && GameState_GetInit(&this->state) != Play_Init)) {
++            PortRgds_HudSessionEnd();
++        }
++    }
++#endif
+ 
+     if (!DEBUG_FEATURES || (R_HREG_MODE != HREG_MODE_PLAY) || R_PLAY_RUN_DRAW) {
+         POLY_OPA_DISP = Play_SetFog(this, POLY_OPA_DISP);
+diff --git a/src/overlays/gamestates/ovl_file_choose/z_file_choose.c b/src/overlays/gamestates/ovl_file_choose/z_file_choose.c
+--- a/src/overlays/gamestates/ovl_file_choose/z_file_choose.c
++++ b/src/overlays/gamestates/ovl_file_choose/z_file_choose.c
+@@ -1959,6 +1959,12 @@
+         n64dd_SetDiskVersion(this->n64ddFlags[fileNum]);
+     }
+ #endif
++#if defined(PORT_RGDS_NATIVE) && !defined(__3DS__)
++    if (GameState_GetInit(&this->state) == Play_Init) {
++        extern void PortRgds_HudSessionBegin(void);
++        PortRgds_HudSessionBegin();
++    }
++#endif
+ }
+ 
+ static void (*sSelectModeUpdateFuncs[])(GameState*) = {
+@@ -2053,6 +2059,12 @@
+         gPortMenuInput = 2; /* PORT: the D-pad navigates like the stick (3ds_main.c) */
+     }
+ #endif
++#if defined(PORT_RGDS_NATIVE) && !defined(__3DS__)
++    {
++        extern int gPortMenuInput;
++        gPortMenuInput = 2;
++    }
++#endif
+ 
+ #if PLATFORM_N64
+     if ((D_80121212 != 0) && (func_801C70FC() != 0)) {
+@@ -2343,6 +2355,12 @@
+     FileSelectState* this = (FileSelectState*)thisx;
+     s32 pad;
+     u32 size = (uintptr_t)_title_staticSegmentRomEnd - (uintptr_t)_title_staticSegmentRomStart;
++#if defined(PORT_RGDS_NATIVE) && !defined(__3DS__)
++    {
++        extern void PortRgds_HudSessionEnd(void);
++        PortRgds_HudSessionEnd();
++    }
++#endif
+ 
+ #if PLATFORM_N64
+     if (D_80121212 != 0) {

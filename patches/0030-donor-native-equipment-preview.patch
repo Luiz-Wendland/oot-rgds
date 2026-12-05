@@ -1,0 +1,66 @@
+diff --git a/port/src/gfx/gfx_pc.c b/port/src/gfx/gfx_pc.c
+--- a/port/src/gfx/gfx_pc.c
++++ b/port/src/gfx/gfx_pc.c
+@@ -3026,4 +3026,13 @@
+ }
+-static void gfx_select_target_slow(void) {
+-#ifdef __3DS__
++static void gfx_select_target_slow(void) {
++#ifdef PORT_RGDS_NATIVE
++    sTargetDirty = false;
++    /* A normal frame has no special target, so do not add a flush on its
++     * color image commands. Only an explicit game-owned preview can route. */
++    if (sNativeRecording && rgds_gles_preview_pending()) {
++        gfx_flush();
++        if (!rgds_gles_record_target(rdp.color_image_address,rdp.color_image_width))
++            gPortReplayBroken = 1;
++    }
++#elif defined(__3DS__)
+     extern void Port3ds_SetDrawTarget(void* addr, int width, int height);
+diff --git a/src/code/z_player_lib.c b/src/code/z_player_lib.c
+--- a/src/code/z_player_lib.c
++++ b/src/code/z_player_lib.c
+@@ -2012,4 +2012,4 @@
+ 
+-#ifndef __3DS__
+-    gDPSetColorImage(POLY_OPA_DISP++, G_IM_FMT_RGBA, G_IM_SIZ_16b, width, depthFrameBuffer);
++#if !defined(__3DS__) && !defined(PORT_RGDS_NATIVE)
++    gDPSetColorImage(POLY_OPA_DISP++, G_IM_FMT_RGBA, G_IM_SIZ_16b, width, depthFrameBuffer);
+     gDPSetCycleType(POLY_OPA_DISP++, G_CYC_FILL);
+@@ -2028,3 +2028,7 @@
+ 
+-    gDPSetColorImage(POLY_OPA_DISP++, G_IM_FMT_RGBA, G_IM_SIZ_16b, width, colorFrameBuffer);
++#ifdef PORT_RGDS_NATIVE
++    { extern void PortRgds_RequestPreview(void*,unsigned,unsigned);
++      PortRgds_RequestPreview(colorFrameBuffer,(unsigned)width,(unsigned)height); }
++#endif
++    gDPSetColorImage(POLY_OPA_DISP++, G_IM_FMT_RGBA, G_IM_SIZ_16b, width, colorFrameBuffer);
+     gDPSetCycleType(POLY_OPA_DISP++, G_CYC_FILL);
+@@ -2132,4 +2136,4 @@
+                          boots, PAUSE_EQUIP_PLAYER_WIDTH, PAUSE_EQUIP_PLAYER_HEIGHT, &eye, &at, 60.0f,
+-#ifdef __3DS__
+-                         // PORT: render straight into the preview texture (an off-screen target the renderer
++#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
++                         // PORT: render straight into the preview texture (an off-screen target the renderer
+                          // reads back into RAM, gfx_3ds.c): the N64 renders into the framebuffer's memory and
+diff --git a/src/overlays/misc/ovl_kaleido_scope/z_kaleido_scope.c b/src/overlays/misc/ovl_kaleido_scope/z_kaleido_scope.c
+--- a/src/overlays/misc/ovl_kaleido_scope/z_kaleido_scope.c
++++ b/src/overlays/misc/ovl_kaleido_scope/z_kaleido_scope.c
+@@ -964,6 +964,8 @@
+ 
+-void KaleidoScope_ProcessPlayerPreRender(void) {
+-    Sleep_Msec(50);
+-    PreRender_ApplyFilters(&sPlayerPreRender);
+-    PreRender_Destroy(&sPlayerPreRender);
++void KaleidoScope_ProcessPlayerPreRender(void) {
++#ifndef PORT_RGDS_NATIVE
++    Sleep_Msec(50);
++    PreRender_ApplyFilters(&sPlayerPreRender);
++#endif
++    PreRender_Destroy(&sPlayerPreRender);
+ }
+@@ -3900,3 +3902,3 @@
+             KaleidoScope_DrawPlayerWork(play);
+-#ifndef __3DS__ // PORT: Player_DrawPause renders straight into the preview texture (z_player_lib.c)
++#if !defined(__3DS__) && !defined(PORT_RGDS_NATIVE) // PORT: direct preview texture
+             KaleidoScope_SetupPlayerPreRender(play);

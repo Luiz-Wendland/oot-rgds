@@ -1,0 +1,141 @@
+diff --git a/src/code/z_parameter.c b/src/code/z_parameter.c
+--- a/src/code/z_parameter.c
++++ b/src/code/z_parameter.c
+@@ -1859,5 +1859,10 @@
+     } else if ((item >= ITEM_WEIRD_EGG) && (item <= ITEM_CLAIM_CHECK)) {
+-        if (item == ITEM_POACHERS_SAW) {
++#ifdef PORT_RGDS_NATIVE
++        extern int PortRgds_FixDekuNutUpgradeEnabled(void);
++        if (item == ITEM_POACHERS_SAW && !PortRgds_FixDekuNutUpgradeEnabled()) {
++#else
++        if (item == ITEM_POACHERS_SAW) {
++#endif
+             //! @bug Setting this shared flag makes getting the Deku Nut upgrade impossible
+             SET_ITEMGETINF(ITEMGETINF_FOREST_STAGE_NUT_UPGRADE);
+         }
+diff --git a/src/overlays/actors/ovl_En_Dnt_Demo/z_en_dnt_demo.c b/src/overlays/actors/ovl_En_Dnt_Demo/z_en_dnt_demo.c
+--- a/src/overlays/actors/ovl_En_Dnt_Demo/z_en_dnt_demo.c
++++ b/src/overlays/actors/ovl_En_Dnt_Demo/z_en_dnt_demo.c
+@@ -7,3 +7,7 @@
+ #include "z_en_dnt_demo.h"
++#ifdef PORT_RGDS_NATIVE
++#include "rgds_fix_rules.h"
++extern int PortRgds_FixDekuNutUpgradeEnabled(void);
++#endif
+ #include "overlays/actors/ovl_En_Dnt_Jiji/z_en_dnt_jiji.h"
+ #include "overlays/actors/ovl_En_Dnt_Nomal/z_en_dnt_nomal.h"
+@@ -183,6 +187,15 @@
+                     FALLTHROUGH;
+                 case PLAYER_MASK_TRUTH:
+-                    if (!GET_ITEMGETINF(ITEMGETINF_FOREST_STAGE_NUT_UPGRADE) &&
+-                        (Player_GetMask(play) != PLAYER_MASK_SKULL)) {
++#ifdef PORT_RGDS_NATIVE
++                    if ((Player_GetMask(play) != PLAYER_MASK_SKULL) &&
++                        rgds_fix_nut_reward_allowed(PortRgds_FixDekuNutUpgradeEnabled(),
++                            GET_ITEMGETINF(ITEMGETINF_FOREST_STAGE_NUT_UPGRADE),
++                            INV_CONTENT(ITEM_DEKU_NUT) == ITEM_DEKU_NUT,
++                            GET_INFTABLE(INFTABLE_HAS_DEKU_NUT_UPGRADE),
++                            CUR_UPG_VALUE(UPG_DEKU_NUTS))) {
++#else
++                    if (!GET_ITEMGETINF(ITEMGETINF_FOREST_STAGE_NUT_UPGRADE) &&
++                        (Player_GetMask(play) != PLAYER_MASK_SKULL)) {
++#endif
+                         SFX_PLAY_CENTERED(NA_SE_SY_TRE_BOX_APPEAR);
+                         this->prize = DNT_PRIZE_NUTS;
+diff --git a/src/overlays/actors/ovl_Obj_Switch/z_obj_switch.c b/src/overlays/actors/ovl_Obj_Switch/z_obj_switch.c
+--- a/src/overlays/actors/ovl_Obj_Switch/z_obj_switch.c
++++ b/src/overlays/actors/ovl_Obj_Switch/z_obj_switch.c
+@@ -312,5 +312,12 @@
+     if (type == OBJSWITCH_TYPE_FLOOR || type == OBJSWITCH_TYPE_FLOOR_RUSTY) {
+         this->dyna.actor.world.pos.y = this->dyna.actor.home.pos.y + 1.0f;
++#ifdef PORT_RGDS_NATIVE
++        extern int PortRgds_FixFloorSwitchesEnabled(void);
++        if (PortRgds_FixFloorSwitchesEnabled() &&
++            (this->dyna.actor.params == 0x1200 || this->dyna.actor.params == 0x3A00)) {
++            this->dyna.actor.world.pos.y = this->dyna.actor.home.pos.y;
++        }
++#endif
+     }
+ 
+     Actor_SetFocus(&this->dyna.actor, sFocusHeights[type]);
+diff --git a/src/overlays/actors/ovl_En_Du/z_en_du.c b/src/overlays/actors/ovl_En_Du/z_en_du.c
+--- a/src/overlays/actors/ovl_En_Du/z_en_du.c
++++ b/src/overlays/actors/ovl_En_Du/z_en_du.c
+@@ -105,6 +105,32 @@
+     { &gDaruniaWrongSongEndAnim, 1.0f, 0.0f, -1.0f, ANIMMODE_LOOP, 0.0f },
+     { &gDaruniaDancingLoop4Anim, 1.0f, 0.0f, -1.0f, ANIMMODE_ONCE, 0.0f },
+     { &gDaruniaDancingEndAnim, 1.0f, 0.0f, -1.0f, ANIMMODE_ONCE, -6.0f },
+ };
++
++/* Change only the reference dance loop rates; preserve every other field,
++ * including the wrong-song reactions and animation morph. */
++static void EnDu_RgdsChangeDance(EnDu* this, s32 index) {
++#ifdef PORT_RGDS_NATIVE
++    extern int PortRgds_FixDaruniaDanceEnabled(void);
++    if (PortRgds_FixDaruniaDanceEnabled()) {
++        AnimationInfo info = sAnimationInfo[index];
++        switch (index) {
++            case ENDU_ANIM_7:
++            case ENDU_ANIM_9:
++            case ENDU_ANIM_13:
++                info.playSpeed = 0.78f;
++                break;
++            case ENDU_ANIM_8:
++            case ENDU_ANIM_10:
++                info.playSpeed = 0.77f;
++                break;
++        }
++        Animation_ChangeByInfo(&this->skelAnime, &info, 0);
++        return;
++    }
++#endif
++    Animation_ChangeByInfo(&this->skelAnime, sAnimationInfo, index);
++}
++
+ 
+ void EnDu_SetupAction(EnDu* this, EnDuActionFunc actionFunc) {
+@@ -267,6 +293,6 @@
+         if (this->unk_1E6 >= 8) {
+             this->unk_1E6 = 0;
+         }
+-        Animation_ChangeByInfo(&this->skelAnime, sAnimationInfo, animationIndices[this->unk_1E6]);
++        EnDu_RgdsChangeDance(this, animationIndices[this->unk_1E6]);
+     }
+ }
+@@ -283,6 +309,6 @@
+         if (Animation_OnFrame(&this->skelAnime, this->skelAnime.endFrame)) {
+             this->unk_1E6++;
+             if (this->unk_1E6 < 4) {
+-                Animation_ChangeByInfo(&this->skelAnime, sAnimationInfo, animationIndices[this->unk_1E6]);
++                EnDu_RgdsChangeDance(this, animationIndices[this->unk_1E6]);
+             }
+         }
+@@ -461,6 +487,6 @@
+             if (cue->id == 7 || cue->id == 8) {
+                 this->unk_1E6 = 0;
+-                Animation_ChangeByInfo(&this->skelAnime, sAnimationInfo, ENDU_ANIM_7);
++                EnDu_RgdsChangeDance(this, ENDU_ANIM_7);
+             }
+ 
+             this->unk_1EA = cue->id;
+diff --git a/src/code/z_player_lib.c b/src/code/z_player_lib.c
+--- a/src/code/z_player_lib.c
++++ b/src/code/z_player_lib.c
+@@ -1100,7 +1100,17 @@
+     // If the eyes index provided by the animation is negative, use the value provided by the `face` argument instead
+     if (eyesIndex < 0) {
+         eyesIndex = sPlayerFaces[face].eyeIndex;
+     }
++#ifdef PORT_RGDS_NATIVE
++    extern int PortRgds_FixSleepingEyesEnabled(void);
++    /* Resolve at draw time, after queued animation updates. Do not change the
++     * joint table, mouth index, equipment preview or another actor's face. */
++    if (PortRgds_FixSleepingEyesEnabled() && data == GET_PLAYER(play) && !LINK_IS_ADULT &&
++        play->csCtx.state != CS_STATE_IDLE && play->csCtx.playerCue != NULL &&
++        (play->csCtx.playerCue->id == 28 || play->csCtx.playerCue->id == 29)) {
++        eyesIndex = PLAYER_EYES_CLOSED;
++    }
++#endif
+ 
+ #ifndef AVOID_UB
+     gSPSegment(POLY_OPA_DISP++, 0x08, SEGMENTED_TO_VIRTUAL(sEyeTextures[eyesIndex]));

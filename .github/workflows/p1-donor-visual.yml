@@ -1,0 +1,50 @@
+name: P1 real donor GBI and GLES visual regression
+on:
+  push:
+    branches: ['feat/p1-graphics-fidelity', 'feat/romfree-build']
+    paths:
+      - 'port/**'
+      - 'patches/**'
+      - 'contracts/**'
+      - 'tests/**'
+      - 'tools/test-donor-renderer.sh'
+      - '.github/workflows/p1-donor-visual.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  real-donor-visual:
+    if: github.repository == 'Luiz-Wendland/oot-rgds-native' && (github.ref == 'refs/heads/feat/p1-graphics-fidelity' || github.ref == 'refs/heads/feat/romfree-build')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: Andresac90/OOT-64-3DS-Port
+          ref: 2e5f586466b95fd64eb82914a1fc5e83e3de3f94
+          path: donor
+          persist-credentials: false
+      - name: Install desktop GLES fixture dependencies
+        run: sudo apt-get update && sudo apt-get install -y build-essential pkg-config python3-pil libsdl2-dev libegl1-mesa-dev libgles2-mesa-dev libgl1-mesa-dri
+      - name: Apply exact donor patch stack
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git -C donor rev-parse HEAD)" = 2e5f586466b95fd64eb82914a1fc5e83e3de3f94
+          for p in "$PWD"/patches/[0-9][0-9][0-9][0-9]-*.patch; do
+            git -C donor apply --check "$p"
+            git -C donor apply "$p"
+          done
+      - name: Run actual GBI interpreter and GLES pixel regressions
+        run: bash tools/test-donor-renderer.sh donor
+      - name: Retain generated visual regression evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: p195-generated-visual-evidence
+          path: build/donor-p0/visual/*.ppm
+          if-no-files-found: warn
+          retention-days: 7

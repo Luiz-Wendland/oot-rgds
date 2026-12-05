@@ -1,0 +1,107 @@
+diff --git a/include/ultra64/ultratypes.h b/include/ultra64/ultratypes.h
+--- a/include/ultra64/ultratypes.h
++++ b/include/ultra64/ultratypes.h
+@@ -7,8 +7,14 @@
+ typedef unsigned char          u8;
+ typedef signed short int       s16;
+ typedef unsigned short int     u16;
+-typedef signed long            s32;
+-typedef unsigned long          u32;
++#ifdef PORT_RGDS_NATIVE
++/* N64 scalar ABI: LP64 host pointers are not N64 words. */
++typedef signed int             s32;
++typedef unsigned int           u32;
++#else
++typedef signed long            s32;
++typedef unsigned long          u32;
++#endif
+ typedef signed long long int   s64;
+ typedef unsigned long long int u64;
+ 
+diff --git a/include/ultra64/gbi.h b/include/ultra64/gbi.h
+--- a/include/ultra64/gbi.h
++++ b/include/ultra64/gbi.h
+@@ -1071,7 +1071,11 @@
+  * First 8 words are integer portion of the 4x4 matrix
+  * Last 8 words are the fraction portion of the 4x4 matrix
+  */
+-typedef long int Mtx_t[4][4];
++#ifdef PORT_RGDS_NATIVE
++typedef signed int Mtx_t[4][4];
++#else
++typedef long int Mtx_t[4][4];
++#endif
+ typedef union Mtx {
+     Mtx_t   m;
+     struct {
+diff --git a/src/code/sys_matrix.c b/src/code/sys_matrix.c
+--- a/src/code/sys_matrix.c
++++ b/src/code/sys_matrix.c
+@@ -543,8 +543,8 @@
+ }
+ 
+ Mtx* Matrix_MtxFToMtx(MtxF* src, Mtx* dest) {
+-#ifdef __3DS__
+-    /* PORT: match the libultra Mtx packing (guMtxF2L), which is exactly what the
++#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
++    /* PORT: match the libultra Mtx packing
+        fast3d matrix reader (gfx_sp_matrix) decodes on this little-endian host. The
+        stock element-at-halfword-k layout below is pairwise byte-swapped relative to
+        fast3d, so every Matrix_*-built (actor/skeleton/billboard) matrix decoded as
+@@ -697,8 +697,8 @@
+ }
+ 
+ void Matrix_MtxToMtxF(Mtx* src, MtxF* dest) {
+-#ifdef __3DS__
+-    /* PORT: inverse of the guMtxF2L packing used everywhere else (see
++#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
++    /* PORT: inverse of the guMtxF2L packing
+        Matrix_MtxFToMtx above). Reading with the stock no-swap layout corrupted
+        viewProjectionMtxF (built from guPerspective/guLookAt output in z_play.c),
+        giving wrong actor culling / projectedPos. */
+@@ -1052,8 +1052,8 @@
+ }
+ 
+ void Matrix_SetTranslateUniformScaleMtx2(Mtx* mtx, f32 scale, f32 translateX, f32 translateY, f32 translateZ) {
+-#ifdef __3DS__
+-    /* PORT (2026-09-30): the u16 half-word packing below assumes big-endian halves; the port's Mtx is
++#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
++    /* PORT (2026-09-30): the u16 half-word packing
+      * the guMtxF2L layout (see Matrix_MtxFToMtx), so build it the same way. */
+     MtxF mf;
+ 
+@@ -1168,8 +1168,8 @@
+ 
+ void Matrix_SetTranslateScaleMtx2(Mtx* mtx, f32 scaleX, f32 scaleY, f32 scaleZ, f32 translateX, f32 translateY,
+                                   f32 translateZ) {
+-#ifdef __3DS__
+-    /* PORT (2026-09-30): see Matrix_SetTranslateUniformScaleMtx2. On the little-endian 3DS the
++#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
++    /* PORT (2026-09-30): see Matrix_SetTranslateUniformScaleMtx2.
+      * "intPart[1] = 0" below cleared the scale's integer part instead of the neighbour's: the HUD's
+      * beating heart (z_lifemeter.c) was scaled to nothing - the top screen showed one heart too few. */
+     MtxF mf;
+diff --git a/src/libultra/gu/mtxutil.c b/src/libultra/gu/mtxutil.c
+--- a/src/libultra/gu/mtxutil.c
++++ b/src/libultra/gu/mtxutil.c
+@@ -13,7 +13,7 @@
+             e1 = FTOFIX32(mf[i][j * 2]);
+             e2 = FTOFIX32(mf[i][j * 2 + 1]);
+             *(ai++) = (e1 & 0xFFFF0000) | ((e2 >> 16) & 0xFFFF);
+-            *(af++) = ((e1 << 16) & 0xFFFF0000) | (e2 & 0xFFFF);
++*(af++) = (s32)(((u32)e1 << 16) | ((u32)e2 & 0xFFFFu));
+         }
+     }
+ }
+diff --git a/port/src/gfx/gfx_pc.c b/port/src/gfx/gfx_pc.c
+--- a/port/src/gfx/gfx_pc.c
++++ b/port/src/gfx/gfx_pc.c
+@@ -1886,7 +1886,7 @@
+                    host the two 16-bit halves land swapped, so element k lives at
+                    halfword (k ^ 1). */
+                 int sk = k ^ 1;
+-                int32_t fixed = ((int32_t)ip[sk] << 16) | fp[sk];
++int32_t fixed = (int32_t)(((uint32_t)(uint16_t)ip[sk] << 16) | fp[sk]);
+                 matrix[i][j] = fixed / 65536.0f;
+             }
+         }

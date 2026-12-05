@@ -1,0 +1,48 @@
+diff --git a/port/src/gfx/gfx_pc.c b/port/src/gfx/gfx_pc.c
+--- a/port/src/gfx/gfx_pc.c
++++ b/port/src/gfx/gfx_pc.c
+@@ -5700,3 +5700,6 @@
+     uint32_t blend_flags = 0;
+     bool blend_rdp5 = false;
++    bool fog_rdp5 = false, shade_pattern = false;
++    unsigned ad_mode = rdp.other_mode_h & (3u << G_MDSFT_ALPHADITHER);
++    bool ordered_alpha = ad_mode <= G_AD_NOTPATTERN;
+     if (color_cycle) {
+@@ -5720,4 +5723,9 @@
+-            blend_rdp5 = rgds_gles_blend_rdp5(rdp.other_mode_l, plan,
+-                (rdp.other_mode_h & (3u << G_MDSFT_ALPHADITHER)) == G_AD_DISABLE);
++            bool ordered_weights = RGDS_P195_CC9_ENABLED && ordered_alpha && alpha_mode != 3;
++            blend_rdp5 = rgds_gles_blend_rdp5(rdp.other_mode_l, plan,
++                ad_mode == G_AD_DISABLE || ordered_weights);
++            fog_rdp5 = two_cycle && plan.fog &&
++                (ad_mode == G_AD_DISABLE || ordered_weights);
++            shade_pattern = RGDS_P195_CC9_ENABLED && ordered_alpha &&
++                (plan.fog == 1 || plan.kind == RGDS_BLEND_SHADE_ALPHA);
+         }
+     }
+@@ -5740,6 +5748,19 @@
+     test_first_alpha = RGDS_P195_CC9_ENABLED && two_cycle && color_cycle &&
+         alpha_mode == 1 && !coverage_select &&
+-        (rdp.other_mode_h & (3u << G_MDSFT_ALPHADITHER)) == G_AD_DISABLE;
++        ((rdp.other_mode_h & (3u << G_MDSFT_ALPHADITHER)) == G_AD_DISABLE ||
++         (!texture_edge && (rdp.other_mode_h & (3u << G_MDSFT_ALPHADITHER)) <= G_AD_NOTPATTERN));
+     if (test_first_alpha) alpha_flags |= RGDS_SHADER_OPT_ALPHA_CYCLE0;
++    /* Only non-coverage ordered alpha dither. This is independent
++     * of G_AC_DITHER's threshold and the optional RGB555 filter. */
++    if (RGDS_P195_CC9_ENABLED && color_cycle && use_alpha && !texture_edge &&
++        !coverage_select && alpha_mode != 3 &&
++        (rdp.other_mode_h & (3u << G_MDSFT_ALPHADITHER)) <= G_AD_NOTPATTERN) {
++        alpha_flags |= RGDS_SHADER_OPT_ALPHA_PATTERN;
++    }
++    if (shade_pattern) alpha_flags |= RGDS_SHADER_OPT_SHADE_PATTERN;
++    if (alpha_flags & (RGDS_SHADER_OPT_ALPHA_PATTERN | RGDS_SHADER_OPT_SHADE_PATTERN)) {
++        if (rdp.other_mode_h & (1u << G_MDSFT_ALPHADITHER)) alpha_flags |= RGDS_SHADER_OPT_ALPHA_INVERT;
++        if (rdp.other_mode_h & (1u << G_MDSFT_RGBDITHER)) alpha_flags |= RGDS_SHADER_OPT_ALPHA_BAYER;
++    }
+ #endif
+     uint32_t keyFlags = (two_cycle ? 1 : 0) | (use_alpha ? 2 : 0) | (test_first_alpha ? 4 : 0);
+@@ -5750,3 +5771,4 @@
+     /* Separate from blend_flags so input-alpha texture liveness is unchanged. */
+     if (blend_rdp5) cc_id1 |= RGDS_SHADER_OPT_BLEND_RDP5;
++    if (fog_rdp5) cc_id1 |= RGDS_SHADER_OPT_FOG_RDP5;
+     if ((cc_id1 & (SHADER_OPT_TEX0 | SHADER_OPT_TEX1)) && color_cycle &&

@@ -1,0 +1,15 @@
+diff --git a/port/src/gfx/gfx_pc.c b/port/src/gfx/gfx_pc.c
+--- a/port/src/gfx/gfx_pc.c
++++ b/port/src/gfx/gfx_pc.c
+@@ -3927,7 +3927,10 @@
+     bool texture_edge = (rdp.other_mode_l & CVG_X_ALPHA) == CVG_X_ALPHA;
+     bool alpha_threshold = (rdp.other_mode_l & (3U << G_MDSFT_ALPHACOMPARE)) == G_AC_THRESHOLD;
+ #ifdef PORT_RGDS_NATIVE
+-    uint32_t alpha_flags = rgds_gles_alpha_flags(color_cycle, blend, texture_edge, alpha_threshold);
++    unsigned alpha_mode = (rdp.other_mode_l >> G_MDSFT_ALPHACOMPARE) & 3u;
++    bool coverage_select = (rdp.other_mode_l & ALPHA_CVG_SEL) != 0;
++    uint32_t alpha_flags = rgds_gles_alpha_flags_full(color_cycle, blend, texture_edge,
++                                                     alpha_mode, coverage_select);
+     bool use_alpha = (alpha_flags & SHADER_OPT_ALPHA) != 0;
+ #else
+     bool use_alpha = blend || texture_edge;

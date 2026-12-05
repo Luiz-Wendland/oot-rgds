@@ -1,0 +1,21 @@
+diff --git a/port/src/gfx/gfx_pc.c b/port/src/gfx/gfx_pc.c
+--- a/port/src/gfx/gfx_pc.c
++++ b/port/src/gfx/gfx_pc.c
+@@ -1818,6 +1818,9 @@
+     return &sGpuSlot[slot].rows[k < 0 || k > 2 ? 2 : k][0][0];
+ }
+ 
++#ifdef __3DS__
++/* This CPU replay writes the Citro3D-specific portrait VBO. The Linux
++ * backend must use its own native replay storage and clip coordinates. */
+ /* rewrite the VBO positions for replay k (0: t = 1/3, 1: t = 2/3, 2: the recorded t = 1) */
+ void gfx_replay_positions(int k, bool z_is_from_0_to_1) {
+     int pos_dummy;
+@@ -1868,6 +1871,7 @@
+         }
+     }
+ }
++#endif
+ 
+ static void gfx_sp_matrix(uint8_t parameters, const int32_t *addr) {
+     float matrix[4][4];

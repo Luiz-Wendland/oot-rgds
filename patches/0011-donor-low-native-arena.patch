@@ -1,0 +1,292 @@
+diff --git a/port/src/arena_shim.c b/port/src/arena_shim.c
+--- a/port/src/arena_shim.c
++++ b/port/src/arena_shim.c
+@@ -29,8 +29,12 @@
+ extern void linearFree(void* mem);
+ extern unsigned int linearGetSize(void* mem);
+ #define ARENA_ALLOC(n)  linearAlloc(n)
+-#define ARENA_FREE(p)   linearFree(p)
+-#else
++#define ARENA_FREE(p)   linearFree(p)
++#elif defined(PORT_RGDS_NATIVE)
++#include "native_lowmem.h"
++#define ARENA_ALLOC(n) PortRgds_LowAlloc(n)
++#define ARENA_FREE(p) PortRgds_LowFree(p)
++#else
+ #define ARENA_ALLOC(n)  malloc(n)
+ #define ARENA_FREE(p)   free(p)
+ #endif
+@@ -72,7 +76,9 @@
+ }
+ 
+ void* SystemArena_Malloc(u32 size) {
+-    void* p = ARENA_ALLOC(size ? size : 1);
++    void* p;
++    if (sLiveCount >= REG_SIZE) return 0;
++    p = ARENA_ALLOC(size ? size : 1);
+     if (p != 0) RegInsert(p);
+     return p;
+ }
+@@ -108,7 +114,12 @@
+         linearFree(ptr);
+     }
+ #else
+-    q = realloc(ptr, newSize ? newSize : 1);
++#ifdef PORT_RGDS_NATIVE
++    q = PortRgds_LowRealloc(ptr, newSize ? newSize : 1);
++#else
++    q = realloc(ptr, newSize ? newSize : 1);
++#endif
++    if (q == 0) { RegInsert(ptr); return 0; }
+ #endif
+     if (q != 0) RegInsert(q);
+     return q;
+@@ -132,7 +143,9 @@
+ }
+ 
+ void* SystemArena_Calloc(u32 num, u32 size) {
+-    void* p = SystemArena_Malloc(num * size);
++    void* p;
++    if (size && num > (u32)-1 / size) return 0;
++    p = SystemArena_Malloc(num * size);
+     if (p != 0) memset(p, 0, num * size);
+     return p;
+ }
+@@ -145,8 +158,11 @@
+       u32 f = linearSpaceFree();
+       if (outMaxFree != 0) *outMaxFree = f;
+       if (outFree != 0) *outFree = f; }
+-#else
+-    if (outMaxFree != 0) *outMaxFree = 64 * 1024 * 1024;
++#elif defined(PORT_RGDS_NATIVE)
++    PortRgds_LowStats(outMaxFree, outFree, outAlloc);
++    return;
++#else
++    if (outMaxFree != 0) *outMaxFree = 64 * 1024 * 1024;
+     if (outFree != 0) *outFree = 64 * 1024 * 1024;
+ #endif
+     if (outAlloc != 0) *outAlloc = sLiveCount * 16;
+diff --git a/port/src/syscfb_shim.c b/port/src/syscfb_shim.c
+--- a/port/src/syscfb_shim.c
++++ b/port/src/syscfb_shim.c
+@@ -9,7 +9,11 @@
+ #include "ultra64.h"
+ #include "sys_cfb.h"
+ 
+-extern void* malloc(unsigned long);
++extern void* malloc(unsigned long);
++#ifdef PORT_RGDS_NATIVE
++#include "native_lowmem.h"
++extern void abort(void);
++#endif
+ 
+ uintptr_t sSysCfbFbPtr[2];
+ uintptr_t sSysCfbEnd;
+@@ -29,15 +33,23 @@
+     { extern void* linearAlloc(unsigned int size);
+       sSysCfbFbPtr[0] = (uintptr_t)linearAlloc(bytes);
+       sSysCfbFbPtr[1] = (uintptr_t)linearAlloc(bytes); }
+-#else
+-    sSysCfbFbPtr[0] = (uintptr_t)malloc(bytes);
++#elif defined(PORT_RGDS_NATIVE)
++    sSysCfbFbPtr[0] = (uintptr_t)PortRgds_LowAlloc(2 * bytes);
++    if (!sSysCfbFbPtr[0]) abort();
++    sSysCfbFbPtr[1] = sSysCfbFbPtr[0] + bytes;
++#else
++    sSysCfbFbPtr[0] = (uintptr_t)malloc(bytes);
+     sSysCfbFbPtr[1] = (uintptr_t)malloc(bytes);
+ #endif
+     sSysCfbEnd = sSysCfbFbPtr[1] + bytes;
+ }
+ 
+-void SysCfb_Reset(void) {
+-    sSysCfbFbPtr[0] = 0;
++void SysCfb_Reset(void) {
++#ifdef PORT_RGDS_NATIVE
++    PortRgds_LowFree((void*)sSysCfbFbPtr[0]);
++    sSysCfbEnd = 0;
++#endif
++    sSysCfbFbPtr[0] = 0;
+     sSysCfbFbPtr[1] = 0;
+ }
+ 
+diff --git a/include/ultra64/R4300.h b/include/ultra64/R4300.h
+--- a/include/ultra64/R4300.h
++++ b/include/ultra64/R4300.h
+@@ -26,8 +26,18 @@
+ #define ECC_VEC     (K0BASE + 0x100)        /* Ecc exception vector */
+ #define E_VEC       (K0BASE + 0x180)        /* Gen. exception vector */
+ 
+-/* Address conversion macros */
+-#ifdef __3DS__
++/* Address conversion macros */
++#if defined(PORT_RGDS_NATIVE) && defined(_LANGUAGE_C)
++/* Host pointers are not N64 KSEG aliases. Preserve width until a wire
++ * command explicitly validates and encodes its 32-bit address. */
++#define K0_TO_K1(x) ((__UINTPTR_TYPE__)(x))
++#define K1_TO_K0(x) ((__UINTPTR_TYPE__)(x))
++#define K0_TO_PHYS(x) ((__UINTPTR_TYPE__)(x))
++#define K1_TO_PHYS(x) ((__UINTPTR_TYPE__)(x))
++#define KDM_TO_PHYS(x) ((__UINTPTR_TYPE__)(x))
++#define PHYS_TO_K0(x) ((__UINTPTR_TYPE__)(x))
++#define PHYS_TO_K1(x) ((__UINTPTR_TYPE__)(x))
++#elif defined(__3DS__)
+ /* 3DS: host RAM lives at physical-equivalent addresses BELOW 0x10000000 (binary
+  * .data, arena, gfx pools) - there is no emulated RDRAM mapped at 0x80000000.
+  * So anything that isn't a KSEG0/KSEG1 address (>= 0x80000000) is already a
+diff --git a/include/ultra64/abi.h b/include/ultra64/abi.h
+--- a/include/ultra64/abi.h
++++ b/include/ultra64/abi.h
+@@ -243,12 +243,22 @@
+  * Macros to assemble the audio command list
+  */
+ 
+-#define aADPCMdec(pkt, f, s)                                        \
++#ifdef PORT_RGDS_NATIVE
++static inline u32 PortRgds_AudioAddress(__UINTPTR_TYPE__ a) {
++    if (a >= 0x80000000ULL) __builtin_trap();
++    return (u32)a;
++}
++#define RGDS_AUDIO_ADDRESS(x) PortRgds_AudioAddress((__UINTPTR_TYPE__)(x))
++#else
++#define RGDS_AUDIO_ADDRESS(x) ((u32)(x))
++#endif
++
++#define aADPCMdec(pkt, f, s)                                        \
+ {                                                                   \
+         Acmd *_a = (Acmd *)pkt;                                     \
+                                                                     \
+-        _a->words.w0 = _SHIFTL(A_ADPCM, 24, 8) | _SHIFTL(f, 16, 8); \
+-        _a->words.w1 = (u32)(s);                                    \
++        _a->words.w0 = _SHIFTL(A_ADPCM, 24, 8) | _SHIFTL(f, 16, 8); \
++        _a->words.w1 = RGDS_AUDIO_ADDRESS(s);                                    \
+ }
+ 
+ #define aPoleFilter(pkt, f, g, s)                                     \
+@@ -256,8 +266,8 @@
+         Acmd *_a = (Acmd *)pkt;                                       \
+                                                                       \
+         _a->words.w0 = (_SHIFTL(A_POLEF, 24, 8) | _SHIFTL(f, 16, 8) | \
+-                        _SHIFTL(g, 0, 16));                           \
+-        _a->words.w1 = (u32)(s);                                      \
++                        _SHIFTL(g, 0, 16));                           \
++        _a->words.w1 = RGDS_AUDIO_ADDRESS(s);                                      \
+ }
+ 
+ #define aHiLoGain(pkt, gain, count, dmem, a4)                          \
+@@ -290,8 +300,8 @@
+ {                                                                    \
+         Acmd *_a = (Acmd *)pkt;                                      \
+                                                                      \
+-        _a->words.w0 = _SHIFTL(A_S8DEC, 24, 8) | _SHIFTL(a1, 16, 8); \
+-        _a->words.w1 = (u32)(a2);                                    \
++        _a->words.w0 = _SHIFTL(A_S8DEC, 24, 8) | _SHIFTL(a1, 16, 8); \
++        _a->words.w1 = RGDS_AUDIO_ADDRESS(a2);                                    \
+ }
+ 
+ /*
+@@ -349,8 +359,8 @@
+     {                                                                                                         \
+         Acmd* _a = (Acmd*)pkt;                                                                                \
+                                                                                                               \
+-        _a->words.w0 = (_SHIFTL(A_LOADBUFF, 24, 8) | _SHIFTL((size) >> 4, 16, 8) | _SHIFTL(dmemDest, 0, 16)); \
+-        _a->words.w1 = (uintptr_t)(addrSrc);                                                                  \
++        _a->words.w0 = (_SHIFTL(A_LOADBUFF, 24, 8) | _SHIFTL((size) >> 4, 16, 8) | _SHIFTL(dmemDest, 0, 16)); \
++        _a->words.w1 = RGDS_AUDIO_ADDRESS(addrSrc);                                                                  \
+     }
+ 
+ #define aMix(pkt, f, g, i, o)                                         \
+@@ -367,8 +377,8 @@
+         Acmd *_a = (Acmd *)pkt;                                     \
+                                                                     \
+         _a->words.w0 = (_SHIFTL(A_PAN, 24, 8) | _SHIFTL(f, 16, 8) | \
+-                        _SHIFTL(d, 0, 16));                         \
+-        _a->words.w1 = (u32)(s);                                    \
++                        _SHIFTL(d, 0, 16));                         \
++        _a->words.w1 = RGDS_AUDIO_ADDRESS(s);                                    \
+ }
+ 
+ #define aResample(pkt, f, p, s)                                 \
+@@ -376,8 +386,8 @@
+         Acmd *_a = (Acmd *)pkt;                                 \
+                                                                 \
+         _a->words.w0 = (_SHIFTL(A_RESAMPLE, 24, 8) |            \
+-                        _SHIFTL(f, 16, 8) | _SHIFTL(p, 0, 16)); \
+-        _a->words.w1 = (u32)(s);                                \
++                        _SHIFTL(f, 16, 8) | _SHIFTL(p, 0, 16)); \
++        _a->words.w1 = RGDS_AUDIO_ADDRESS(s);                                \
+ }
+ 
+ /*
+@@ -392,8 +402,8 @@
+     {                                                                                                        \
+         Acmd* _a = (Acmd*)pkt;                                                                               \
+                                                                                                              \
+-        _a->words.w0 = (_SHIFTL(A_SAVEBUFF, 24, 8) | _SHIFTL((size) >> 4, 16, 8) | _SHIFTL(dmemSrc, 0, 16)); \
+-        _a->words.w1 = (uintptr_t)(addrDest);                                                                \
++        _a->words.w0 = (_SHIFTL(A_SAVEBUFF, 24, 8) | _SHIFTL((size) >> 4, 16, 8) | _SHIFTL(dmemSrc, 0, 16)); \
++        _a->words.w1 = RGDS_AUDIO_ADDRESS(addrDest);                                                                \
+     }
+ 
+ #define aSegment(pkt, s, b)                                   \
+@@ -435,8 +445,8 @@
+ {                                                 \
+         Acmd *_a = (Acmd *)pkt;                   \
+                                                   \
+-        _a->words.w0 = _SHIFTL(A_SETLOOP, 24, 8); \
+-        _a->words.w1 = (u32)(a);                  \
++        _a->words.w0 = _SHIFTL(A_SETLOOP, 24, 8); \
++        _a->words.w1 = RGDS_AUDIO_ADDRESS(a);                  \
+ }
+ 
+ #define aDMEMMove(pkt, i, o, c)                                        \
+@@ -451,8 +461,8 @@
+ {                                                                       \
+         Acmd *_a = (Acmd *)pkt;                                         \
+                                                                         \
+-        _a->words.w0 = _SHIFTL(A_LOADADPCM, 24, 8) | _SHIFTL(c, 0, 24); \
+-        _a->words.w1 = (u32)d;                                          \
++        _a->words.w0 = _SHIFTL(A_LOADADPCM, 24, 8) | _SHIFTL(c, 0, 24); \
++        _a->words.w1 = RGDS_AUDIO_ADDRESS(d);                                          \
+ }
+ 
+ #define aEnvSetup1(pkt, a, b, c, d)                             \
+@@ -478,8 +488,8 @@
+         Acmd *_a = (Acmd *)pkt;                                         \
+                                                                         \
+         _a->words.w0 = (_SHIFTL(A_FILTER, 24, 8) | _SHIFTL(f, 16, 8) |  \
+-                        _SHIFTL(countOrBuf, 0, 16));                    \
+-        _a->words.w1 = (u32)(addr);                                     \
++                        _SHIFTL(countOrBuf, 0, 16));                    \
++        _a->words.w1 = RGDS_AUDIO_ADDRESS(addr);                                     \
+ }
+ 
+ /*
+diff --git a/src/audio/internal/synthesis.c b/src/audio/internal/synthesis.c
+--- a/src/audio/internal/synthesis.c
++++ b/src/audio/internal/synthesis.c
+@@ -881,7 +881,7 @@
+         sample = sampleState->tunedSample->sample;
+         loopInfo = sample->loop;
+         loopEndPos = loopInfo->header.end;
+-        sampleAddr = (u32)sample->sampleAddr;
++        sampleAddr = RGDS_AUDIO_ADDRESS(sample->sampleAddr);
+         resampledTempLen = 0;
+ 
+         for (curPart = 0; curPart < nParts; curPart++) {
+diff --git a/port/src/audio_microcode.c b/port/src/audio_microcode.c
+--- a/port/src/audio_microcode.c
++++ b/port/src/audio_microcode.c
+@@ -150,7 +150,11 @@
+ extern u8 gAudioHeap[];
+ 
+ static void* ext_ptr(u32 addr, u32 len) {
+-    addr &= 0x7FFFFFFFu;
++#ifdef PORT_RGDS_NATIVE
++    if (addr >= 0x80000000u) return NULL;
++#else
++    addr &= 0x7FFFFFFFu;
++#endif
+     /* fast path: nearly everything (sample DMA buffers, states, reverb, AI buffers) is in the audio heap */
+ #ifndef PORT_RGDS_NATIVE
+     if (addr >= (u32)gAudioHeap && addr + len >= addr && addr + len <= (u32)gAudioHeap + 0x38000u) {

@@ -1,0 +1,127 @@
+diff --git a/port/src/dma_shim.c b/port/src/dma_shim.c
+--- a/port/src/dma_shim.c
++++ b/port/src/dma_shim.c
+@@ -13,7 +13,10 @@
+  * Natively-linked asset symbols (liboot_assets.a) are little-endian and served via
+  * the VROM->native blob remap (gVromMap) without touching the ROM file.
+  */
+-#include "ultra64.h"
++#include "ultra64.h"
++#ifdef PORT_RGDS_NATIVE
++#include "dma.h"
++#endif
+ extern int fprintf(); extern void* stderr;
+ extern void* fopen(); extern int fseek(); extern long ftell(); extern u32 fread(); extern int fclose();
+ extern u32 fwrite(); extern int rename(); extern int remove();
+@@ -227,35 +230,82 @@
+ 
+ /* --- public DmaMgr API (signatures per src/boot/z_std_dma.c) --- */
+ 
+-typedef struct DmaRequest {
+-    uintptr_t vromAddr;
+-    void* dramAddr;
+-    u32 size;
+-    const char* filename;
+-    int line;
+-    OSMesgQueue* notifyQueue;
+-    OSMesg notifyMsg;
+-} DmaRequest;
+-
+-s32 DmaMgr_RequestAsync(DmaRequest* req, void* ram, uintptr_t vrom, u32 size,
+-                        u32 unk, OSMesgQueue* queue, OSMesg msg) {
+-    (void)unk;
+-    Dma_Copy(ram, vrom, size);
+-    if (queue != NULL) {
+-        osSendMesg(queue, msg, OS_MESG_NOBLOCK);
+-    }
+-    if (req != NULL) {
+-        req->vromAddr = vrom;
+-        req->dramAddr = ram;
+-        req->size = size;
+-    }
+-    return 0;
+-}
+-
+-s32 DmaMgr_RequestSync(void* ram, uintptr_t vrom, u32 size) {
+-    Dma_Copy(ram, vrom, size);
+-    return 0;
+-}
++#ifdef PORT_RGDS_NATIVE
++/* Use the donor's actual LP64 DmaRequest and size_t signatures. Raw
++ * cartridge reads must not pass through a relocated native VROM map. */
++s32 DmaMgr_DmaRomToRam(uintptr_t rom, void* ram, size_t size) {
++    if (!ROM_READY() || (size && !ram) || rom > sRomSize || size > sRomSize-rom) {
++        fprintf(stderr, "[dma] rejected raw cartridge request\n");
++        return -1;
++    }
++    if (size) {
++        ReadRom(ram, rom, (u32)size);
++        gfx_texture_cache_invalidate_range(ram, (u32)size);
++    }
++    return 0;
++}
++
++static s32 NativeDma_Admit(void* ram, size_t size, OSMesgQueue* queue) {
++    if (!ROM_READY() || size > 0xffffffffu || (size && !ram)) return -1;
++    if (queue && (!queue->msg || queue->msgCount <= 0 ||
++        queue->validCount < 0 || queue->validCount >= queue->msgCount)) return -1;
++    return 0;
++}
++
++s32 DmaMgr_RequestAsync(DmaRequest* req, void* ram, uintptr_t vrom, size_t size,
++                        u32 unk, OSMesgQueue* queue, OSMesg msg) {
++    if (NativeDma_Admit(ram, size, queue) != 0) return -1;
++    if (size) Dma_Copy(ram, vrom, (u32)size);
++    if (req) {
++        req->vromAddr = vrom;
++        req->dramAddr = ram;
++        req->size = size;
++        req->unk_14 = (s32)unk;
++        req->notifyQueue = queue;
++        req->notifyMsg = msg;
++    }
++    /* The native game scheduler is synchronous, but completion delivery
++     * still must obey the real queue contract. */
++    if (queue && osSendMesg(queue, msg, OS_MESG_NOBLOCK) != 0) return -1;
++    return 0;
++}
++
++s32 DmaMgr_RequestSync(void* ram, uintptr_t vrom, size_t size) {
++    if (NativeDma_Admit(ram, size, NULL) != 0) return -1;
++    if (size) Dma_Copy(ram, vrom, (u32)size);
++    return 0;
++}
++#else
++typedef struct DmaRequest {
++    uintptr_t vromAddr;
++    void* dramAddr;
++    u32 size;
++    const char* filename;
++    int line;
++    OSMesgQueue* notifyQueue;
++    OSMesg notifyMsg;
++} DmaRequest;
++
++s32 DmaMgr_RequestAsync(DmaRequest* req, void* ram, uintptr_t vrom, u32 size,
++                        u32 unk, OSMesgQueue* queue, OSMesg msg) {
++    (void)unk;
++    Dma_Copy(ram, vrom, size);
++    if (queue != NULL) {
++        osSendMesg(queue, msg, OS_MESG_NOBLOCK);
++    }
++    if (req != NULL) {
++        req->vromAddr = vrom;
++        req->dramAddr = ram;
++        req->size = size;
++    }
++    return 0;
++}
++
++s32 DmaMgr_RequestSync(void* ram, uintptr_t vrom, u32 size) {
++    Dma_Copy(ram, vrom, size);
++    return 0;
++}
++#endif
+ 
+ void DmaMgr_Init(void) {}
+ void DmaMgr_Stop(void) {}

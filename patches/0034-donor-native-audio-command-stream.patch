@@ -1,0 +1,27 @@
+diff --git a/port/src/audio_microcode.c b/port/src/audio_microcode.c
+--- a/port/src/audio_microcode.c
++++ b/port/src/audio_microcode.c
+@@ -905,5 +905,22 @@
+     const Acmd* cmd;
+     u32 n, k;
+-    if (task == NULL || task->t.data_ptr == NULL || !sPortAudioUcodeEnable) return;
++#ifdef PORT_RGDS_NATIVE
++    /* Acmd operands are checked separately by ext_ptr. Validate the
++     * entire command stream before reading even its first word. */
++    extern int PortRgds_AudioRangeOk(u32 addr,u32 len);
++    extern void PortRgds_BadAudioTask(const char*,uintptr_t,u32);
++    uintptr_t address = task ? (uintptr_t)task->t.data_ptr : 0;
++    u32 bytes = task ? task->t.data_size : 0;
++    if (!sPortAudioUcodeEnable) return;
++    if (!task || task->t.type != M_AUDTASK || !address ||
++        (address & 7u) || address >= 0x80000000u ||
++        bytes % sizeof(Acmd) || bytes / sizeof(Acmd) > 8192 ||
++        !PortRgds_AudioRangeOk((u32)address,bytes)) {
++        PortRgds_BadAudioTask("invalid Acmd stream",address,bytes);
++        return;
++    }
++#else
++    if (task == NULL || task->t.data_ptr == NULL || !sPortAudioUcodeEnable) return;
++#endif
+     cmd = (const Acmd*)task->t.data_ptr;
+     n = (u32)(task->t.data_size / sizeof(Acmd));

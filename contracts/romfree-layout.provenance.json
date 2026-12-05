@@ -1,0 +1,14 @@
+{
+  "format": 1,
+  "status": "structural_build_metadata_no_release_approval",
+  "donor": "2e5f586466b95fd64eb82914a1fc5e83e3de3f94",
+  "groups": 1004,
+  "reservations": 1006,
+  "symbols": 57150,
+  "source_run": 47468317946,
+  "source_artifact": 15911775145,
+  "source_sha256": "de89cd6847fb06b6083341a2a302800daae92f413f833a9e847c5a16533d8c11",
+  "gzip_sha256": "5a5cb529bbbc2862c1a060579819b72a2406c0205474e6e1ac9de4321bc2c99c",
+  "raw_bytes": 8384630,
+  "transfer_run": 47470064804
+}

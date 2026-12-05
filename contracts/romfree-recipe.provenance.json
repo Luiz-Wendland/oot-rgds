@@ -1,0 +1,21 @@
+{
+  "format": 1,
+  "status": "structural_reconstruction_metadata_private_review_only",
+  "donor": "2e5f586466b95fd64eb82914a1fc5e83e3de3f94",
+  "reference_source": "03a693447a33bef1f8a0731459d31709471a67d0",
+  "source_run": 47472136293,
+  "source_artifact": 15912978576,
+  "source_job": 145522981849,
+  "source_sha256": "95ee1f7a518d27f6bc7ecd4ffd1e7f34fca54b06539470d78f973462de853c7d",
+  "gzip_sha256": "52b2d8c43172771793801e35b8b75b668265415e595559b9ece70968223c880e",
+  "raw_bytes": 9754174,
+  "gzip_bytes": 1782012,
+  "ranges": 1179,
+  "base_sections": 1006,
+  "overlay_spans": 173,
+  "inline_symbols": 175,
+  "symbolic_relocations": 92407,
+  "prior_acceptance_run": 47473755168,
+  "prior_acceptance_source": "a08a74b382920857b9e531eedf3c5515e97d4bff",
+  "public_release_approved": false
+}

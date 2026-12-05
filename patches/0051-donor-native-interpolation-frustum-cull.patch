@@ -1,0 +1,108 @@
+diff --git a/port/src/gfx/gfx_pc.c b/port/src/gfx/gfx_pc.c
+index 35ff68d20..dffe7f2de 100644
+--- a/port/src/gfx/gfx_pc.c
++++ b/port/src/gfx/gfx_pc.c
+@@ -3033,6 +3033,13 @@ static void gfx_emit_tri(const PVtx* a, const PVtx* b, const PVtx* c, bool zf) {
+     }
+ }
+ 
++#ifdef PORT_RGDS_NATIVE
++static uint8_t native_clip_outcode(float x, float y, float z, float w) {
++    /* F3DZEX2 omits near-plane rejection. */
++    return (x < -w) | ((x > w) << 1) | ((y < -w) << 2) | ((y > w) << 3) | ((z > w) << 5);
++}
++#endif
++
+ static void gfx_emit_tri_one(const PVtx* a, const PVtx* b, const PVtx* c, bool zf) {
+     const PVtx* t[3] = { a, b, c };
+     PVtx poly[9], tmp[9];
+@@ -3046,6 +3053,21 @@ static void gfx_emit_tri_one(const PVtx* a, const PVtx* b, const PVtx* c, bool z
+         const PVtx* p = t[i];
+         outside |= p->w <= 0.0f || p->x < -r * p->w || p->x > r * p->w || p->y < -r * p->w || p->y > r * p->w;
+     }
++#ifdef PORT_RGDS_NATIVE
++    if (outside && sNativeRecording && sRecTriOk) {
++        uint8_t common = 0x2f;
++        for (int i = 0; i < 3; i++) {
++            const PVtx* p = t[i];
++            common &= native_clip_outcode(p->x, p->y, p->z, p->w);
++        }
++        if (common) {
++            /* Already admitted for an alternate pose. Canonical guard-band
++             * clipping could remove it again; let GLES clip each pose. */
++            gfx_pack_tri(t, zf);
++            return;
++        }
++    }
++#endif
+     if (!outside) {
+         bool big = false, near = false;
+         /* PORT PERF (2026-10-01): the split only exists because the RDP interpolates shade/fog screen-
+@@ -3917,6 +3939,33 @@ static void gpu_emit_tri(const uint8_t vidx[3]) {
+ }
+ #endif
+ 
++#ifdef PORT_RGDS_NATIVE
++/* Call only after the canonical pose is outside. Keep the original
++ * inexpensive rejection when both alternate poses are outside too. */
++static bool native_replay_outside(const uint8_t *vertices, unsigned count) {
++    if (!sNativeRecording) {
++        return true;
++    }
++    for (unsigned pose = 0; pose < 2; pose++) {
++        uint8_t common = 0x2f; /* F3DZEX2 omits the near-plane test. */
++        for (unsigned i = 0; i < count && common; i++) {
++            unsigned vertex = vertices[i];
++            uint16_t source = sLoadSrc[vertex];
++            if (source == REC_NONE) {
++                common &= rsp.loaded_vertices[vertex].clip_rej;
++                continue;
++            }
++            const float *p = sNativeSrcClip[source][pose];
++            common &= native_clip_outcode(p[0], p[1], p[2], p[3]);
++        }
++        if (!common) {
++            return false;
++        }
++    }
++    return true;
++}
++#endif
++
+ static void gfx_sp_tri1_impl(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_idx);
+ static void gfx_sp_tri1(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_idx) {
+     uint64_t t0 = PERF_T(), f0 = gPortPerfFlush;
+@@ -3957,8 +4006,15 @@ static void gfx_sp_tri1_impl(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_id
+     //if (rand()%2) return;
+     
+     if (v1->clip_rej & v2->clip_rej & v3->clip_rej) {
++#ifdef PORT_RGDS_NATIVE
++        const uint8_t vertices[] = {vtx1_idx, vtx2_idx, vtx3_idx};
++        if (native_replay_outside(vertices, 3)) {
++            return;
++        }
++#else
+         // The whole triangle lies outside the visible area
+         return;
++#endif
+     }
+     
+     /* PORT PERF: cache the debug env lookup — this is per-triangle; an uncached getenv()
+@@ -5505,7 +5561,17 @@ static void gfx_run_dl(Gfx* cmd) {
+                     rej &= rsp.loaded_vertices[k].clip_rej;
+                 }
+                 if (v0 <= vn && vn < MAX_VERTICES && rej != 0) {
++#ifdef PORT_RGDS_NATIVE
++                    uint8_t vertices[MAX_VERTICES];
++                    for (k = v0; k <= vn; k++) {
++                        vertices[k - v0] = k;
++                    }
++                    if (native_replay_outside(vertices, vn - v0 + 1)) {
++                        return;
++                    }
++#else
+                     return;
++#endif
+                 }
+                 break;
+             }

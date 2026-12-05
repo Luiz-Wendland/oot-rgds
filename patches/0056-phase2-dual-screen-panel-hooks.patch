@@ -1,0 +1,345 @@
+diff --git a/port/include/port_minimap.h b/port/include/port_minimap.h
+index a6ed54d46..e9f58653b 100644
+--- a/port/include/port_minimap.h
++++ b/port/include/port_minimap.h
+@@ -1,74 +1,71 @@
+ #ifndef PORT_MINIMAP_H
+ #define PORT_MINIMAP_H
+-
+-/* PORT: the minimap as data, so the 3DS can draw it on the touch screen instead of
+- * over the top screen. Minimap_Draw fills this each frame it would have drawn the map; positions are
+- * in N64 screen pixels (320x240), exactly where the N64 would have drawn them. */
+-
+ #define PORT_MINIMAP_MAX_MARKS 16
+-
+ typedef struct {
+-    unsigned int serial; /* bumped on every fill; unchanged = map not drawn this frame */
+-    const void* tex;     /* 4-bit texture: I4 (dungeon) or IA4 (overworld) */
+-    unsigned char fmt;   /* PORT_MINIMAP_I4 / PORT_MINIMAP_IA4 */
++    unsigned int serial;
++    const void* tex;
++    unsigned char fmt;
+     unsigned char r, g, b;
+     short w, h;
+-    short x, y; /* top-left on the N64 screen */
++    short x, y;
+     unsigned char compass;
+-    float playerX, playerY; /* arrow centers on the N64 screen */
+-    short playerYaw;        /* shape.rot.y */
++    float playerX, playerY;
++    short playerYaw;
+     float startX, startY;
+     short startYaw;
+-    unsigned char numIcons; /* dungeon-entrance icons (8x8) */
++    unsigned char numIcons;
+     short iconX[2], iconY[2];
+-    unsigned char numMarks; /* dungeon chests / boss */
++    unsigned char numMarks;
+     unsigned char markType[PORT_MINIMAP_MAX_MARKS];
+     short markX[PORT_MINIMAP_MAX_MARKS], markY[PORT_MINIMAP_MAX_MARKS];
+ } PortMinimap;
+-
+ #define PORT_MINIMAP_I4 1
+ #define PORT_MINIMAP_IA4 2
+-
+ extern PortMinimap gPortMinimap;
+-extern int gPortMinimapOnBottom; /* 1 = the touch panel shows the map; the top screen does not */
+-
+-extern const unsigned char* gPortHudIconSeg; /* interfaceCtx->iconItemSegment: B, C-left/down/right icons */
+-extern unsigned int gPortHudSerial;           /* bumped by every Interface_Draw */
+-extern int gPortHudKeys;                      /* small keys shown by the HUD, -1 = none */
+-extern int gPortHudNavi;                      /* Navi wants to talk (the HUD's "Navi" C-up prompt) */
+-extern int gPortHudTop;                       /* 1 = the N64 HUD on the top screen (default), 0 = hidden */
+-extern volatile int gPortTouchOcarina, gPortTouchBoots; /* touch requests, consumed by z_player.c */
+-extern volatile int gPortTouchPage; /* pause page for the next START (-1 = the game's own), z_kaleido_setup.c */
+-
+-/* PORT (2026-10-07): dungeon floors for the touch screen (z_map_exp.c Map_ExportFloors): the floor list the pause
+- * map page shows, and the map of one floor on request - the pause page's picture (two 48x85 CI4 halves side by
+- * side, game memory layout: byte k at k ^ 7) with its palette (visited rooms, the outline with the Map) */
++extern int gPortMinimapOnBottom;
++extern const unsigned char* gPortHudIconSeg;
++extern unsigned int gPortHudSerial;
++extern int gPortHudKeys, gPortHudNavi, gPortHudTop;
++extern volatile int gPortTouchOcarina, gPortTouchBoots, gPortTouchPage;
++/* Phase 2 touch requests (game thread consumes during safe normal play). */
++extern volatile int gPortTouchAssignC;
++extern volatile int gPortTouchAssignSlot;
++extern volatile int gPortTouchEquip;
+ #define PORT_FLOOR_MAX 8
+ typedef struct {
+-    unsigned int serial;   /* bumped by every update that fills it */
+-    int numFloors;         /* 0 = no floor list here (not a dungeon) */
+-    unsigned char slot[PORT_FLOOR_MAX];  /* the game's floor slots shown, top floor first */
+-    unsigned char label[PORT_FLOOR_MAX]; /* F_* (map.h): 1..8 = 8F..1F, 9.. = B1.. */
+-    int curSlot;           /* Link's floor */
+-    int mapSlot;           /* the floor whose map is in tex/pal, -1 = none yet */
++    unsigned int serial;
++    int numFloors;
++    unsigned char slot[PORT_FLOOR_MAX];
++    unsigned char label[PORT_FLOOR_MAX];
++    int curSlot, mapSlot;
+     const unsigned char* tex;
+-    unsigned short pal[16]; /* RGBA5551 */
+-    int curRoomIndex;       /* palette index of Link's room on mapSlot's map, -1 = not on it */
++    unsigned short pal[16];
++    int curRoomIndex;
+ } PortFloorMap;
+ extern PortFloorMap gPortFloorMap;
+-extern volatile int gPortFloorReq; /* the floor slot the touch screen wants the map of, -1 = none */
+-
+-/* everything else the panel shows, read from the save by Port_GetHudInfo (ultra_shims.c) */
++extern volatile int gPortFloorReq;
++#define PORT_INV_SLOTS 24
++#define PORT_EQUIP_TYPES 4
+ typedef struct {
+-    int valid; /* a save is loaded and the game is in normal play mode */
+-    int rupees, keys;
+-    int health, healthCapacity; /* 16 per heart */
+-    int magic, magicCapacity;
+-    int boots;      /* EQUIP_VALUE_BOOTS_* (1 kokiri, 2 iron, 3 hover) */
+-    int ocarina;    /* item id in the ocarina slot */
++    int valid, rupees, keys, health, healthCapacity, magic, magicCapacity, boots, ocarina;
+     unsigned char cItem[3], cDisabled[3];
+-    short cAmmo[3]; /* -1 = no counter */
++    short cAmmo[3];
++    int linkAge;
++    int walletCapacity;
++    unsigned char bItem, bDisabled;
++    unsigned char invItems[PORT_INV_SLOTS];
++    short invAmmo[PORT_INV_SLOTS];
++    unsigned char cSlots[3];
++    unsigned char equipVal[PORT_EQUIP_TYPES];
++    unsigned short equipOwned;
++    unsigned char bgsFlag;
++    unsigned int questItems;
++    short gsTokens;
++    unsigned char dungeonItems;
++    unsigned char agonyActive;
++    unsigned char targetActive;
++    short targetHp, targetMaxHp;
++    unsigned char touchSafe;
+ } PortHudInfo;
+ void Port_GetHudInfo(PortHudInfo* h);
+-
+ #endif
+diff --git a/port/src/ultra_shims.c b/port/src/ultra_shims.c
+index bfe3d4d5c..59cb054f6 100644
+--- a/port/src/ultra_shims.c
++++ b/port/src/ultra_shims.c
+@@ -326,9 +326,14 @@ const unsigned char* gPortHudIconSeg;
+ unsigned int gPortHudSerial;
+ int gPortHudKeys = -1;
+ int gPortHudNavi;
+-int gPortHudTop = 1;
++int gPortHudTop = 2;
+ volatile int gPortTouchOcarina, gPortTouchBoots;
+ volatile int gPortTouchPage = -1;
++volatile int gPortTouchAssignC = -1, gPortTouchAssignSlot = -1, gPortTouchEquip = -1;
++int gPortTouchSafe = 0;
++int gPortAgonyActive = 0;
++int gPortTargetActive = 0;
++short gPortTargetHp = 0, gPortTargetMaxHp = 0;
+ 
+ static short Port_AmmoFor(int item) {
+     switch (item) {
+@@ -364,18 +369,46 @@ void Port_GetHudInfo(PortHudInfo* h) {
+         h->cItem[i] = gSaveContext.save.info.equips.buttonItems[i + 1];
+         h->cDisabled[i] = gSaveContext.buttonStatus[i + 1] == BTN_DISABLED;
+         h->cAmmo[i] = Port_AmmoFor(h->cItem[i]);
++        h->cSlots[i] = gSaveContext.save.info.equips.cButtonSlots[i];
+     }
++    h->linkAge = gSaveContext.save.linkAge;
++    h->walletCapacity = CUR_CAPACITY(UPG_WALLET);
++    h->bItem = gSaveContext.save.info.equips.buttonItems[0];
++    h->bDisabled = gSaveContext.buttonStatus[0] == BTN_DISABLED;
++    for (i = 0; i < PORT_INV_SLOTS; i++) {
++        h->invItems[i] = gSaveContext.save.info.inventory.items[i];
++        h->invAmmo[i] = Port_AmmoFor(h->invItems[i]);
++    }
++    for (i = 0; i < PORT_EQUIP_TYPES; i++) {
++        h->equipVal[i] = CUR_EQUIP_VALUE(i);
++    }
++    h->equipOwned = gSaveContext.save.info.inventory.equipment;
++    h->bgsFlag = gSaveContext.save.info.playerData.bgsFlag;
++    h->questItems = gSaveContext.save.info.inventory.questItems;
++    h->gsTokens = gSaveContext.save.info.inventory.gsTokens;
++    h->dungeonItems = (gSaveContext.mapIndex >= 0 && gSaveContext.mapIndex < 20)
++                          ? gSaveContext.save.info.inventory.dungeonItems[gSaveContext.mapIndex]
++                          : 0;
++    h->agonyActive = (unsigned char)gPortAgonyActive;
++    h->targetActive = (unsigned char)gPortTargetActive;
++    h->targetHp = gPortTargetHp;
++    h->targetMaxHp = gPortTargetMaxHp;
++    h->touchSafe = (unsigned char)gPortTouchSafe;
+ }
+ 
+ /* 32x32 RGBA32 icon for any item id (icon_item_static), read from ROM once and cached; NULL if out of
+- * range. For panel buttons whose item is not on a C button (boots, ocarina). Game thread only. */
++ * range. For panel buttons and interactive pages. Game thread only. */
+ const unsigned char* Port_GetItemIcon(int itemId) {
+-    enum { N = 8 };
++    enum { N = 48 };
+     static unsigned char sIcons[N][ITEM_ICON_SIZE] __attribute__((aligned(8)));
+-    static short sIds[N] = { -1, -1, -1, -1, -1, -1, -1, -1 };
+-    static int sNext;
++    static short sIds[N];
++    static int sInit, sNext;
+     int i;
+-    if (itemId < 0 || itemId > ITEM_BOOTS_HOVER) return NULL;
++    if (!sInit) {
++        for (i = 0; i < N; i++) sIds[i] = -1;
++        sInit = 1;
++    }
++    if ((itemId < 0 || itemId > ITEM_BOOTS_HOVER) && itemId != ITEM_GIANTS_KNIFE) return NULL;
+     for (i = 0; i < N; i++) if (sIds[i] == itemId) return sIcons[i];
+     i = sNext;
+     sNext = (sNext + 1) % N;
+diff --git a/src/code/z_parameter.c b/src/code/z_parameter.c
+index 99cb1288f..a2ce030ad 100644
+--- a/src/code/z_parameter.c
++++ b/src/code/z_parameter.c
+@@ -3371,7 +3371,7 @@ void Interface_Draw(PlayState* play) {
+             /* PORT (2026-10-07): "HUD off" keeps the Z-target reticle: it is gameplay, not HUD. The HUD drawn so
+              * far is dropped here instead of at the end, and the rewind below starts after the reticle. */
+             extern int gPortHudTop;
+-            if (!gPortHudTop) {
++            if (gPortHudTop < 2) {
+                 OVERLAY_DISP = portHudStart;
+             }
+             Attention_Draw(&play->actorCtx.attention, play);
+@@ -3493,7 +3493,7 @@ void Interface_Draw(PlayState* play) {
+          * by rewinding the overlay list. Hearts, rupees, items and the map are on the touch screen. */
+         {
+             extern int gPortHudTop;
+-            if (!gPortHudTop) {
++            if (gPortHudTop == 0) {
+                 OVERLAY_DISP = portHudStart;
+             }
+         }
+diff --git a/src/code/z_play.c b/src/code/z_play.c
+index 56348def3..8cc1c67bd 100644
+--- a/src/code/z_play.c
++++ b/src/code/z_play.c
+@@ -1522,12 +1522,121 @@ void Play_Draw(PlayState* this) {
+     {
+         /* Portable UI state: no stereoscopy or 3DS capture requests. */
+         extern int gPortMenuInput, gPortInCutscene;
++        extern int gPortTouchSafe, gPortAgonyActive, gPortTargetActive;
++        extern short gPortTargetHp, gPortTargetMaxHp;
++        extern volatile int gPortTouchAssignC, gPortTouchAssignSlot, gPortTouchEquip;
+         extern unsigned gPortPlaySerial;
+         extern void PortRgds_HudSessionEnd(void);
++        Player* portPlayer = GET_PLAYER(this);
++        static Actor* sPortLastTarget = NULL;
++        static short sPortLastTargetMaxHp = 0;
+         if (IS_PAUSED(&this->pauseCtx)) {
+             gPortMenuInput = 2;
+         }
+-        gPortInCutscene = gSaveContext.gameMode != GAMEMODE_NORMAL || GET_PLAYER(this) == NULL || Play_InCsMode(this);
++        gPortInCutscene = gSaveContext.gameMode != GAMEMODE_NORMAL || portPlayer == NULL || Play_InCsMode(this);
++        gPortTouchSafe = (gSaveContext.gameMode == GAMEMODE_NORMAL && portPlayer != NULL &&
++                          !Play_InCsMode(this) && this->msgCtx.msgMode == MSGMODE_NONE &&
++                          !IS_PAUSED(&this->pauseCtx) &&
++                          gSaveContext.save.info.playerData.health > 0 &&
++                          !(portPlayer->stateFlags1 & PLAYER_STATE1_DEAD) &&
++                          this->transitionTrigger == TRANS_TRIGGER_OFF &&
++                          this->transitionMode == TRANS_MODE_OFF);
++        gPortAgonyActive = (gPortTouchSafe && CHECK_QUEST_ITEM(QUEST_STONE_OF_AGONY) &&
++                            portPlayer->closestSecretDistSq < 40000.0f) ? 1 : 0;
++        if (portPlayer != NULL && portPlayer->focusActor != NULL &&
++            (portPlayer->focusActor->category == ACTORCAT_ENEMY ||
++             portPlayer->focusActor->category == ACTORCAT_BOSS) &&
++            portPlayer->focusActor->colChkInfo.health > 0) {
++            if (portPlayer->focusActor != sPortLastTarget ||
++                portPlayer->focusActor->colChkInfo.health > sPortLastTargetMaxHp) {
++                sPortLastTarget = portPlayer->focusActor;
++                sPortLastTargetMaxHp = portPlayer->focusActor->colChkInfo.health;
++            }
++            gPortTargetActive = 1;
++            gPortTargetHp = portPlayer->focusActor->colChkInfo.health;
++            gPortTargetMaxHp = sPortLastTargetMaxHp;
++        } else {
++            sPortLastTarget = NULL;
++            sPortLastTargetMaxHp = 0;
++            gPortTargetActive = 0;
++            gPortTargetHp = 0;
++            gPortTargetMaxHp = 0;
++        }
++        if (gPortTouchSafe) {
++            if (gPortTouchAssignC >= 0 && gPortTouchAssignC < 3 &&
++                gPortTouchAssignSlot >= 0 && gPortTouchAssignSlot < 24) {
++                s32 c = gPortTouchAssignC;
++                s32 slot = gPortTouchAssignSlot;
++                u8 item = gSaveContext.save.info.inventory.items[slot];
++                s32 ageOk = 1;
++                if (slot == 0 || slot == 6 || slot == 12 || slot == 14 || slot == 23) {
++                    ageOk = (gSaveContext.save.linkAge == 1);
++                } else if (slot == 3 || slot == 4 || slot == 9 || slot == 10 || slot == 15 || slot == 16 || slot == 22) {
++                    ageOk = (gSaveContext.save.linkAge == 0);
++                }
++                if (item != ITEM_NONE && ageOk) {
++                    s32 k;
++                    for (k = 0; k < 3; k++) {
++                        if (k != c && gSaveContext.save.info.equips.cButtonSlots[k] == slot) {
++                            gSaveContext.save.info.equips.buttonItems[k + 1] = gSaveContext.save.info.equips.buttonItems[c + 1];
++                            gSaveContext.save.info.equips.cButtonSlots[k] = gSaveContext.save.info.equips.cButtonSlots[c];
++                            if (gSaveContext.save.info.equips.buttonItems[k + 1] != ITEM_NONE) {
++                                Interface_LoadItemIcon1(this, k + 1);
++                            }
++                        }
++                    }
++                    gSaveContext.save.info.equips.buttonItems[c + 1] = item;
++                    gSaveContext.save.info.equips.cButtonSlots[c] = (u8)slot;
++                    Interface_LoadItemIcon1(this, c + 1);
++                    SFX_PLAY_CENTERED(NA_SE_SY_DECIDE);
++                }
++                gPortTouchAssignC = -1;
++                gPortTouchAssignSlot = -1;
++            }
++            if (gPortTouchEquip >= 0) {
++                s32 eqType = (gPortTouchEquip >> 4) & 3;
++                s32 eqVal = gPortTouchEquip & 3;
++                s32 owned = 0;
++                s32 ageOk = 0;
++                gPortTouchEquip = -1;
++                if (eqVal >= 1 && eqVal <= 3) {
++                    if (eqType == EQUIP_TYPE_SWORD && eqVal == EQUIP_VALUE_SWORD_BIGGORON) {
++                        owned = CHECK_OWNED_EQUIP(EQUIP_TYPE_SWORD, EQUIP_INV_SWORD_BIGGORON) ||
++                                CHECK_OWNED_EQUIP(EQUIP_TYPE_SWORD, EQUIP_INV_SWORD_BROKENGIANTKNIFE);
++                    } else {
++                        owned = CHECK_OWNED_EQUIP(eqType, eqVal - 1) != 0;
++                    }
++                    if (eqType == EQUIP_TYPE_SWORD) {
++                        ageOk = (eqVal == 1) ? (gSaveContext.save.linkAge == 1) : (gSaveContext.save.linkAge == 0);
++                    } else if (eqType == EQUIP_TYPE_SHIELD) {
++                        ageOk = (eqVal == 1) ? (gSaveContext.save.linkAge == 1) : (eqVal == 3) ? (gSaveContext.save.linkAge == 0) : 1;
++                    } else {
++                        ageOk = (eqVal == 1) ? 1 : (gSaveContext.save.linkAge == 0);
++                    }
++                }
++                if (owned && ageOk) {
++                    Inventory_ChangeEquipment(eqType, eqVal);
++                    if (eqType == EQUIP_TYPE_SWORD) {
++                        gSaveContext.save.info.infTable[INFTABLE_INDEX_1DX] = 0;
++                        if (eqVal == 1) {
++                            gSaveContext.save.info.equips.buttonItems[0] = ITEM_SWORD_KOKIRI;
++                        } else if (eqVal == 2) {
++                            gSaveContext.save.info.equips.buttonItems[0] = ITEM_SWORD_MASTER;
++                        } else if (gSaveContext.save.info.playerData.bgsFlag) {
++                            gSaveContext.save.info.equips.buttonItems[0] = ITEM_SWORD_BIGGORON;
++                            gSaveContext.save.info.playerData.swordHealth = 8;
++                        } else if (CHECK_OWNED_EQUIP_ALT(EQUIP_TYPE_SWORD, EQUIP_INV_SWORD_BROKENGIANTKNIFE)) {
++                            gSaveContext.save.info.equips.buttonItems[0] = ITEM_GIANTS_KNIFE;
++                        } else {
++                            gSaveContext.save.info.equips.buttonItems[0] = ITEM_SWORD_BIGGORON;
++                        }
++                        Interface_LoadItemIcon1(this, 0);
++                    }
++                    Player_SetEquipmentData(this, portPlayer);
++                    SFX_PLAY_CENTERED(NA_SE_SY_DECIDE);
++                }
++            }
++        }
+         if (gSaveContext.gameMode == GAMEMODE_NORMAL) {
+             gPortPlaySerial++;
+         }

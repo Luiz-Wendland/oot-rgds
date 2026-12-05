@@ -1,0 +1,60 @@
+diff --git a/src/code/z_scene.c b/src/code/z_scene.c
+--- a/src/code/z_scene.c
++++ b/src/code/z_scene.c
+@@ -17,6 +17,7 @@
+ #include "scene.h"
+ #ifdef PORT_RGDS_NATIVE
+ #include "native_scene_bounds.h"
++#include "native_scene_commands.h"
+ #endif
+ 
+ SceneCmdHandlerFunc sSceneCmdHandlers[SCENE_CMD_ID_MAX];
+@@ -199,6 +200,28 @@
+ }
+ 
+ s32 Scene_ExecuteCommands(PlayState* play, SceneCmd* sceneCmd) {
++#ifdef PORT_RGDS_NATIVE
++    struct NativeSceneSpan span;
++    const RomFile *file;
++    if (sceneCmd && sceneCmd == play->sceneSegment && play->loadedScene) {
++        file=&play->loadedScene->sceneFile;
++    } else if (sceneCmd && sceneCmd == play->roomCtx.curRoom.segment &&
++               play->roomList.romFiles && play->roomCtx.curRoom.num>=0 &&
++               play->roomCtx.curRoom.num<play->roomList.count) {
++        file=&play->roomList.romFiles[play->roomCtx.curRoom.num];
++    } else {
++        PortRgds_SceneFault("unknown scene command root",(uintptr_t)sceneCmd,play->sceneId);
++    }
++    span.live=(uintptr_t)sceneCmd;
++    span.size=NativeScene_FileSize(file);
++#ifdef PORT_RGDS_REPACKED_ASSETS
++    span.linked=(uintptr_t)PortRgds_MappedFileBase(file->vromStart,span.size);
++    if (!span.linked) PortRgds_SceneFault("scene file missing from native map",file->vromStart,span.size);
++#else
++    span.linked=0;
++#endif
++    return NativeScene_Run(play,sceneCmd,&span,gSaveContext.sceneLayer,sSceneCmdHandlers);
++#else
+ #ifdef __3DS__
+     /* Bring-up guard: skip scene-command pointers that landed in unmapped memory
+      * (e.g. a bad/unremapped alternate-header entry) instead of crashing.
+@@ -231,6 +254,7 @@
+     }
+ 
+     return 0;
++#endif
+ }
+ 
+ BAD_RETURN(s32) Scene_CommandPlayerEntryList(PlayState* play, SceneCmd* cmd) {
+@@ -577,7 +601,11 @@
+     Scene_CommandSoundSettings,            // SCENE_CMD_ID_SOUND_SETTINGS
+     Scene_CommandEchoSettings,             // SCENE_CMD_ID_ECHO_SETTINGS
+     Scene_CommandCutsceneData,             // SCENE_CMD_ID_CUTSCENE_DATA
++#ifdef PORT_RGDS_NATIVE
++    NULL,                                  // native interpreter owns alternate dispatch
++#else
+     Scene_CommandAlternateHeaderList,      // SCENE_CMD_ID_ALTERNATE_HEADER_LIST
++#endif
+     Scene_CommandMiscSettings,             // SCENE_CMD_ID_MISC_SETTINGS
+ };
+ 

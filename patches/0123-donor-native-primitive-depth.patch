@@ -1,0 +1,69 @@
+diff --git a/port/src/gfx/gfx_pc.c b/port/src/gfx/gfx_pc.c
+--- a/port/src/gfx/gfx_pc.c
++++ b/port/src/gfx/gfx_pc.c
+@@ -180,4 +180,5 @@
+     uint8_t first_tile;
+ #ifdef PORT_RGDS_NATIVE
+     uint8_t texture_level;
++    uint16_t prim_depth, prim_dz;
+ #endif
+@@ -2800,3 +2801,18 @@
+ #endif
++#ifdef PORT_RGDS_NATIVE
++/* RDP SET_PRIM_DEPTH supplies a 15-bit window-space depth.
++ * Keep RSP clipping/fog on the original position; override only the
++ * emitted depth, including alternate replay poses. Reference:
++ * ParaLLEl-RDP Renderer::set_primitive_depth and primitive setup.
++ * Stored DZ is not implemented by the D24 renderer. */
++static bool native_prim_z_enabled(void) {
++    uint32_t cycle = rdp.other_mode_h & (3u << G_MDSFT_CYCLETYPE);
++    return (rdp.other_mode_l & G_ZS_PRIM) &&
++           (cycle == G_CYC_1CYCLE || cycle == G_CYC_2CYCLE);
++}
++static float native_prim_z_ndc(void) {
++    return (float)(rdp.prim_depth & 0x7fffu) * (1.0f / 16384.0f) - 1.0f;
++}
++#endif
+ static void gfx_pack_tri(const PVtx* t[3], bool z_is_from_0_to_1) {
+     if (buf_vbo_num_tris == MAX_BUFFERED) {
+@@ -2840,4 +2856,7 @@
+         const PVtx* p = t[i];
+         float z = p->z, w = p->w;
++#ifdef PORT_RGDS_NATIVE
++        if (native_prim_z_enabled()) z = native_prim_z_ndc() * w;
++#endif
+         if (z_is_from_0_to_1) {
+             z = (z + w) / 2.0f;
+@@ -2880,4 +2899,8 @@
+                     if (a[2] < -a[3]) a[2] = -a[3]; /* donor NoN depth clamp */
+                     if (z_is_from_0_to_1) a[2]=(a[2]+a[3])*0.5f;
++                    if (native_prim_z_enabled()) {
++                        a[2] = native_prim_z_ndc() * a[3];
++                        if (z_is_from_0_to_1) a[2]=(a[2]+a[3])*0.5f;
++                    }
+                 }
+             }
+@@ -5700,3 +5723,11 @@
+     bool depth_test = (rsp.geometry_mode & G_ZBUFFER) == G_ZBUFFER;
++#ifdef PORT_RGDS_NATIVE
++    /* G_ZBUFFER controls RSP vertex Z; RDP Z_CMP controls compare.
++     * Rectangles intentionally clear geometry mode, yet still have
++     * a valid constant Z when G_ZS_PRIM is selected. Z_UPD below
++     * remains independent (including Lens of Truth depth-only masks). */
++    depth_test = (rdp.other_mode_l & Z_CMP) &&
++                 (depth_test || native_prim_z_enabled());
++#endif
+     if (depth_test != rendering_state.depth_test) {
+         gfx_flush();
+@@ -7200,3 +7231,11 @@
+                 rdp.prim_lod_frac = C0(0, 8);
+                 break;
++#ifdef PORT_RGDS_NATIVE
++            case G_SETPRIMDEPTH:
++                rdp.prim_depth = C1(16, 16);
++                rdp.prim_dz = C1(0, 16);
++                /* Depth is baked in each emitted vertex; no shader
++                 * uniform mutation or artificial flush is needed. */
++                break;
++#endif
+             case G_SETFOGCOLOR:

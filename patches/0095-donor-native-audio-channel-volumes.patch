@@ -1,0 +1,33 @@
+diff --git a/src/audio/internal/effects.c b/src/audio/internal/effects.c
+--- a/src/audio/internal/effects.c
++++ b/src/audio/internal/effects.c
+@@ -80,5 +80,29 @@
++#ifdef PORT_RGDS_NATIVE
++    {
++        extern f32 PortRgds_AudioChannelGain(s32 isSfx);
++        f32 portGain = 1.0f;
++        /* The pinned donor has main BGM, fanfare, SFX/ocarina, sub BGM.
++         * Compare pointers instead of subtracting an unrelated pointer. */
++        for (i = 0; i < 4; i++) {
++            if (seqPlayer == &gAudioCtx.seqPlayers[i]) {
++                portGain = PortRgds_AudioChannelGain(i == 2);
++                break;
++            }
++        }
++        f32 effective = seqPlayer->fadeVolume * seqPlayer->fadeVolumeScale * portGain;
++        /* Re-evaluate the actual player state, not a process-lifetime gain
++         * cache that can survive reinitialization of the audio heap. */
++        if (seqPlayer->appliedFadeVolume != effective) {
++            seqPlayer->recalculateVolume = true;
++        }
++        if (seqPlayer->recalculateVolume) {
++            seqPlayer->appliedFadeVolume = effective;
++        }
++    }
++#else
+     if (seqPlayer->recalculateVolume) {
+         seqPlayer->appliedFadeVolume = seqPlayer->fadeVolume * seqPlayer->fadeVolumeScale;
+     }
++#endif
+ 
+     for (i = 0; i < 16; i++) {

@@ -1,0 +1,35 @@
+diff --git a/port/src/gfx/gfx_pc.c b/port/src/gfx/gfx_pc.c
+index dffe7f2de..224d9bfb1 100644
+--- a/port/src/gfx/gfx_pc.c
++++ b/port/src/gfx/gfx_pc.c
+@@ -1661,7 +1661,9 @@ typedef struct {
+ static RecVtx* sRecVtx;
+ static uint32_t sRecStamp = 1;
+ static int sRecVtxMax;
++#ifdef __3DS__
+ static float (*sRecClip)[4]; /* per source, per replay */
++#endif
+ /* the triangle being emitted (gfx_sp_tri1_impl): its loaded vertices' sources and clip positions */
+ static int sRecTriOk;
+ static uint16_t sRecTriSrc[3];
+@@ -1675,14 +1677,19 @@ static void gfx_replay_alloc(void) {
+         sRecMP = malloc(sizeof(*sRecMP) * REC_SLOTS);
+         sRecSrc = malloc(sizeof(RecSrc) * REC_SRC);
+         sRecVtx = malloc(sizeof(RecVtx) * REC_VTX);
++#ifdef __3DS__
+         sRecClip = malloc(sizeof(*sRecClip) * REC_SRC);
++#endif
+     }
+ }
+ 
+ /* 3ds_main.c, before the walk */
+ void gfx_replay_begin(void) {
+     gfx_replay_alloc();
+-    gPortReplayRec = sRecVtx != NULL && sRecMP != NULL && sRecSrc != NULL && sRecClip != NULL;
++    gPortReplayRec = sRecVtx != NULL && sRecMP != NULL && sRecSrc != NULL;
++#ifdef __3DS__
++    gPortReplayRec = gPortReplayRec && sRecClip != NULL;
++#endif
+     gPortReplayBroken = !gPortReplayRec;
+     sRecSlotN = sRecSrcN = 0;
+     sRecSlotCur = -1;

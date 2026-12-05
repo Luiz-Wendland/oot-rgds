@@ -1,0 +1,1452 @@
+--- a/src/code/z_fbdemo_circle.c
++++ b/src/code/z_fbdemo_circle.c
+@@ -1,3 +1,4 @@
++#include "rgds_rom_payload.h"
+ #include "transition_circle.h"
+ 
+ #include "color.h"
+@@ -18,33 +19,33 @@
+ 
+ #define sTransCircleNormalTex_WIDTH 16
+ #define sTransCircleNormalTex_HEIGHT 64
+-u64 sTransCircleNormalTex[TEX_LEN(u64, sTransCircleNormalTex_WIDTH, sTransCircleNormalTex_HEIGHT, 8)] = {
++u64 sTransCircleNormalTex[TEX_LEN(u64, sTransCircleNormalTex_WIDTH, sTransCircleNormalTex_HEIGHT, 8)] RGDS_ROM_PAYLOAD = {
+ #include "assets/code/fbdemo_circle/sTransCircleNormalTex.i8.inc.c"
+ };
+ 
+ #define sTransCircleWaveTex_WIDTH 16
+ #define sTransCircleWaveTex_HEIGHT 64
+-u64 sTransCircleWaveTex[TEX_LEN(u64, sTransCircleWaveTex_WIDTH, sTransCircleWaveTex_HEIGHT, 8)] = {
++u64 sTransCircleWaveTex[TEX_LEN(u64, sTransCircleWaveTex_WIDTH, sTransCircleWaveTex_HEIGHT, 8)] RGDS_ROM_PAYLOAD = {
+ #include "assets/code/fbdemo_circle/sTransCircleWaveTex.i8.inc.c"
+ };
+ 
+ #define sTransCircleRippleTex_WIDTH 16
+ #define sTransCircleRippleTex_HEIGHT 64
+-u64 sTransCircleRippleTex[TEX_LEN(u64, sTransCircleRippleTex_WIDTH, sTransCircleRippleTex_HEIGHT, 8)] = {
++u64 sTransCircleRippleTex[TEX_LEN(u64, sTransCircleRippleTex_WIDTH, sTransCircleRippleTex_HEIGHT, 8)] RGDS_ROM_PAYLOAD = {
+ #include "assets/code/fbdemo_circle/sTransCircleRippleTex.i8.inc.c"
+ };
+ 
+ #define sTransCircleStarburstTex_WIDTH 16
+ #define sTransCircleStarburstTex_HEIGHT 64
+-u64 sTransCircleStarburstTex[TEX_LEN(u64, sTransCircleStarburstTex_WIDTH, sTransCircleStarburstTex_HEIGHT, 8)] = {
++u64 sTransCircleStarburstTex[TEX_LEN(u64, sTransCircleStarburstTex_WIDTH, sTransCircleStarburstTex_HEIGHT, 8)] RGDS_ROM_PAYLOAD = {
+ #include "assets/code/fbdemo_circle/sTransCircleStarburstTex.i8.inc.c"
+ };
+ 
+-Vtx sTransCircleVtx[34] = {
++Vtx sTransCircleVtx[34] RGDS_ROM_PAYLOAD = {
+ #include "assets/code/fbdemo_circle/sTransCircleVtx.inc.c"
+ };
+ 
+-Gfx sTransCircleDL[26] = {
++Gfx sTransCircleDL[26] RGDS_ROM_PAYLOAD = {
+ #include "assets/code/fbdemo_circle/sTransCircleDL.inc.c"
+ };
+ 
+--- a/src/code/z_fbdemo_triforce.c
++++ b/src/code/z_fbdemo_triforce.c
+@@ -1,3 +1,4 @@
++#include "rgds_rom_payload.h"
+ #include "transition_triforce.h"
+ 
+ #include "gfx.h"
+@@ -5,11 +6,11 @@
+ #include "z_math.h"
+ #include "transition_instances.h"
+ 
+-Gfx sTransTriforceDL[6] = {
++Gfx sTransTriforceDL[6] RGDS_ROM_PAYLOAD = {
+ #include "assets/code/fbdemo_triforce/sTransTriforceDL.inc.c"
+ };
+ 
+-Vtx sTransTriforceVtx[10] = {
++Vtx sTransTriforceVtx[10] RGDS_ROM_PAYLOAD = {
+ #include "assets/code/fbdemo_triforce/sTransTriforceVtx.inc.c"
+ };
+ 
+--- a/src/code/z_fbdemo_wipe1.c
++++ b/src/code/z_fbdemo_wipe1.c
+@@ -1,3 +1,4 @@
++#include "rgds_rom_payload.h"
+ #include "transition_wipe.h"
+ 
+ #include "gfx.h"
+@@ -10,17 +11,17 @@
+     /* 1 */ TRANS_WIPE_DIR_OUT
+ } TransitionWipeDirection;
+ 
+-Vtx sTransWipeVtx[25] = {
++Vtx sTransWipeVtx[25] RGDS_ROM_PAYLOAD = {
+ #include "assets/code/fbdemo_wipe1/sTransWipeVtx.inc.c"
+ };
+ 
+ #define sTransWipeTex_WIDTH 64
+ #define sTransWipeTex_HEIGHT 64
+-u64 sTransWipeTex[TEX_LEN(u64, sTransWipeTex_WIDTH, sTransWipeTex_HEIGHT, 4)] = {
++u64 sTransWipeTex[TEX_LEN(u64, sTransWipeTex_WIDTH, sTransWipeTex_HEIGHT, 4)] RGDS_ROM_PAYLOAD = {
+ #include "assets/code/fbdemo_wipe1/sTransWipeTex.i4.inc.c"
+ };
+ 
+-Gfx sTransWipeDL[31] = {
++Gfx sTransWipeDL[31] RGDS_ROM_PAYLOAD = {
+ #include "assets/code/fbdemo_wipe1/sTransWipeDL.inc.c"
+ };
+ 
+--- a/src/overlays/actors/ovl_Arrow_Fire/z_arrow_fire.c
++++ b/src/overlays/actors/ovl_Arrow_Fire/z_arrow_fire.c
+@@ -1,3 +1,4 @@
++#include "rgds_rom_payload.h"
+ /*
+  * File: z_arrow_fire.c
+  * Overlay: ovl_Arrow_Fire
+@@ -30,25 +31,25 @@
+ 
+ #define s1Tex_WIDTH 32
+ #define s1Tex_HEIGHT 64
+-static u64 s1Tex[TEX_LEN(u64, s1Tex_WIDTH, s1Tex_HEIGHT, 8)] = {
++static u64 s1Tex[TEX_LEN(u64, s1Tex_WIDTH, s1Tex_HEIGHT, 8)] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_Arrow_Fire/s1Tex.i8.inc.c"
+ };
+ 
+ #define s2Tex_WIDTH 32
+ #define s2Tex_HEIGHT 64
+-static u64 s2Tex[TEX_LEN(u64, s2Tex_WIDTH, s2Tex_HEIGHT, 8)] = {
++static u64 s2Tex[TEX_LEN(u64, s2Tex_WIDTH, s2Tex_HEIGHT, 8)] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_Arrow_Fire/s2Tex.i8.inc.c"
+ };
+ 
+-static Vtx sVtx[] = {
++static Vtx sVtx[] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_Arrow_Fire/sVtx.inc.c"
+ };
+ 
+-static Gfx sMaterialDL[22] = {
++static Gfx sMaterialDL[22] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_Arrow_Fire/sMaterialDL.inc.c"
+ };
+ 
+-static Gfx sModelDL[24] = {
++static Gfx sModelDL[24] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_Arrow_Fire/sModelDL.inc.c"
+ };
+ 
+--- a/src/overlays/actors/ovl_Arrow_Ice/z_arrow_ice.c
++++ b/src/overlays/actors/ovl_Arrow_Ice/z_arrow_ice.c
+@@ -1,3 +1,4 @@
++#include "rgds_rom_payload.h"
+ /*
+  * File: z_arrow_ice.c
+  * Overlay: ovl_Arrow_Ice
+@@ -30,25 +31,25 @@
+ 
+ #define s1Tex_WIDTH 32
+ #define s1Tex_HEIGHT 64
+-static u64 s1Tex[TEX_LEN(u64, s1Tex_WIDTH, s1Tex_HEIGHT, 8)] = {
++static u64 s1Tex[TEX_LEN(u64, s1Tex_WIDTH, s1Tex_HEIGHT, 8)] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_Arrow_Ice/s1Tex.i8.inc.c"
+ };
+ 
+ #define s2Tex_WIDTH 32
+ #define s2Tex_HEIGHT 64
+-static u64 s2Tex[TEX_LEN(u64, s2Tex_WIDTH, s2Tex_HEIGHT, 8)] = {
++static u64 s2Tex[TEX_LEN(u64, s2Tex_WIDTH, s2Tex_HEIGHT, 8)] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_Arrow_Ice/s2Tex.i8.inc.c"
+ };
+ 
+-static Vtx sVtx[] = {
++static Vtx sVtx[] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_Arrow_Ice/sVtx.inc.c"
+ };
+ 
+-static Gfx sMaterialDL[22] = {
++static Gfx sMaterialDL[22] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_Arrow_Ice/sMaterialDL.inc.c"
+ };
+ 
+-static Gfx sModelDL[24] = {
++static Gfx sModelDL[24] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_Arrow_Ice/sModelDL.inc.c"
+ };
+ 
+--- a/src/overlays/actors/ovl_Arrow_Light/z_arrow_light.c
++++ b/src/overlays/actors/ovl_Arrow_Light/z_arrow_light.c
+@@ -1,3 +1,4 @@
++#include "rgds_rom_payload.h"
+ /*
+  * File: z_arrow_light.c
+  * Overlay: ovl_Arrow_Light
+@@ -30,25 +31,25 @@
+ 
+ #define s1Tex_WIDTH 32
+ #define s1Tex_HEIGHT 64
+-static u64 s1Tex[TEX_LEN(u64, s1Tex_WIDTH, s1Tex_HEIGHT, 8)] = {
++static u64 s1Tex[TEX_LEN(u64, s1Tex_WIDTH, s1Tex_HEIGHT, 8)] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_Arrow_Light/s1Tex.i8.inc.c"
+ };
+ 
+ #define s2Tex_WIDTH 32
+ #define s2Tex_HEIGHT 64
+-static u64 s2Tex[TEX_LEN(u64, s2Tex_WIDTH, s2Tex_HEIGHT, 8)] = {
++static u64 s2Tex[TEX_LEN(u64, s2Tex_WIDTH, s2Tex_HEIGHT, 8)] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_Arrow_Light/s2Tex.i8.inc.c"
+ };
+ 
+-static Vtx sVtx[] = {
++static Vtx sVtx[] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_Arrow_Light/sVtx.inc.c"
+ };
+ 
+-static Gfx sMaterialDL[22] = {
++static Gfx sMaterialDL[22] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_Arrow_Light/sMaterialDL.inc.c"
+ };
+ 
+-static Gfx sModelDL[24] = {
++static Gfx sModelDL[24] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_Arrow_Light/sModelDL.inc.c"
+ };
+ 
+--- a/src/overlays/actors/ovl_Bg_Ganon_Otyuka/z_bg_ganon_otyuka.c
++++ b/src/overlays/actors/ovl_Bg_Ganon_Otyuka/z_bg_ganon_otyuka.c
+@@ -1,3 +1,4 @@
++#include "rgds_rom_payload.h"
+ /*
+  * File: z_bg_ganon_otyka.c
+  * Overlay: ovl_Bg_Ganon_Otyka
+@@ -79,71 +80,71 @@
+ 
+ #define sPlatformTex_WIDTH 32
+ #define sPlatformTex_HEIGHT 32
+-static u64 sPlatformTex[TEX_LEN(u64, sPlatformTex_WIDTH, sPlatformTex_HEIGHT, 16)] = {
++static u64 sPlatformTex[TEX_LEN(u64, sPlatformTex_WIDTH, sPlatformTex_HEIGHT, 16)] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_Bg_Ganon_Otyuka/sPlatformTex.rgba16.inc.c"
+ };
+ 
+ static u8 sZeros[8] = { 0 };
+ 
+-static Vtx sPlatformTopVtx[4] = {
++static Vtx sPlatformTopVtx[4] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_Bg_Ganon_Otyuka/sPlatformTopVtx.inc.c"
+ };
+ 
+-static Gfx sPlatformMaterialDL[17] = {
++static Gfx sPlatformMaterialDL[17] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_Bg_Ganon_Otyuka/sPlatformMaterialDL.inc.c"
+ };
+ 
+-static Gfx sPlatformTopDL[3] = {
++static Gfx sPlatformTopDL[3] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_Bg_Ganon_Otyuka/sPlatformTopDL.inc.c"
+ };
+ 
+-static Vtx sPlatformBottomVtx[4] = {
++static Vtx sPlatformBottomVtx[4] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_Bg_Ganon_Otyuka/sPlatformBottomVtx.inc.c"
+ };
+ 
+-static Gfx sPlatformBottomDL[3] = {
++static Gfx sPlatformBottomDL[3] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_Bg_Ganon_Otyuka/sPlatformBottomDL.inc.c"
+ };
+ 
+-static Vtx sPlatformSideVtx[4] = {
++static Vtx sPlatformSideVtx[4] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_Bg_Ganon_Otyuka/sPlatformSideVtx.inc.c"
+ };
+ 
+-static Gfx sPlatformSideDL[3] = {
++static Gfx sPlatformSideDL[3] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_Bg_Ganon_Otyuka/sPlatformSideDL.inc.c"
+ };
+ 
+ #define sFlashTex_WIDTH 32
+ #define sFlashTex_HEIGHT 64
+-static u64 sFlashTex[TEX_LEN(u64, sFlashTex_WIDTH, sFlashTex_HEIGHT, 8)] = {
++static u64 sFlashTex[TEX_LEN(u64, sFlashTex_WIDTH, sFlashTex_HEIGHT, 8)] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_Bg_Ganon_Otyuka/sFlashTex.i8.inc.c"
+ };
+ 
+-static Vtx sFlashVtx[8] = {
++static Vtx sFlashVtx[8] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_Bg_Ganon_Otyuka/sFlashVtx.inc.c"
+ };
+ 
+-static Gfx sFlashDL[22] = {
++static Gfx sFlashDL[22] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_Bg_Ganon_Otyuka/sFlashDL.inc.c"
+ };
+ 
+-static BgCamInfo sBgCamList[1] = {
++static BgCamInfo sBgCamList[1] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_Bg_Ganon_Otyuka/sBgCamList.inc.c"
+ };
+ 
+-static SurfaceType sSurfaceTypes[2] = {
++static SurfaceType sSurfaceTypes[2] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_Bg_Ganon_Otyuka/sSurfaceTypes.inc.c"
+ };
+ 
+-static CollisionPoly sPolyList[10] = {
++static CollisionPoly sPolyList[10] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_Bg_Ganon_Otyuka/sPolyList.inc.c"
+ };
+ 
+-static Vec3s sVtxList[8] = {
++static Vec3s sVtxList[8] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_Bg_Ganon_Otyuka/sVtxList.inc.c"
+ };
+ 
+-static CollisionHeader sCol = {
++static CollisionHeader sCol RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_Bg_Ganon_Otyuka/sCol.inc.c"
+ };
+ 
+--- a/src/overlays/actors/ovl_Bg_Jya_Cobra/z_bg_jya_cobra.c
++++ b/src/overlays/actors/ovl_Bg_Jya_Cobra/z_bg_jya_cobra.c
+@@ -1,3 +1,4 @@
++#include "rgds_rom_payload.h"
+ #include "z_bg_jya_cobra.h"
+ #include "overlays/actors/ovl_Bg_Jya_Bigmirror/z_bg_jya_bigmirror.h"
+ #include "overlays/actors/ovl_Mir_Ray/z_mir_ray.h"
+@@ -28,11 +29,11 @@
+ void func_808969F8(BgJyaCobra* this, PlayState* play);
+ void func_80896ABC(BgJyaCobra* this, PlayState* play);
+ 
+-static Vtx sShadowVtx[] = {
++static Vtx sShadowVtx[] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_Bg_Jya_Cobra/sShadowVtx.inc.c"
+ };
+ 
+-static Gfx sShadowDL[7] = {
++static Gfx sShadowDL[7] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_Bg_Jya_Cobra/sShadowDL.inc.c"
+ };
+ 
+--- a/src/overlays/actors/ovl_Boss_Dodongo/z_boss_dodongo.c
++++ b/src/overlays/actors/ovl_Boss_Dodongo/z_boss_dodongo.c
+@@ -1,3 +1,4 @@
++#include "rgds_rom_payload.h"
+ #include "z_boss_dodongo.h"
+ #include "overlays/actors/ovl_Door_Warp1/z_door_warp1.h"
+ 
+@@ -73,13 +74,13 @@
+ 
+ #define sLavaFloorLavaTex_WIDTH 64
+ #define sLavaFloorLavaTex_HEIGHT 64
+-static u64 sLavaFloorLavaTex[TEX_LEN(u64, sLavaFloorLavaTex_WIDTH, sLavaFloorLavaTex_HEIGHT, 16)] = {
++static u64 sLavaFloorLavaTex[TEX_LEN(u64, sLavaFloorLavaTex_WIDTH, sLavaFloorLavaTex_HEIGHT, 16)] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_Boss_Dodongo/sLavaFloorLavaTex.rgba16.inc.c"
+ };
+ 
+ #define sLavaFloorRockTex_WIDTH 32
+ #define sLavaFloorRockTex_HEIGHT 64
+-static u64 sLavaFloorRockTex[TEX_LEN(u64, sLavaFloorRockTex_WIDTH, sLavaFloorRockTex_HEIGHT, 16)] = {
++static u64 sLavaFloorRockTex[TEX_LEN(u64, sLavaFloorRockTex_WIDTH, sLavaFloorRockTex_HEIGHT, 16)] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_Boss_Dodongo/sLavaFloorRockTex.rgba16.inc.c"
+ };
+ 
+--- a/src/overlays/actors/ovl_Boss_Ganon2/z_boss_ganon2.c
++++ b/src/overlays/actors/ovl_Boss_Ganon2/z_boss_ganon2.c
+@@ -1,3 +1,4 @@
++#include "rgds_rom_payload.h"
+ #include "z_boss_ganon2.h"
+ #include "overlays/actors/ovl_Boss_Ganon/z_boss_ganon.h"
+ #include "overlays/actors/ovl_Demo_Gj/z_demo_gj.h"
+@@ -3476,143 +3477,143 @@
+ 
+ #define gGanonLightOrbTex_WIDTH 64
+ #define gGanonLightOrbTex_HEIGHT 64
+-static u64 gGanonLightOrbTex[TEX_LEN(u64, gGanonLightOrbTex_WIDTH, gGanonLightOrbTex_HEIGHT, 8)] = {
++static u64 gGanonLightOrbTex[TEX_LEN(u64, gGanonLightOrbTex_WIDTH, gGanonLightOrbTex_HEIGHT, 8)] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_Boss_Ganon2/gGanonLightOrbTex.i8.inc.c"
+ };
+ 
+-static Vtx gGanonLightOrbModelVtx[] = {
++static Vtx gGanonLightOrbModelVtx[] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_Boss_Ganon2/gGanonLightOrbModelVtx.inc.c"
+ };
+ 
+-static Gfx gGanonLightOrbMaterialDL[14] = {
++static Gfx gGanonLightOrbMaterialDL[14] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_Boss_Ganon2/gGanonLightOrbMaterialDL.inc.c"
+ };
+ 
+-static Gfx gGanonLightOrbModelDL[3] = {
++static Gfx gGanonLightOrbModelDL[3] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_Boss_Ganon2/gGanonLightOrbModelDL.inc.c"
+ };
+ 
+-static Vtx gGanonShadowModelVtx[] = {
++static Vtx gGanonShadowModelVtx[] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_Boss_Ganon2/gGanonShadowModelVtx.inc.c"
+ };
+ 
+-static Gfx gGanonShadowMaterialDL[4] = {
++static Gfx gGanonShadowMaterialDL[4] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_Boss_Ganon2/gGanonShadowMaterialDL.inc.c"
+ };
+ 
+-static Gfx gGanonShadowModelDL[6] = {
++static Gfx gGanonShadowModelDL[6] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_Boss_Ganon2/gGanonShadowModelDL.inc.c"
+ };
+ 
+ #define gGanonSwordTrailTex_WIDTH 32
+ #define gGanonSwordTrailTex_HEIGHT 32
+-static u64 gGanonSwordTrailTex[TEX_LEN(u64, gGanonSwordTrailTex_WIDTH, gGanonSwordTrailTex_HEIGHT, 8)] = {
++static u64 gGanonSwordTrailTex[TEX_LEN(u64, gGanonSwordTrailTex_WIDTH, gGanonSwordTrailTex_HEIGHT, 8)] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_Boss_Ganon2/gGanonSwordTrailTex.i8.inc.c"
+ };
+ 
+ #define gGanonSwordTrailMaskTex_WIDTH 32
+ #define gGanonSwordTrailMaskTex_HEIGHT 32
+-static u64 gGanonSwordTrailMaskTex[TEX_LEN(u64, gGanonSwordTrailMaskTex_WIDTH, gGanonSwordTrailMaskTex_HEIGHT, 4)] = {
++static u64 gGanonSwordTrailMaskTex[TEX_LEN(u64, gGanonSwordTrailMaskTex_WIDTH, gGanonSwordTrailMaskTex_HEIGHT, 4)] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_Boss_Ganon2/gGanonSwordTrailMaskTex.i4.inc.c"
+ };
+ 
+-static Vtx gGanonSwordTrailVtx[22] = {
++static Vtx gGanonSwordTrailVtx[22] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_Boss_Ganon2/gGanonSwordTrailVtx.inc.c"
+ };
+ 
+-static Gfx gGanonSwordTrailDL[35] = {
++static Gfx gGanonSwordTrailDL[35] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_Boss_Ganon2/gGanonSwordTrailDL.inc.c"
+ };
+ 
+ #define gGanonTriforceTex_WIDTH 64
+ #define gGanonTriforceTex_HEIGHT 64
+-static u64 gGanonTriforceTex[TEX_LEN(u64, gGanonTriforceTex_WIDTH, gGanonTriforceTex_HEIGHT, 8)] = {
++static u64 gGanonTriforceTex[TEX_LEN(u64, gGanonTriforceTex_WIDTH, gGanonTriforceTex_HEIGHT, 8)] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_Boss_Ganon2/gGanonTriforceTex.i8.inc.c"
+ };
+ 
+-static Vtx gGanonTriforceVtx[] = {
++static Vtx gGanonTriforceVtx[] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_Boss_Ganon2/gGanonTriforceVtx.inc.c"
+ };
+ 
+-static Gfx gGanonTriforceDL[16] = {
++static Gfx gGanonTriforceDL[16] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_Boss_Ganon2/gGanonTriforceDL.inc.c"
+ };
+ 
+ #define gGanonLightningTex_WIDTH 32
+ #define gGanonLightningTex_HEIGHT 160
+-static u64 gGanonLightningTex[TEX_LEN(u64, gGanonLightningTex_WIDTH, gGanonLightningTex_HEIGHT, 4)] = {
++static u64 gGanonLightningTex[TEX_LEN(u64, gGanonLightningTex_WIDTH, gGanonLightningTex_HEIGHT, 4)] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_Boss_Ganon2/gGanonLightningTex.i4.inc.c"
+ };
+ 
+-static Vtx gGanonLightningVtx[] = {
++static Vtx gGanonLightningVtx[] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_Boss_Ganon2/gGanonLightningVtx.inc.c"
+ };
+ 
+-static Gfx gGanonLightningDL[17] = {
++static Gfx gGanonLightningDL[17] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_Boss_Ganon2/gGanonLightningDL.inc.c"
+ };
+ 
+ #define gGanonFireRingTex_WIDTH 32
+ #define gGanonFireRingTex_HEIGHT 64
+-static u64 gGanonFireRingTex[TEX_LEN(u64, gGanonFireRingTex_WIDTH, gGanonFireRingTex_HEIGHT, 8)] = {
++static u64 gGanonFireRingTex[TEX_LEN(u64, gGanonFireRingTex_WIDTH, gGanonFireRingTex_HEIGHT, 8)] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_Boss_Ganon2/gGanonFireRingTex.i8.inc.c"
+ };
+ 
+-static Vtx gGanonFireRingVtx[] = {
++static Vtx gGanonFireRingVtx[] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_Boss_Ganon2/gGanonFireRingVtx.inc.c"
+ };
+ 
+-static Gfx gGanonFireRingDL[36] = {
++static Gfx gGanonFireRingDL[36] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_Boss_Ganon2/gGanonFireRingDL.inc.c"
+ };
+ 
+ #define gGanonZeldaMagicTex_WIDTH 32
+ #define gGanonZeldaMagicTex_HEIGHT 64
+-static u64 gGanonZeldaMagicTex[TEX_LEN(u64, gGanonZeldaMagicTex_WIDTH, gGanonZeldaMagicTex_HEIGHT, 8)] = {
++static u64 gGanonZeldaMagicTex[TEX_LEN(u64, gGanonZeldaMagicTex_WIDTH, gGanonZeldaMagicTex_HEIGHT, 8)] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_Boss_Ganon2/gGanonZeldaMagicTex.i8.inc.c"
+ };
+ 
+-static Vtx gGanonZeldaMagicVtx[] = {
++static Vtx gGanonZeldaMagicVtx[] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_Boss_Ganon2/gGanonZeldaMagicVtx.inc.c"
+ };
+ 
+-static Gfx gGanonZeldaMagicDL[33] = {
++static Gfx gGanonZeldaMagicDL[33] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_Boss_Ganon2/gGanonZeldaMagicDL.inc.c"
+ };
+ 
+ #define gGanonMasterSwordShadowTex_WIDTH 32
+ #define gGanonMasterSwordShadowTex_HEIGHT 32
+ static u64
+-    gGanonMasterSwordShadowTex[TEX_LEN(u64, gGanonMasterSwordShadowTex_WIDTH, gGanonMasterSwordShadowTex_HEIGHT, 8)] = {
++    gGanonMasterSwordShadowTex[TEX_LEN(u64, gGanonMasterSwordShadowTex_WIDTH, gGanonMasterSwordShadowTex_HEIGHT, 8)] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_Boss_Ganon2/gGanonMasterSwordShadowTex.i8.inc.c"
+     };
+ 
+-static Vtx gGanonMasterSwordShadowVtx[] = {
++static Vtx gGanonMasterSwordShadowVtx[] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_Boss_Ganon2/gGanonMasterSwordShadowVtx.inc.c"
+ };
+ 
+-static Gfx gGanonMasterSwordShadowDL[16] = {
++static Gfx gGanonMasterSwordShadowDL[16] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_Boss_Ganon2/gGanonMasterSwordShadowDL.inc.c"
+ };
+ 
+ #define gGanonMasterSwordPommelTex_WIDTH 16
+ #define gGanonMasterSwordPommelTex_HEIGHT 16
+ static u64 gGanonMasterSwordPommelTex[TEX_LEN(u64, gGanonMasterSwordPommelTex_WIDTH, gGanonMasterSwordPommelTex_HEIGHT,
+-                                              16)] = {
++                                              16)] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_Boss_Ganon2/gGanonMasterSwordPommelTex.rgba16.inc.c"
+ };
+ 
+ #define gGanonMasterSwordGuardTex_WIDTH 32
+ #define gGanonMasterSwordGuardTex_HEIGHT 32
+ static u64
+-    gGanonMasterSwordGuardTex[TEX_LEN(u64, gGanonMasterSwordGuardTex_WIDTH, gGanonMasterSwordGuardTex_HEIGHT, 16)] = {
++    gGanonMasterSwordGuardTex[TEX_LEN(u64, gGanonMasterSwordGuardTex_WIDTH, gGanonMasterSwordGuardTex_HEIGHT, 16)] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_Boss_Ganon2/gGanonMasterSwordGuardTex.rgba16.inc.c"
+     };
+ 
+-static Vtx gGanonMasterSwordVtx[] = {
++static Vtx gGanonMasterSwordVtx[] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_Boss_Ganon2/gGanonMasterSwordVtx.inc.c"
+ };
+ 
+-static Gfx gGanonMasterSwordDL[122] = {
++static Gfx gGanonMasterSwordDL[122] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_Boss_Ganon2/gGanonMasterSwordDL.inc.c"
+ };
+--- a/src/overlays/actors/ovl_Elf_Msg/z_elf_msg.c
++++ b/src/overlays/actors/ovl_Elf_Msg/z_elf_msg.c
+@@ -1,3 +1,4 @@
++#include "rgds_rom_payload.h"
+ /*
+  * File: z_elf_msg.c
+  * Overlay: ovl_Elf_Msg
+@@ -182,23 +183,23 @@
+ 
+ #if DEBUG_ASSETS
+ 
+-static Gfx sMaterialDL[8] = {
++static Gfx sMaterialDL[8] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_Elf_Msg/sMaterialDL.inc.c"
+ };
+ 
+-static Vtx sCylinderVtx[] = {
++static Vtx sCylinderVtx[] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_Elf_Msg/sCylinderVtx.inc.c"
+ };
+ 
+-static Gfx sCylinderDL[16] = {
++static Gfx sCylinderDL[16] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_Elf_Msg/sCylinderDL.inc.c"
+ };
+ 
+-static Vtx sCubeVtx[] = {
++static Vtx sCubeVtx[] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_Elf_Msg/sCubeVtx.inc.c"
+ };
+ 
+-static Gfx sCubeDL[8] = {
++static Gfx sCubeDL[8] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_Elf_Msg/sCubeDL.inc.c"
+ };
+ 
+--- a/src/overlays/actors/ovl_Elf_Msg2/z_elf_msg2.c
++++ b/src/overlays/actors/ovl_Elf_Msg2/z_elf_msg2.c
+@@ -1,3 +1,4 @@
++#include "rgds_rom_payload.h"
+ /*
+  * File: z_elf_msg2.c
+  * Overlay: ovl_Elf_Msg2
+@@ -164,15 +165,15 @@
+ 
+ #if DEBUG_ASSETS
+ 
+-static Gfx sMaterialDL[8] = {
++static Gfx sMaterialDL[8] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_Elf_Msg2/sMaterialDL.inc.c"
+ };
+ 
+-static Vtx sCubeVtx[] = {
++static Vtx sCubeVtx[] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_Elf_Msg2/sCubeVtx.inc.c"
+ };
+ 
+-static Gfx sCubeDL[8] = {
++static Gfx sCubeDL[8] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_Elf_Msg2/sCubeDL.inc.c"
+ };
+ 
+--- a/src/overlays/actors/ovl_En_Ganon_Mant/z_en_ganon_mant.c
++++ b/src/overlays/actors/ovl_En_Ganon_Mant/z_en_ganon_mant.c
+@@ -1,3 +1,4 @@
++#include "rgds_rom_payload.h"
+ /*
+  * File: z_en_ganon_mant.c
+  * Overlay: ovl_En_Ganon_Mant
+@@ -107,33 +108,33 @@
+ 
+ #define gMantTex_WIDTH 32
+ #define gMantTex_HEIGHT 64
+-static u64 gMantTex[TEX_LEN(u64, gMantTex_WIDTH, gMantTex_HEIGHT, 16)] = {
++static u64 gMantTex[TEX_LEN(u64, gMantTex_WIDTH, gMantTex_HEIGHT, 16)] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_En_Ganon_Mant/gMantTex.rgba16.inc.c"
+ };
+ 
+ #define gMantUnusedTex_WIDTH 32
+ #define gMantUnusedTex_HEIGHT 32
+-static u64 gMantUnusedTex[TEX_LEN(u64, gMantUnusedTex_WIDTH, gMantUnusedTex_HEIGHT, 16)] = {
++static u64 gMantUnusedTex[TEX_LEN(u64, gMantUnusedTex_WIDTH, gMantUnusedTex_HEIGHT, 16)] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_En_Ganon_Mant/gMantUnusedTex.rgba16.inc.c"
+ };
+ 
+-static Vtx gMant1Vtx[] = {
++static Vtx gMant1Vtx[] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_En_Ganon_Mant/gMant1Vtx.inc.c"
+ };
+ 
+-static Gfx gMantMaterialDL[11] = {
++static Gfx gMantMaterialDL[11] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_En_Ganon_Mant/gMantMaterialDL.inc.c"
+ };
+ 
+-static Gfx gMantUnusedMaterialDL[11] = {
++static Gfx gMantUnusedMaterialDL[11] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_En_Ganon_Mant/gMantUnusedMaterialDL.inc.c"
+ };
+ 
+-static Gfx gMantDL[138] = {
++static Gfx gMantDL[138] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_En_Ganon_Mant/gMantDL.inc.c"
+ };
+ 
+-static Vtx gMant2Vtx[] = {
++static Vtx gMant2Vtx[] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_En_Ganon_Mant/gMant2Vtx.inc.c"
+ };
+ 
+--- a/src/overlays/actors/ovl_En_Ganon_Organ/z_en_ganon_organ.c
++++ b/src/overlays/actors/ovl_En_Ganon_Organ/z_en_ganon_organ.c
+@@ -1,3 +1,4 @@
++#include "rgds_rom_payload.h"
+ /*
+  * File: z_en_ganon_organ.c
+  * Overlay: ovl_En_Ganon_Organ
+@@ -38,91 +39,91 @@
+ 
+ #define sRoomCarpetTex_WIDTH 64
+ #define sRoomCarpetTex_HEIGHT 16
+-static u64 sRoomCarpetTex[TEX_LEN(u64, sRoomCarpetTex_WIDTH, sRoomCarpetTex_HEIGHT, 16)] = {
++static u64 sRoomCarpetTex[TEX_LEN(u64, sRoomCarpetTex_WIDTH, sRoomCarpetTex_HEIGHT, 16)] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_En_Ganon_Organ/sRoomCarpetTex.rgba16.inc.c"
+ };
+ 
+ #define sRoomOrganPipeTex_WIDTH 16
+ #define sRoomOrganPipeTex_HEIGHT 64
+-static u64 sRoomOrganPipeTex[TEX_LEN(u64, sRoomOrganPipeTex_WIDTH, sRoomOrganPipeTex_HEIGHT, 4)] = {
++static u64 sRoomOrganPipeTex[TEX_LEN(u64, sRoomOrganPipeTex_WIDTH, sRoomOrganPipeTex_HEIGHT, 4)] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_En_Ganon_Organ/sRoomOrganPipeTex.i4.inc.c"
+ };
+ 
+ #define sRoomOrganCorbelsTex_WIDTH 16
+ #define sRoomOrganCorbelsTex_HEIGHT 16
+-static u64 sRoomOrganCorbelsTex[TEX_LEN(u64, sRoomOrganCorbelsTex_WIDTH, sRoomOrganCorbelsTex_HEIGHT, 4)] = {
++static u64 sRoomOrganCorbelsTex[TEX_LEN(u64, sRoomOrganCorbelsTex_WIDTH, sRoomOrganCorbelsTex_HEIGHT, 4)] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_En_Ganon_Organ/sRoomOrganCorbelsTex.i4.inc.c"
+ };
+ 
+ #define sRoomOrganGrillTex_WIDTH 16
+ #define sRoomOrganGrillTex_HEIGHT 16
+-static u64 sRoomOrganGrillTex[TEX_LEN(u64, sRoomOrganGrillTex_WIDTH, sRoomOrganGrillTex_HEIGHT, 16)] = {
++static u64 sRoomOrganGrillTex[TEX_LEN(u64, sRoomOrganGrillTex_WIDTH, sRoomOrganGrillTex_HEIGHT, 16)] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_En_Ganon_Organ/sRoomOrganGrillTex.rgba16.inc.c"
+ };
+ 
+ #define sRoomCrestFriezeTex_WIDTH 32
+ #define sRoomCrestFriezeTex_HEIGHT 32
+-static u64 sRoomCrestFriezeTex[TEX_LEN(u64, sRoomCrestFriezeTex_WIDTH, sRoomCrestFriezeTex_HEIGHT, 4)] = {
++static u64 sRoomCrestFriezeTex[TEX_LEN(u64, sRoomCrestFriezeTex_WIDTH, sRoomCrestFriezeTex_HEIGHT, 4)] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_En_Ganon_Organ/sRoomCrestFriezeTex.i4.inc.c"
+ };
+ 
+ #define sRoomColumnFriezeAndCanopyTex_WIDTH 16
+ #define sRoomColumnFriezeAndCanopyTex_HEIGHT 16
+ static u64 sRoomColumnFriezeAndCanopyTex[TEX_LEN(u64, sRoomColumnFriezeAndCanopyTex_WIDTH,
+-                                                 sRoomColumnFriezeAndCanopyTex_HEIGHT, 4)] = {
++                                                 sRoomColumnFriezeAndCanopyTex_HEIGHT, 4)] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_En_Ganon_Organ/sRoomColumnFriezeAndCanopyTex.i4.inc.c"
+ };
+ 
+ #define sRoomColumnMetalEdgingTex_WIDTH 16
+ #define sRoomColumnMetalEdgingTex_HEIGHT 16
+ static u64
+-    sRoomColumnMetalEdgingTex[TEX_LEN(u64, sRoomColumnMetalEdgingTex_WIDTH, sRoomColumnMetalEdgingTex_HEIGHT, 16)] = {
++    sRoomColumnMetalEdgingTex[TEX_LEN(u64, sRoomColumnMetalEdgingTex_WIDTH, sRoomColumnMetalEdgingTex_HEIGHT, 16)] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_En_Ganon_Organ/sRoomColumnMetalEdgingTex.rgba16.inc.c"
+     };
+ 
+ #define sRoomStatueWingTex_WIDTH 16
+ #define sRoomStatueWingTex_HEIGHT 16
+-static u64 sRoomStatueWingTex[TEX_LEN(u64, sRoomStatueWingTex_WIDTH, sRoomStatueWingTex_HEIGHT, 16)] = {
++static u64 sRoomStatueWingTex[TEX_LEN(u64, sRoomStatueWingTex_WIDTH, sRoomStatueWingTex_HEIGHT, 16)] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_En_Ganon_Organ/sRoomStatueWingTex.rgba16.inc.c"
+ };
+ 
+ #define sRoomPillarTex_WIDTH 8
+ #define sRoomPillarTex_HEIGHT 32
+-static u64 sRoomPillarTex[TEX_LEN(u64, sRoomPillarTex_WIDTH, sRoomPillarTex_HEIGHT, 8)] = {
++static u64 sRoomPillarTex[TEX_LEN(u64, sRoomPillarTex_WIDTH, sRoomPillarTex_HEIGHT, 8)] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_En_Ganon_Organ/sRoomPillarTex.i8.inc.c"
+ };
+ 
+ #define sRoomOrganKeyboardTex_WIDTH 32
+ #define sRoomOrganKeyboardTex_HEIGHT 8
+-static u64 sRoomOrganKeyboardTex[TEX_LEN(u64, sRoomOrganKeyboardTex_WIDTH, sRoomOrganKeyboardTex_HEIGHT, 16)] = {
++static u64 sRoomOrganKeyboardTex[TEX_LEN(u64, sRoomOrganKeyboardTex_WIDTH, sRoomOrganKeyboardTex_HEIGHT, 16)] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_En_Ganon_Organ/sRoomOrganKeyboardTex.rgba16.inc.c"
+ };
+ 
+ #define sRoomOrganKeyEndTex_WIDTH 4
+ #define sRoomOrganKeyEndTex_HEIGHT 8
+-static u64 sRoomOrganKeyEndTex[TEX_LEN(u64, sRoomOrganKeyEndTex_WIDTH, sRoomOrganKeyEndTex_HEIGHT, 16)] = {
++static u64 sRoomOrganKeyEndTex[TEX_LEN(u64, sRoomOrganKeyEndTex_WIDTH, sRoomOrganKeyEndTex_HEIGHT, 16)] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_En_Ganon_Organ/sRoomOrganKeyEndTex.rgba16.inc.c"
+ };
+ 
+ #define sRoomStepTex_WIDTH 16
+ #define sRoomStepTex_HEIGHT 16
+-static u64 sRoomStepTex[TEX_LEN(u64, sRoomStepTex_WIDTH, sRoomStepTex_HEIGHT, 4)] = {
++static u64 sRoomStepTex[TEX_LEN(u64, sRoomStepTex_WIDTH, sRoomStepTex_HEIGHT, 4)] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_En_Ganon_Organ/sRoomStepTex.i4.inc.c"
+ };
+ 
+-static Vtx sRoomOrganAndFloorVtx[] = {
++static Vtx sRoomOrganAndFloorVtx[] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_En_Ganon_Organ/sRoomOrganAndFloorVtx.inc.c"
+ };
+ 
+-static Gfx sRoomOrganAndFloorDL[429] = {
++static Gfx sRoomOrganAndFloorDL[429] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_En_Ganon_Organ/sRoomOrganAndFloorDL.inc.c"
+ };
+ 
+-static Vtx sRoomStatuesVtx[] = {
++static Vtx sRoomStatuesVtx[] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_En_Ganon_Organ/sRoomStatuesVtx.inc.c"
+ };
+ 
+-static Gfx sRoomStatuesDL[152] = {
++static Gfx sRoomStatuesDL[152] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_En_Ganon_Organ/sRoomStatuesDL.inc.c"
+ };
+ 
+--- a/src/overlays/actors/ovl_En_Holl/z_en_holl.c
++++ b/src/overlays/actors/ovl_En_Holl/z_en_holl.c
+@@ -1,3 +1,4 @@
++#include "rgds_rom_payload.h"
+ #include "z_en_holl.h"
+ 
+ #include "gfx.h"
+@@ -415,11 +416,11 @@
+     this->actionFunc(this, play);
+ }
+ 
+-static Vtx sPlaneVtx[] = {
++static Vtx sPlaneVtx[] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_En_Holl/sPlaneVtx.inc.c"
+ };
+ 
+-static Gfx sPlaneDL[5] = {
++static Gfx sPlaneDL[5] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_En_Holl/sPlaneDL.inc.c"
+ };
+ 
+--- a/src/overlays/actors/ovl_En_Jsjutan/z_en_jsjutan.c
++++ b/src/overlays/actors/ovl_En_Jsjutan/z_en_jsjutan.c
+@@ -1,3 +1,4 @@
++#include "rgds_rom_payload.h"
+ /*
+  * File: z_en_jsjutan.c
+  * Overlay: ovl_En_Jsjutan
+@@ -49,55 +50,55 @@
+ 
+ #define sCarpetTex_WIDTH 32
+ #define sCarpetTex_HEIGHT 64
+-static u64 sCarpetTex[TEX_LEN(u64, sCarpetTex_WIDTH, sCarpetTex_HEIGHT, 16)] = {
++static u64 sCarpetTex[TEX_LEN(u64, sCarpetTex_WIDTH, sCarpetTex_HEIGHT, 16)] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_En_Jsjutan/sCarpetTex.rgba16.inc.c"
+ };
+ 
+-static Vtx gShadowOddVtx[] = {
++static Vtx gShadowOddVtx[] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_En_Jsjutan/gShadowOddVtx.inc.c"
+ };
+ 
+-static Vtx sShadowEvenVtx[] = {
++static Vtx sShadowEvenVtx[] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_En_Jsjutan/sShadowEvenVtx.inc.c"
+ };
+ 
+-static Vtx sCarpetOddVtx[] = {
++static Vtx sCarpetOddVtx[] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_En_Jsjutan/sCarpetOddVtx.inc.c"
+ };
+ 
+-static Gfx sCarpetMaterialDL[16] = {
++static Gfx sCarpetMaterialDL[16] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_En_Jsjutan/sCarpetMaterialDL.inc.c"
+ };
+ 
+-static Gfx sShadowMaterialDL[14] = {
++static Gfx sShadowMaterialDL[14] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_En_Jsjutan/sShadowMaterialDL.inc.c"
+ };
+ 
+-static Gfx sModelDL[134] = {
++static Gfx sModelDL[134] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_En_Jsjutan/sModelDL.inc.c"
+ };
+ 
+-static Vtx sCarpetEvenVtx[] = {
++static Vtx sCarpetEvenVtx[] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_En_Jsjutan/sCarpetEvenVtx.inc.c"
+ };
+ 
+-static BgCamInfo sBgCamList[] = {
++static BgCamInfo sBgCamList[] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_En_Jsjutan/sBgCamList.inc.c"
+ };
+ 
+-static SurfaceType sSurfaceTypes[] = {
++static SurfaceType sSurfaceTypes[] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_En_Jsjutan/sSurfaceTypes.inc.c"
+ };
+ 
+-static CollisionPoly sPolyList[] = {
++static CollisionPoly sPolyList[] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_En_Jsjutan/sPolyList.inc.c"
+ };
+ 
+-static Vec3s sVtxList[] = {
++static Vec3s sVtxList[] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_En_Jsjutan/sVtxList.inc.c"
+ };
+ 
+-static CollisionHeader sCol = {
++static CollisionHeader sCol RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_En_Jsjutan/sCol.inc.c"
+ };
+ 
+--- a/src/overlays/actors/ovl_En_Kanban/z_en_kanban.c
++++ b/src/overlays/actors/ovl_En_Kanban/z_en_kanban.c
+@@ -1,3 +1,4 @@
++#include "rgds_rom_payload.h"
+ /*
+  * File: z_en_kanban.c
+  * Overlay: ovl_En_Kanban
+@@ -823,11 +824,11 @@
+ 
+ static s32 sUnused[] = { 0, 0, 0 }; // Unused zero vector?
+ 
+-static Vtx sShadowVtx[] = {
++static Vtx sShadowVtx[] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_En_Kanban/sShadowVtx.inc.c"
+ };
+ 
+-static Gfx sShadowDL[16] = {
++static Gfx sShadowDL[16] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_En_Kanban/sShadowDL.inc.c"
+ };
+ 
+--- a/src/overlays/actors/ovl_En_St/z_en_st.c
++++ b/src/overlays/actors/ovl_En_St/z_en_st.c
+@@ -1,3 +1,4 @@
++#include "rgds_rom_payload.h"
+ /*
+  * File: z_en_st.c
+  * Overlay: ovl_En_St
+@@ -36,11 +37,11 @@
+ void EnSt_BounceAround(EnSt* this, PlayState* play);
+ void EnSt_FinishBouncing(EnSt* this, PlayState* play);
+ 
+-static Vtx sSkulltulaUnusedVtx[] = {
++static Vtx sSkulltulaUnusedVtx[] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_En_St/sSkulltulaUnusedVtx.inc.c"
+ };
+ 
+-static Gfx sSkulltulaUnusedDL[10] = {
++static Gfx sSkulltulaUnusedDL[10] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_En_St/sSkulltulaUnusedDL.inc.c"
+ };
+ 
+--- a/src/overlays/actors/ovl_End_Title/z_end_title.c
++++ b/src/overlays/actors/ovl_End_Title/z_end_title.c
+@@ -1,3 +1,4 @@
++#include "rgds_rom_payload.h"
+ /*
+  * File: z_end_title.c
+  * Overlay: ovl_End_Title
+@@ -38,41 +39,41 @@
+ 
+ #define sTheLegendOfZeldaTex_WIDTH 120
+ #define sTheLegendOfZeldaTex_HEIGHT 24
+-static u64 sTheLegendOfZeldaTex[TEX_LEN(u64, sTheLegendOfZeldaTex_WIDTH, sTheLegendOfZeldaTex_HEIGHT, 8)] = {
++static u64 sTheLegendOfZeldaTex[TEX_LEN(u64, sTheLegendOfZeldaTex_WIDTH, sTheLegendOfZeldaTex_HEIGHT, 8)] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_End_Title/sTheLegendOfZeldaTex.ia8.inc.c"
+ };
+ 
+ #define sOcarinaOfTimeTex_WIDTH 112
+ #define sOcarinaOfTimeTex_HEIGHT 16
+-static u64 sOcarinaOfTimeTex[TEX_LEN(u64, sOcarinaOfTimeTex_WIDTH, sOcarinaOfTimeTex_HEIGHT, 8)] = {
++static u64 sOcarinaOfTimeTex[TEX_LEN(u64, sOcarinaOfTimeTex_WIDTH, sOcarinaOfTimeTex_HEIGHT, 8)] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_End_Title/sOcarinaOfTimeTex.ia8.inc.c"
+ };
+ 
+ #define sTheEndTex_WIDTH 80
+ #define sTheEndTex_HEIGHT 24
+-static u64 sTheEndTex[TEX_LEN(u64, sTheEndTex_WIDTH, sTheEndTex_HEIGHT, 8)] = {
++static u64 sTheEndTex[TEX_LEN(u64, sTheEndTex_WIDTH, sTheEndTex_HEIGHT, 8)] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_End_Title/sTheEndTex.ia8.inc.c"
+ };
+ 
+ #else
+ 
+-static Gfx sEmptyDL1[1] = {
++static Gfx sEmptyDL1[1] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_End_Title/sEmptyDL1.inc.c"
+ };
+ 
+ #define sIQueTop_WIDTH 128
+ #define sIQueTop_HEIGHT 24
+-static u64 sIQueTop[TEX_LEN(u64, sIQueTop_WIDTH, sIQueTop_HEIGHT, 8)] = {
++static u64 sIQueTop[TEX_LEN(u64, sIQueTop_WIDTH, sIQueTop_HEIGHT, 8)] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_End_Title/sIQueTop.ia8.inc.c"
+ };
+ 
+ #define sIQueBottom_WIDTH 128
+ #define sIQueBottom_HEIGHT 24
+-static u64 sIQueBottom[TEX_LEN(u64, sIQueBottom_WIDTH, sIQueBottom_HEIGHT, 8)] = {
++static u64 sIQueBottom[TEX_LEN(u64, sIQueBottom_WIDTH, sIQueBottom_HEIGHT, 8)] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_End_Title/sIQueBottom.ia8.inc.c"
+ };
+ 
+-static Gfx sEmptyDL2[1] = {
++static Gfx sEmptyDL2[1] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_End_Title/sEmptyDL2.inc.c"
+ };
+ 
+@@ -80,77 +81,77 @@
+ 
+ #define sNintendoLeftTex_WIDTH 64
+ #define sNintendoLeftTex_HEIGHT 48
+-static u64 sNintendoLeftTex[TEX_LEN(u64, sNintendoLeftTex_WIDTH, sNintendoLeftTex_HEIGHT, 8)] = {
++static u64 sNintendoLeftTex[TEX_LEN(u64, sNintendoLeftTex_WIDTH, sNintendoLeftTex_HEIGHT, 8)] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_End_Title/sNintendoLeftTex.ia8.inc.c"
+ };
+ 
+ #if OOT_VERSION == IQUE_CN
+-static Gfx sEmptyDL3[1] = {
++static Gfx sEmptyDL3[1] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_End_Title/sEmptyDL3.inc.c"
+ };
+ #endif
+ 
+ #define sNintendoRightTex_WIDTH 64
+ #define sNintendoRightTex_HEIGHT 48
+-static u64 sNintendoRightTex[TEX_LEN(u64, sNintendoRightTex_WIDTH, sNintendoRightTex_HEIGHT, 8)] = {
++static u64 sNintendoRightTex[TEX_LEN(u64, sNintendoRightTex_WIDTH, sNintendoRightTex_HEIGHT, 8)] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_End_Title/sNintendoRightTex.ia8.inc.c"
+ };
+ 
+ #if OOT_VERSION == IQUE_CN
+-static Gfx sEmptyDL4[1] = {
++static Gfx sEmptyDL4[1] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_End_Title/sEmptyDL4.inc.c"
+ };
+ #endif
+ 
+ #define sPresentedByTex_WIDTH 96
+ #define sPresentedByTex_HEIGHT 16
+-static u64 sPresentedByTex[TEX_LEN(u64, sPresentedByTex_WIDTH, sPresentedByTex_HEIGHT, 8)] = {
++static u64 sPresentedByTex[TEX_LEN(u64, sPresentedByTex_WIDTH, sPresentedByTex_HEIGHT, 8)] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_End_Title/sPresentedByTex.ia8.inc.c"
+ };
+ 
+ #if OOT_VERSION == IQUE_CN
+ 
+-static Gfx sEmptyDL5[1] = {
++static Gfx sEmptyDL5[1] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_End_Title/sEmptyDL5.inc.c"
+ };
+ 
+ #define sTheEndTex_WIDTH 80
+ #define sTheEndTex_HEIGHT 24
+-static u64 sTheEndTex[TEX_LEN(u64, sTheEndTex_WIDTH, sTheEndTex_HEIGHT, 8)] = {
++static u64 sTheEndTex[TEX_LEN(u64, sTheEndTex_WIDTH, sTheEndTex_HEIGHT, 8)] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_End_Title/sTheEndTex.ia8.inc.c"
+ };
+ 
+-static Gfx sEmptyDL6[1] = {
++static Gfx sEmptyDL6[1] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_End_Title/sEmptyDL6.inc.c"
+ };
+ 
+ #define sTheLegendOfZeldaTex_WIDTH 120
+ #define sTheLegendOfZeldaTex_HEIGHT 24
+-static u64 sTheLegendOfZeldaTex[TEX_LEN(u64, sTheLegendOfZeldaTex_WIDTH, sTheLegendOfZeldaTex_HEIGHT, 8)] = {
++static u64 sTheLegendOfZeldaTex[TEX_LEN(u64, sTheLegendOfZeldaTex_WIDTH, sTheLegendOfZeldaTex_HEIGHT, 8)] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_End_Title/sTheLegendOfZeldaTex.ia8.inc.c"
+ };
+ 
+-static Gfx sEmptyDL7[1] = {
++static Gfx sEmptyDL7[1] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_End_Title/sEmptyDL7.inc.c"
+ };
+ 
+ #define sOcarinaOfTimeTex_WIDTH 112
+ #define sOcarinaOfTimeTex_HEIGHT 16
+-static u64 sOcarinaOfTimeTex[TEX_LEN(u64, sOcarinaOfTimeTex_WIDTH, sOcarinaOfTimeTex_HEIGHT, 8)] = {
++static u64 sOcarinaOfTimeTex[TEX_LEN(u64, sOcarinaOfTimeTex_WIDTH, sOcarinaOfTimeTex_HEIGHT, 8)] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_End_Title/sOcarinaOfTimeTex.ia8.inc.c"
+ };
+ 
+ #endif
+ 
+-static Vtx sTriforceVtx[] = {
++static Vtx sTriforceVtx[] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_End_Title/sTriforceVtx.inc.c"
+ };
+ 
+-static Gfx sTriforceDL[12] = {
++static Gfx sTriforceDL[12] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_End_Title/sTriforceDL.inc.c"
+ };
+ 
+-static Gfx sPresentedByNintendoDL[] = {
++static Gfx sPresentedByNintendoDL[] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_End_Title/sPresentedByNintendoDL.inc.c"
+ };
+ 
+--- a/src/overlays/actors/ovl_Magic_Dark/z_magic_dark.c
++++ b/src/overlays/actors/ovl_Magic_Dark/z_magic_dark.c
+@@ -1,3 +1,4 @@
++#include "rgds_rom_payload.h"
+ /*
+  * File: z_magic_dark.c
+  * Overlay: ovl_Magic_Dark
+@@ -45,19 +46,19 @@
+ 
+ #define sDiamondTex_WIDTH 32
+ #define sDiamondTex_HEIGHT 64
+-static u64 sDiamondTex[TEX_LEN(u64, sDiamondTex_WIDTH, sDiamondTex_HEIGHT, 8)] = {
++static u64 sDiamondTex[TEX_LEN(u64, sDiamondTex_WIDTH, sDiamondTex_HEIGHT, 8)] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_Magic_Dark/sDiamondTex.i8.inc.c"
+ };
+ 
+-static Vtx sDiamondVtx[] = {
++static Vtx sDiamondVtx[] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_Magic_Dark/sDiamondVtx.inc.c"
+ };
+ 
+-static Gfx sDiamondMaterialDL[22] = {
++static Gfx sDiamondMaterialDL[22] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_Magic_Dark/sDiamondMaterialDL.inc.c"
+ };
+ 
+-static Gfx sDiamondModelDL[8] = {
++static Gfx sDiamondModelDL[8] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_Magic_Dark/sDiamondModelDL.inc.c"
+ };
+ 
+--- a/src/overlays/actors/ovl_Magic_Fire/z_magic_fire.c
++++ b/src/overlays/actors/ovl_Magic_Fire/z_magic_fire.c
+@@ -1,3 +1,4 @@
++#include "rgds_rom_payload.h"
+ /*
+  * File: z_magic_fire.c
+  * Overlay: ovl_Magic_Fire
+@@ -54,19 +55,19 @@
+ 
+ #define sTex_WIDTH 64
+ #define sTex_HEIGHT 64
+-static u64 sTex[TEX_LEN(u64, sTex_WIDTH, sTex_HEIGHT, 8)] = {
++static u64 sTex[TEX_LEN(u64, sTex_WIDTH, sTex_HEIGHT, 8)] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_Magic_Fire/sTex.i8.inc.c"
+ };
+ 
+-static Vtx sSphereVtx[] = {
++static Vtx sSphereVtx[] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_Magic_Fire/sSphereVtx.inc.c"
+ };
+ 
+-static Gfx sMaterialDL[5] = {
++static Gfx sMaterialDL[5] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_Magic_Fire/sMaterialDL.inc.c"
+ };
+ 
+-static Gfx sModelDL[45] = {
++static Gfx sModelDL[45] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_Magic_Fire/sModelDL.inc.c"
+ };
+ 
+--- a/src/overlays/actors/ovl_Oceff_Spot/z_oceff_spot.c
++++ b/src/overlays/actors/ovl_Oceff_Spot/z_oceff_spot.c
+@@ -1,3 +1,4 @@
++#include "rgds_rom_payload.h"
+ /*
+  * File: z_oceff_spot.c
+  * Overlay: ovl_Oceff_Spot
+@@ -45,19 +46,19 @@
+ 
+ #define sTex_WIDTH 32
+ #define sTex_HEIGHT 32
+-static u64 sTex[TEX_LEN(u64, sTex_WIDTH, sTex_HEIGHT, 8)] = {
++static u64 sTex[TEX_LEN(u64, sTex_WIDTH, sTex_HEIGHT, 8)] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_Oceff_Spot/sTex.i8.inc.c"
+ };
+ 
+-static Vtx sCylinderVtx[] = {
++static Vtx sCylinderVtx[] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_Oceff_Spot/sCylinderVtx.inc.c"
+ };
+ 
+-static Gfx sCylinderMaterialDL[19] = {
++static Gfx sCylinderMaterialDL[19] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_Oceff_Spot/sCylinderMaterialDL.inc.c"
+ };
+ 
+-static Gfx sCylinderModelDL[18] = {
++static Gfx sCylinderModelDL[18] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_Oceff_Spot/sCylinderModelDL.inc.c"
+ };
+ 
+--- a/src/overlays/actors/ovl_Oceff_Storm/z_oceff_storm.c
++++ b/src/overlays/actors/ovl_Oceff_Storm/z_oceff_storm.c
+@@ -1,3 +1,4 @@
++#include "rgds_rom_payload.h"
+ /*
+  * File: z_oceff_storm.c
+  * Overlay: ovl_Oceff_Storm
+@@ -132,23 +133,23 @@
+ 
+ #define sTex_WIDTH 64
+ #define sTex_HEIGHT 64
+-static u64 sTex[TEX_LEN(u64, sTex_WIDTH, sTex_HEIGHT, 8)] = {
++static u64 sTex[TEX_LEN(u64, sTex_WIDTH, sTex_HEIGHT, 8)] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_Oceff_Storm/sTex.i8.inc.c"
+ };
+ 
+-static Gfx sMaterialDL[21] = {
++static Gfx sMaterialDL[21] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_Oceff_Storm/sMaterialDL.inc.c"
+ };
+ 
+-static Vtx sCylinderVtx[] = {
++static Vtx sCylinderVtx[] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_Oceff_Storm/sCylinderVtx.inc.c"
+ };
+ 
+-static Gfx sCylinderMaterialDL[21] = {
++static Gfx sCylinderMaterialDL[21] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_Oceff_Storm/sCylinderMaterialDL.inc.c"
+ };
+ 
+-static Gfx sCylinderModelDL[18] = {
++static Gfx sCylinderModelDL[18] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_Oceff_Storm/sCylinderModelDL.inc.c"
+ };
+ 
+--- a/src/overlays/actors/ovl_Oceff_Wipe/z_oceff_wipe.c
++++ b/src/overlays/actors/ovl_Oceff_Wipe/z_oceff_wipe.c
+@@ -1,3 +1,4 @@
++#include "rgds_rom_payload.h"
+ /*
+  * File: z_oceff_wipe.c
+  * Overlay: ovl_Oceff_Wipe
+@@ -68,19 +69,19 @@
+ 
+ #define sTex_WIDTH 32
+ #define sTex_HEIGHT 32
+-static u64 sTex[TEX_LEN(u64, sTex_WIDTH, sTex_HEIGHT, 8)] = {
++static u64 sTex[TEX_LEN(u64, sTex_WIDTH, sTex_HEIGHT, 8)] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_Oceff_Wipe/sTex.i8.inc.c"
+ };
+ 
+-static Vtx sFrustumVtx[] = {
++static Vtx sFrustumVtx[] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_Oceff_Wipe/sFrustumVtx.inc.c"
+ };
+ 
+-static Gfx sMaterialDL[17] = {
++static Gfx sMaterialDL[17] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_Oceff_Wipe/sMaterialDL.inc.c"
+ };
+ 
+-static Gfx sFrustumDL[23] = {
++static Gfx sFrustumDL[23] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_Oceff_Wipe/sFrustumDL.inc.c"
+ };
+ 
+--- a/src/overlays/actors/ovl_Oceff_Wipe2/z_oceff_wipe2.c
++++ b/src/overlays/actors/ovl_Oceff_Wipe2/z_oceff_wipe2.c
+@@ -1,3 +1,4 @@
++#include "rgds_rom_payload.h"
+ /*
+  * File: z_oceff_wipe2.c
+  * Overlay: ovl_Oceff_Wipe2
+@@ -68,25 +69,25 @@
+ 
+ #define s1Tex_WIDTH 64
+ #define s1Tex_HEIGHT 64
+-static u64 s1Tex[TEX_LEN(u64, s1Tex_WIDTH, s1Tex_HEIGHT, 4)] = {
++static u64 s1Tex[TEX_LEN(u64, s1Tex_WIDTH, s1Tex_HEIGHT, 4)] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_Oceff_Wipe2/s1Tex.i4.inc.c"
+ };
+ 
+ #define s2Tex_WIDTH 64
+ #define s2Tex_HEIGHT 64
+-static u64 s2Tex[TEX_LEN(u64, s2Tex_WIDTH, s2Tex_HEIGHT, 4)] = {
++static u64 s2Tex[TEX_LEN(u64, s2Tex_WIDTH, s2Tex_HEIGHT, 4)] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_Oceff_Wipe2/s2Tex.i4.inc.c"
+ };
+ 
+-static Vtx sFrustumVtx[] = {
++static Vtx sFrustumVtx[] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_Oceff_Wipe2/sFrustumVtx.inc.c"
+ };
+ 
+-static Gfx sMaterialDL[21] = {
++static Gfx sMaterialDL[21] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_Oceff_Wipe2/sMaterialDL.inc.c"
+ };
+ 
+-static Gfx sFrustumDL[12] = {
++static Gfx sFrustumDL[12] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_Oceff_Wipe2/sFrustumDL.inc.c"
+ };
+ 
+--- a/src/overlays/actors/ovl_Oceff_Wipe3/z_oceff_wipe3.c
++++ b/src/overlays/actors/ovl_Oceff_Wipe3/z_oceff_wipe3.c
+@@ -1,3 +1,4 @@
++#include "rgds_rom_payload.h"
+ /*
+  * File: z_oceff_wipe3.c
+  * Overlay: ovl_Oceff_Wipe3
+@@ -38,19 +39,19 @@
+ 
+ #define sTex_WIDTH 64
+ #define sTex_HEIGHT 64
+-static u64 sTex[TEX_LEN(u64, sTex_WIDTH, sTex_HEIGHT, 8)] = {
++static u64 sTex[TEX_LEN(u64, sTex_WIDTH, sTex_HEIGHT, 8)] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_Oceff_Wipe3/sTex.i8.inc.c"
+ };
+ 
+-static Vtx sFrustumVtx[] = {
++static Vtx sFrustumVtx[] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_Oceff_Wipe3/sFrustumVtx.inc.c"
+ };
+ 
+-static Gfx sMaterialDL[17] = {
++static Gfx sMaterialDL[17] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_Oceff_Wipe3/sMaterialDL.inc.c"
+ };
+ 
+-static Gfx sFrustumDL[12] = {
++static Gfx sFrustumDL[12] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_Oceff_Wipe3/sFrustumDL.inc.c"
+ };
+ 
+--- a/src/overlays/actors/ovl_Oceff_Wipe4/z_oceff_wipe4.c
++++ b/src/overlays/actors/ovl_Oceff_Wipe4/z_oceff_wipe4.c
+@@ -1,3 +1,4 @@
++#include "rgds_rom_payload.h"
+ /*
+  * File: z_oceff_wipe4.c
+  * Overlay: ovl_Oceff_Wipe4
+@@ -67,23 +68,23 @@
+ 
+ #define sTex_WIDTH 32
+ #define sTex_HEIGHT 64
+-static u64 sTex[TEX_LEN(u64, sTex_WIDTH, sTex_HEIGHT, 8)] = {
++static u64 sTex[TEX_LEN(u64, sTex_WIDTH, sTex_HEIGHT, 8)] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_Oceff_Wipe4/sTex.i8.inc.c"
+ };
+ 
+-static Vtx sFrustumVtx[] = {
++static Vtx sFrustumVtx[] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_Oceff_Wipe4/sFrustumVtx.inc.c"
+ };
+ 
+-static Gfx sMaterialDL[13] = {
++static Gfx sMaterialDL[13] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_Oceff_Wipe4/sMaterialDL.inc.c"
+ };
+ 
+-static Gfx sUnusedMaterialDL[13] = {
++static Gfx sUnusedMaterialDL[13] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_Oceff_Wipe4/sUnusedMaterialDL.inc.c"
+ };
+ 
+-static Gfx sMaterial2DL[23] = {
++static Gfx sMaterial2DL[23] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_Oceff_Wipe4/sMaterial2DL.inc.c"
+ };
+ 
+--- a/src/overlays/effects/ovl_Effect_Ss_Fhg_Flash/z_eff_ss_fhg_flash.c
++++ b/src/overlays/effects/ovl_Effect_Ss_Fhg_Flash/z_eff_ss_fhg_flash.c
+@@ -1,3 +1,4 @@
++#include "rgds_rom_payload.h"
+ /*
+  * File: z_eff_ss_fhg_flash.c
+  * Overlay: ovl_Effect_Ss_Fhg_Flash
+@@ -214,7 +215,7 @@
+     }
+ }
+ 
+-static Vtx sShockVtx[] = {
++static Vtx sShockVtx[] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_Effect_Ss_Fhg_Flash/sShockVtx.inc.c"
+ };
+ 
+@@ -222,10 +223,10 @@
+ #define sShockTex_HEIGHT 32
+ static u64 sShockTex[TEX_LEN(u64, sShockTex_WIDTH, sShockTex_HEIGHT, 8)];
+ 
+-static Gfx sShockDL[15] = {
++static Gfx sShockDL[15] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_Effect_Ss_Fhg_Flash/sShockDL.inc.c"
+ };
+ 
+-static u64 sShockTex[TEX_LEN(u64, sShockTex_WIDTH, sShockTex_HEIGHT, 8)] = {
++static u64 sShockTex[TEX_LEN(u64, sShockTex_WIDTH, sShockTex_HEIGHT, 8)] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_Effect_Ss_Fhg_Flash/sShockTex.i8.inc.c"
+ };
+--- a/src/overlays/gamestates/ovl_file_choose/z_file_nameset_data.c
++++ b/src/overlays/gamestates/ovl_file_choose/z_file_nameset_data.c
+@@ -1,83 +1,84 @@
++#include "rgds_rom_payload.h"
+ #include "file_select.h"
+ 
+ #include "ultra64.h"
+ #include "gfx.h"
+ #include "versions.h"
+ 
+-Vtx gNameEntryVtx[] = {
++Vtx gNameEntryVtx[] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_file_choose/gNameEntryVtx.inc.c"
+ };
+ 
+ #if OOT_NTSC
+-s16 gCharPageHira[] = {
++s16 gCharPageHira[] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_file_choose/gCharPageHira.inc.c"
+ };
+ 
+-s16 gCharPageKata[] = {
++s16 gCharPageKata[] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_file_choose/gCharPageKata.inc.c"
+ };
+ 
+-s16 gCharPageEng[] = {
++s16 gCharPageEng[] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_file_choose/gCharPageEng.inc.c"
+ };
+ 
+-s16 gNextCharPage[] = {
++s16 gNextCharPage[] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_file_choose/gNextCharPage.inc.c"
+ };
+ #endif
+ 
+-Vtx gOptionsMenuHeadersVtx[] = {
++Vtx gOptionsMenuHeadersVtx[] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_file_choose/gOptionsMenuHeadersVtx.inc.c"
+ };
+ 
+ #if OOT_PAL && PLATFORM_GC
+-Vtx gOptionsMenuHeadersGERVtx[] = {
++Vtx gOptionsMenuHeadersGERVtx[] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_file_choose/gOptionsMenuHeadersGERVtx.inc.c"
+ };
+ #endif
+ 
+-Vtx gOptionsMenuSettingsVtx[] = {
++Vtx gOptionsMenuSettingsVtx[] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_file_choose/gOptionsMenuSettingsVtx.inc.c"
+ };
+ 
+ #if OOT_PAL && PLATFORM_GC
+-Vtx gOptionsMenuSettingsGERVtx[] = {
++Vtx gOptionsMenuSettingsGERVtx[] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_file_choose/gOptionsMenuSettingsGERVtx.inc.c"
+ };
+ #endif
+ 
+ #if OOT_PAL && PLATFORM_N64
+-Vtx gOptionsMenuBrightnessVtx[] = {
++Vtx gOptionsMenuBrightnessVtx[] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_file_choose/gOptionsMenuBrightnessVtx.inc.c"
+ };
+ 
+-Vtx gOptionsMenuLanguageVtx[] = {
++Vtx gOptionsMenuLanguageVtx[] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_file_choose/gOptionsMenuLanguageVtx.inc.c"
+ };
+ 
+ u8 ovl_file_choose_zeros_000640[320] = { 0 };
+ #endif
+ 
+-Vtx gOptionsDividerSoundVtx[] = {
++Vtx gOptionsDividerSoundVtx[] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_file_choose/gOptionsDividerSoundVtx.inc.c"
+ };
+ 
+-Vtx gOptionsDividerZTargetVtx[] = {
++Vtx gOptionsDividerZTargetVtx[] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_file_choose/gOptionsDividerZTargetVtx.inc.c"
+ };
+ 
+-Vtx gOptionsDividerBrightnessVtx[] = {
++Vtx gOptionsDividerBrightnessVtx[] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_file_choose/gOptionsDividerBrightnessVtx.inc.c"
+ };
+ 
+ #if OOT_PAL && PLATFORM_N64
+-Vtx gOptionsDividerLanguageVtx[] = {
++Vtx gOptionsDividerLanguageVtx[] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_file_choose/gOptionsDividerLanguageVtx.inc.c"
+ };
+ #endif
+ 
+ #if OOT_PAL
+-s16 gCharPageEng[] = {
++s16 gCharPageEng[] RGDS_ROM_PAYLOAD = {
+ #include "assets/overlays/ovl_file_choose/gCharPageEng.inc.c"
+ };
+ #endif
+--- /dev/null
++++ b/include/rgds_rom_payload.h
+@@ -0,0 +1,10 @@
++#ifndef RGDS_ROM_PAYLOAD_H
++#define RGDS_ROM_PAYLOAD_H
++
++#ifdef PORT_RGDS_NATIVE
++#define RGDS_ROM_PAYLOAD __attribute__((section(".rgds_payload_inline")))
++#else
++#define RGDS_ROM_PAYLOAD
++#endif
++
++#endif

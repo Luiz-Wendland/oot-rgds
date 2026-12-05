@@ -1,0 +1,14 @@
+diff --git a/src/code/main.c b/src/code/main.c
+--- a/src/code/main.c
++++ b/src/code/main.c
+@@ -52,9 +52,9 @@
+ #pragma increment_block_number "gc-eu:128 gc-eu-mq:128 gc-jp:128 gc-jp-ce:128 gc-jp-mq:128 gc-us:128 gc-us-mq:128" \
+                                "ique-cn:0 ntsc-1.0:51 ntsc-1.1:51 ntsc-1.2:51 pal-1.0:49 pal-1.1:49"
+ 
+-#ifndef __3DS__
++#if !defined(__3DS__) && !defined(_buffersSegmentEnd)
+ extern u8 _buffersSegmentEnd[];
+ #endif
+ 
+ s32 gScreenWidth = SCREEN_WIDTH;
+ s32 gScreenHeight = SCREEN_HEIGHT;

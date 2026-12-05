@@ -1,0 +1,13 @@
+{
+  "format": 1,
+  "status": "partial_declaration_candidate_no_release_approval",
+  "donor": "2e5f586466b95fd64eb82914a1fc5e83e3de3f94",
+  "accepted_headers": 907,
+  "rejected_headers": 37,
+  "source_run": 47468317946,
+  "source_artifact": 15911775145,
+  "source_sha256": "2904b5e12377e4e5bbda8f0f0384de6c61549641ec0081abdb2632230ddfcbaa",
+  "gzip_sha256": "89d9f8326e67617490f4e1e7aaef27978280a973af749a1f97cf2b32540cc824",
+  "raw_bytes": 7338067,
+  "transfer_run": 47470064804
+}

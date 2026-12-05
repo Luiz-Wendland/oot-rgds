@@ -1,0 +1,178 @@
+diff --git a/src/code/z_sram.c b/src/code/z_sram.c
+--- a/src/code/z_sram.c
++++ b/src/code/z_sram.c
+@@ -17,5 +17,6 @@
+ #include "scene.h"
+ #include "ss_sram.h"
+ #include "play_state.h"
++#include "player.h"
+ 
+ #define SLOT_SIZE (sizeof(SaveContext) + 0x28)
+@@ -22,4 +22,6 @@
+ #define CHECKSUM_SIZE (sizeof(Save) / 2)
+ #ifdef PORT_RGDS_NATIVE
++static unsigned sAutoSession;
++static int sAutoSlot = -1;
+ /* Slot spacing includes reserved padding, not additional bytes belonging
+  * to gSaveContext. Preserve the disk layout without reading past it. */
+@@ -456,4 +456,8 @@
+     MemCpy(&gSaveContext, sramCtx->readBuff + i, sizeof(Save));
++#ifdef PORT_RGDS_NATIVE
++    sAutoSlot = gSaveContext.fileNum;
++    if (++sAutoSession == 0) ++sAutoSession;
++#endif
+ 
+     PRINTF_COLOR_YELLOW();
+     PRINTF("SCENE_DATA_ID = %d   SceneNo = %d\n", gSaveContext.save.info.playerData.savedSceneId,
+@@ -680,7 +680,67 @@
+     Sram_WriteSave(&play->sramCtx);
+     return 1;
+ }
++extern int PortRgds_AutosaveSchedule(unsigned,int,int,int,int,int,int,int,int);
++extern void PortRgds_AutosaveComplete(int);
++extern int PortSram_AutosaveBegin(unsigned,unsigned,unsigned);
++extern int PortSram_AutosaveFinish(int);
++
++/* Only use the live PlayState on its owning game thread. Check the save
++ * marker again, and never carry a permission from a previous frame. */
++void PortRgds_AutosaveSessionClosed(void) { sAutoSlot = -1; }
++void PortRgds_AutosaveAtSafePoint(PlayState* play, int exiting) {
++    Player* player;
++    int slot, scene, blocked, granted, result;
++    u8 b;
++    char* marker;
++    SavedSceneFlags flags;
++    s16 savedScene;
++    u16 checksum;
++    if (!play) return;
++    player = GET_PLAYER(play);
++    slot = gSaveContext.fileNum;
++    scene = play->sceneId;
++    marker = gSaveContext.save.info.playerData.newf;
++    if (slot < 0 || slot >= 3 || slot != sAutoSlot ||
++        marker[0] != 'Z' || marker[1] != 'E' || marker[2] != 'L' ||
++        marker[3] != 'D' || marker[4] != 'A' || marker[5] != 'Z') return;
++    if (scene < 0 || scene >= ARRAY_COUNT(gSaveContext.save.info.sceneFlags)) return;
++    b = gSaveContext.save.info.equips.buttonItems[0];
++    blocked = !player || !GameState_IsRunning(&play->state) || play->gameplayFrames < 60 ||
++        play->csCtx.state != CS_STATE_IDLE || (player && Play_InCsMode(play)) ||
++        IS_CUTSCENE_LAYER || gSaveContext.cutsceneTrigger ||
++        IS_PAUSED(&play->pauseCtx) || play->msgCtx.msgMode != MSGMODE_NONE ||
++        play->gameOverCtx.state != GAMEOVER_INACTIVE ||
++        play->transitionTrigger != TRANS_TRIGGER_OFF || play->transitionMode != TRANS_MODE_OFF ||
++        gTransitionTileState != TRANS_TILE_OFF || play->roomCtx.status != 0 ||
++        play->roomCtx.curRoom.num < 0 || play->roomCtx.prevRoom.num >= 0 ||
++        gSaveContext.respawnFlag || gSaveContext.minigameState ||
++        gSaveContext.timerState != TIMER_STATE_OFF || gSaveContext.subTimerState != SUBTIMER_STATE_OFF ||
++        (player && (player->stateFlags1 & (PLAYER_STATE1_DEAD | PLAYER_STATE1_TALKING | PLAYER_STATE1_CARRYING_ACTOR))) ||
++        gSaveContext.buttonStatus[0] != BTN_ENABLED ||
++        (b != ITEM_SWORD_KOKIRI && b != ITEM_SWORD_MASTER &&
++         b != ITEM_SWORD_BIGGORON && b != ITEM_GIANTS_KNIFE) ||
++        scene == SCENE_CHAMBER_OF_THE_SAGES || scene == SCENE_CUTSCENE_MAP ||
++        (INV_CONTENT(ITEM_OCARINA_OF_TIME) == ITEM_OCARINA_OF_TIME && !CHECK_QUEST_ITEM(QUEST_SONG_TIME));
++    granted = PortRgds_AutosaveSchedule(sAutoSession,slot,gSaveContext.gameMode,player!=NULL,
++        gSaveContext.save.info.playerData.health,gSaveContext.save.entranceIndex,scene,blocked,exiting);
++    if (!granted) return;
++    if (!PortSram_AutosaveBegin(gSramSlotOffsets[slot],gSramSlotOffsets[slot+3],SLOT_WRITE_SIZE)) {
++        PortRgds_AutosaveComplete(0);
++        return;
++    }
++    flags = gSaveContext.save.info.sceneFlags[scene];
++    savedScene = gSaveContext.save.info.playerData.savedSceneId;
++    checksum = gSaveContext.save.info.checksum.value;
++    result = PortSram_AutosaveFinish(PortRgds_AutosaveSerialize(play, (u8)slot));
++    if (!result) {
++        gSaveContext.save.info.sceneFlags[scene] = flags;
++        gSaveContext.save.info.playerData.savedSceneId = savedScene;
++        gSaveContext.save.info.checksum.value = checksum;
++    }
++    PortRgds_AutosaveComplete(result);
++}
+ #endif
+ 
+ /**
+  *  For all 3 slots, verify that the checksum is correct. If corrupted, attempt to load a backup save.
+diff --git a/src/code/graph.c b/src/code/graph.c
+--- a/src/code/graph.c
++++ b/src/code/graph.c
+@@ -523,5 +523,11 @@
+     RgdsGraphTick *tick=data;
+     Graph_Update(tick->gfx,tick->state);
++#ifdef RGDS_PRIVATE_AUTOSAVE
++    if (tick->state->main == Play_Main && GameState_IsRunning(tick->state) && !PortRgds_ShouldQuit()) {
++        extern void PortRgds_AutosaveAtSafePoint(PlayState*, int);
++        PortRgds_AutosaveAtSafePoint((PlayState*)tick->state, 0);
++    }
++#endif
+ }
+ #endif
+ void Graph_ThreadEntry(void* arg0) {
+@@ -602,4 +602,15 @@
++#ifdef RGDS_PRIVATE_AUTOSAVE
++        if (ovl == &gGameStateOverlayTable[GAMESTATE_PLAY]) {
++            extern int PortRgds_ExitStatus(void);
++            extern void PortRgds_AutosaveAtSafePoint(PlayState*, int);
++            extern void PortRgds_AutosaveSessionClosed(void);
++            if (PortRgds_ShouldQuit() && !PortRgds_ExitStatus() && GameState_IsRunning(gameState)) {
++                PortRgds_AutosaveAtSafePoint((PlayState*)gameState, 1);
++            }
++            if (nextOvl != &gGameStateOverlayTable[GAMESTATE_PLAY]) PortRgds_AutosaveSessionClosed();
++        }
++#endif
+         PortRgds_ResetGameUI(); /* retire borrowed icon/map data before freeing game state */
+ #else
+         nextOvl = Graph_GetNextGameState(gameState);
+ #endif
+diff --git a/port/src/dma_shim.c b/port/src/dma_shim.c
+--- a/port/src/dma_shim.c
++++ b/port/src/dma_shim.c
+@@ -310,5 +310,33 @@
+ void PortSram_FlushNow(void) {
+     (void)PortSram_FlushVerified();
+ }
++/* Owner-thread transaction: only the two active slot records may change.
++ * A failed pre-publication write rolls the in-memory cartridge back too. */
++static u8 sAutoBefore[PORT_SRAM_SIZE];
++static unsigned sAutoFirst, sAutoSecond, sAutoLen, sAutoMask;
++static int sAutoActive, sAutoBad;
++int PortSram_AutosaveBegin(unsigned first, unsigned second, unsigned len) {
++    if (sAutoActive || !sSramLoaded || !len || first >= second ||
++        second >= PORT_SRAM_SIZE || len > second-first || len > PORT_SRAM_SIZE-second ||
++        !PortSram_FlushVerified()) return 0;
++    memcpy(sAutoBefore,sSram,PORT_SRAM_SIZE);
++    sAutoFirst=first; sAutoSecond=second; sAutoLen=len;
++    sAutoMask=0; sAutoBad=0; sAutoActive=1;
++    return 1;
++}
++int PortSram_AutosaveFinish(int serialized) {
++    unsigned i;
++    int result=0;
++    if (!sAutoActive) return 0;
++    sAutoActive=0;
++    if (serialized && !sAutoBad && sAutoMask==3 && sSramDirty) {
++        for(i=0;i<sAutoLen;i++) if(sSram[sAutoFirst+i]!=sSram[sAutoSecond+i]) break;
++        if(i==sAutoLen) result=PortRgds_SramCommit(sSram,PORT_SRAM_SIZE);
++    }
++    if (!result) memcpy(sSram,sAutoBefore,PORT_SRAM_SIZE);
++    sSramDirty=(result==2);
++    sSramDirtyAge=0;
++    return result;
++}
+ #else
+ static void SramLoad(void) {
+@@ -410,4 +410,15 @@
+ s32 PortSram_Dma(OSIoMesg* mb, s32 direction) {
+     u32 off = (u32)mb->devAddr - 0x08000000u;
+     if (!sSramLoaded) SramLoad();
++#ifdef PORT_RGDS_NATIVE
++    if (sAutoActive && direction == OS_WRITE) {
++        unsigned bit=0;
++        if (mb->size==sAutoLen) {
++            if (off==sAutoFirst) bit=1;
++            else if (off==sAutoSecond) bit=2;
++        }
++        if (!bit || (sAutoMask&bit)) sAutoBad=1;
++        sAutoMask|=bit;
++    }
++#endif
+     if (off < PORT_SRAM_SIZE && mb->size <= PORT_SRAM_SIZE - off) {

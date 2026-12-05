@@ -1,0 +1,14 @@
+diff --git a/port/src/gfx/gfx_pc.c b/port/src/gfx/gfx_pc.c
+--- a/port/src/gfx/gfx_pc.c
++++ b/port/src/gfx/gfx_pc.c
+@@ -4091,5 +4091,10 @@
+         cc_id1 |= RGDS_SHADER_OPT_KEEP_COLOR;
+     if (fog_prim) cc_id1 |= RGDS_SHADER_OPT_FOG_PRIM;
++#if RGDS_P195_CC9_ENABLED
++    if (color_cycle) cc_id1 |= RGDS_SHADER_OPT_CC9;
++#elif RGDS_P1_CC8_REFERENCE_ENABLED
++    if (color_cycle) cc_id1 |= RGDS_SHADER_OPT_CC8_REFERENCE;
++#endif
+     if (color_cycle && !blend && rdp.color_image_format == G_IM_FMT_RGBA &&
+         rdp.color_image_size == G_IM_SIZ_16b) {
+         unsigned mode = (rdp.other_mode_h >> G_MDSFT_RGBDITHER) & 3u;

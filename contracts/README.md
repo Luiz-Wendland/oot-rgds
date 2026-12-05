@@ -1,0 +1,3 @@
+These are interface declarations from the pinned public donor (comments and formatting reduced). They exist only for ROM-free standalone tests. Production builds must include the donor's own headers, not these snapshots. Source: donor.lock, port/src/gfx/{gfx_rendering_api.h,gfx_cc.h}, port/include/port_minimap.h. No extracted assets are included.
+
+`gfx_window_manager_api.h` is the corresponding donor window interface. `sdl2/SDL.h` is a deliberately limited public SDL2 ABI declaration subset for this offline host fixture (little-endian, 32/64-bit Linux); it is not a vendored SDK. A target build must use actual SDL2 headers and libraries.

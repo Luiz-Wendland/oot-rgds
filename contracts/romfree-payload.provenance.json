@@ -1,0 +1,14 @@
+{
+  "format": 1,
+  "status": "structural_storage_metadata_no_release_approval",
+  "donor": "2e5f586466b95fd64eb82914a1fc5e83e3de3f94",
+  "units": 36,
+  "marked": 175,
+  "generated_overlay_objects": 173,
+  "source_run": 47471372634,
+  "source_artifact": 15911293287,
+  "source_sha256": "7212e94f969220769631f5b737e84a565f7a5d74e37ac4c8097d118e8e86923d",
+  "gzip_sha256": "8f3cd90f421701f050bb3e8b9c07d79309016073673341a1c9163eab6e0cbc9f",
+  "raw_bytes": 92612,
+  "source_job": 145520474036
+}

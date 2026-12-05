@@ -1,0 +1,786 @@
+diff --git a/src/audio/internal/load.c b/src/audio/internal/load.c
+--- a/src/audio/internal/load.c
++++ b/src/audio/internal/load.c
+@@ -9,7 +9,10 @@
+ #include "segment_symbols.h"
+ #include "ultra64.h"
+ #include "versions.h"
+-#include "audio.h"
++#include "audio.h"
++#ifdef PORT_RGDS_NATIVE
++#include "font64_cache.h"
++#endif
+ 
+ #define MK_ASYNC_MSG(retData, tableType, id, loadStatus) \
+     (((retData) << 24) | ((tableType) << 16) | ((id) << 8) | (loadStatus))
+@@ -80,7 +83,84 @@
+ DmaHandler sDmaHandler = osEPiStartDma;
+ void* sUnusedHandler = NULL;
+ 
+-s32 gAudioContextInitialized = false;
++s32 gAudioContextInitialized = false;
++
++#ifdef PORT_RGDS_NATIVE
++/* All graph storage shares the cache entry. Track owners only to cancel
++ * pending sample preloads before their Sample* can be recycled. The native
++ * PI shim copies each chunk synchronously; cancellation stops future chunks. */
++static struct {
++    uintptr_t base;
++    u32 capacity;
++} sRgdsFontOwners[ARRAY_COUNT(gAudioCtx.fontLoadStatus)];
++
++void PortRgds_AudioCancelPreload(AudioPreloadReq* preload) {
++    s32 i;
++    if (preload->isFree) return;
++    preload->isFree = true;
++    for (i = 0; i < ARRAY_COUNT(gAudioCtx.asyncLoads); i++) {
++        AudioAsyncLoad* job = &gAudioCtx.asyncLoads[i];
++        if (job->status && job->retQueue == &gAudioCtx.preloadSampleQueue &&
++            (u32)job->retMsg == (u32)preload->encodedInfo) {
++            job->status = 0;
++            if (osSendMesg(job->retQueue, (OSMesg)(uintptr_t)(u32)job->retMsg, OS_MESG_NOBLOCK) != 0)
++                font64_fatal(0, "cannot deliver canceled preload completion");
++            break;
++        }
++    }
++}
++
++void PortRgds_AudioForgetFont(s32 fontId) {
++    uintptr_t base, sample;
++    u32 capacity;
++    s32 i;
++    if (fontId < 0 || fontId >= ARRAY_COUNT(sRgdsFontOwners)) return;
++    if (gAudioCtx.fontLoadStatus[fontId] == LOAD_STATUS_PERMANENTLY_LOADED) return;
++    base = sRgdsFontOwners[fontId].base;
++    capacity = sRgdsFontOwners[fontId].capacity;
++    if (base && capacity) {
++        for (i = 0; i < gAudioCtx.preloadSampleStackTop; i++) {
++            AudioPreloadReq* preload = &gAudioCtx.preloadSampleStack[i];
++            sample = (uintptr_t)preload->sample;
++            if (!preload->isFree && sample >= base && sample - base < capacity)
++                PortRgds_AudioCancelPreload(preload);
++        }
++    }
++    sRgdsFontOwners[fontId].base = 0;
++    sRgdsFontOwners[fontId].capacity = 0;
++    if (gAudioCtx.soundFontList && gAudioCtx.soundFontTable &&
++        fontId < gAudioCtx.soundFontTable->header.numEntries) {
++        SoundFont* font = &gAudioCtx.soundFontList[fontId];
++        font->instruments = NULL;
++        font->drums = NULL;
++        font->soundEffects = NULL;
++        gAudioCtx.fontLoadStatus[fontId] = LOAD_STATUS_NOT_LOADED;
++    }
++}
++
++void PortRgds_AudioForgetTransientFonts(void) {
++    s32 i;
++    for (i = 0; i < ARRAY_COUNT(sRgdsFontOwners); i++)
++        PortRgds_AudioForgetFont(i);
++}
++
++static Font64Bank PortRgds_FontBank(s32 id, s32 base, u32 medium) {
++    Font64Bank bank = {0};
++    if (id == 0xFF) return bank;
++    if (id < 0 || id >= gAudioCtx.sampleBankTable->header.numEntries)
++        font64_fatal(id, "invalid sample bank index");
++    id = AudioLoad_GetRealTableIndex(SAMPLE_TABLE, id);
++    if (id < 0 || id >= gAudioCtx.sampleBankTable->header.numEntries)
++        font64_fatal(id, "invalid sample bank alias");
++    bank.base = (u32)base; /* original scalar ROM/low-RAM address */
++    bank.size = gAudioCtx.sampleBankTable->entries[id].size;
++    bank.medium = medium;
++    bank.present = bank.size != 0;
++    if (medium == MEDIUM_RAM && (bank.base >= 0x80000000u || bank.size > 0x80000000u-bank.base))
++        font64_fatal(id, "sample bank outside native command address range");
++    return bank;
++}
++#endif
+ 
+ /**
+  * original name: Nas_WaveDmaFrameWork
+@@ -876,100 +956,106 @@
+ /**
+  * original name: __Load_Bank
+  */
+-void* AudioLoad_SyncLoad(u32 tableType, u32 id, s32* didAllocate) {
+-    u32 size;
+-    AudioTable* table;
+-    s32 pad;
+-    u32 medium;
+-    s32 loadStatus;
+-    u32 romAddr;
+-    s32 cachePolicy;
+-    void* ramAddr;
+-    u32 realId;
+-
+-    realId = AudioLoad_GetRealTableIndex(tableType, id);
+-    ramAddr = AudioLoad_SearchCaches(tableType, realId);
+-    if (ramAddr != NULL) {
+-        *didAllocate = false;
+-        loadStatus = LOAD_STATUS_COMPLETE;
+-    } else {
+-        table = AudioLoad_GetLoadTable(tableType);
+-        size = table->entries[realId].size;
+-        size = ALIGN16(size);
+-#ifdef __3DS__
+-        /* Guard: a garbage table entry (bad harvested symbol) with an absurd size
+-         * would alloc/DMA gigabytes and hang boot. Skip it instead. */
+-        if (size > 0x400000) {
+-            { extern void PortDbgX(const char*, unsigned);
+-              PortDbgX("SL SKIP huge size type", (unsigned)tableType);
+-              PortDbgX("SL SKIP realId", (unsigned)realId); }
+-            *didAllocate = false;
+-            return NULL;
+-        }
+-#endif
+-        medium = table->entries[id].medium;
+-        cachePolicy = table->entries[id].cachePolicy;
+-        romAddr = table->entries[realId].romAddr;
+-        switch (cachePolicy) {
+-            case 0:
+-                ramAddr = AudioHeap_AllocPermanent(tableType, realId, size);
+-                if (ramAddr == NULL) {
+-                    return ramAddr;
+-                }
+-                break;
+-
+-            case 1:
+-                ramAddr = AudioHeap_AllocCached(tableType, size, CACHE_PERSISTENT, realId);
+-                if (ramAddr == NULL) {
+-                    return ramAddr;
+-                }
+-                break;
+-
+-            case 2:
+-                ramAddr = AudioHeap_AllocCached(tableType, size, CACHE_TEMPORARY, realId);
+-                if (ramAddr == NULL) {
+-                    return ramAddr;
+-                }
+-                break;
+-
+-            case 3:
+-            case 4:
+-                ramAddr = AudioHeap_AllocCached(tableType, size, CACHE_EITHER, realId);
+-                if (ramAddr == NULL) {
+-                    return ramAddr;
+-                }
+-                break;
+-        }
+-
+-        *didAllocate = true;
+-        if (medium == MEDIUM_UNK) {
+-            AudioLoad_SyncDmaUnkMedium(romAddr, ramAddr, size, (s16)table->header.unkMediumParam);
+-        } else {
+-            AudioLoad_SyncDma(romAddr, ramAddr, size, medium);
+-        }
+-
+-        loadStatus = (cachePolicy == 0) ? LOAD_STATUS_PERMANENTLY_LOADED : LOAD_STATUS_COMPLETE;
+-    }
+-
+-    switch (tableType) {
+-        case SEQUENCE_TABLE:
+-            AudioLoad_SetSeqLoadStatus(realId, loadStatus);
+-            break;
+-
+-        case FONT_TABLE:
+-            AudioLoad_SetFontLoadStatus(realId, loadStatus);
+-            break;
+-
+-        case SAMPLE_TABLE:
+-            AudioLoad_SetSampleFontLoadStatusAndApplyCaches(realId, loadStatus);
+-            break;
+-
+-        default:
+-            break;
+-    }
+-
+-    return ramAddr;
+-}
++void* AudioLoad_SyncLoad(u32 tableType, u32 id, s32* didAllocate) {
++    u32 size, allocSize;
++    AudioTable* table;
++    s32 pad;
++    u32 medium;
++    s32 loadStatus;
++    u32 romAddr;
++    s32 cachePolicy;
++    void* ramAddr;
++    u32 realId;
++
++    realId = AudioLoad_GetRealTableIndex(tableType, id);
++    ramAddr = AudioLoad_SearchCaches(tableType, realId);
++    if (ramAddr != NULL) {
++        *didAllocate = false;
++        loadStatus = LOAD_STATUS_COMPLETE;
++    } else {
++        table = AudioLoad_GetLoadTable(tableType);
++        size = table->entries[realId].size;
++        size = ALIGN16(size);
++#ifdef PORT_RGDS_NATIVE
++        allocSize = tableType == FONT_TABLE ? font64_cache_size(table->entries[realId].size) : size;
++        if (!allocSize) font64_fatal(realId, "invalid audio cache allocation size");
++#else
++        allocSize = size;
++#endif
++#ifdef __3DS__
++        /* Guard: a garbage table entry (bad harvested symbol) with an absurd size
++         * would alloc/DMA gigabytes and hang boot. Skip it instead. */
++        if (size > 0x400000) {
++            { extern void PortDbgX(const char*, unsigned);
++              PortDbgX("SL SKIP huge size type", (unsigned)tableType);
++              PortDbgX("SL SKIP realId", (unsigned)realId); }
++            *didAllocate = false;
++            return NULL;
++        }
++#endif
++        medium = table->entries[id].medium;
++        cachePolicy = table->entries[id].cachePolicy;
++        romAddr = table->entries[realId].romAddr;
++        switch (cachePolicy) {
++            case 0:
++                ramAddr = AudioHeap_AllocPermanent(tableType, realId, allocSize);
++                if (ramAddr == NULL) {
++                    return ramAddr;
++                }
++                break;
++
++            case 1:
++                ramAddr = AudioHeap_AllocCached(tableType, allocSize, CACHE_PERSISTENT, realId);
++                if (ramAddr == NULL) {
++                    return ramAddr;
++                }
++                break;
++
++            case 2:
++                ramAddr = AudioHeap_AllocCached(tableType, allocSize, CACHE_TEMPORARY, realId);
++                if (ramAddr == NULL) {
++                    return ramAddr;
++                }
++                break;
++
++            case 3:
++            case 4:
++                ramAddr = AudioHeap_AllocCached(tableType, allocSize, CACHE_EITHER, realId);
++                if (ramAddr == NULL) {
++                    return ramAddr;
++                }
++                break;
++        }
++
++        *didAllocate = true;
++        if (medium == MEDIUM_UNK) {
++            AudioLoad_SyncDmaUnkMedium(romAddr, ramAddr, size, (s16)table->header.unkMediumParam);
++        } else {
++            AudioLoad_SyncDma(romAddr, ramAddr, size, medium);
++        }
++
++        loadStatus = (cachePolicy == 0) ? LOAD_STATUS_PERMANENTLY_LOADED : LOAD_STATUS_COMPLETE;
++    }
++
++    switch (tableType) {
++        case SEQUENCE_TABLE:
++            AudioLoad_SetSeqLoadStatus(realId, loadStatus);
++            break;
++
++        case FONT_TABLE:
++            AudioLoad_SetFontLoadStatus(realId, loadStatus);
++            break;
++
++        case SAMPLE_TABLE:
++            AudioLoad_SetSampleFontLoadStatusAndApplyCaches(realId, loadStatus);
++            break;
++
++        default:
++            break;
++    }
++
++    return ramAddr;
++}
+ 
+ /**
+  * original name: __Link_BankNum
+@@ -1040,7 +1126,47 @@
+  * @param fontDataStartAddr ram address of raw soundfont binary loaded into cache
+  * @param sampleBankReloc information on the sampleBank containing raw audio samples
+  */
+-void AudioLoad_RelocateFont(s32 fontId, SoundFontData* fontDataStartAddr, SampleBankRelocInfo* sampleBankReloc) {
++void AudioLoad_RelocateFont(s32 fontId, SoundFontData* fontDataStartAddr, SampleBankRelocInfo* sampleBankReloc) {
++#ifdef PORT_RGDS_NATIVE
++    Font64Bank banks[2];
++    Font64View view;
++    SoundFont* font;
++    u32 rawSize, capacity;
++    unsigned i;
++    if (fontId < 0 || fontId >= ARRAY_COUNT(sRgdsFontOwners) ||
++        fontId >= gAudioCtx.soundFontTable->header.numEntries)
++        font64_fatal(fontId, "invalid font index");
++    font = &gAudioCtx.soundFontList[fontId];
++    rawSize = gAudioCtx.soundFontTable->entries[fontId].size;
++    capacity = font64_cache_size(rawSize);
++    if (!capacity || (uintptr_t)fontDataStartAddr < 0x00100000u ||
++        (uintptr_t)fontDataStartAddr >= 0x80000000u ||
++        capacity > 0x80000000u-(uintptr_t)fontDataStartAddr)
++        font64_fatal(fontId, "font allocation outside native command address range");
++    banks[0] = PortRgds_FontBank(sampleBankReloc->sampleBankId1, sampleBankReloc->baseAddr1,
++            sampleBankReloc->sampleBankId1 == 0xFF ? MEDIUM_CART : sampleBankReloc->medium1);
++    banks[1] = PortRgds_FontBank(sampleBankReloc->sampleBankId2, sampleBankReloc->baseAddr2,
++            sampleBankReloc->sampleBankId2 == 0xFF ? MEDIUM_CART : sampleBankReloc->medium2);
++    if (!font64_cache_decode(fontDataStartAddr, capacity, rawSize,
++            font->numInstruments > 126 ? 126 : font->numInstruments,
++            font->numDrums, font->numSfx, banks, &view))
++        font64_fatal(fontId, "malformed or oversized native soundfont");
++    /* Publish only a fully decoded graph; all storage belongs to this cache. */
++    font->instruments = (Instrument**)view.instruments;
++    font->drums = (Drum**)view.drums;
++    font->soundEffects = (SoundEffect*)view.sfx;
++    if (font->numInstruments > 126) font->numInstruments = 126;
++    sRgdsFontOwners[fontId].base = (uintptr_t)fontDataStartAddr;
++    sRgdsFontOwners[fontId].capacity = capacity;
++    /* Bound the original optional sample preload scratch list. Other
++     * samples remain available via normal on-demand DMA. */
++    for (i = 0; i < view.sample_count; i++) {
++        Sample* sample = (Sample*)view.samples[i];
++        if (sample->size && sample->unk_bit26 && sample->medium != MEDIUM_RAM &&
++            gAudioCtx.numUsedSamples < ARRAY_COUNT(gAudioCtx.usedSamples))
++            gAudioCtx.usedSamples[gAudioCtx.numUsedSamples++] = sample;
++    }
++#else
+     u32 soundOffset;     // Relative offset from the beginning of fontData directly to the tunedSample/envelope
+     u32 soundListOffset; // Relative offset from the beginning of fontData to the list of soundOffsets/sfxs
+     Instrument* inst;
+@@ -1167,7 +1293,8 @@
+     // Store the relocated pointers
+     gAudioCtx.soundFontList[fontId].drums = (Drum**)fontData[0];
+     gAudioCtx.soundFontList[fontId].soundEffects = (SoundEffect*)fontData[1];
+-    gAudioCtx.soundFontList[fontId].instruments = (Instrument**)(fontData + 2);
++    gAudioCtx.soundFontList[fontId].instruments = (Instrument**)(fontData + 2);
++#endif
+ }
+ 
+ /**
+@@ -1255,135 +1382,147 @@
+ void AudioLoad_SyncLoadSimple(u32 tableType, u32 fontId) {
+     s32 didAllocate;
+ 
+-    AudioLoad_SyncLoad(tableType, fontId, &didAllocate);
++#ifdef PORT_RGDS_NATIVE
++    if (tableType == FONT_TABLE) {
++        AudioLoad_SyncLoadFont(fontId);
++        return;
++    }
++#endif
++    AudioLoad_SyncLoad(tableType, fontId, &didAllocate);
+ }
+ 
+ /**
+  * original name: __Load_Bank_BG
+  */
+-void* AudioLoad_AsyncLoadInner(s32 tableType, s32 id, s32 nChunks, s32 retData, OSMesgQueue* retQueue) {
+-    u32 size;
+-    AudioTable* table;
+-    void* ramAddr;
+-    s32 medium;
+-    s8 cachePolicy;
+-    u32 devAddr;
+-    s32 loadStatus;
+-    s32 pad;
+-    u32 realId;
+-#ifdef __3DS__
+-    /* PORT (2026-09-21): fail-safe for a corrupt sequence-script load request. The AudioSeq
+-     * bytecode interpreter (ASEQ_OP_SEQ_LDRES, seqplayer.c:2130) reads `tableType` as a raw
+-     * byte straight out of the sequence data. When the loaded sequence blob is not valid
+-     * bytecode (garbage seqData -> the interpreter walks arbitrary memory), that byte is out
+-     * of range -- observed 0xDE -- and AudioLoad_GetRealTableIndex + the switch below, which
+-     * the compiler treats as exhaustive over {SEQUENCE,FONT,SAMPLE}, fall through to a
+-     * `udf #0` trap ("Undefined Instruction" crash at AudioLoad_AsyncLoadInner+0x2c). Reject
+-     * the request instead of trapping so the game survives; the underlying garbage-seqData
+-     * load is tracked separately (see PORT_ROADMAP audio). */
+-    if (tableType != SEQUENCE_TABLE && tableType != FONT_TABLE && tableType != SAMPLE_TABLE) {
+-        extern void PortDbgX(const char*, unsigned);
+-        PortDbgX("audio: skip invalid seq-load tableType", (unsigned)tableType);
+-        PortDbgX("audio:   id", (unsigned)id);
+-        return NULL;
+-    }
+-#endif
+-    realId = AudioLoad_GetRealTableIndex(tableType, id);
+-
+-    switch (tableType) {
+-        case SEQUENCE_TABLE:
+-            if (gAudioCtx.seqLoadStatus[realId] == LOAD_STATUS_IN_PROGRESS) {
+-                return NULL;
+-            }
+-            break;
+-
+-        case FONT_TABLE:
+-            if (gAudioCtx.fontLoadStatus[realId] == LOAD_STATUS_IN_PROGRESS) {
+-                return NULL;
+-            }
+-            break;
+-
+-        case SAMPLE_TABLE:
+-            if (gAudioCtx.sampleFontLoadStatus[realId] == LOAD_STATUS_IN_PROGRESS) {
+-                return NULL;
+-            }
+-            break;
+-    }
+-
+-    ramAddr = AudioLoad_SearchCaches(tableType, realId);
+-    if (ramAddr != NULL) {
+-        loadStatus = LOAD_STATUS_COMPLETE;
+-        osSendMesg(retQueue, (OSMesg)MK_ASYNC_MSG(retData, 0, 0, LOAD_STATUS_NOT_LOADED), OS_MESG_NOBLOCK);
+-    } else {
+-        table = AudioLoad_GetLoadTable(tableType);
+-        size = table->entries[realId].size;
+-        size = ALIGN16(size);
+-        medium = table->entries[id].medium;
+-        cachePolicy = table->entries[id].cachePolicy;
+-        devAddr = table->entries[realId].romAddr;
+-        loadStatus = LOAD_STATUS_COMPLETE;
+-
+-        switch (cachePolicy) {
+-            case 0:
+-                ramAddr = AudioHeap_AllocPermanent(tableType, realId, size);
+-                if (ramAddr == NULL) {
+-                    return ramAddr;
+-                }
+-                loadStatus = LOAD_STATUS_PERMANENTLY_LOADED;
+-                break;
+-
+-            case 1:
+-                ramAddr = AudioHeap_AllocCached(tableType, size, CACHE_PERSISTENT, realId);
+-                if (ramAddr == NULL) {
+-                    return ramAddr;
+-                }
+-                break;
+-
+-            case 2:
+-                ramAddr = AudioHeap_AllocCached(tableType, size, CACHE_TEMPORARY, realId);
+-                if (ramAddr == NULL) {
+-                    return ramAddr;
+-                }
+-                break;
+-
+-            case 3:
+-            case 4:
+-                ramAddr = AudioHeap_AllocCached(tableType, size, CACHE_EITHER, realId);
+-                if (ramAddr == NULL) {
+-                    return ramAddr;
+-                }
+-                break;
+-        }
+-
+-        if (medium == MEDIUM_UNK) {
+-            AudioLoad_StartAsyncLoadUnkMedium((s16)table->header.unkMediumParam, devAddr, ramAddr, size, medium,
+-                                              nChunks, retQueue, MK_ASYNC_MSG(retData, tableType, id, loadStatus));
+-        } else {
+-            AudioLoad_StartAsyncLoad(devAddr, ramAddr, size, medium, nChunks, retQueue,
+-                                     MK_ASYNC_MSG(retData, tableType, realId, loadStatus));
+-        }
+-        loadStatus = LOAD_STATUS_IN_PROGRESS;
+-    }
+-
+-    switch (tableType) {
+-        case SEQUENCE_TABLE:
+-            AudioLoad_SetSeqLoadStatus(realId, loadStatus);
+-            break;
+-
+-        case FONT_TABLE:
+-            AudioLoad_SetFontLoadStatus(realId, loadStatus);
+-            break;
+-
+-        case SAMPLE_TABLE:
+-            AudioLoad_SetSampleFontLoadStatusAndApplyCaches(realId, loadStatus);
+-            break;
+-
+-        default:
+-            break;
+-    }
+-
+-    return ramAddr;
+-}
++void* AudioLoad_AsyncLoadInner(s32 tableType, s32 id, s32 nChunks, s32 retData, OSMesgQueue* retQueue) {
++    u32 size, allocSize;
++    AudioTable* table;
++    void* ramAddr;
++    s32 medium;
++    s8 cachePolicy;
++    u32 devAddr;
++    s32 loadStatus;
++    s32 pad;
++    u32 realId;
++#ifdef __3DS__
++    /* PORT (2026-09-21): fail-safe for a corrupt sequence-script load request. The AudioSeq
++     * bytecode interpreter (ASEQ_OP_SEQ_LDRES, seqplayer.c:2130) reads `tableType` as a raw
++     * byte straight out of the sequence data. When the loaded sequence blob is not valid
++     * bytecode (garbage seqData -> the interpreter walks arbitrary memory), that byte is out
++     * of range -- observed 0xDE -- and AudioLoad_GetRealTableIndex + the switch below, which
++     * the compiler treats as exhaustive over {SEQUENCE,FONT,SAMPLE}, fall through to a
++     * `udf #0` trap ("Undefined Instruction" crash at AudioLoad_AsyncLoadInner+0x2c). Reject
++     * the request instead of trapping so the game survives; the underlying garbage-seqData
++     * load is tracked separately (see PORT_ROADMAP audio). */
++    if (tableType != SEQUENCE_TABLE && tableType != FONT_TABLE && tableType != SAMPLE_TABLE) {
++        extern void PortDbgX(const char*, unsigned);
++        PortDbgX("audio: skip invalid seq-load tableType", (unsigned)tableType);
++        PortDbgX("audio:   id", (unsigned)id);
++        return NULL;
++    }
++#endif
++    realId = AudioLoad_GetRealTableIndex(tableType, id);
++
++    switch (tableType) {
++        case SEQUENCE_TABLE:
++            if (gAudioCtx.seqLoadStatus[realId] == LOAD_STATUS_IN_PROGRESS) {
++                return NULL;
++            }
++            break;
++
++        case FONT_TABLE:
++            if (gAudioCtx.fontLoadStatus[realId] == LOAD_STATUS_IN_PROGRESS) {
++                return NULL;
++            }
++            break;
++
++        case SAMPLE_TABLE:
++            if (gAudioCtx.sampleFontLoadStatus[realId] == LOAD_STATUS_IN_PROGRESS) {
++                return NULL;
++            }
++            break;
++    }
++
++    ramAddr = AudioLoad_SearchCaches(tableType, realId);
++    if (ramAddr != NULL) {
++        loadStatus = LOAD_STATUS_COMPLETE;
++        osSendMesg(retQueue, (OSMesg)MK_ASYNC_MSG(retData, 0, 0, LOAD_STATUS_NOT_LOADED), OS_MESG_NOBLOCK);
++    } else {
++        table = AudioLoad_GetLoadTable(tableType);
++        size = table->entries[realId].size;
++        size = ALIGN16(size);
++#ifdef PORT_RGDS_NATIVE
++        allocSize = tableType == FONT_TABLE ? font64_cache_size(table->entries[realId].size) : size;
++        if (!allocSize) font64_fatal(realId, "invalid audio cache allocation size");
++#else
++        allocSize = size;
++#endif
++        medium = table->entries[id].medium;
++        cachePolicy = table->entries[id].cachePolicy;
++        devAddr = table->entries[realId].romAddr;
++        loadStatus = LOAD_STATUS_COMPLETE;
++
++        switch (cachePolicy) {
++            case 0:
++                ramAddr = AudioHeap_AllocPermanent(tableType, realId, allocSize);
++                if (ramAddr == NULL) {
++                    return ramAddr;
++                }
++                loadStatus = LOAD_STATUS_PERMANENTLY_LOADED;
++                break;
++
++            case 1:
++                ramAddr = AudioHeap_AllocCached(tableType, allocSize, CACHE_PERSISTENT, realId);
++                if (ramAddr == NULL) {
++                    return ramAddr;
++                }
++                break;
++
++            case 2:
++                ramAddr = AudioHeap_AllocCached(tableType, allocSize, CACHE_TEMPORARY, realId);
++                if (ramAddr == NULL) {
++                    return ramAddr;
++                }
++                break;
++
++            case 3:
++            case 4:
++                ramAddr = AudioHeap_AllocCached(tableType, allocSize, CACHE_EITHER, realId);
++                if (ramAddr == NULL) {
++                    return ramAddr;
++                }
++                break;
++        }
++
++        if (medium == MEDIUM_UNK) {
++            AudioLoad_StartAsyncLoadUnkMedium((s16)table->header.unkMediumParam, devAddr, ramAddr, size, medium,
++                                              nChunks, retQueue, MK_ASYNC_MSG(retData, tableType, id, loadStatus));
++        } else {
++            AudioLoad_StartAsyncLoad(devAddr, ramAddr, size, medium, nChunks, retQueue,
++                                     MK_ASYNC_MSG(retData, tableType, realId, loadStatus));
++        }
++        loadStatus = LOAD_STATUS_IN_PROGRESS;
++    }
++
++    switch (tableType) {
++        case SEQUENCE_TABLE:
++            AudioLoad_SetSeqLoadStatus(realId, loadStatus);
++            break;
++
++        case FONT_TABLE:
++            AudioLoad_SetFontLoadStatus(realId, loadStatus);
++            break;
++
++        case SAMPLE_TABLE:
++            AudioLoad_SetSampleFontLoadStatusAndApplyCaches(realId, loadStatus);
++            break;
++
++        default:
++            break;
++    }
++
++    return ramAddr;
++}
+ 
+ /**
+  * original name: Nas_BgDmaFrameWork
+@@ -1426,8 +1565,11 @@
+  * original name: Nas_InitAudio
+  */
+ void AudioLoad_Init(void* heap, u32 heapSize) {
+-    s32 pad[18];
+-    s32 numFonts;
++    s32 pad[18];
++#ifdef PORT_RGDS_NATIVE
++    u32 nativeInitSize, nativePermanentSize;
++#endif
++    s32 numFonts;
+     void* ramAddr;
+     s32 i;
+ 
+@@ -1453,7 +1595,13 @@
+ #endif
+     }
+ 
+-    // 1000 is a conversion from seconds to milliseconds
++#ifdef PORT_RGDS_NATIVE
++    for (i = 0; i < ARRAY_COUNT(sRgdsFontOwners); i++) {
++        sRgdsFontOwners[i].base = 0;
++        sRgdsFontOwners[i].capacity = 0;
++    }
++#endif
++    // 1000 is a conversion from seconds to milliseconds
+ #if !OOT_PAL_N64
+     switch (osTvType) {
+         case OS_TV_PAL:
+@@ -1508,18 +1656,38 @@
+ 
+     if (heap == NULL) {
+         gAudioCtx.audioHeap = gAudioHeap;
+-        gAudioCtx.audioHeapSize = gAudioHeapInitSizes.heapSize;
++#ifdef PORT_RGDS_NATIVE
++        gAudioCtx.audioHeapSize = sizeof(gAudioHeap);
++#else
++        gAudioCtx.audioHeapSize = gAudioHeapInitSizes.heapSize;
++#endif
+     } else {
+         gAudioCtx.audioHeap = heap;
+         gAudioCtx.audioHeapSize = heapSize;
+     }
+ 
+-    for (i = 0; i < (s32)gAudioCtx.audioHeapSize / 8; i++) {
+-        ((u64*)gAudioCtx.audioHeap)[i] = 0;
+-    }
+-
+-    // Main Pool Split (split entirety of audio heap into initPool and sessionPool)
+-    AudioHeap_InitMainPools(gAudioHeapInitSizes.initPoolSize);
++#ifdef PORT_RGDS_NATIVE
++    if (gAudioCtx.audioHeapSize < FONT64_HEAP_BYTES ||
++        (uintptr_t)gAudioCtx.audioHeap < 0x00100000u ||
++        (uintptr_t)gAudioCtx.audioHeap >= 0x80000000u ||
++        gAudioCtx.audioHeapSize > 0x80000000u-(uintptr_t)gAudioCtx.audioHeap)
++        font64_fatal(0, "audio heap outside native address window or too small");
++    if (gAudioHeapInitSizes.initPoolSize > gAudioCtx.audioHeapSize/FONT64_CACHE_SCALE ||
++        gAudioHeapInitSizes.permanentPoolSize > gAudioCtx.audioHeapSize/FONT64_CACHE_SCALE)
++        font64_fatal(0, "audio init/permanent pool overflow");
++    nativeInitSize = gAudioHeapInitSizes.initPoolSize * FONT64_CACHE_SCALE;
++    nativePermanentSize = gAudioHeapInitSizes.permanentPoolSize * FONT64_CACHE_SCALE;
++#endif
++    for (i = 0; i < (s32)gAudioCtx.audioHeapSize / 8; i++) {
++        ((u64*)gAudioCtx.audioHeap)[i] = 0;
++    }
++
++    // Main Pool Split (split entirety of audio heap into initPool and sessionPool)
++#ifdef PORT_RGDS_NATIVE
++    AudioHeap_InitMainPools(nativeInitSize);
++#else
++    AudioHeap_InitMainPools(gAudioHeapInitSizes.initPoolSize);
++#endif
+ 
+     // Initialize the audio interface buffers
+     for (i = 0; i < ARRAY_COUNT(gAudioCtx.aiBuffers); i++) {
+@@ -1550,12 +1718,18 @@
+         AudioLoad_InitSoundFont(i);
+     }
+ 
+-    ramAddr = AudioHeap_Alloc(&gAudioCtx.initPool, gAudioHeapInitSizes.permanentPoolSize);
+-    if (ramAddr == NULL) {
+-        gAudioHeapInitSizes.permanentPoolSize = 0;
+-    }
+-
+-    AudioHeap_InitPool(&gAudioCtx.permanentPool, ramAddr, gAudioHeapInitSizes.permanentPoolSize);
++#ifdef PORT_RGDS_NATIVE
++    ramAddr = AudioHeap_Alloc(&gAudioCtx.initPool, nativePermanentSize);
++    if (!ramAddr) font64_fatal(0, "native permanent audio cache allocation failed");
++    AudioHeap_InitPool(&gAudioCtx.permanentPool, ramAddr, nativePermanentSize);
++#else
++    ramAddr = AudioHeap_Alloc(&gAudioCtx.initPool, gAudioHeapInitSizes.permanentPoolSize);
++    if (ramAddr == NULL) {
++        gAudioHeapInitSizes.permanentPoolSize = 0;
++    }
++
++    AudioHeap_InitPool(&gAudioCtx.permanentPool, ramAddr, gAudioHeapInitSizes.permanentPoolSize);
++#endif
+     gAudioContextInitialized = true;
+     osSendMesg(gAudioCtx.taskStartQueueP, (OSMesg)gAudioCtx.totalTaskCount, OS_MESG_NOBLOCK);
+ }
+@@ -1828,9 +2002,12 @@
+     }
+ 
+     // no more available async loads
+-    if (i == ARRAY_COUNT(gAudioCtx.asyncLoads)) {
+-        return NULL;
+-    }
++    if (i == ARRAY_COUNT(gAudioCtx.asyncLoads)) {
++#ifdef PORT_RGDS_NATIVE
++        font64_fatal(0, "async audio load slots exhausted");
++#endif
++        return NULL;
++    }
+ 
+     asyncLoad->status = 1;
+     asyncLoad->curDevAddr = devAddr;
+@@ -1946,8 +2123,15 @@
+ /**
+  * original name: __BgCopySub
+  */
+-void AudioLoad_ProcessAsyncLoad(AudioAsyncLoad* asyncLoad, s32 resetStatus) {
+-    AudioTable* sampleBankTable = gAudioCtx.sampleBankTable;
++void AudioLoad_ProcessAsyncLoad(AudioAsyncLoad* asyncLoad, s32 resetStatus) {
++    AudioTable* sampleBankTable = gAudioCtx.sampleBankTable;
++#ifdef PORT_RGDS_NATIVE
++    /* Each submitted chunk is complete in the native synchronous PI shim. */
++    if (resetStatus != 0) {
++        asyncLoad->status = 0;
++        return;
++    }
++#endif
+ 
+     if (asyncLoad->delay >= 2) {
+         asyncLoad->delay--;
+@@ -2311,9 +2495,15 @@
+ void AudioLoad_AddUsedSample(TunedSample* tunedSample) {
+     Sample* sample = tunedSample->sample;
+ 
+-    if ((sample->size != 0) && sample->unk_bit26 && (sample->medium != MEDIUM_RAM)) {
+-        gAudioCtx.usedSamples[gAudioCtx.numUsedSamples++] = sample;
+-    }
++#ifdef PORT_RGDS_NATIVE
++    s32 i;
++    if (!sample || gAudioCtx.numUsedSamples >= ARRAY_COUNT(gAudioCtx.usedSamples)) return;
++    for (i = 0; i < gAudioCtx.numUsedSamples; i++)
++        if (gAudioCtx.usedSamples[i] == sample) return;
++#endif
++    if ((sample->size != 0) && sample->unk_bit26 && (sample->medium != MEDIUM_RAM)) {
++        gAudioCtx.usedSamples[gAudioCtx.numUsedSamples++] = sample;
++    }
+ }
+ 
+ /**

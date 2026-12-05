@@ -1,0 +1,50 @@
+#ifndef RGDS_FIX_RULES_H
+#define RGDS_FIX_RULES_H
+/* Freestanding rules shared by the actual native donor and host fixtures.
+ * Pinned donor z_map_data.c has 20 base flags and 24 extended positions.
+ * Zero Y is an absent position; negative Y is valid in the 3DS map layout.
+ * The visibility flag ALWAYS belongs to the base map, not an extended skin.
+ */
+#define RGDS_OW_BASE_MAPS 20
+#define RGDS_OW_POSITION_MAPS 24
+static inline int rgds_fix_entrance_visible(int base, int extended,
+    const unsigned short *flags, const short *positions_y, unsigned info,
+    int hide_missing) {
+    unsigned flag;
+    if (!flags || !positions_y || base < 0 || base >= RGDS_OW_BASE_MAPS ||
+        extended < 0 || extended >= RGDS_OW_POSITION_MAPS) return 0;
+    if (hide_missing && positions_y[extended] == 0) return 0;
+    flag = flags[base];
+    return flag == 0xFFFFu || (flag < 16u && (info & (1u << flag)) != 0);
+}
+
+/* depthInWater = waterSurfaceY - actorY in z_actor.c. The caller has
+ * already checked the no-water sentinel. Preserve vanilla if disabled. */
+static inline int rgds_fix_floor_under_water(float floor_y, float actor_y,
+    float depth, int enabled) {
+    return floor_y < (enabled ? actor_y + depth : actor_y - depth);
+}
+
+/* Keep the original restriction when disabled. When enabled, a swing needs
+ * a real melee weapon; shield adjustment needs an actual equipped shield.
+ * Unrelated fidgets remain available. */
+static inline int rgds_fix_fidget_allowed(int swing, int adjust, int shield_hand,
+    int shield_equipped, int melee, int enabled) {
+    if (!swing && !adjust) return 1;
+    if (!enabled) return shield_hand && (adjust || melee);
+    return swing ? melee != 0 : shield_hand && shield_equipped;
+}
+/* Forest Stage and the business scrub each grant one capacity upgrade.
+ * First acquisition of nuts establishes capacity level 1. The saw shares the
+ * stage reward flag but grants no capacity. A level equal to the inventory
+ * baseline plus the merchant flag proves the stage increment is still absent.
+ * Reject inconsistent/maxed states rather than clearing any persistent flag.
+ * In disabled mode the original flag check is exact. */
+static inline int rgds_fix_nut_reward_allowed(int enabled, int stage_flag,
+    int owns_nuts, int merchant_flag, int level) {
+    if (!enabled) return !stage_flag;
+    if (merchant_flag && !owns_nuts) return 0;
+    if (level < 0 || level >= 3) return 0;
+    return level == (!!owns_nuts + !!merchant_flag);
+}
+#endif

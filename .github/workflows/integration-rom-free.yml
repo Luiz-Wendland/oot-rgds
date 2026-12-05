@@ -1,0 +1,64 @@
+name: OoT integration ROM-free
+on:
+  workflow_dispatch:
+  push:
+    branches: ['refactor/native-consolidation']
+permissions:
+  contents: read
+jobs:
+  rom-free:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: Andresac90/OOT-64-3DS-Port
+          ref: 2e5f586466b95fd64eb82914a1fc5e83e3de3f94
+          path: donor
+          persist-credentials: false
+      - run: sudo apt-get update && sudo apt-get install -y gcc make pkg-config libsdl2-dev libegl1-mesa-dev libgles2-mesa-dev libgl1-mesa-dri gcc-aarch64-linux-gnu qemu-user binutils-mips-linux-gnu libc6-dev-arm64-cross
+      - name: Apply the ordered donor stack
+        shell: bash
+        run: |
+          test "$(git -C donor rev-parse HEAD)" = 2e5f586466b95fd64eb82914a1fc5e83e3de3f94
+          export LC_ALL=C
+          test -z "$(printf '%s\n' patches/[0-9][0-9][0-9][0-9]-*.patch | cut -c9-12 | sort | uniq -d)"
+          for patch in "$PWD"/patches/[0-9][0-9][0-9][0-9]-*.patch; do
+            printf '%s\n' "${patch##*/}"
+            git -C donor apply --check "$patch"
+            git -C donor apply "$patch"
+          done
+      - name: Real donor interpreter and GLES pixel fixtures
+        run: |
+          bash tools/test-donor-renderer.sh donor
+          for mode in oversized zero-line; do
+            RGDS_TEST_INVALID_TEXTURE="$mode" SDL_VIDEODRIVER=offscreen SDL_AUDIODRIVER=dummy SDL_VIDEO_GL_DRIVER=libGL.so.1 EGL_PLATFORM=surfaceless LIBGL_ALWAYS_SOFTWARE=1 build/donor-p0/fixture
+          done
+      - name: Preserve synthetic GLES framebuffer captures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: native-donor-visual
+          path: build/donor-p0/visual/
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: ROM-free platform and SDL regressions
+        run: make test
+      - name: Physical input and audio signal fixtures
+        run: |
+          bash tools/test-agent3-input.sh
+          bash tools/test-agent3-audio.sh
+      - name: AArch64 donor ABI and audio regressions
+        run: |
+          bash tools/test-native-abi.sh donor
+          bash tools/test-native-audio.sh donor
+      - name: Sanitized lower panel
+        run: |
+          cc -std=c11 -Wall -Wextra -Werror -g -O1 -fsanitize=address,undefined -fno-omit-frame-pointer -Icontracts -Iport port/dobra_frame.c port/rgds_panel.c tests/panel_fixture.c -lm -o build/panel_sanitized
+          ./build/panel_sanitized
+
+      - name: Consolidation payload boundary and legacy P0 coverage
+        run: bash tools/test-consolidation.sh donor

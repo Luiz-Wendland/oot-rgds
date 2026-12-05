@@ -1,0 +1,386 @@
+diff --git a/port/src/gfx/gfx_pc.c b/port/src/gfx/gfx_pc.c
+--- a/port/src/gfx/gfx_pc.c
++++ b/port/src/gfx/gfx_pc.c
+@@ -126,4 +126,5 @@
+     /* FNV is a prefilter, not proof of identical CI texels. */
+     uint16_t palette_snapshot[256];
++    uint64_t tmem_revision; /* zero for the ordinary source cache */
+ #endif
+     uint16_t width, height;   /* PORT: dimensions uploaded (texture coordinates are normalized to them) */
+@@ -224,5 +225,16 @@
+     uint32_t scissor_raw[4];  /* G_SETSCISSOR ulx, uly, lrx, lry (10.2) */
+ } rdp;
+ 
++#ifdef PORT_RGDS_NATIVE
++/* Physical word shadow for bounded LOADBLOCK and LOADTILE writes.
++ * Source-view imports remain the common fast path. Byte validity
++ * preserves partial LOADTILE writes without inventing padding. */
++static uint64_t sTmemWords[512], sTmemOwner[512], sTmemSerial, sTmemCutoff;
++static uint64_t sTmemSlotOwner[2], sTmemImportRevision;
++static uint16_t sTmemSlotBase[2], sTmemSlotDxt[2];
++static uint8_t sTmemSlotBanks[2];
++static uint8_t sTmemViewKey[512], sTmemValid[512];
++#endif
++
+ static struct RenderingState {
+     bool depth_test;
+@@ -680,4 +692,8 @@
+     for (i = 0; i < gfx_texture_cache.pool_pos; i++) {
+         struct TextureHashmapNode* n = &gfx_texture_cache.pool[i];
++#ifdef PORT_RGDS_NATIVE
++        /* Composite nodes own a TMEM snapshot, not a RAM range. */
++        if (n->tmem_revision) continue;
++#endif
+         uintptr_t a = (uintptr_t)n->texture_addr;
+         uint64_t extent = n->size_bytes;
+@@ -762,5 +778,6 @@
+ #ifdef PORT_RGDS_NATIVE
+             (*node)->load_tile_pitch == load_tile_pitch &&
+             (*node)->wrap_masks == wrap_masks &&
++            (*node)->tmem_revision == sTmemImportRevision &&
+             (!pal_count || memcmp((*node)->palette_snapshot, pal,
+                                  pal_count * sizeof(*pal)) == 0) &&
+@@ -800,5 +817,6 @@
+ #ifdef PORT_RGDS_NATIVE
+     (*node)->load_tile_pitch = load_tile_pitch;
+     (*node)->wrap_masks = wrap_masks;
++    (*node)->tmem_revision = sTmemImportRevision;
+     if (pal_count)
+         memcpy((*node)->palette_snapshot, pal, pal_count * sizeof(*pal));
+@@ -1150,3 +1168,250 @@
+ static uint8_t sTexStage[65536] __attribute__((aligned(32)));
++#ifdef PORT_RGDS_NATIVE
++static uint64_t gfx_tmem_src_word(const uint8_t *p, uintptr_t sw) {
++    uint64_t word;
++    if (sw == 7u && ((uintptr_t)p & 7u) == 0) {
++        memcpy(&word, p, 8);
++        return __builtin_bswap64(word);
++    }
++    if (sw == 3u && ((uintptr_t)p & 3u) == 0) {
++        uint32_t a,b;
++        memcpy(&a,p,4); memcpy(&b,p+4,4);
++        return (uint64_t)__builtin_bswap32(a) |
++               ((uint64_t)__builtin_bswap32(b) << 32);
++    }
++    if (!sw) {
++        memcpy(&word, p, 8);
++        return word;
++    }
++    word = 0;
++    for (unsigned k = 0; k < 8; k++)
++        word |= (uint64_t)TEX_SRC_BYTE_X(p+k,sw) << (8*k);
++    return word;
++}
++/* Miyoo cmd_loadtile writes only rowBytes, swapping 4-byte halves on
++ * odd rows. Merge a partial word only where previous bytes are known.
++ * A word owner is the newest write to any byte, sufficient for a
++ * full-word view's monotonic revision. */
++static void gfx_tmem_write_word(unsigned at, uint64_t word, unsigned bytes,
++                                bool swap, uint64_t serial) {
++    at &= 511u;
++    if (bytes == 8u) {
++        sTmemWords[at] = swap ? (word << 32) | (word >> 32) : word;
++        sTmemValid[at] = 255u;
++    } else {
++        uint64_t mask = (UINT64_C(1) << (bytes * 8u)) - 1u;
++        unsigned valid = (1u << bytes) - 1u;
++        if (swap) {
++            word = (word << 32) | (word >> 32);
++            mask = (mask << 32) | (mask >> 32);
++            valid = ((valid << 4) | (valid >> 4)) & 255u;
++        }
++        if (sTmemOwner[at] <= sTmemCutoff) sTmemValid[at] = 0;
++        sTmemWords[at] = (sTmemWords[at] & ~mask) | (word & mask);
++        sTmemValid[at] |= valid;
++    }
++    sTmemOwner[at] = serial;
++    /* Miyoo tlut_px reads the first 16-bit lane of the same physical
++     * upper TMEM word. Ordinary texture loads may overwrite it. */
++    if (at >= 256u && (sTmemValid[at] & 3u) == 3u) {
++        uint16_t entry = (uint16_t)(((sTmemWords[at] & 255u) << 8) |
++                                    ((sTmemWords[at] >> 8) & 255u));
++        if (rdp.tlut[at-256u] != entry) {
++            rdp.tlut[at-256u] = entry;
++            sTlutHashValid = 0;
++        }
++    }
++}
++static void gfx_tmem_shadow_block(unsigned slot, unsigned base, unsigned siz,
++                                  unsigned uls, unsigned ult, unsigned dxt,
++                                  const uint8_t *src, unsigned size) {
++    uint64_t serial = ++sTmemSerial;
++    sTmemSlotBase[slot] = base & 511u;
++    sTmemSlotOwner[slot] = 0;
++    /* Do not read unsupported or out-of-range sources in the shadow.
++     * Discard previous proof conservatively when the layout is unknown. */
++    if (!src || uls || ult ||
++        (siz != G_IM_SIZ_8b && siz != G_IM_SIZ_16b && siz != G_IM_SIZ_32b) ||
++        !size || size > 4096u || (siz == G_IM_SIZ_32b && (size & 3u))) {
++        sTmemCutoff = serial;
++        return;
++    }
++    uintptr_t sw = gfx_src_swizzle(src);
++    if (siz == G_IM_SIZ_32b) {
++        /* Miyoo cmd_loadblock computes DXT for each pair of RGBA32
++         * texels. Each pair occupies one half-word in each bank.
++         * Preserve the other half and handle even an odd texel count.
++         * If DXT changes inside a word, writes can alias: keep order. */
++        unsigned pairs = (size + 7u)/8u;
++        for (unsigned i = 0; i < pairs; i++) {
++            const uint8_t *q = src + i*8u;
++            unsigned bytes = size-i*8u;
++            uint64_t raw;
++            if (bytes >= 8u) {
++                raw = gfx_tmem_src_word(q,sw);
++                bytes = 8u;
++            } else {
++                raw = 0;
++                for (unsigned k = 0; k < bytes; k++)
++                    raw |= (uint64_t)TEX_SRC_BYTE_X(q+k,sw) << (8*k);
++            }
++            uint64_t rg = (raw & 65535u) | ((raw >> 16) & UINT64_C(0xffff0000));
++            uint64_t ba = ((raw >> 16) & 65535u) | ((raw >> 32) & UINT64_C(0xffff0000));
++            bool high = ((i & 1u) ^ ((i*dxt)>>11 & 1u)) != 0;
++            gfx_tmem_write_word(base+i/2u, rg, bytes/2u, high, serial);
++            gfx_tmem_write_word(base+i/2u+256u, ba, bytes/2u, high, serial);
++        }
++    } else {
++        unsigned i = 0;
++        for (; i < size/8u; i++) {
++            uint64_t word = gfx_tmem_src_word(src+i*8u,sw);
++            gfx_tmem_write_word(base+i, word, 8u, ((i*dxt)>>11)&1u, serial);
++        }
++        if (size & 7u) {
++            /* Miyoo zero-fills the final physical LOADBLOCK word.
++             * Read only the defined tail, never the rounded-up RAM span. */
++            uint64_t word = 0;
++            for (unsigned k = 0; k < (size & 7u); k++)
++                word |= (uint64_t)TEX_SRC_BYTE_X(src+i*8u+k,sw) << (8*k);
++            gfx_tmem_write_word(base+i, word, 8u, ((i*dxt)>>11)&1u, serial);
++        }
++    }
++    sTmemSlotOwner[slot] = serial;
++    sTmemSlotBanks[slot] = siz == G_IM_SIZ_32b ? 2u : 1u;
++    sTmemSlotDxt[slot] = dxt;
++}
++static void gfx_tmem_shadow_tile(unsigned slot, unsigned base, unsigned siz,
++                                  const uint8_t *src, unsigned pitch,
++                                  unsigned row, unsigned full, unsigned rows,
++                                  bool valid_layout) {
++    uint64_t serial = ++sTmemSerial;
++    sTmemSlotBase[slot] = base & 511u;
++    sTmemSlotOwner[slot] = 0;
++    unsigned banks = siz == G_IM_SIZ_32b ? 2u : 1u;
++    /* Match the already bounded source-view representation. No speculative
++     * reads of a trailing word, malformed rectangle, or direct 4b layout. */
++    if (!valid_layout || !src ||
++        (siz != G_IM_SIZ_8b && siz != G_IM_SIZ_16b && siz != G_IM_SIZ_32b) ||
++        !pitch || (pitch & 7u) || !row || !rows ||
++        row > pitch*banks || full < row || rows > 4096u/(pitch*banks)) {
++        sTmemCutoff = serial;
++        return;
++    }
++    uintptr_t sw = gfx_src_swizzle(src);
++    for (unsigned y = 0; y < rows; y++) {
++        const uint8_t *r = src + (size_t)y * full;
++        unsigned at = base + y * (pitch/8u);
++        if (banks == 1u) {
++            unsigned x = 0;
++            for (; x+8u <= row; x += 8u)
++                gfx_tmem_write_word(at+x/8u, gfx_tmem_src_word(r+x,sw),
++                                    8u, y&1u, serial);
++            if (x < row) {
++                uint64_t word = 0;
++                for (unsigned k = 0; k < row-x; k++)
++                    word |= (uint64_t)TEX_SRC_BYTE_X(r+x+k,sw) << (8*k);
++                gfx_tmem_write_word(at+x/8u, word, row-x, y&1u, serial);
++            }
++        } else {
++            /* Miyoo cmd_loadtile: RG in the addressed bank, BA at +0x800,
++             * with the same odd-row XOR4 and 4 KiB address wrap. */
++            for (unsigned x = 0; x < row/4u; x += 4u) {
++                unsigned n = row/4u-x;
++                if (n > 4u) n = 4u;
++                uint64_t rg = 0, ba = 0;
++                for (unsigned k = 0; k < n; k++) {
++                    const uint8_t *q = r + 4u*(x+k);
++                    rg |= (uint64_t)TEX_SRC_BYTE_X(q,sw) << (16*k);
++                    rg |= (uint64_t)TEX_SRC_BYTE_X(q+1,sw) << (16*k+8);
++                    ba |= (uint64_t)TEX_SRC_BYTE_X(q+2,sw) << (16*k);
++                    ba |= (uint64_t)TEX_SRC_BYTE_X(q+3,sw) << (16*k+8);
++                }
++                gfx_tmem_write_word(at+x/4u, rg, n*2u, y&1u, serial);
++                gfx_tmem_write_word(at+x/4u+256u, ba, n*2u, y&1u, serial);
++            }
++        }
++    }
++    sTmemSlotOwner[slot] = serial;
++    sTmemSlotBanks[slot] = banks;
++    sTmemSlotDxt[slot] = 0;
++}
++static uint32_t gfx_tmem_shadow_gather(unsigned slot) {
++    unsigned base = sImpTile->tmem & 511u;
++    unsigned line = sImpTile->line_size_bytes;
++    sTmemImportRevision = 0;
++    unsigned banks = sImpTile->siz == G_IM_SIZ_32b ? 2u : 1u;
++    if (!line ||
++        sImpTile->lrt < sImpTile->ult || sImpTile->lrs < sImpTile->uls ||
++        ((sImpTile->cms & (G_TX_MIRROR|G_TX_CLAMP)) == (G_TX_MIRROR|G_TX_CLAMP)) ||
++        ((sImpTile->cmt & (G_TX_MIRROR|G_TX_CLAMP)) == (G_TX_MIRROR|G_TX_CLAMP)))
++        return 0;
++    unsigned rows = (sImpTile->lrt - sImpTile->ult) / 4u + 1u;
++    if (!(sImpTile->cmt & G_TX_CLAMP) && sImpTile->maskt &&
++        rows > (1u << sImpTile->maskt)) rows = 1u << sImpTile->maskt;
++    if (!rows || line > 4096u / (rows*banks) || (line & 7u)) return 0;
++    unsigned n = line * rows / 8u, stride = line / 8u;
++    /* Same owner/base is not sufficient: a render tile may change
++     * the bank interpretation, or its row pitch may disagree with
++     * the LOADBLOCK DXT accumulator. The source view is valid only
++     * when its logical byte order equals the sampled physical view. */
++    bool composite = base != sTmemSlotBase[slot] ||
++                     banks != sTmemSlotBanks[slot];
++    unsigned load_pitch = rdp.loaded_texture[slot].load_tile_pitch;
++    if (load_pitch) {
++        unsigned width = (sImpTile->lrs - sImpTile->uls)/4u+1u;
++        unsigned visible_bytes = (width*(4u << sImpTile->siz)+7u)/8u;
++        if (line != load_pitch || visible_bytes > rdp.loaded_texture[slot].line_size_bytes)
++            composite = true;
++    } else if (n*8u*banks > rdp.loaded_texture[slot].size_bytes) {
++        /* A partial LOADBLOCK can expose retained bank halves or the
++         * reference's zero-filled final non-32b word. */
++        composite = true;
++    }
++    unsigned dxt = sTmemSlotDxt[slot];
++    /* Exact power-of-two row DXT and unswapped single rows need no
++     * extra per-word phase checks. Other layouts are verified below. */
++    bool check_dxt = !load_pitch && !composite &&
++        dxt * stride * banks != 2048u && !(rows == 1u && dxt == 0);
++    uint64_t revision = 0;
++    for (unsigned b = 0; b < banks; b++)
++        for (unsigned i = 0; i < n; i++) {
++            unsigned at = (base+i+256u*b)&511u;
++            uint64_t owner = sTmemOwner[at];
++            if (owner <= sTmemCutoff || sTmemValid[at] != 255u) return 0;
++            if (owner != sTmemSlotOwner[slot]) composite = true;
++            if (!b && check_dxt && !composite) {
++                unsigned row_phase = (i / stride) & 1u;
++                unsigned first = i * banks;
++                if ((((first*dxt)>>11)&1u) != row_phase ||
++                    (banks == 2u && ((((first+1u)*dxt)>>11)&1u) != row_phase))
++                    composite = true;
++            }
++            if (owner > revision) revision = owner;
++        }
++    if (!composite) return 0;
++    /* Read physical words in render-tile order. For RGBA32 reassemble
++     * the two banks into the existing interleaved RGBA staging format. */
++    for (unsigned y = 0; y < rows; y++)
++        for (unsigned x = 0; x < stride; x++) {
++            unsigned at = (base+y*stride+x)&511u;
++            uint64_t word = sTmemWords[at];
++            if (y & 1u) word = (word << 32) | (word >> 32);
++            if (banks == 1u) {
++                memcpy(sTexStage + y*line + x*8u, &word, 8);
++            } else {
++                uint64_t ba = sTmemWords[(at+256u)&511u];
++                if (y & 1u) ba = (ba << 32) | (ba >> 32);
++                uint8_t *dst = sTexStage + y*line*2u + x*16u;
++                for (unsigned k = 0; k < 4; k++) {
++                    uint32_t rgba = (uint32_t)((word>>(16*k))&65535u) |
++                                    ((uint32_t)((ba>>(16*k))&65535u)<<16);
++                    memcpy(dst+4*k, &rgba, 4);
++                }
++            }
++        }
++    sTmemImportRevision = revision;
++    return n*8u*banks;
++}
++#endif
+ static uint32_t gfx_gather_texture(int tile) {
+     const uint8_t* src = rdp.loaded_texture[tile].addr;
+@@ -1260,9 +1525,19 @@
+ #ifdef PORT_ICONGEN
+     if (!sMeshRedecode)
+ #endif
+-    if (gfx_texture_cache_lookup(unit, &rendering_state.textures[unit], rdp.loaded_texture[tile].addr, fmt, siz,
+-                                 rdp.loaded_texture[tile].size_bytes, rdp.loaded_texture[tile].line_size_bytes,
+-                                 rdp.loaded_texture[tile].full_image_line_size_bytes)) {
++#ifdef PORT_RGDS_NATIVE
++    uint32_t shadow_size = gfx_tmem_shadow_gather(tile);
++    if (gfx_texture_cache_lookup(unit, &rendering_state.textures[unit],
++                                 shadow_size ? &sTmemViewKey[sImpTile->tmem & 511u] : rdp.loaded_texture[tile].addr,
++                                 fmt, siz,
++                                 shadow_size ? shadow_size : rdp.loaded_texture[tile].size_bytes,
++                                 shadow_size ? sImpTile->line_size_bytes : rdp.loaded_texture[tile].line_size_bytes,
++                                 shadow_size ? sImpTile->line_size_bytes : rdp.loaded_texture[tile].full_image_line_size_bytes)) {
++#else
++    if (gfx_texture_cache_lookup(unit, &rendering_state.textures[unit], rdp.loaded_texture[tile].addr, fmt, siz,
++                                 rdp.loaded_texture[tile].size_bytes, rdp.loaded_texture[tile].line_size_bytes,
++                                 rdp.loaded_texture[tile].full_image_line_size_bytes)) {
++#endif
+         return;
+     }
+     sImpNode = rendering_state.textures[unit];
+@@ -1300,10 +1575,14 @@
+     uint32_t orig_size = rdp.loaded_texture[tile].size_bytes;
+ #ifdef PORT_RGDS_NATIVE
+-    if (!orig_addr || !orig_size || !sImpTile->line_size_bytes) {
++    if ((!shadow_size && (!orig_addr || !orig_size)) || !sImpTile->line_size_bytes) {
+         rgds_gles_reject_texture(fmt, siz, orig_size, sImpTile->line_size_bytes);
+         return;
+     }
+ #endif
+-    uint32_t staged = gfx_gather_texture(tile);
++#ifdef PORT_RGDS_NATIVE
++    uint32_t staged = shadow_size ? shadow_size : gfx_gather_texture(tile);
++#else
++    uint32_t staged = gfx_gather_texture(tile);
++#endif
+ #ifdef PORT_RGDS_NATIVE
+     /* Staging contains source bytes, not the expanded RGBA8 texels.
+@@ -4550,3 +4829,22 @@
+     sTlutHashValid = 0; /* palette hashes are recomputed on the next CI lookup */
++#ifdef PORT_RGDS_NATIVE
++    /* Standard upper-bank TLUT loads replicate each big-endian entry
++     * four times in its physical word (Miyoo cmd_loadtlut). A later
++     * non-CI view can read these bytes; a later texture write updates
++     * the same palette entry through gfx_tmem_write_word. */
++    if (rdp.tiles[tile & 7].tmem >= 256u && count <= 256u-dest) {
++        uint64_t serial = ++sTmemSerial;
++        for (uint32_t k = 0; k < count; k++) {
++            uint16_t c = rdp.tlut[dest+k];
++            uint64_t lane = (uint64_t)((c >> 8) | ((c & 255u) << 8));
++            gfx_tmem_write_word(256u+dest+k,
++                lane * UINT64_C(0x0001000100010001), 8u, false, serial);
++        }
++    } else {
++        /* Keep the donor's legacy handling for nonstandard TLUT
++         * origins/wrap, but never trust a stale physical proof. */
++        sTmemCutoff = ++sTmemSerial;
++    }
++#endif
+     rdp.textures_changed[0] = true;
+     rdp.textures_changed[1] = true;
+@@ -4650,3 +4948,9 @@
+     uint32_t size_bytes = (lrs + 1) << word_size_shift;
++#ifdef PORT_RGDS_NATIVE
++    const struct TileDesc *load_desc = &rdp.tiles[tile & 7];
++    gfx_tmem_shadow_block(slot, load_desc->tmem,
++                         load_desc->siz == rdp.texture_to_load.siz ? load_desc->siz : 255u,
++                         uls, ult, dxt, rdp.texture_to_load.addr, size_bytes);
++#endif
+     rdp.loaded_texture[slot].size_bytes = size_bytes;
+     if (size_bytes > 4096) { static int _w2=0; if(!_w2){_w2=1; fprintf(stderr, "[gfx] texture >4096B clamped\n");} size_bytes = 4096; }
+@@ -4700,4 +5004,12 @@
+ #ifdef PORT_RGDS_NATIVE
+     rdp.loaded_texture[slot].load_tile_pitch = rdp.tiles[tile & 7].line_size_bytes;
++    const struct TileDesc *load_desc = &rdp.tiles[tile & 7];
++    gfx_tmem_shadow_tile(slot, load_desc->tmem, load_desc->siz,
++                         rdp.loaded_texture[slot].addr, load_desc->line_size_bytes,
++                         tile_line, full_line, tile_height,
++                         rdp.texture_to_load.addr && load_desc->siz == rdp.texture_to_load.siz &&
++                         lrs >= uls && lrt >= ult && !((uls|ult|lrs|lrt)&3u) &&
++                         offset_x < rdp.texture_to_load.width &&
++                         tile_width <= rdp.texture_to_load.width-offset_x);
+ #endif
+     rdp.textures_changed[0] = true;

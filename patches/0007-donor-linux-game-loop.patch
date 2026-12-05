@@ -1,0 +1,341 @@
+diff --git a/src/code/graph.c b/src/code/graph.c
+--- a/src/code/graph.c
++++ b/src/code/graph.c
+@@ -509,7 +509,20 @@
+ #endif
+ }
+ 
+-void Graph_ThreadEntry(void* arg0) {
++#ifdef PORT_RGDS_NATIVE
++extern int PortRgds_RunUpdate(void (*update)(void*), void* data);
++extern int PortRgds_ShouldQuit(void);
++extern void PortRgds_ResetGameUI(void);
++typedef struct {
++    GraphicsContext *gfx;
++    GameState *state;
++} RgdsGraphTick;
++static void Graph_RgdsTick(void *data) {
++    RgdsGraphTick *tick=data;
++    Graph_Update(tick->gfx,tick->state);
++}
++#endif
++void Graph_ThreadEntry(void* arg0) {
+     GraphicsContext gfxCtx;
+     GameState* gameState;
+     u32 size;
+@@ -556,14 +569,28 @@
+         PortDbg("graph: <- GameState_Init");
+ 
+         PortDbg("graph: entering inner loop");
+-        while (GameState_IsRunning(gameState)) {
+-            { static int _ht=0; if ((_ht++ % 20)==0) PortDbg("graph: frame tick"); }
+-            Graph_Update(&gfxCtx, gameState);
+-        }
++#ifdef PORT_RGDS_NATIVE
++        while (GameState_IsRunning(gameState) && !PortRgds_ShouldQuit()) {
++            RgdsGraphTick tick;
++            tick.gfx=&gfxCtx;
++            tick.state=gameState;
++            if (!PortRgds_RunUpdate(Graph_RgdsTick,&tick)) break;
++        }
++#else
++        while (GameState_IsRunning(gameState)) {
++            { static int _ht=0; if ((_ht++ % 20)==0) PortDbg("graph: frame tick"); }
++            Graph_Update(&gfxCtx, gameState);
++        }
++#endif
+         PortDbg("graph: inner loop exited");
+ 
+-        nextOvl = Graph_GetNextGameState(gameState);
+-        PortDbg("graph: got next gamestate");
++#ifdef PORT_RGDS_NATIVE
++        nextOvl = PortRgds_ShouldQuit() ? NULL : Graph_GetNextGameState(gameState);
++        PortRgds_ResetGameUI(); /* retire borrowed icon/map data before freeing game state */
++#else
++        nextOvl = Graph_GetNextGameState(gameState);
++#endif
++        PortDbg("graph: got next gamestate");
+         GameState_Destroy(gameState);
+         PortDbg("graph: destroyed");
+         SYSTEM_ARENA_FREE(gameState, "../graph.c", 1227);
+diff --git a/port/src/sched_shim.c b/port/src/sched_shim.c
+--- a/port/src/sched_shim.c
++++ b/port/src/sched_shim.c
+@@ -40,7 +40,9 @@
+      * running beside the CPU (port/src/audio_3ds.c) */
+     if (task->list.t.type == M_AUDTASK) {
+         extern void Port3ds_AudioTaskRun(void* task);
+-        _Static_assert(sizeof(OSTask) == 64, "audio_3ds.c copies OSTask as 64 bytes");
++#ifndef PORT_RGDS_NATIVE
++        _Static_assert(sizeof(OSTask) == 64, "audio_3ds.c copies OSTask as 64 bytes");
++#endif /* Linux uses the actual OSTask type, not an opaque 64-byte copy. */
+         Port3ds_AudioTaskRun(&task->list);
+     }
+     if (task->msgQueue != NULL) {
+diff --git a/src/code/main.c b/src/code/main.c
+--- a/src/code/main.c
++++ b/src/code/main.c
+@@ -110,8 +110,8 @@
+     PortDbg("Main: entered");
+     Fault_Init();
+     PortDbg("after Fault_Init");
+-#if PLATFORM_N64 && !defined(__3DS__)
+-    func_800AD410();
++#if PLATFORM_N64 && !defined(__3DS__) && !defined(PORT_RGDS_NATIVE)
++    func_800AD410();
+     if (D_80121211 != 0) {
+         systemHeapStart = (uintptr_t)_n64ddSegmentEnd;
+         SysCfb_Init(1);
+@@ -121,12 +121,20 @@
+         SysCfb_Init(0);
+     }
+ #else
+-    SysCfb_Init(0);
+-    systemHeapStart = (uintptr_t)_buffersSegmentEnd;
+-    PortDbg("after SysCfb_Init");
++    SysCfb_Init(0);
++#ifdef PORT_RGDS_NATIVE
++    systemHeapStart = 0; /* host arena, not N64 linker RDRAM */
++#else
++    systemHeapStart = (uintptr_t)_buffersSegmentEnd;
++#endif
++    PortDbg("after SysCfb_Init");
+ #endif
+     fb = (uintptr_t)SysCfb_GetFbPtr(0);
+-    gSystemHeapSize = fb - systemHeapStart;
++#ifdef PORT_RGDS_NATIVE
++    gSystemHeapSize = 0; /* Runtime_Init uses the host allocator */
++#else
++    gSystemHeapSize = fb - systemHeapStart;
++#endif
+     PRINTF(T("システムヒープ初期化 %08x-%08x %08x\n", "System heap initialization %08x-%08x %08x\n"), systemHeapStart,
+            fb, gSystemHeapSize);
+     Runtime_Init((void*)systemHeapStart, gSystemHeapSize);
+@@ -170,8 +178,8 @@
+     Sched_Init(&gScheduler, STACK_TOP(sSchedStack), THREAD_PRI_SCHED, gViConfigModeType, 1, &gIrqMgr);
+     PortDbg("after Sched_Init");
+ 
+-#if PLATFORM_N64 && !defined(__3DS__)
+-    CIC6105_AddFaultClient();
++#if PLATFORM_N64 && !defined(__3DS__) && !defined(PORT_RGDS_NATIVE)
++    CIC6105_AddFaultClient();
+     CIC6105_RunBootTask();
+ #endif
+ 
+@@ -219,8 +227,8 @@
+     PortDbg("msg loop exited; Main cleanup");
+     osDestroyThread(&sGraphThread);
+     RcpUtils_Reset();
+-#if PLATFORM_N64 && !defined(__3DS__)
+-    CIC6105_RemoveFaultClient();
++#if PLATFORM_N64 && !defined(__3DS__) && !defined(PORT_RGDS_NATIVE)
++    CIC6105_RemoveFaultClient();
+ #endif
+     PRINTF(T("mainproc 実行終了\n", "mainproc End of execution\n"));
+ }
+diff --git a/port/src/ultra_shims.c b/port/src/ultra_shims.c
+--- a/port/src/ultra_shims.c
++++ b/port/src/ultra_shims.c
+@@ -236,8 +236,13 @@
+ extern void AudioMgr_HandleRetrace(AudioMgr* audioMgr);
+ extern void PortDbgX(const char* label, unsigned val);
+ static void Port3ds_PumpAudio_impl(void);
+-void Port3ds_PumpAudio(void) {
+-    extern volatile unsigned char gPortProf;
++void Port3ds_PumpAudio(void) {
++#ifdef PORT_RGDS_NATIVE
++    /* Keep the donor's actual AudioMgr retrace work. SDL supplies PCM;
++     * no libctru system tick or fake N64 audio hardware is needed. */
++    Port3ds_PumpAudio_impl();
++#else
++    extern volatile unsigned char gPortProf;
+     extern void Port3ds_ScanBetweenUpdates(void);
+     unsigned char prev = gPortProf;
+     Port3ds_ScanBetweenUpdates(); /* (3ds_main.c: taps between updates) */
+@@ -259,9 +264,10 @@
+     us = (u32)((svcGetSystemTick() - t0) / 268);
+     if (us > gPortPerfPumpLongestUs) gPortPerfPumpLongestUs = us;
+     gPortInAudioPump = 0;
+-    gPortProf = prev;
+-}
+-static void Port3ds_PumpAudio_impl(void) {
++    gPortProf = prev;
++#endif
++}
++static void Port3ds_PumpAudio_impl(void) {
+     /* The threadless port never runs cic6105/AudioMgr_ThreadEntry which set this
+      * to ALL, so it can be stuck inhibiting audio updates. Force ALL each frame. */
+     R_AUDIOMGR_ACTIVITY_LEVEL = AUDIOMGR_ACTIVITY_LEVEL_ALL;
+@@ -284,11 +290,15 @@
+     /* NOTE: do NOT flush cmds here - Audio_Update (now unblocked) owns the
+      * ScheduleProcessCmds flush; a second flush corrupts the read-pos/STOP state. */
+     {
+-        extern u64 gPortPerfAudioMain;
+-        extern u64 svcGetSystemTick(void);
+-        u64 t0 = svcGetSystemTick();
+-        AudioMgr_HandleRetrace(&sAudioMgr);
+-        gPortPerfAudioMain += svcGetSystemTick() - t0; /* engine + any wait for the previous task */
++#ifdef PORT_RGDS_NATIVE
++        AudioMgr_HandleRetrace(&sAudioMgr);
++#else
++        extern u64 gPortPerfAudioMain;
++        extern u64 svcGetSystemTick(void);
++        u64 t0 = svcGetSystemTick();
++        AudioMgr_HandleRetrace(&sAudioMgr);
++        gPortPerfAudioMain += svcGetSystemTick() - t0; /* engine + any wait for the previous task */
++#endif
+     }
+ }
+ 
+diff --git a/src/audio/internal/os.c b/src/audio/internal/os.c
+--- a/src/audio/internal/os.c
++++ b/src/audio/internal/os.c
+@@ -51,8 +51,8 @@
+     //! @bug The original __osAiDeviceBusy call was above the hardware bug workaround to ensure that it was only
+     //! performed when a transfer was guaranteed to start. If this condition passes and this function returns without
+     //! submitting a buffer for DMA, the code above will lose track of when to apply the workaround.
+-#ifdef __3DS__
+-    // 3DS: no N64 audio interface (reading AI_STATUS_REG at 0x0450000C faults on hardware). Hand
++#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
++    // Native platform: no N64 audio interface (reading AI_STATUS_REG at 0x0450000C faults on hardware). Hand
+     // the finished AI buffer (native s16 stereo, produced by port/src/audio_microcode.c) to ndsp.
+     {
+         extern void Port3ds_AudioSubmitAi(const s16* stereo, int nframes);
+diff --git a/port/src/audio_microcode.c b/port/src/audio_microcode.c
+--- a/port/src/audio_microcode.c
++++ b/port/src/audio_microcode.c
+@@ -124,8 +124,12 @@
+  * sample's loop end -> AudioLoad_DmaSampleData's size check wraps -> pointer ~2MB past a DMA
+  * buffer). On N64 that just reads other RDRAM (garbage audio); on 3DS hardware unmapped memory
+  * faults (Azahar only logs it). Regions are cached so this is ~free per command. */
+-static int ext_range_ok(u32 addr, u32 len) {
+-    static u32 sBase[4], sEnd[4];
++static int ext_range_ok(u32 addr, u32 len) {
++#ifdef PORT_RGDS_NATIVE
++    extern int PortRgds_AudioRangeOk(u32 addr,u32 len);
++    return PortRgds_AudioRangeOk(addr,len);
++#else
++    static u32 sBase[4], sEnd[4];
+     static int sNext = 0;
+     PortMemInfo mi;
+     unsigned pf;
+@@ -140,17 +144,20 @@
+     sBase[sNext] = mi.base_addr;
+     sEnd[sNext] = mi.base_addr + mi.size;
+     sNext = (sNext + 1) & 3;
+-    return end <= mi.base_addr + mi.size;
+-}
++    return end <= mi.base_addr + mi.size;
++#endif
++}
+ 
+ extern u8 gAudioHeap[];
+ 
+ static void* ext_ptr(u32 addr, u32 len) {
+     addr &= 0x7FFFFFFFu;
+     /* fast path: nearly everything (sample DMA buffers, states, reverb, AI buffers) is in the audio heap */
+-    if (addr >= (u32)gAudioHeap && addr + len >= addr && addr + len <= (u32)gAudioHeap + 0x38000u) {
+-        return (void*)(uintptr_t)addr;
+-    }
++#ifndef PORT_RGDS_NATIVE
++    if (addr >= (u32)gAudioHeap && addr + len >= addr && addr + len <= (u32)gAudioHeap + 0x38000u) {
++        return (void*)(uintptr_t)addr;
++    }
++#endif /* Linux validates the actual mapping, not a truncated heap pointer. */
+     if (addr < 0x00100000u || !ext_range_ok(addr, len)) {
+         static unsigned sBadN = 0;
+         if ((sBadN++ & 1023) == 0) PortDbgX("[audio] ucode: out-of-range RDRAM addr (ignored)", addr);
+diff --git a/port/src/ultra_shims2.c b/port/src/ultra_shims2.c
+--- a/port/src/ultra_shims2.c
++++ b/port/src/ultra_shims2.c
+@@ -85,12 +85,12 @@
+ 
+ /* Cartridge DMA → ROM image (PortDma in dma_shim.c). */
+ extern s32 DmaMgr_AudioDmaHandler(OSPiHandle* pihandle, OSIoMesg* mb, s32 direction);
+-#ifdef __3DS__
+-extern s32 PortSram_Dma(OSIoMesg* mb, s32 direction); /* save data -> SD file */
++#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
++extern s32 PortSram_Dma(OSIoMesg* mb, s32 direction); /* save data -> SD file */
+ #endif
+ s32 osEPiStartDma(OSPiHandle* h, OSIoMesg* mb, s32 direction) {
+-#ifdef __3DS__
+-    /* SRAM save window (cart 0x08000000, 32KB) is persisted to SD, not the ROM. */
++#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
++    /* SRAM save window (cart 0x08000000, 32KB) is persisted to SD, not the ROM. */
+     u32 dev = (u32)mb->devAddr;
+     if (dev >= 0x08000000u && dev < 0x08008000u) {
+         return PortSram_Dma(mb, direction);
+diff --git a/port/src/dma_shim.c b/port/src/dma_shim.c
+--- a/port/src/dma_shim.c
++++ b/port/src/dma_shim.c
+@@ -248,16 +248,23 @@
+     return 0;
+ }
+ 
+-#ifdef __3DS__
+-/* --- SRAM save persistence ---------------------------------------------
++#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
++/* --- SRAM save persistence ---------------------------------------------
+  * The game's SsSram driver DMAs save data to/from cart address 0x08000000
+  * (32KB). On N64 that's battery-backed cartridge SRAM; here we back it with a
+  * file on the SD card so saves survive power-off. Called from the osEPiStartDma
+  * shim (ultra_shims2.c) for any DMA in the [0x08000000, 0x08008000) window —
+  * that shim is the only place that still has the read/write `direction`. */
+-#define SRAM_FILE      "sdmc:/3ds/oot/save.bin"
+-#define SRAM_TMP       "sdmc:/3ds/oot/save.tmp"
+-#define SRAM_BAK       "sdmc:/3ds/oot/save.bak"
++#ifdef PORT_RGDS_NATIVE
++/* The hosted entry point chdirs into a dedicated private directory. */
++#define SRAM_FILE      "oot-native.sram"
++#define SRAM_TMP       "oot-native.sram.tmp"
++#define SRAM_BAK       "oot-native.sram.bak"
++#else
++#define SRAM_FILE      "sdmc:/3ds/oot/save.bin"
++#define SRAM_TMP       "sdmc:/3ds/oot/save.tmp"
++#define SRAM_BAK       "sdmc:/3ds/oot/save.bak"
++#endif
+ #define PORT_SRAM_SIZE 0x8000u
+ static u8 sSram[PORT_SRAM_SIZE];
+ static int sSramLoaded = 0;
+@@ -278,10 +285,15 @@
+ /* PORT (2026-10-02): the new image is written completely before it replaces the old one, so a power loss or a
+  * removed SD card during a save leaves the previous save (save.bin, or save.bak between the renames), never a
+  * truncated file. Rewriting save.bin in place destroyed it in that case. */
+-static void SramFlush(void) {
+-    extern void PortDbgX(const char* label, unsigned val);
+-    extern u64 svcGetSystemTick(void);
+-    u64 t0 = svcGetSystemTick();
++static void SramFlush(void) {
++    extern void PortDbgX(const char* label, unsigned val);
++#ifdef PORT_RGDS_NATIVE
++    extern u64 PortRgds_MonotonicNs(void);
++    u64 t0 = PortRgds_MonotonicNs();
++#else
++    extern u64 svcGetSystemTick(void);
++    u64 t0 = svcGetSystemTick();
++#endif
+     void* f = fopen(SRAM_TMP, "wb");
+     u32 n;
+     if (f == NULL) {
+@@ -301,7 +313,11 @@
+         return;
+     }
+     /* (one line per save, always: release checklist "saving is quick" is timed from it) */
+-    PortDbgX("[save] written, ms", (unsigned)((svcGetSystemTick() - t0) / 268112u)); /* (ticks at 268.11 MHz) */
++#ifdef PORT_RGDS_NATIVE
++    PortDbgX("[save] written, ms", (unsigned)((PortRgds_MonotonicNs()-t0)/1000000u));
++#else
++    PortDbgX("[save] written, ms", (unsigned)((svcGetSystemTick() - t0) / 268112u)); /* (ticks at 268.11 MHz) */
++#endif
+ }
+ 
+ /* PORT (2026-10-02): one file write per save. The game writes a save as several SRAM DMAs (the slot, its
+@@ -324,7 +340,7 @@
+ s32 PortSram_Dma(OSIoMesg* mb, s32 direction) {
+     u32 off = (u32)mb->devAddr - 0x08000000u;
+     if (!sSramLoaded) SramLoad();
+-    if (off < PORT_SRAM_SIZE && off + mb->size <= PORT_SRAM_SIZE) {
++    if (off < PORT_SRAM_SIZE && mb->size <= PORT_SRAM_SIZE - off) {
+         if (direction == OS_WRITE) {
+             memcpy(sSram + off, mb->dramAddr, mb->size);
+             sSramDirty = 1; /* written by PortSram_Tick once the game has finished saving */

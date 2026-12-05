@@ -1,0 +1,264 @@
+diff --git a/port/src/gfx/gfx_pc.c b/port/src/gfx/gfx_pc.c
+--- a/port/src/gfx/gfx_pc.c
++++ b/port/src/gfx/gfx_pc.c
+@@ -19,7 +19,10 @@
+ #include "gfx_cc.h"
+ #include "gfx_window_manager_api.h"
+ #include "gfx_rendering_api.h"
+-#include "gfx_screen_config.h"
++#include "gfx_screen_config.h"
++#ifdef PORT_RGDS_NATIVE
++#include "gfx_rgds_gles.h"
++#endif
+ 
+ uintptr_t gfx_port_segments[16];
+ unsigned int gfx_port_tri_count;
+@@ -218,7 +221,12 @@
+ 
+ static float buf_vbo[MAX_BUFFERED * (26 * 3)]; // 3 vertices in a triangle and 26 floats per vtx
+ static size_t buf_vbo_len;
+-static size_t buf_vbo_num_tris;
++static size_t buf_vbo_num_tris;
++#ifdef PORT_RGDS_NATIVE
++static int sNativeRecording;
++static float sNativeAlt[MAX_BUFFERED * 3][2][4];
++extern int gPortReplayBroken;
++#endif
+ #ifdef __3DS__
+ /* bench=1 (3ds_main.c): the array path on alternate frames, to A/B the indexed batches on hardware */
+ int gPortLegacyVbo;
+@@ -456,9 +464,16 @@
+         }
+         sBatchId++; /* vertex reuse is per batch */
+         sBatchSub = sBatchBehind = 0;
+-#else
+-        gfx_rapi->draw_triangles(buf_vbo, buf_vbo_len, buf_vbo_num_tris);
+-#endif
++#elif defined(PORT_RGDS_NATIVE)
++        if (sNativeRecording) {
++            if (!rgds_gles_record_batch(buf_vbo, &sNativeAlt[0][0][0], buf_vbo_num_tris * 3))
++                gPortReplayBroken = 1;
++        } else {
++            gfx_rapi->draw_triangles(buf_vbo, buf_vbo_len, buf_vbo_num_tris);
++        }
++#else
++        gfx_rapi->draw_triangles(buf_vbo, buf_vbo_len, buf_vbo_num_tris);
++#endif
+         buf_vbo_len = 0;
+         buf_vbo_num_tris = 0;
+     }
+@@ -1591,7 +1606,10 @@
+ /* the triangle being emitted (gfx_sp_tri1_impl): its loaded vertices' sources and clip positions */
+ static int sRecTriOk;
+ static uint16_t sRecTriSrc[3];
+-static float sRecTriPos[3][3]; /* x y w */
++static float sRecTriPos[3][3]; /* x y w */
++#ifdef PORT_RGDS_NATIVE
++static float sNativeSrcClip[REC_SRC][2][4];
++#endif
+ 
+ static void gfx_replay_alloc(void) {
+     if (sRecVtx == NULL) {
+@@ -1655,7 +1673,22 @@
+     s->hy = rsp.half_px_y;
+     s->A = (4.0f / 3.0f) / ((float)gfx_current_dimensions.width / (float)gfx_current_dimensions.height);
+     s->slot = (uint16_t)slot;
+-    sLoadSrc[dest] = (uint16_t)sRecSrcN++;
++#ifdef PORT_RGDS_NATIVE
++    /* Same object-space/skinned interpolation and MP slots as the donor
++     * CPU replay. Cache both native clip positions once per source. */
++    if (sNativeRecording) {
++        for (k = 0; k < 2; k++) {
++            const float (*m)[4] = sRecMP[s->slot][k];
++            const float *o = s->ob[k];
++            float *d = sNativeSrcClip[sRecSrcN][k];
++            for (int j = 0; j < 4; j++)
++                d[j] = o[0]*m[0][j]+o[1]*m[1][j]+o[2]*m[2][j]+m[3][j];
++            d[0] = (d[0]+s->hx*d[3])*s->A;
++            d[1] -= s->hy*d[3];
++        }
++    }
++#endif
++    sLoadSrc[dest] = (uint16_t)sRecSrcN++;
+ }
+ 
+ /* a vertex written to the VBO at `first`: its recipe */
+@@ -2408,9 +2441,11 @@
+         const Vtx_tn *vn = &vertices[i].n;
+         struct LoadedVertex *d = &rsp.loaded_vertices[dest_index];
+         sPVStamp[dest_index] = 0; /* its packed form (gfx_sp_tri1_impl) is stale */
+-#ifdef __3DS__
+-        sBatchStamp[dest_index] = 0; /* and so is its VBO copy in the current batch */
+-        if (gPortReplayRec) {
++#ifdef __3DS__
++        sBatchStamp[dest_index] = 0; /* and so is its VBO copy in the current batch */
++#endif
++#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
++        if (gPortReplayRec) {
+             rec_load_vertex((int)dest_index, v, sVtxPrev != NULL ? sVtxPrev[i] : NULL);
+         }
+ #endif
+@@ -2716,9 +2751,31 @@
+         buf_vbo[buf_vbo_len++] = p->c[1];
+         buf_vbo[buf_vbo_len++] = p->c[2];
+         buf_vbo[buf_vbo_len++] = p->c[3];
+-        buf_vbo[buf_vbo_len++] = p->s;
+-    }
+-    if (++buf_vbo_num_tris == MAX_BUFFERED) {
++        buf_vbo[buf_vbo_len++] = p->s;
++#ifdef PORT_RGDS_NATIVE
++        if (sNativeRecording) {
++            unsigned ix = (unsigned)(buf_vbo_len / 13 - 1);
++            const float *d = buf_vbo + ix * 13;
++            /* The existing donor recipe handles split/clipped vertices
++             * by affine weights in clip x,y,w. UI vertices have no source. */
++            rec_vbo_vertex((int)ix, d, p->x, p->y, p->w, -1);
++            const RecVtx *r = &sRecVtx[ix];
++            for (int k = 0; k < 2; k++) {
++                float *a = sNativeAlt[ix][k];
++                memcpy(a,d,4*sizeof(float));
++                if (r->src[0] != REC_NONE) {
++                    memset(a,0,4*sizeof(float));
++                    for (int j=0; j<3 && r->src[j]!=REC_NONE; j++)
++                        for (int c=0;c<4;c++)
++                            a[c]+=r->wgt[j]*sNativeSrcClip[r->src[j]][k][c];
++                    if (a[2] < -a[3]) a[2] = -a[3]; /* donor NoN depth clamp */
++                    if (z_is_from_0_to_1) a[2]=(a[2]+a[3])*0.5f;
++                }
++            }
++        }
++#endif
++    }
++    if (++buf_vbo_num_tris == MAX_BUFFERED) {
+         gfx_flush();
+     }
+ }
+@@ -4159,8 +4216,10 @@
+     {
+         uint64_t te = PERF_T(), fe = gPortPerfFlush;
+ #ifdef __3DS__
+-        sCurVidx = vidx; /* unsplit, the triangle's vertices are the loaded ones (reusable) */
+-        if (gPortReplayRec) { /* replay recipes of split/clipped pieces refer to these three */
++        sCurVidx = vidx; /* unsplit, the triangle's vertices are the loaded ones (reusable) */
++#endif
++#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
++        if (gPortReplayRec) {
+             int i;
+             sRecTriOk = 1;
+             for (i = 0; i < 3; i++) {
+@@ -4173,10 +4232,12 @@
+         PROF_SET(PROF_EMIT);
+         gfx_emit_tri(&pv[0], &pv[1], &pv[2], sTC.z_is_from_0_to_1);
+ #ifdef __3DS__
+-        sCurVidx = NULL;
+-        sRecTriOk = 0;
+-#endif
+-        gPortPerfEmit += (PERF_T() - te) - (gPortPerfFlush - fe);
++        sCurVidx = NULL;
++#endif
++#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
++        sRecTriOk = 0;
++#endif
++        gPortPerfEmit += (PERF_T() - te) - (gPortPerfFlush - fe);
+     }
+ }
+ 
+@@ -5146,9 +5207,14 @@
+                         gfx_apply_scissor();
+                     }
+                 }
+-                break;
+-#endif
+-            // RSP commands:
++                break;
++#elif defined(PORT_RGDS_NATIVE)
++            case (uint8_t)G_NOOP:
++                if (((cmd->words.w0 >> 16) & 0xFF) == PORT_INTERP_TAG)
++                    interp_group(cmd->words.w0, cmd->words.w1);
++                break;
++#endif
++            // RSP commands:
+             case G_MTX:
+ #ifdef F3DEX_GBI_2
+             {
+@@ -5571,11 +5637,18 @@
+             for (top = 0; top < 11; top++) {
+                 memcpy(sAltMV[k][top], rsp.modelview_matrix_stack[top], sizeof(sAltMV[k][top]));
+             }
+-            memcpy(sAltP[k], rsp.P_matrix, sizeof(sAltP[k]));
+-        }
+-    }
+-#endif
+-    PROF_SET(PROF_DL);
++            memcpy(sAltP[k], rsp.P_matrix, sizeof(sAltP[k]));
++        }
++    }
++#elif defined(PORT_RGDS_NATIVE)
++    if (sNativeRecording) {
++        for(int k=0;k<2;k++){
++            memcpy(sAltMV[k],rsp.modelview_matrix_stack,sizeof(sAltMV[k]));
++            memcpy(sAltP[k],rsp.P_matrix,sizeof(sAltP[k]));
++        }
++    }
++#endif
++    PROF_SET(PROF_DL);
+     gfx_run_dl(commands);
+     gfx_flush();
+ #ifdef __3DS__
+@@ -5616,8 +5689,11 @@
+     sMeshN = 0, sMeshFrameHasTris = 0;
+ #endif
+     double t1 = gfx_wapi->get_time();
+-    //printf("Process %f %f\n", t1, t1 - t0);
+-#ifdef __3DS__
++    //printf("Process %f %f\n", t1, t1 - t0);
++#ifdef PORT_RGDS_NATIVE
++    if (sNativeRecording) return; /* seal, draw and present in the native loop */
++#endif
++#ifdef __3DS__
+     if (gPortReplayRec) {
+         /* the walk only recorded: draw its first shown frame (t = 1/3, 2/3, or the logic frame) */
+         extern int gfx_citro3d_rec_end(void);
+@@ -5679,8 +5755,26 @@
+ }
+ #endif
+ 
+-void gfx_end_frame(void) {
+-    if (!dropped_frame) {
++#ifdef PORT_RGDS_NATIVE
++/* Called exactly once after the game has built a logic update's display list.
++ * The original interpreter does one walk. The native backend owns the draw
++ * record until all selected poses have been drawn and presented. */
++int gfx_rgds_record_frame(Gfx *commands) {
++    if (!commands || !rgds_gles_record_begin()) return 0;
++    gfx_interp_begin_frame();
++    gfx_interp_pass(1.0f,1);
++    gfx_replay_begin();
++    if (!gPortReplayRec) { rgds_gles_record_abort(); return 0; }
++    sNativeRecording=1;sRecTriOk=0;
++    gfx_start_frame();
++    gfx_run(commands);
++    sNativeRecording=0;gPortReplayRec=0;
++    if (dropped_frame || gPortReplayBroken) { rgds_gles_record_abort(); return 0; }
++    return rgds_gles_record_seal();
++}
++#endif
++void gfx_end_frame(void) {
++    if (!dropped_frame) {
+         gfx_wapi->swap_buffers_end();
+     }
+ }
+diff --git a/port/src/gfx/gfx_pc.h b/port/src/gfx/gfx_pc.h
+--- a/port/src/gfx/gfx_pc.h
++++ b/port/src/gfx/gfx_pc.h
+@@ -14,6 +14,9 @@
+ void gfx_init(struct GfxWindowManagerAPI *wapi, struct GfxRenderingAPI *rapi);
+ void gfx_start_frame(void);
+ void gfx_run(Gfx *commands);
+-void gfx_end_frame(void);
++void gfx_end_frame(void);
++#ifdef PORT_RGDS_NATIVE
++int gfx_rgds_record_frame(Gfx *commands);
++#endif
+ 
+ #endif

@@ -1,0 +1,281 @@
+diff --git a/src/code/z_message.c b/src/code/z_message.c
+index 302d680b3..e7489450e 100644
+--- a/src/code/z_message.c
++++ b/src/code/z_message.c
+@@ -1348,6 +1348,18 @@ void Message_DrawTextWide(PlayState* play, Gfx** gfxP) {
+                     msgCtx->choiceTextId = msgCtx->textId;
+                     msgCtx->stateTimer = 4;
+                     msgCtx->choiceIndex = 0;
++#ifdef PORT_RGDS_NATIVE
++                    {
++                        extern int PortRgds_BetterOwlEnabled(void);
++                        if (PortRgds_BetterOwlEnabled()) {
++                            u16 tid = msgCtx->textId;
++                            if (tid == 0x2066 || tid == 0x607B || tid == 0x10C2 ||
++                                tid == 0x10C6 || tid == 0x206A) {
++                                msgCtx->choiceIndex = 1;
++                            }
++                        }
++                    }
++#endif
+                     Font_LoadMessageBoxIcon(font, TEXTBOX_ICON_ARROW);
+                 }
+                 break;
+@@ -1682,6 +1694,18 @@ void Message_DrawText(PlayState* play, Gfx** gfxP) {
+                     msgCtx->choiceTextId = msgCtx->textId;
+                     msgCtx->stateTimer = 4;
+                     msgCtx->choiceIndex = 0;
++#ifdef PORT_RGDS_NATIVE
++                    {
++                        extern int PortRgds_BetterOwlEnabled(void);
++                        if (PortRgds_BetterOwlEnabled()) {
++                            u16 tid = msgCtx->textId;
++                            if (tid == 0x2066 || tid == 0x607B || tid == 0x10C2 ||
++                                tid == 0x10C6 || tid == 0x206A) {
++                                msgCtx->choiceIndex = 1;
++                            }
++                        }
++                    }
++#endif
+                     Font_LoadMessageBoxIcon(font, TEXTBOX_ICON_ARROW);
+                 }
+                 break;
+@@ -1762,12 +1786,18 @@ void Message_DrawText(PlayState* play, Gfx** gfxP) {
+                 break;
+         }
+     }
+     if (msgCtx->textDelayTimer == 0) {
+         msgCtx->textDrawPos = i + 1;
+         msgCtx->textDelayTimer = msgCtx->textDelay;
++#ifdef PORT_RGDS_NATIVE
++        if (msgCtx->textDelay == 0 && msgCtx->msgMode == MSGMODE_TEXT_DISPLAYING && !sTextIsCredits) {
++            extern unsigned PortRgds_TextAdvance(const unsigned char*, unsigned, unsigned);
++            msgCtx->textDrawPos = PortRgds_TextAdvance(MSG_BUF_DECODED, msgCtx->decodedTextLen, msgCtx->textDrawPos);
++        }
++#endif
+     } else {
+         msgCtx->textDelayTimer--;
+     }
+     *gfxP = gfx;
+ }
+ 
+@@ -3264,7 +3294,14 @@ void Message_DrawMain(PlayState* play, Gfx** p) {
+                         CHECK_QUEST_ITEM(QUEST_SONG_MINUET + gOcarinaSongItemMap[msgCtx->ocarinaStaff->state])) {
+                         sLastPlayedSong = msgCtx->unk_E3F2 = msgCtx->lastPlayedSong = msgCtx->ocarinaStaff->state;
+                         msgCtx->msgMode = MSGMODE_OCARINA_CORRECT_PLAYBACK;
++#ifdef PORT_RGDS_NATIVE
++                        {
++                            extern int PortRgds_FastOcarinaEnabled(void);
++                            msgCtx->stateTimer = PortRgds_FastOcarinaEnabled() ? 2 : 20;
++                        }
++#else
+                         msgCtx->stateTimer = 20;
++#endif
+                         if (msgCtx->ocarinaAction == OCARINA_ACTION_CHECK_NOWARP) {
+                             if (msgCtx->ocarinaStaff->state < OCARINA_SONG_SARIAS ||
+                                 msgCtx->ocarinaStaff->state == OCARINA_SONG_SCARECROW_SPAWN) {
+diff --git a/src/code/z_parameter.c b/src/code/z_parameter.c
+index 99cb1288f..1ebab44e4 100644
+--- a/src/code/z_parameter.c
++++ b/src/code/z_parameter.c
+@@ -1467,6 +1467,14 @@ u8 Item_Give(PlayState* play, u8 item) {
+         if (item == ITEM_SWORD_BIGGORON) {
+             gSaveContext.save.info.playerData.swordHealth = 8;
+ 
++#ifdef PORT_RGDS_NATIVE
++            gSaveContext.save.info.inventory.equipment &=
++                (u16)~OWNED_EQUIP_FLAG_ALT(EQUIP_TYPE_SWORD, EQUIP_INV_SWORD_BROKENGIANTKNIFE);
++            if (gSaveContext.save.info.equips.buttonItems[0] == ITEM_GIANTS_KNIFE) {
++                gSaveContext.save.info.equips.buttonItems[0] = ITEM_SWORD_BIGGORON;
++                Interface_LoadItemIcon1(play, 0);
++            }
++#else
+             if (ALL_EQUIP_VALUE(EQUIP_TYPE_SWORD) ==
+                 ((1 << EQUIP_INV_SWORD_KOKIRI) | (1 << EQUIP_INV_SWORD_MASTER) | (1 << EQUIP_INV_SWORD_BIGGORON) |
+                  (1 << EQUIP_INV_SWORD_BROKENGIANTKNIFE))) {
+@@ -1477,6 +1485,7 @@ u8 Item_Give(PlayState* play, u8 item) {
+                     Interface_LoadItemIcon1(play, 0);
+                 }
+             }
++#endif
+         } else if (item == ITEM_SWORD_MASTER) {
+             gSaveContext.save.info.equips.buttonItems[0] = ITEM_SWORD_MASTER;
+             gSaveContext.save.info.equips.equipment &= (u16) ~(0xF << (EQUIP_TYPE_SWORD * 4));
+@@ -4270,8 +4279,19 @@ void Interface_Update(PlayState* play) {
+     if (gSaveContext.rupeeAccumulator != 0) {
+         if (gSaveContext.rupeeAccumulator > 0) {
+             if (gSaveContext.save.info.playerData.rupees < CUR_CAPACITY(UPG_WALLET)) {
++#ifdef PORT_RGDS_NATIVE
++                extern int PortRgds_FastRupeeEnabled(void);
++                s16 step = PortRgds_FastRupeeEnabled() ? 5 : 1;
++                s16 room = CUR_CAPACITY(UPG_WALLET) - gSaveContext.save.info.playerData.rupees;
++                if (step > gSaveContext.rupeeAccumulator) step = gSaveContext.rupeeAccumulator;
++                if (step > room) step = room;
++                if (step < 1) step = 1;
++                gSaveContext.rupeeAccumulator -= step;
++                gSaveContext.save.info.playerData.rupees += step;
++#else
+                 gSaveContext.rupeeAccumulator--;
+                 gSaveContext.save.info.playerData.rupees++;
++#endif
+                 SFX_PLAY_CENTERED(NA_SE_SY_RUPY_COUNT);
+             } else {
+                 PRINTF(T("ルピー数ＭＡＸ = %d\n", "Rupee Amount MAX = %d\n"), CUR_CAPACITY(UPG_WALLET));
+diff --git a/src/overlays/actors/ovl_En_G_Switch/z_en_g_switch.c b/src/overlays/actors/ovl_En_G_Switch/z_en_g_switch.c
+index 5b04ca742..339077510 100644
+--- a/src/overlays/actors/ovl_En_G_Switch/z_en_g_switch.c
++++ b/src/overlays/actors/ovl_En_G_Switch/z_en_g_switch.c
+@@ -231,7 +231,11 @@ void EnGSwitch_SilverRupeeTracker(EnGSwitch* this, PlayState* play) {
+     static s8 majorScale[] = { 0, 2, 4, 5, 7 };
+ 
+     if (this->noteIndex < sCollectedCount) {
++#ifdef PORT_RGDS_NATIVE
++        if (sCollectedCount <= 5 && this->noteIndex < 5) {
++#else
+         if (sCollectedCount < 5) {
++#endif
+             PRINTF(VT_FGCOL(GREEN) T("☆☆☆☆☆ 音？ ☆☆☆☆☆ %d\n", "sound?") VT_RST, this->noteIndex);
+             Audio_PlaySfxTransposed(&gSfxDefaultPos, NA_SE_EV_FIVE_COUNT_LUPY, majorScale[this->noteIndex]);
+             this->noteIndex = sCollectedCount;
+diff --git a/src/overlays/actors/ovl_En_Kakasi2/z_en_kakasi2.c b/src/overlays/actors/ovl_En_Kakasi2/z_en_kakasi2.c
+--- a/src/overlays/actors/ovl_En_Kakasi2/z_en_kakasi2.c
++++ b/src/overlays/actors/ovl_En_Kakasi2/z_en_kakasi2.c
+@@ -156,5 +156,15 @@
+         this->unk_194 = 0;
++#ifdef PORT_RGDS_NATIVE
++        extern int PortRgds_InstantScarecrowEnabled(void);
++        /* Retain the original range and event flag gate. Only free play with
++         * a learned spawn song may substitute for successful song recognition. */
++        if (play->msgCtx.ocarinaMode == OCARINA_MODE_0B ||
++            (PortRgds_InstantScarecrowEnabled() && gSaveContext.save.info.scarecrowSpawnSongSet &&
++             play->msgCtx.msgMode == MSGMODE_OCARINA_PLAYING &&
++             play->msgCtx.ocarinaAction == OCARINA_ACTION_FREE_PLAY)) {
++#else
+         if (play->msgCtx.ocarinaMode == OCARINA_MODE_0B) {
++#endif
+             if (this->switchFlag >= 0) {
+                 Flags_SetSwitch(play, this->switchFlag);
+             }
+diff --git a/src/overlays/actors/ovl_En_Kz/z_en_kz.c b/src/overlays/actors/ovl_En_Kz/z_en_kz.c
+--- a/src/overlays/actors/ovl_En_Kz/z_en_kz.c
++++ b/src/overlays/actors/ovl_En_Kz/z_en_kz.c
+@@ -455,7 +455,13 @@
+ void EnKz_Mweep(EnKz* this, PlayState* play) {
+     Vec3f zeroVec = { 0.0f, 0.0f, 0.0f }; // unused
+     Vec3f subCamAt;
+     Vec3f subCamEye;
+ 
++#ifdef PORT_RGDS_NATIVE
++    extern int PortRgds_FastKingZoraEnabled(void);
++    /* Only the active moving-aside action owns this speed. Path completion
++     * still clears it and consumes the letter via the original branch. */
++    this->actor.speed = PortRgds_FastKingZoraEnabled() ? 0.5f : 0.1f;
++#endif
+     subCamAt = this->actor.world.pos;
+     subCamEye = this->actor.home.pos;
+diff --git a/src/overlays/actors/ovl_Obj_Oshihiki/z_obj_oshihiki.c b/src/overlays/actors/ovl_Obj_Oshihiki/z_obj_oshihiki.c
+index b328e2b6c..362934c92 100644
+--- a/src/overlays/actors/ovl_Obj_Oshihiki/z_obj_oshihiki.c
++++ b/src/overlays/actors/ovl_Obj_Oshihiki/z_obj_oshihiki.c
+@@ -557,9 +557,24 @@ void ObjOshihiki_Push(ObjOshihiki* this, PlayState* play) {
+     f32 pushDistSigned;
+     s32 stopFlag;
+ 
++#ifdef PORT_RGDS_NATIVE
++    {
++        extern int PortRgds_FastBlockPushEnabled(void);
++        if (PortRgds_FastBlockPushEnabled()) {
++            this->pushSpeed += 1.0f;
++            this->stateFlags |= PUSHBLOCK_PUSH;
++            this->pushSpeed = CLAMP_MAX(this->pushSpeed, 4.0f);
++        } else {
++            this->pushSpeed += 0.5f;
++            this->stateFlags |= PUSHBLOCK_PUSH;
++            this->pushSpeed = CLAMP_MAX(this->pushSpeed, 2.0f);
++        }
++    }
++#else
+     this->pushSpeed += 0.5f;
+     this->stateFlags |= PUSHBLOCK_PUSH;
+     this->pushSpeed = CLAMP_MAX(this->pushSpeed, 2.0f);
++#endif
+     stopFlag = Math_StepToF(&this->pushDist, 20.0f, this->pushSpeed);
+     pushDistSigned = ((this->direction >= 0.0f) ? 1.0f : -1.0f) * this->pushDist;
+     thisx->world.pos.x = thisx->home.pos.x + (pushDistSigned * this->yawSin);
+diff --git a/src/overlays/actors/ovl_player_actor/z_player.c b/src/overlays/actors/ovl_player_actor/z_player.c
+index a76085813..60a2833af 100644
+--- a/src/overlays/actors/ovl_player_actor/z_player.c
++++ b/src/overlays/actors/ovl_player_actor/z_player.c
+@@ -7480,8 +7480,14 @@ s32 Player_ActionHandler_2(Player* this, PlayState* play) {
+                 this->yaw = this->actor.shape.rot.y = chest->dyna.actor.shape.rot.y;
+                 func_80832224(this);
+ 
++#ifdef PORT_RGDS_NATIVE
++                extern int PortRgds_FastChestsEnabled(void);
++                if (!PortRgds_FastChestsEnabled() && (giEntry->itemId != ITEM_NONE) && (giEntry->gi >= 0) &&
++                    (Item_CheckObtainability(giEntry->itemId) == ITEM_NONE)) {
++#else
+                 if ((giEntry->itemId != ITEM_NONE) && (giEntry->gi >= 0) &&
+                     (Item_CheckObtainability(giEntry->itemId) == ITEM_NONE)) {
++#endif
+                     Player_AnimPlayOnceAdjusted(play, this, this->ageProperties->unk_98);
+                     Player_StartAnimMovement(play, this,
+                                              PLAYER_ANIM_MOVEMENT_RESET_BY_AGE | ANIM_FLAG_UPDATE_XZ |
+@@ -14874,15 +14880,21 @@ void Player_Action_8085063C(Player* this, PlayState* play) {
+ 
+ void Player_Action_FaroresWindArrive(Player* this, PlayState* play) {
+     s32 respawnData = gSaveContext.respawn[RESPAWN_MODE_TOP].data;
++#ifdef PORT_RGDS_NATIVE
++    extern int PortRgds_FastFaroreEnabled(void);
++    s32 arriveDelay = PortRgds_FastFaroreEnabled() ? 2 : 20;
++#else
++    s32 arriveDelay = 20;
++#endif
+ 
+-    if (this->av2.appearTimer > 20) {
++    if (this->av2.appearTimer > arriveDelay) {
+         this->actor.draw = Player_Draw;
+         this->actor.world.pos.y += 60.0f;
+         func_80837B9C(this, play);
+         return;
+     }
+ 
+-    if (this->av2.appearTimer++ == 20) {
++    if (this->av2.appearTimer++ == arriveDelay) {
+         gSaveContext.respawn[RESPAWN_MODE_TOP].data = respawnData + 1;
+         Sfx_PlaySfxAtPos(&gSaveContext.respawn[RESPAWN_MODE_TOP].pos, NA_SE_PL_MAGIC_WIND_WARP);
+     }
+diff --git a/src/overlays/misc/ovl_kaleido_scope/z_kaleido_scope.c b/src/overlays/misc/ovl_kaleido_scope/z_kaleido_scope.c
+index ec7fe786e..89e0bbc8c 100644
+--- a/src/overlays/misc/ovl_kaleido_scope/z_kaleido_scope.c
++++ b/src/overlays/misc/ovl_kaleido_scope/z_kaleido_scope.c
+@@ -4104,6 +4104,15 @@ void KaleidoScope_Update(PlayState* play) {
+ 
+                 KaleidoScope_SetDefaultCursor(play);
+                 KaleidoScope_ProcessPlayerPreRender();
++#ifdef PORT_RGDS_NATIVE
++                {
++                    extern int PortRgds_FastPauseEnabled(void);
++                    if (PortRgds_FastPauseEnabled() && R_PAUSE_UI_ANIMS_DURATION > 0) {
++                        sRgdsPauseDuration = R_PAUSE_UI_ANIMS_DURATION;
++                        R_PAUSE_UI_ANIMS_DURATION = 4;
++                    }
++                }
++#endif
+             }
+ 
+             pauseCtx->itemPagePitch = pauseCtx->equipPagePitch = pauseCtx->mapPagePitch = pauseCtx->questPagePitch -=
+@@ -4313,7 +4322,12 @@ void KaleidoScope_Update(PlayState* play) {
+                             gSaveContext.save.info.playerData.savedSceneId = play->sceneId;
+                             Sram_WriteSave(&play->sramCtx);
+                             pauseCtx->savePromptState = PAUSE_SAVE_PROMPT_STATE_SAVED;
+-#if !PLATFORM_GC
++#ifdef PORT_RGDS_NATIVE
++                            {
++                                extern int PortRgds_FastSaveEnabled(void);
++                                sDelayTimer = PortRgds_FastSaveEnabled() ? 3 : 90;
++                            }
++#elif !PLATFORM_GC
+                             sDelayTimer = 90;
+ #else
+                             sDelayTimer = 3;

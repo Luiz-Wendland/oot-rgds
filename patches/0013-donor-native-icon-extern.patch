@@ -1,0 +1,12 @@
+diff --git a/include/interface.h b/include/interface.h
+--- a/include/interface.h
++++ b/include/interface.h
+@@ -7,7 +7,7 @@
+ 
+ struct PlayState;
+ 
+-#ifndef __3DS__
++#if !defined(__3DS__) && !defined(PORT_RGDS_NATIVE)
+ extern u8 _icon_item_staticSegmentRomStart[];
+ extern u8 _icon_item_24_staticSegmentRomStart[];
+ #else

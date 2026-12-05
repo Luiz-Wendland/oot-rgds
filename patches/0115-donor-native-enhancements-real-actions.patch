@@ -1,0 +1,132 @@
+diff --git a/src/overlays/actors/ovl_player_actor/z_player.c b/src/overlays/actors/ovl_player_actor/z_player.c
+--- a/src/overlays/actors/ovl_player_actor/z_player.c
++++ b/src/overlays/actors/ovl_player_actor/z_player.c
+@@ -11101,10 +11101,18 @@
+         if (doAction != DO_ACTION_PUTAWAY) {
+             this->putAwayCooldownTimer = 20;
+         } else if (this->putAwayCooldownTimer != 0) {
+-            // Replace the "Put Away" Do Action label with a blank label while
+-            // the cooldown timer is counting down
+-            doAction = DO_ACTION_NONE;
+-            this->putAwayCooldownTimer--;
++#ifdef PORT_RGDS_NATIVE
++            extern int PortRgds_InstantPutawayEnabled(void);
++            if (PortRgds_InstantPutawayEnabled()) {
++                this->putAwayCooldownTimer = 0;
++            } else
++#endif
++            {
++                // Replace the "Put Away" Do Action label with a blank label while
++                // the cooldown timer is counting down
++                doAction = DO_ACTION_NONE;
++                this->putAwayCooldownTimer--;
++            }
+         }
+ 
+         Interface_SetDoAction(play, doAction);
+@@ -12968,7 +12976,13 @@
+         phi_f2 = -1.0f;
+     }
+ 
+-    this->skelAnime.playSpeed = phi_f2 * phi_f0;
++    this->skelAnime.playSpeed = phi_f2 * phi_f0;
++#ifdef PORT_RGDS_NATIVE
++    {
++        extern int PortRgds_FastClimbEnabled(void);
++        if (PortRgds_FastClimbEnabled()) this->skelAnime.playSpeed += phi_f2 * 1.0f;
++    }
++#endif
+ 
+     if (this->av2.actionVar2 >= 0) {
+         if ((this->actor.wallPoly != NULL) && (this->actor.wallBgId != BGCHECK_SCENE)) {
+@@ -13151,7 +13165,13 @@
+ 
+             if (!Player_TryLeavingCrawlspace(this, play)) {
+                 // Move forward and back while inside the crawlspace
+-                this->speedXZ = sControlInput->rel.stick_y * 0.03f;
++                this->speedXZ = sControlInput->rel.stick_y * 0.03f;
++#ifdef PORT_RGDS_NATIVE
++                {
++                    extern int PortRgds_FastCrawlEnabled(void);
++                    if (PortRgds_FastCrawlEnabled()) this->speedXZ *= 1.5f;
++                }
++#endif
+             }
+         }
+         return;
+@@ -14263,8 +14283,17 @@
+     { NA_SE_EV_BOTTLE_CAP_OPEN, -ANIMSFX_DATA(ANIMSFX_TYPE_GENERAL, 40) },
+ };
+ 
+-void Player_Action_8084EFC0(Player* this, PlayState* play) {
+-    Player_DecelerateToZero(this);
++void Player_Action_8084EFC0(Player* this, PlayState* play) {
++    Player_DecelerateToZero(this);
++#ifdef PORT_RGDS_NATIVE
++    {
++        extern int PortRgds_FastBottleEnabled(void);
++        /* Return to 1x before the frame-76 item spawn; never skip it. */
++        if (PortRgds_FastBottleEnabled() || this->skelAnime.playSpeed == 3.0f) {
++            this->skelAnime.playSpeed = PortRgds_FastBottleEnabled() && this->skelAnime.curFrame <= 60.0f ? 3.0f : 1.0f;
++        }
++    }
++#endif
+ 
+     if (LinkAnimation_Update(play, &this->skelAnime)) {
+         func_8083C0E8(this, play);
+diff --git a/src/overlays/misc/ovl_kaleido_scope/z_kaleido_scope.c b/src/overlays/misc/ovl_kaleido_scope/z_kaleido_scope.c
+--- a/src/overlays/misc/ovl_kaleido_scope/z_kaleido_scope.c
++++ b/src/overlays/misc/ovl_kaleido_scope/z_kaleido_scope.c
+@@ -3675,7 +3675,10 @@
+ void KaleidoScope_Update(PlayState* play) {
+     static s16 sMainStateAfterSongPlayerPlayingDone = PAUSE_MAIN_STATE_IDLE;
+     static s16 sDelayTimer = 10;
+     static s16 D_8082B260 = 0;
++#ifdef PORT_RGDS_NATIVE
++    static s16 sRgdsPauseDuration;
++#endif
+     PauseContext* pauseCtx = &play->pauseCtx;
+     InterfaceContext* interfaceCtx = &play->interfaceCtx;
+     GameOverContext* gameOverCtx = &play->gameOverCtx;
+@@ -4729,8 +4732,15 @@
+             }
+             break;
+ 
+-        case PAUSE_STATE_RESUME_GAMEPLAY:
+-            pauseCtx->state = PAUSE_STATE_OFF;
++        case PAUSE_STATE_RESUME_GAMEPLAY:
++            pauseCtx->state = PAUSE_STATE_OFF;
++#ifdef PORT_RGDS_NATIVE
++            /* Native accelerated duration is scoped to the pause session. */
++            if (sRgdsPauseDuration > 0) {
++                R_PAUSE_UI_ANIMS_DURATION = sRgdsPauseDuration;
++                sRgdsPauseDuration = 0;
++            }
++#endif
+             R_UPDATE_RATE = 3;
+             R_PAUSE_BG_PRERENDER_STATE = PAUSE_BG_PRERENDER_OFF;
+ 
+diff --git a/src/code/z_parameter.c b/src/code/z_parameter.c
+--- a/src/code/z_parameter.c
++++ b/src/code/z_parameter.c
+@@ -4276,7 +4276,18 @@
+                 gSaveContext.save.info.playerData.rupees = CUR_CAPACITY(UPG_WALLET);
+                 gSaveContext.rupeeAccumulator = 0;
+             }
+-        } else if (gSaveContext.save.info.playerData.rupees != 0) {
+-            if (gSaveContext.rupeeAccumulator <= -50) {
++        } else if (gSaveContext.save.info.playerData.rupees != 0) {
++#ifdef PORT_RGDS_NATIVE
++            extern int PortRgds_FastRupeeEnabled(void);
++            if (PortRgds_FastRupeeEnabled() && gSaveContext.rupeeAccumulator > -50) {
++                s16 step = 5;
++                if (step > -gSaveContext.rupeeAccumulator) step = -gSaveContext.rupeeAccumulator;
++                if (step > gSaveContext.save.info.playerData.rupees) step = gSaveContext.save.info.playerData.rupees;
++                gSaveContext.rupeeAccumulator += step;
++                gSaveContext.save.info.playerData.rupees -= step;
++                SFX_PLAY_CENTERED(NA_SE_SY_RUPY_COUNT);
++            } else
++#endif
++            if (gSaveContext.rupeeAccumulator <= -50) {
+                 gSaveContext.rupeeAccumulator += 10;
+                 gSaveContext.save.info.playerData.rupees -= 10;

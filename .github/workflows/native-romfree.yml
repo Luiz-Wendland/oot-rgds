@@ -1,0 +1,178 @@
+name: Native ROM-free diagnostics (not a complete build)
+on:
+  push:
+    branches: ['refactor/native-consolidation', 'feat/unified-candidate', 'feat/p1-graphics-fidelity', 'feat/romfree-build']
+    paths:
+      - 'patches/**'
+      - 'Makefile.native'
+      - 'Makefile'
+      - 'contracts/**'
+      - 'tools/native_romfree_census.py'
+      - 'tools/ci_sdl_headers.sh'
+      - 'tools/native_gfx_fixups.py'
+      - 'tools/native_*.py'
+      - 'tests/**'
+      - 'port/**'
+      - '.github/workflows/native-romfree.yml'
+      - 'docs/ROM-FREE-BUILD.md'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  host-regressions:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: sudo apt-get update && sudo apt-get install -y gcc make libsdl2-dev libegl1-mesa-dev libgles2-mesa-dev libgl1-mesa-dri
+      - name: Native host-only regressions (no QEMU)
+        run: |
+          mkdir -p build/menu-preview
+          RGDS_MENU_PREVIEW_DIR="$PWD/build/menu-preview" make test
+      - name: Convert actual 320x240 menu framebuffer previews
+        if: always()
+        run: python3 tests/menu_preview_png.py build/menu-preview
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: menu-preview-320x240
+          path: build/menu-preview/*.png
+          if-no-files-found: warn
+  census:
+    name: census (partial ARM64 diagnostics)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: Andresac90/OOT-64-3DS-Port
+          ref: 2e5f586466b95fd64eb82914a1fc5e83e3de3f94
+          path: donor
+          persist-credentials: false
+      - run: sudo apt-get update && sudo apt-get install -y gcc-aarch64-linux-gnu make
+      - name: Obtain isolated target SDL2 headers
+        run: bash tools/ci_sdl_headers.sh "$RUNNER_TEMP/rgds-sdl-arm64"
+      - name: Apply exact donor patch series
+        run: |
+          test "$(git -C donor rev-parse HEAD)" = 2e5f586466b95fd64eb82914a1fc5e83e3de3f94
+          for patch in "$PWD"/patches/[0-9][0-9][0-9][0-9]-*.patch; do
+            git -C donor apply --check "$patch"
+            git -C donor apply "$patch"
+          done
+      - name: Exercise actual patched donor fix branches without assets
+        run: |
+          python3 tests/donor_miyoo_fixes_fixture.py donor
+          python3 tests/donor_enhancements_fixture.py donor
+          python3 tests/donor_mixer_and_actions_fixture.py donor
+      - name: Verify donor Z18 compression and native depth coordinates
+        run: python3 tests/p1_depth_reference.py donor
+      - name: Exercise donor fog and clipping against Miyoo reference
+        run: python3 tests/p1_fog_clip.py donor
+      - name: Verify donor combiner mux selection and intermediate alpha liveness
+        run: python3 tests/p1_combiner_key.py donor
+      - name: Diagnose ROM-independent sources (not full-build approval)
+        env:
+          RGDS_PRIVATE_AUTOSAVE: '1'
+        shell: bash
+        run: |
+          set -euo pipefail
+          extra=()
+          if [[ "$GITHUB_REF" == refs/heads/feat/romfree-build ]]; then
+            extra+=(--public-inputs)
+            if [[ -f contracts/romfree-declarations.json.gz ]]; then
+              python3 - <<'PY'
+          import gzip,hashlib,json
+          from pathlib import Path
+          p=Path("contracts")
+          proof=json.loads((p/"romfree-declarations.provenance.json").read_text())
+          packed=(p/"romfree-declarations.json.gz").read_bytes()
+          raw=gzip.decompress(packed)
+          assert hashlib.sha256(packed).hexdigest()==proof["gzip_sha256"]
+          assert len(raw)==proof["raw_bytes"] and hashlib.sha256(raw).hexdigest()==proof["source_sha256"]
+          data=json.loads(raw)
+          assert data["donor"]==proof["donor"] and len(data["headers"])==proof["accepted_headers"]
+          assert proof["status"]=="partial_declaration_candidate_no_release_approval"
+          print("Verified pinned structural declaration contract:",len(data["headers"]),"headers")
+          PY
+              extra+=(--header-contract contracts/romfree-declarations.json.gz)
+            elif [[ -f contracts/romfree-declarations.json ]]; then
+              extra+=(--header-contract contracts/romfree-declarations.json)
+            fi
+            if [[ -f contracts/romfree-tables.json ]]; then
+              python3 - <<'PY'
+          import hashlib,json
+          from pathlib import Path
+          p=Path("contracts")
+          meta=json.loads((p/"romfree-tables.provenance.json").read_text())
+          raw=(p/"romfree-tables.json").read_bytes()
+          assert hashlib.sha256(raw).hexdigest()==meta["source_sha256"]
+          assert len(raw)==meta["source_bytes"]
+          data=json.loads(raw)
+          assert data["donor"]==meta["donor"] and len(data["audio"]["banks"])==meta["banks"] and len(data["audio"]["fonts"])==meta["fonts"]
+          assert {k:len(v) for k,v in data["messages"].items()}==meta["messages"]
+          print("Verified pinned scalar table metadata, no text/audio payload")
+          PY
+              extra+=(--table-contract contracts/romfree-tables.json)
+            fi
+            if [[ -f contracts/romfree-layout.json.gz ]]; then
+              python3 - <<'PY'
+          import gzip,hashlib,json
+          from pathlib import Path
+          p=Path("contracts")
+          meta=json.loads((p/"romfree-layout.provenance.json").read_text())
+          packed=(p/"romfree-layout.json.gz").read_bytes()
+          raw=gzip.decompress(packed)
+          assert hashlib.sha256(packed).hexdigest()==meta["gzip_sha256"]
+          assert len(raw)==meta["raw_bytes"] and hashlib.sha256(raw).hexdigest()==meta["source_sha256"]
+          data=json.loads(raw)
+          assert data["donor"]==meta["donor"]
+          assert len(data["plan"]["groups"])==meta["groups"] and len(data["reserve"]["sections"])==meta["reservations"]
+          assert sum(len(s["symbols"]) for s in data["reserve"]["sections"])==meta["symbols"]
+          print("Verified pinned structural VROM and linker metadata")
+          PY
+              extra+=(--vrom-contract contracts/romfree-layout.json.gz)
+            fi
+            if [[ -f contracts/romfree-payload.json.gz ]]; then
+              PYTHONPATH=tools python3 - <<'PY'
+          from pathlib import Path
+          from native_romfree_build import source_contract, verify_overlay_shape_inventory
+          from native_romfree_payload import validate_contract
+          data,_=source_contract(Path("contracts"),"payload")
+          validate_contract(data)
+          assert len(data["units"])==36
+          assert sum(len(u["marked"]) for u in data["units"].values())==175
+          assert verify_overlay_shape_inventory(data)==173
+          print("Verified real storage contract and exact 173 independently audited P0 overlay shape identities")
+          PY
+              extra+=(--payload-contract contracts/romfree-payload.json.gz)
+            fi
+          fi
+          if [[ "$GITHUB_REF" == refs/heads/feat/romfree-build ]]; then
+            test -s contracts/romfree-declarations.json.gz
+            test -s contracts/romfree-tables.json
+            test -s contracts/romfree-layout.json.gz
+            test -s contracts/romfree-payload.json.gz
+          else
+            extra+=(--diagnostic-only)
+          fi
+          python3 tools/native_romfree_census.py --donor donor --jobs 4 --sdl-root "$RUNNER_TEMP/rgds-sdl-arm64" --report build/native-romfree-report.json "${extra[@]}"
+      - name: Inventory actual ROM-free compilation blockers
+        if: always()
+        run: |
+          if test -f build/native-romfree-report.json; then
+            python3 tools/native_romfree_blockers.py --report build/native-romfree-report.json --donor donor --out build/native-romfree-blockers.json | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: native-romfree-diagnostics
+          path: |
+            build/native-romfree-report.json
+            build/native-romfree-blockers.json
+          if-no-files-found: ignore
+          retention-days: 7

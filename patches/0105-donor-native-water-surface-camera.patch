@@ -1,0 +1,111 @@
+diff --git a/src/code/z_camera.c b/src/code/z_camera.c
+--- a/src/code/z_camera.c
++++ b/src/code/z_camera.c
+@@ -29,7 +29,13 @@
+ #pragma increment_block_number "gc-eu:128 gc-eu-mq:128 gc-jp:128 gc-jp-ce:128 gc-jp-mq:128 gc-us:128 gc-us-mq:128" \
+                                "ique-cn:64 ntsc-1.0:128 ntsc-1.1:128 ntsc-1.2:128 pal-1.0:128 pal-1.1:128"
+ 
+-s16 Camera_RequestSettingImpl(Camera* camera, s16 requestedSetting, s16 flags);
++#ifdef PORT_RGDS_NATIVE
++#include "rgds_surface_blend.h"
++static struct RgdsSurfaceBlend sRgdsSurfaceBlend;
++extern int PortRgds_FixSurfaceHopEnabled(void);
++#endif
++
++s16 Camera_RequestSettingImpl(Camera* camera, s16 requestedSetting, s16 flags);
+ s32 Camera_RequestModeImpl(Camera* camera, s16 requestedMode, u8 forceModeChange);
+ s32 Camera_UpdateWater(Camera* camera);
+ 
+@@ -7519,7 +7525,12 @@
+     s16 curUID;
+     s16 j;
+ 
+-    memset(camera, 0, sizeof(Camera));
++#ifdef PORT_RGDS_NATIVE
++    if (sRgdsSurfaceBlend.owner == camera) {
++        rgds_surface_reset(&sRgdsSurfaceBlend);
++    }
++#endif
++    memset(camera, 0, sizeof(Camera));
+     if (sInitRegs) {
+         s32 i;
+ 
+@@ -8078,7 +8089,47 @@
+ #define ENABLE_DEBUG_CAM_UPDATE false
+ #endif
+ 
+-Vec3s Camera_Update(Camera* camera) {
++#ifdef PORT_RGDS_NATIVE
++/* Modify only the final view coordinates. The original eye/at, input
++ * direction, collision, quake, audio and distortion state remain canonical.
++ * A direct collision query avoids the donor Camera_BGCheckInfo's undefined
++ * return when a wall is hit. Keep the original view on any obstructed path. */
++static void Camera_RgdsSurfaceView(Camera* camera, Vec3f* eye, Vec3f* at) {
++    if (camera->camId != CAM_ID_MAIN) return;
++    if (!PortRgds_FixSurfaceHopEnabled() || camera->status != CAM_STAT_ACTIVE ||
++        camera->play->activeCamId != CAM_ID_MAIN || camera->player == NULL ||
++        camera->play->transitionMode != TRANS_MODE_OFF || camera->play->csCtx.state != CS_STATE_IDLE ||
++        gSaveContext.gameMode != GAMEMODE_NORMAL || camera->setting == CAM_SET_TURN_AROUND) {
++        if (sRgdsSurfaceBlend.valid) rgds_surface_reset(&sRgdsSurfaceBlend);
++        return;
++    }
++    struct RgdsSurfacePose canonical = {
++        {eye->x, eye->y, eye->z}, {at->x, at->y, at->z}
++    }, out;
++    int water = ((camera->stateFlags & CAM_STATE_PLAYER_DIVING) ? 1 : 0) |
++                ((camera->stateFlags & CAM_STATE_CAMERA_IN_WATER) ? 2 : 0);
++    if (rgds_surface_step(&sRgdsSurfaceBlend, camera, camera->play->gameplayFrames,
++                          camera->play->sceneId, camera->play->roomCtx.curRoom.num,
++                          camera->uid, 1, water, canonical, &out)) {
++        Vec3f newEye = {out.eye.x, out.eye.y, out.eye.z};
++        Vec3f newAt = {out.at.x, out.at.y, out.at.z};
++        Vec3f hit;
++        CollisionPoly* poly;
++        s32 bgId;
++        if (BgCheck_CameraLineTest1(&camera->play->colCtx, &newAt, &newEye, &hit,
++                                    &poly, 1, 1, 1, -1, &bgId) ||
++            BgCheck_CameraLineTest1(&camera->play->colCtx, eye, &newEye, &hit,
++                                    &poly, 1, 1, 1, -1, &bgId)) {
++            rgds_surface_reject(&sRgdsSurfaceBlend, canonical);
++            return;
++        }
++        *eye = newEye;
++        *at = newAt;
++    }
++}
++#endif
++
++Vec3s Camera_Update(Camera* camera) {
+     static s32 sOOBTimer = 0;
+     Vec3f viewAt;
+     Vec3f viewEye;
+@@ -8095,7 +8146,16 @@
+     ShakeInfo camShake;
+     Player* player;
+ 
+-    player = camera->play->cameraPtrs[CAM_ID_MAIN]->player;
++#ifdef PORT_RGDS_NATIVE
++    /* Clear before early returns on inactive main cameras. A subcamera
++     * update must never replace the main camera's history. */
++    if (camera->camId == CAM_ID_MAIN && sRgdsSurfaceBlend.valid &&
++        (!PortRgds_FixSurfaceHopEnabled() || camera->status != CAM_STAT_ACTIVE ||
++         camera->play->activeCamId != CAM_ID_MAIN)) {
++        rgds_surface_reset(&sRgdsSurfaceBlend);
++    }
++#endif
++    player = camera->play->cameraPtrs[CAM_ID_MAIN]->player;
+ 
+     if (ENABLE_DEBUG_CAM_UPDATE) {
+         PRINTF("camera: in %x\n", camera);
+@@ -8304,7 +8364,10 @@
+         View_SetScale(&camera->play->view, 1.0f);
+     }
+     camera->play->view.fovy = viewFov;
+-    View_LookAt(&camera->play->view, &viewEye, &viewAt, &viewUp);
++#ifdef PORT_RGDS_NATIVE
++    Camera_RgdsSurfaceView(camera, &viewEye, &viewAt);
++#endif
++    View_LookAt(&camera->play->view, &viewEye, &viewAt, &viewUp);
+     camera->camDir.x = eyeAtAngle.pitch;
+     camera->camDir.y = eyeAtAngle.yaw;
+     camera->camDir.z = 0;

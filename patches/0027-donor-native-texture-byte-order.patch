@@ -1,0 +1,42 @@
+diff --git a/port/src/gfx/gfx_pc.c b/port/src/gfx/gfx_pc.c
+--- a/port/src/gfx/gfx_pc.c
++++ b/port/src/gfx/gfx_pc.c
+@@ -45,8 +45,8 @@
+  * lives at k^7 (base is u64-aligned). Every raw texel/palette read below indexes
+  * through this to recover N64 byte order. Geometry (Vtx/Gfx) is unaffected — it's
+  * typed struct fields the compiler already lays out correctly for LE. */
+-#ifdef __3DS__
+-/* PORT (2026-09-24): texel reads (TEXB) now come from the logical-order staging buffer built by
++#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
++/* PORT (2026-09-24): texel reads (TEXB) now come from the logical-order staging buffer built by
+  * gfx_gather_texture(); palette reads (TEXP) still read memory in place, so they keep the
+  * per-8-byte swizzle of natively-compiled (u64-array) assets. */
+ #define TEXB(base, k) ((base)[(k)])
+@@ -1007,9 +1007,12 @@
+  * logical byte k at address ^ 7; the few asset arrays the decomp emits as u32[] (Kokiri, other townsfolk:
+  * textures only 4-byte aligned in the ROM) keep it at address ^ 3. Reading those with ^ 7 scrambled
+  * their palettes and texels (striped hair, camouflage skin). Table: port/src_gen/u32_asset_ranges.c. */
+-#ifdef __3DS__
+-#include "port_u32_assets.h"
+-static uintptr_t gfx_src_swizzle(const void* p) {
++#ifdef PORT_RGDS_NATIVE
++#include "native_texture_order.h"
++#define gfx_src_swizzle(p) PortRgds_TextureSwizzle(p)
++#elif defined(__3DS__)
++#include "port_u32_assets.h"
++static uintptr_t gfx_src_swizzle(const void* p) {
+     static const PortU32Asset* sSorted[256];
+     static int sN = -1;
+     uintptr_t a = (uintptr_t)p;
+diff --git a/port/src/dma_shim.c b/port/src/dma_shim.c
+--- a/port/src/dma_shim.c
++++ b/port/src/dma_shim.c
+@@ -114,4 +114,8 @@
+     }
+ #endif
++#ifdef PORT_RGDS_NATIVE
++    { extern void PortRgds_ForgetTextureRange(void*,size_t);
++      PortRgds_ForgetTextureRange(dst,n); }
++#endif
+     memcpy(dst, sRomImage + vrom, n);
+ }

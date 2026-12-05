@@ -1,0 +1,13 @@
+diff --git a/port/src/port_link_stubs.c b/port/src/port_link_stubs.c
+--- a/port/src/port_link_stubs.c
++++ b/port/src/port_link_stubs.c
+@@ -14,7 +14,9 @@
+ /* _Printf is libultra's printf formatter (sprintf/osSyncPrintf backend). The port logs
+  * via PortDbg, so a no-op formatter is enough to link and boot silently. Revisit if any
+  * gameplay path needs real sprintf output. */
++#ifndef PORT_RGDS_NATIVE
+ int _Printf() { return 0; }
++#endif
+ 
+ /* PORT (2026-09-18): heap sizing. The APP heap (newlib malloc, at 0x08000000) holds the
+  * game's DMA'd scene/object assets — Hyrule Field fills it well past 8MB, so a too-small

@@ -1,0 +1,66 @@
+diff --git a/port/src/gfx/gfx_pc.c b/port/src/gfx/gfx_pc.c
+--- a/port/src/gfx/gfx_pc.c
++++ b/port/src/gfx/gfx_pc.c
+@@ -3060,6 +3060,48 @@
+     /* F3DZEX2 omits near-plane rejection. */
+     return (x < -w) | ((x > w) << 1) | ((y < -w) << 2) | ((y > w) << 3) | ((z > w) << 5);
+ }
++
++/* Preserve the whole source triangle for this narrow read-only cloud
++ * material. A clip vertex baked at the current guard band cannot recover
++ * the discarded part when the camera moves in an intermediate pose.
++ * Flat shade + perspective UV is preserved by homogeneous GLES clipping.
++ * Keep the original path for fog, affine UV, near/eye/far intersections,
++ * depth writes, primitive depth and face-culling modes. */
++static bool native_replay_flat_cloud_clip(const PVtx* t[3], float ratio) {
++    if (ratio < 1.0f ||
++        (rsp.geometry_mode & (G_ZBUFFER | G_FOG | G_CULL_BOTH)) != G_ZBUFFER ||
++        (rdp.other_mode_h & (3u << G_MDSFT_CYCLETYPE)) != G_CYC_1CYCLE ||
++        !(rdp.other_mode_h & G_TP_PERSP) ||
++        (rdp.other_mode_l & ~(3u << G_MDSFT_ALPHACOMPARE)) !=
++            (uint32_t)(G_RM_ZB_CLD_SURF | G_RM_ZB_CLD_SURF2)) {
++        return false;
++    }
++    if (memcmp(t[0]->c,t[1]->c,sizeof t[0]->c) ||
++        memcmp(t[0]->c,t[2]->c,sizeof t[0]->c)) {
++        return false;
++    }
++    for (unsigned i = 0; i < 3; i++) {
++        const PVtx* v = t[i];
++        unsigned src = sRecTriSrc[i];
++        if (src >= (unsigned)sRecSrcN ||
++            !isfinite(v->x) || !isfinite(v->y) || !isfinite(v->z) ||
++            !isfinite(v->w) || v->w <= 1e-3f || v->z < -v->w || v->z > v->w) {
++            return false;
++        }
++        for (unsigned pose = 0; pose < 2; pose++) {
++            const float* q = sNativeSrcClip[src][pose];
++            if (!isfinite(q[0]) || !isfinite(q[1]) || !isfinite(q[2]) ||
++                !isfinite(q[3]) || q[3] <= 1e-3f || q[2] < -q[3] || q[2] > q[3]) {
++                return false;
++            }
++        }
++    }
++    /* The original replay recipe needs an invertible x,y,w basis. */
++    float det = t[0]->x * (t[1]->y*t[2]->w-t[2]->y*t[1]->w) -
++                t[1]->x * (t[0]->y*t[2]->w-t[2]->y*t[0]->w) +
++                t[2]->x * (t[0]->y*t[1]->w-t[1]->y*t[0]->w);
++    return isfinite(det) && fabsf(det) > 1e-9f;
++}
+ #endif
+ 
+ static void gfx_emit_tri_one(const PVtx* a, const PVtx* b, const PVtx* c, bool zf) {
+@@ -3084,10 +3126,10 @@
+         for (int i = 0; i < 3; i++) {
+             const PVtx* p = t[i];
+             common &= native_clip_outcode(p->x, p->y, p->z, p->w);
+         }
+-        if (common) {
+-            /* Already admitted for an alternate pose. Canonical guard-band
+-             * clipping could remove it again; let GLES clip each pose. */
++        if (common || native_replay_flat_cloud_clip(t, r)) {
++            /* Retain the original geometry for each pose's own side clip.
++             * The previous wholly-outside fallback remains unchanged. */
+             gfx_pack_tri(t, zf);
+             return;
+         }

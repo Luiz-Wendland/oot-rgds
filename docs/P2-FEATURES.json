@@ -1,0 +1,429 @@
+{
+  "schema": 1,
+  "compile_switches": [
+    {
+      "name": "RGDS_P2_CC9_SPECIALIZE",
+      "default": 1,
+      "reference": 0,
+      "scope": "GLES renderer",
+      "purpose": "CC9 arithmetic specialization",
+      "fallback": "general CC9 equation",
+      "prerequisites": [],
+      "reference_gate": "host all-off"
+    },
+    {
+      "name": "RGDS_P2_BYTE_TEXTURES",
+      "default": 1,
+      "reference": 0,
+      "scope": "GLES renderer",
+      "purpose": "byte-domain texture filtering",
+      "fallback": "normalized texture then byte conversion",
+      "prerequisites": [
+        "RGDS_P2_CC9_SPECIALIZE"
+      ],
+      "reference_gate": "host all-off"
+    },
+    {
+      "name": "RGDS_P2_BYTE_COLOR",
+      "default": 1,
+      "reference": 0,
+      "scope": "GLES renderer",
+      "purpose": "byte-domain combiner color",
+      "fallback": "normalized intermediate color",
+      "prerequisites": [
+        "RGDS_P2_CC9_SPECIALIZE"
+      ],
+      "reference_gate": "host all-off"
+    },
+    {
+      "name": "RGDS_P2_LAZY_CANONICAL",
+      "default": 1,
+      "reference": 0,
+      "scope": "GLES renderer",
+      "purpose": "defer native-resolution replay",
+      "fallback": "eager canonical render",
+      "prerequisites": [],
+      "reference_gate": "host all-off"
+    },
+    {
+      "name": "RGDS_P2_EXPLICIT_LOD",
+      "default": 1,
+      "reference": 0,
+      "scope": "GLES renderer",
+      "purpose": "nearest level zero sample and safe early discard",
+      "fallback": "implicit texture sampling",
+      "prerequisites": [],
+      "reference_gate": "host all-off"
+    },
+    {
+      "name": "RGDS_P2_EFFECTIVE_STATE",
+      "default": 1,
+      "reference": 0,
+      "scope": "GLES renderer",
+      "purpose": "live registers and adjacent batches",
+      "fallback": "full logical state",
+      "prerequisites": [],
+      "reference_gate": "host all-off"
+    },
+    {
+      "name": "RGDS_P2_HIDDEN_CANONICAL",
+      "default": 1,
+      "reference": 0,
+      "scope": "frame loop and GLES renderer",
+      "purpose": "30 Hz hidden canonical without compose",
+      "fallback": "ordinary canonical draw and discard",
+      "prerequisites": [],
+      "reference_gate": "host all-off"
+    },
+    {
+      "name": "RGDS_P2_BYTE_ALPHA",
+      "default": 1,
+      "reference": 0,
+      "scope": "GLES renderer",
+      "purpose": "exact byte threshold",
+      "fallback": "normalized alpha threshold",
+      "prerequisites": [
+        "RGDS_P2_CC9_SPECIALIZE"
+      ],
+      "reference_gate": "host all-off"
+    },
+    {
+      "name": "RGDS_P2_FOG_AFTER_ALPHA",
+      "default": 1,
+      "reference": 0,
+      "scope": "GLES renderer",
+      "purpose": "fog after alpha rejection",
+      "fallback": "original fog ordering",
+      "prerequisites": [],
+      "reference_gate": "host all-off"
+    },
+    {
+      "name": "RGDS_P2_FOG_WEIGHTS",
+      "default": 1,
+      "reference": 0,
+      "scope": "GLES renderer",
+      "purpose": "exact integer fog weights",
+      "fallback": "previous weight conversion",
+      "prerequisites": [],
+      "reference_gate": "host all-off"
+    },
+    {
+      "name": "RGDS_P2_PACKED_DITHER",
+      "default": 1,
+      "reference": 0,
+      "scope": "GLES renderer",
+      "purpose": "packed ordered dither",
+      "fallback": "reference threshold table",
+      "prerequisites": [],
+      "reference_gate": "host all-off"
+    },
+    {
+      "name": "RGDS_P2_FILTER_BOUNDS",
+      "default": 1,
+      "reference": 0,
+      "scope": "GLES renderer",
+      "purpose": "proven byte result bounds",
+      "fallback": "explicit clamp",
+      "prerequisites": [],
+      "reference_gate": "host all-off"
+    },
+    {
+      "name": "RGDS_P2_SINGLE_TEXEL",
+      "default": 1,
+      "reference": 0,
+      "scope": "GLES renderer",
+      "purpose": "1x1 exact point specialization",
+      "fallback": "normal filter",
+      "prerequisites": [
+        "RGDS_P2_CC9_SPECIALIZE",
+        "RGDS_P2_BYTE_TEXTURES"
+      ],
+      "reference_gate": "host all-off"
+    },
+    {
+      "name": "RGDS_P2_DEPTH_ONLY",
+      "default": 1,
+      "reference": 0,
+      "scope": "GLES renderer",
+      "purpose": "KEEP color mask and optional derived program",
+      "fallback": "normal blend shader",
+      "prerequisites": [],
+      "reference_gate": "host all-off"
+    },
+    {
+      "name": "RGDS_P2_EARLY_CYCLE0",
+      "default": 1,
+      "reference": 0,
+      "scope": "GLES renderer",
+      "purpose": "early first-cycle rejection",
+      "fallback": "normal combiner order",
+      "prerequisites": [],
+      "reference_gate": "host all-off"
+    },
+    {
+      "name": "RGDS_P2_STRIP_FILTER",
+      "default": 1,
+      "reference": 0,
+      "scope": "GLES renderer",
+      "purpose": "exact 1D two-tap filter",
+      "fallback": "ordinary 3/4-tap filter",
+      "prerequisites": [
+        "RGDS_P2_CC9_SPECIALIZE",
+        "RGDS_P2_BYTE_TEXTURES"
+      ],
+      "reference_gate": "host all-off"
+    },
+    {
+      "name": "RGDS_P2_LIVE_SAMPLERS",
+      "default": 1,
+      "reference": 0,
+      "scope": "GLES renderer",
+      "purpose": "skip linked-out sampler pins",
+      "fallback": "retain all flagged samplers",
+      "prerequisites": [],
+      "reference_gate": "host all-off"
+    },
+    {
+      "name": "RGDS_P2_ELIDE_NO_EFFECT",
+      "default": 1,
+      "reference": 0,
+      "scope": "GLES renderer",
+      "purpose": "no-effect KEEP batches",
+      "fallback": "submit no-effect geometry",
+      "prerequisites": [],
+      "reference_gate": "host all-off"
+    },
+    {
+      "name": "RGDS_P2_COMPOSE_DISCARD",
+      "default": 1,
+      "reference": 0,
+      "scope": "GLES renderer",
+      "purpose": "full-overwrite invalidate hint",
+      "fallback": "black clear",
+      "prerequisites": [],
+      "reference_gate": "host all-off"
+    },
+    {
+      "name": "RGDS_P2_DECAL_ALIASES",
+      "default": 1,
+      "reference": 0,
+      "scope": "GLES renderer",
+      "purpose": "persistent color-only DEC FBO aliases",
+      "fallback": "reference attachment path",
+      "prerequisites": [],
+      "reference_gate": "host all-off"
+    },
+    {
+      "name": "RGDS_P2_REPLAY_FBO",
+      "default": 1,
+      "reference": 0,
+      "scope": "GLES renderer",
+      "purpose": "skip redundant canonical binds",
+      "fallback": "explicit reference binds",
+      "prerequisites": [],
+      "reference_gate": "host all-off"
+    },
+    {
+      "name": "RGDS_P2_COMPOSE_PLAIN",
+      "default": 1,
+      "reference": 0,
+      "scope": "GLES renderer",
+      "purpose": "plain compositor shader",
+      "fallback": "combined effects shader",
+      "prerequisites": [],
+      "reference_gate": "host all-off"
+    },
+    {
+      "name": "RGDS_P2_PANEL_DIRTY",
+      "default": 1,
+      "reference": 0,
+      "scope": "GLES renderer",
+      "purpose": "changed row span upload",
+      "fallback": "full panel upload",
+      "prerequisites": [],
+      "reference_gate": "host all-off"
+    },
+    {
+      "name": "RGDS_P2_COMPOSE_STATE",
+      "default": 1,
+      "reference": 0,
+      "scope": "GLES renderer",
+      "purpose": "scoped compositor state reuse",
+      "fallback": "reference compositor state",
+      "prerequisites": [],
+      "reference_gate": "host all-off"
+    },
+    {
+      "name": "RGDS_P2_SHADER_INDEX",
+      "default": 1,
+      "reference": 0,
+      "scope": "GLES renderer",
+      "purpose": "bounded exact shader index",
+      "fallback": "linear lookup",
+      "prerequisites": [],
+      "reference_gate": "host all-off"
+    },
+    {
+      "name": "RGDS_P2_DRAW_VARIANTS",
+      "default": 1,
+      "reference": 0,
+      "scope": "GLES renderer",
+      "purpose": "positive-only derived variant pointers",
+      "fallback": "exact indexed lookup",
+      "prerequisites": [],
+      "reference_gate": "host all-off + isolated donor variant A/B"
+    },
+    {
+      "name": "RGDS_P2_SCOPED_REPLAY",
+      "default": 1,
+      "reference": 0,
+      "scope": "GLES renderer",
+      "purpose": "per-pass linked uniforms and bindings",
+      "fallback": "adjacent batch comparison",
+      "prerequisites": [],
+      "reference_gate": "host all-off"
+    },
+    {
+      "name": "RGDS_P2_DEFER_ALPHA_TEXTURES",
+      "default": 1,
+      "reference": 0,
+      "scope": "GLES renderer",
+      "purpose": "later-only texture samples after discard",
+      "fallback": "all texture samples first",
+      "prerequisites": [
+        "RGDS_P2_CC9_SPECIALIZE",
+        "RGDS_P2_BYTE_TEXTURES",
+        "RGDS_P2_EXPLICIT_LOD",
+        "RGDS_P2_EARLY_CYCLE0"
+      ],
+      "reference_gate": "host all-off + isolated donor alpha A/B"
+    },
+    {
+      "name": "RGDS_P2_ELIDE_EMPTY_SCISSOR",
+      "default": 1,
+      "reference": 0,
+      "scope": "GLES renderer",
+      "purpose": "proven empty scissor batch skip",
+      "fallback": "submit geometry",
+      "prerequisites": [],
+      "reference_gate": "host all-off"
+    },
+    {
+      "name": "RGDS_P2_ELIDE_CONST_ALPHA",
+      "default": 1,
+      "reference": 0,
+      "scope": "GLES renderer",
+      "purpose": "proven constant-alpha rejection",
+      "fallback": "submit geometry",
+      "prerequisites": [],
+      "reference_gate": "host all-off"
+    },
+    {
+      "name": "RGDS_P2_DEFER_TMEM_GATHER",
+      "default": 1,
+      "reference": 0,
+      "scope": "donor patch 0127 + renderer header",
+      "purpose": "materialize proven TMEM shadow on miss",
+      "fallback": "eager staging copy",
+      "prerequisites": [],
+      "reference_gate": "isolated donor TMEM A/B"
+    },
+    {
+      "name": "RGDS_P2_DISCARD_UPPER_DEPTH",
+      "default": 1,
+      "reference": 0,
+      "scope": "GLES renderer",
+      "purpose": "invalidate transient upper depth",
+      "fallback": "retain upper depth",
+      "prerequisites": [],
+      "reference_gate": "host all-off"
+    }
+  ],
+  "gpu_probe": {
+    "name": "RGDS_P2_GPU_PROBE",
+    "default": "exact",
+    "alternatives": ["flat-rgb", "dec-alias", "dec-main"],
+    "scope": "high-resolution upper presentation only; canonical and preview remain exact",
+    "physical_status": "diagnostic only; no performance or fidelity acceptance claim"
+  },
+  "runtime_experiment": {
+    "name": "RGDS_P2_EXPERIMENTAL_RETIRED_POOL",
+    "default": false,
+    "enable": "explicit environment value 1",
+    "limit_names": 16,
+    "limit_bytes": 262144,
+    "physical_status": "unverified; keep disabled"
+  },
+  "build": {
+    "arch": "-march=armv8-a",
+    "opt": "-O2",
+    "fast_math": false,
+    "lto": false,
+    "private_autosave": false
+  },
+  "baseline": {
+    "issue": 3,
+    "physical_commit": "b5258455c2c81b3a6cf86060f389f44d9ee73a22",
+    "physical_elf_sha256": "ef4e6e53fc50a3912c80ce0ece29d77f7af9bad40f3fc16522cd9a1ad5452907",
+    "logs_sha256": "5226d386e09e742a9b87556f46f921dda20780bb13c505b6f4a3cad257c3c1be",
+    "logs_url": "https://raw.githubusercontent.com/Luiz-Wendland/oot-rgds-native/7963295827ffb2d2998749d2c4e42c8dfea4e0eb/evidence/oot-p21.1-rgds-plus-logs.zip",
+    "archive_run": 47526696733,
+    "archive_artifact": 15935741838,
+    "archive_zip_sha256": "04e4b213f7cf3a31378be67f3bddf83c81c47718799f3e8772a42e32705d431a",
+    "archive_elf_sha256": "230e9323c8b16088250a4e26a38144d769b2838754a4e0485c6f3e69766f65f0",
+    "identity_match": false,
+    "classification": "historical physical baseline; archived candidate is NOT proven exact original binary; use original device copy if hash matches"
+  },
+  "runtime_policies": [
+    {
+      "name": "RGDS_P2R_AUDIO_FIRST",
+      "default": "1",
+      "reference": "0",
+      "scope": "safe boundary audio scheduling",
+      "acceptance": "host approved; device pending"
+    },
+    {
+      "name": "RGDS_P2R_BUDGET",
+      "default": "0",
+      "reference": "1",
+      "scope": "deadline admission and whole-slot expiry",
+      "acceptance": "issue #7 demonstrated premature rejection; explicit opt-in only"
+    },
+    {
+      "name": "RGDS_P2R_PRIME_MS",
+      "default": "32",
+      "alternatives": [
+        "48",
+        "64"
+      ],
+      "scope": "PCM initial/reprime queue threshold",
+      "acceptance": "32 retained; alternatives diagnostic only"
+    },
+    {
+      "name": "RGDS_P2R_COMPOSE_CLEAR",
+      "default": "0",
+      "reference": "1",
+      "scope": "restore explicit default framebuffer clear",
+      "acceptance": "host equivalent; device A/B pending"
+    },
+    {
+      "name": "RGDS_P2R_KEEP_UPPER_DEPTH",
+      "default": "0",
+      "reference": "1",
+      "scope": "omit upper depth invalidate hint",
+      "acceptance": "host equivalent; device A/B pending"
+    },
+    {
+      "name": "RGDS_P2R_RAW_REGISTERS",
+      "default": "0",
+      "reference": "1",
+      "scope": "raw effective-state register comparisons",
+      "acceptance": "host equivalent; device A/B pending"
+    }
+  ],
+  "runtime_settings": {
+    "new_profile_deadzone": 0,
+    "sensitivity": 100,
+    "existing_saved_values_preserved": true
+  }
+}

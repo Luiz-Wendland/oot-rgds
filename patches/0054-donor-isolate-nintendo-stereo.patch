@@ -1,0 +1,145 @@
+diff --git a/port/src/gfx/gfx_pc.c b/port/src/gfx/gfx_pc.c
+index 224d9bfb1..49b0860c2 100644
+--- a/port/src/gfx/gfx_pc.c
++++ b/port/src/gfx/gfx_pc.c
+@@ -2582,10 +2582,17 @@ typedef struct {
+     float x, y, z, w; /* clip space (N64 z) */
+     float uv[2][2];   /* per texture unit, normalized to the uploaded texture */
+     float c[4];       /* shade rgba 0..1 */
++#ifdef __3DS__
+     float s;          /* stereo: clip-space horizontal offset at full shift (stereo_offset); interpolated
+                        * exactly like x/y so split edges stay on their neighbours' edges (no cracks) */
++#endif
+ } PVtx;
+
++/* per loaded vertex: packed form cached for the triangles sharing it (gfx_sp_tri1_impl) */
++static PVtx sPVCache[MAX_VERTICES + 4];
++static uint32_t sPVState = 1;
++
++#ifdef __3DS__
+ /* PORT (2026-09-30): stereoscopic depth per vertex, in clip units for a shift of 1 (the shader scales it
+  * by the eye's +-shift, so the disparity is shift * s / w). Piecewise AFFINE in w around the convergence
+  * c (Link's distance): behind him s = w - c (true stereo), in front of him s = STEREO_NEAR_SLOPE * (w - c)
+@@ -2595,10 +2602,6 @@ typedef struct {
+  * shader: bent split edges = white crack dots, and a flat near floor; a smooth curve interpolated
+  * across big ground triangles took the far vertex's depth.) 2D/ortho draws (w exactly 1) stay at the
+  * screen; 0 when 3D is off. Vertices behind the camera (w <= 0, floors under it) follow the near slope. */
+-/* per loaded vertex: packed form cached for the triangles sharing it (gfx_sp_tri1_impl) */
+-static PVtx sPVCache[MAX_VERTICES + 4];
+-static uint32_t sPVState = 1;
+-
+ #define STEREO_NEAR_SLOPE 1.0f /* 1 = true stereo everywhere (v4); the split below is skipped */
+
+ /* PORT (2026-09-30, stereo v4): automatic convergence against stereo-window violations. Geometry in front
+@@ -2645,12 +2648,8 @@ static void stereo_probe_tri(const PVtx* t[3]) {
+     }
+ }
+ static inline float stereo_conv(void) {
+-#ifdef __3DS__
+     extern float gPortStereoSep, gPortStereoConv;
+     return gPortStereoSep == 0.0f ? 0.0f : gPortStereoConv;
+-#else
+-    return 0.0f;
+-#endif
+ }
+ static inline float stereo_offset(float w) {
+     float c = stereo_conv();
+@@ -2660,6 +2659,8 @@ static inline float stereo_offset(float w) {
+     return w >= c ? w - c : STEREO_NEAR_SLOPE * (w - c);
+ }
+
++#endif
++
+ /* split thresholds (settings split_ratio x100, split_px, split_depth: measurement knobs for the cost/accuracy
+  * trade-off). PORT PERF (2026-10-02): swept against the N64 (tools/statediff, the 7 most shading-sensitive
+  * scenes + perfbench, GPU path): 1.15/10/6 -> 1.5/24/3 cut the split share 6.5% -> 1.6% of the frame and
+@@ -2821,7 +2822,12 @@ static void gfx_pack_tri(const PVtx* t[3], bool z_is_from_0_to_1) {
+         buf_vbo[buf_vbo_len++] = p->c[1];
+         buf_vbo[buf_vbo_len++] = p->c[2];
+         buf_vbo[buf_vbo_len++] = p->c[3];
++#ifdef __3DS__
+         buf_vbo[buf_vbo_len++] = p->s;
++#else
++        /* Keep the shared draw stream stride; Linux has no stereo shift. */
++        buf_vbo[buf_vbo_len++] = 0.0f;
++#endif
+ #ifdef PORT_RGDS_NATIVE
+         if (sNativeRecording) {
+             unsigned ix = (unsigned)(buf_vbo_len / 13 - 1);
+@@ -2863,7 +2869,9 @@ static void pvtx_mid_screen(const PVtx* a, const PVtx* b, PVtx* m) {
+     for (int i = 0; i < 4; i++) {
+         m->c[i] = 0.5f * (a->c[i] + b->c[i]);
+     }
++#ifdef __3DS__
+     m->s = 0.5f * (a->s * qa + b->s * qb) * w; /* like x/y: the split point stays on the shifted edge */
++#endif
+ }
+
+ /* how much an edge needs splitting: screen length in N64 pixels, if its w ratio is significant */
+@@ -2958,7 +2966,9 @@ static void gfx_subdiv_outline(const PVtx* a, const PVtx* b, const PVtx* c, bool
+         g.uv[i >> 1][i & 1] = (a->uv[i >> 1][i & 1] + b->uv[i >> 1][i & 1] + c->uv[i >> 1][i & 1]) * (1.0f / 3.0f);
+         g.c[i] = (a->c[i] + b->c[i] + c->c[i]) * (1.0f / 3.0f);
+     }
++#ifdef __3DS__
+     g.s = (a->s + b->s + c->s) * (1.0f / 3.0f);
++#endif
+     for (i = 0; i < n; i++) {
+         const PVtx* f[3] = { &g, &poly[i], &poly[(i + 1) % n] };
+         gfx_pack_tri(f, zf);
+@@ -2984,7 +2994,9 @@ static void pvtx_lerp_clip(const PVtx* a, const PVtx* b, float t, PVtx* o) {
+     for (int i = 0; i < 4; i++) {
+         o->c[i] = a->c[i] + (b->c[i] - a->c[i]) * t;
+     }
++#ifdef __3DS__
+     o->s = a->s + (b->s - a->s) * t;
++#endif
+ }
+
+ /* NoN microcode: nothing is clipped or rejected at the near plane; depth in front of it clamps */
+@@ -2998,6 +3010,7 @@ static void gfx_emit_tri_one(const PVtx* a, const PVtx* b, const PVtx* c, bool z
+
+ /* stereo: split triangles that cross the convergence plane w = c (see stereo_offset) */
+ static void gfx_emit_tri(const PVtx* a, const PVtx* b, const PVtx* c, bool zf) {
++#ifdef __3DS__
+     float cv = stereo_conv();
+     const PVtx* t[3] = { a, b, c };
+     int nearCnt = 0;
+@@ -3011,9 +3024,7 @@ static void gfx_emit_tri(const PVtx* a, const PVtx* b, const PVtx* c, bool zf) {
+         gfx_emit_tri_one(a, b, c, zf);
+         return;
+     }
+-#ifdef __3DS__
+     sCurVidx = NULL; /* pieces split at the convergence plane are new vertices */
+-#endif
+     PVtx side[2][4];
+     int n[2] = { 0, 0 };
+     for (int i = 0; i < 3; i++) {
+@@ -3038,6 +3049,9 @@ static void gfx_emit_tri(const PVtx* a, const PVtx* b, const PVtx* c, bool zf) {
+             gfx_emit_tri_one(&side[k][0], &side[k][i], &side[k][i + 1], zf);
+         }
+     }
++#else
++    gfx_emit_tri_one(a, b, c, zf);
++#endif
+ }
+
+ #ifdef PORT_RGDS_NATIVE
+@@ -4407,7 +4421,9 @@ emit_vertices:;
+         p->c[1] = v_arr[i]->color.g * (1.0f / 255.0f);
+         p->c[2] = v_arr[i]->color.b * (1.0f / 255.0f);
+         p->c[3] = v_arr[i]->color.a * (1.0f / 255.0f);
++#ifdef __3DS__
+         p->s = stereo_offset(p->w);
++#endif
+         sPVCache[vidx[i]] = *p;
+         sPVStamp[vidx[i]] = sPVState;
+     }
+@@ -5800,7 +5816,7 @@ void gfx_start_frame(void) {
+      * the next frame's room geometry: Chamber of the Sages pedestal worst; see gfx_sp_vertex) */
+     memset(rsp.current_lookat, 0, sizeof(rsp.current_lookat));
+     rsp.lights_changed = true;
+-    sPVState++; /* the stereo convergence changes per frame */
++    sPVState++; /* Do not reuse packed vertices across frames. */
+ #ifdef __3DS__
+     sGpuSlotN = 0, sGpuSlotCur = -1; /* GPU path: slots are per frame; draw state re-sent on first use */
+     sGpuCull = -1, sGpuFogOn = -1, sGpuConvSet = -1.0f, sGpuLin = -1;

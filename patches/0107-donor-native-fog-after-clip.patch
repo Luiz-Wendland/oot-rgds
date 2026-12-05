@@ -1,0 +1,80 @@
+diff --git a/port/src/gfx/gfx_pc.c b/port/src/gfx/gfx_pc.c
+--- a/port/src/gfx/gfx_pc.c
++++ b/port/src/gfx/gfx_pc.c
+@@ -2392,5 +2392,15 @@
+ #endif
+ 
+-static void gfx_sp_vertex_impl(size_t n_vertices, size_t dest_index, const Vtx *vertices) {
++#ifdef PORT_RGDS_NATIVE
++/* Miyoo gfx_rsp.c: RSP fog uses projected Z and saturates behind-eye
++ * vertices. Reuse this calculation after guard-band clipping. */
++static float native_fog_factor(float z, float w, int16_t mul, int16_t off) {
++    if (w <= 1e-6f) return 255.0f;
++    float f = (z / w) * (float)mul + (float)off;
++    return f < 0.0f ? 0.0f : (f > 255.0f ? 255.0f : f);
++}
++#endif
++
++static void gfx_sp_vertex_impl(size_t n_vertices, size_t dest_index, const Vtx *vertices) {
+     mp_update(); /* (lazy, see gpu_slot_get) */
+     /* PORT PERF (2026-10-01): loop invariants hoisted - the aspect squeeze was a float division per
+@@ -2445,20 +2455,24 @@
+         d->w = w;
+         
+-        if (rsp.geometry_mode & G_FOG) {
+-            if (fabsf(w) < 0.001f) {
+-                // To avoid division by zero
+-                w = 0.001f;
+-            }
+-            
+-            float winv = 1.0f / w;
+-            if (winv < 0.0f) {
+-                winv = 32767.0f;
+-            }
+-            
+-            float fog_z = z * winv * rsp.fog_mul + rsp.fog_offset;
+-            if (fog_z < 0) fog_z = 0;
+-            if (fog_z > 255) fog_z = 255;
+-            d->color.a = fog_z; // Use alpha variable to store fog factor
+-        } else {
++        if (rsp.geometry_mode & G_FOG) {
++#ifdef PORT_RGDS_NATIVE
++            d->color.a = native_fog_factor(z, w, rsp.fog_mul, rsp.fog_offset);
++#else
++            if (fabsf(w) < 0.001f) {
++                // To avoid division by zero
++                w = 0.001f;
++            }
++            
++            float winv = 1.0f / w;
++            if (winv < 0.0f) {
++                winv = 32767.0f;
++            }
++            
++            float fog_z = z * winv * rsp.fog_mul + rsp.fog_offset;
++            if (fog_z < 0) fog_z = 0;
++            if (fog_z > 255) fog_z = 255;
++            d->color.a = fog_z; // Use alpha variable to store fog factor
++#endif
++        } else {
+             d->color.a = v->cn[3];
+         }
+@@ -3001,7 +3015,15 @@
+         n = m;
+     }
+-    for (int i = 0; i < n; i++) {
+-        pvtx_clamp_near(&poly[i]);
+-    }
++    for (int i = 0; i < n; i++) {
++#ifdef PORT_RGDS_NATIVE
++        /* Match Miyoo project(): fog is derived from the clipped
++         * position before the NoN raster depth clamp. */
++        if (rsp.geometry_mode & G_FOG) {
++            poly[i].c[3] = native_fog_factor(poly[i].z, poly[i].w,
++                                            rsp.fog_mul, rsp.fog_offset) * (1.0f / 255.0f);
++        }
++#endif
++        pvtx_clamp_near(&poly[i]);
++    }
+     for (int i = 1; i + 1 < n; i++) {
+         static const uint8_t lv0[3] = { 0, 0, 0 };

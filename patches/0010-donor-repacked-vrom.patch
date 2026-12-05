@@ -1,0 +1,80 @@
+diff --git a/port/include/segment_symbols.h b/port/include/segment_symbols.h
+--- a/port/include/segment_symbols.h
++++ b/port/include/segment_symbols.h
+@@ -10,7 +10,11 @@
+ 
+ #include "ultra64/ultratypes.h"
+ #include "versions.h"
+-#include "3ds_segment_consts.h"
++#ifdef PORT_RGDS_REPACKED_ASSETS
++#include <3ds_segment_consts.h> /* generated plan directory precedes port/include */
++#else
++#include "3ds_segment_consts.h"
++#endif
+ 
+ #define DECLARE_SEGMENT(name)
+ #define DECLARE_ROM_SEGMENT(name)
+diff --git a/port/src/dma_shim.c b/port/src/dma_shim.c
+--- a/port/src/dma_shim.c
++++ b/port/src/dma_shim.c
+@@ -104,9 +104,15 @@
+     fprintf(stderr, "[dma] rom image loaded: %u bytes\n", sRomSize);
+ }
+ 
+-static void ReadRom(void* dst, uintptr_t vrom, u32 n) {
+-    memcpy(dst, sRomImage + vrom, n);
+-}
++static void ReadRom(void* dst, uintptr_t vrom, u32 n) {
++#ifdef PORT_RGDS_NATIVE
++    if (vrom > sRomSize || n > sRomSize-vrom) {
++        fprintf(stderr,"[dma] raw ROM range outside verified file\n");
++        exit(1);
++    }
++#endif
++    memcpy(dst, sRomImage + vrom, n);
++}
+ #define ROM_READY() (sRomImage != NULL)
+ #endif
+ 
+@@ -146,8 +152,23 @@
+     }
+ #endif
+ }
+-static void Dma_Copy_Impl(void* ram, uintptr_t vrom, u32 size) {
+-    u32 i;
++static void Dma_Copy_Impl(void* ram, uintptr_t vrom, u32 size) {
++#ifdef PORT_RGDS_REPACKED_ASSETS
++    extern int PortRgds_CopyMappedVrom(void*,uintptr_t,u32);
++    int result;
++    if (!ROM_READY() || (!ram && size)) {
++        fprintf(stderr,"[dma] invalid native DMA destination/init\n");
++        exit(1);
++    }
++    result=PortRgds_CopyMappedVrom(ram,vrom,size);
++    if (result>0) return;
++    if (result<0 || vrom>sRomSize || size>sRomSize-vrom) {
++        fprintf(stderr,"[dma] rejected stale/partial/invalid native VROM %08x size %08x\n",(u32)vrom,size);
++        exit(1);
++    }
++    ReadRom(ram,vrom,size);
++#else
++    u32 i;
+ 
+     if (!ROM_READY()) {
+         fprintf(stderr, "[dma] request before init (vrom %08x)\n", (u32)vrom);
+@@ -200,10 +221,11 @@
+         PortDbgX("  size", size);
+     }
+ #endif
+-    ReadRom(ram, vrom, size);
+-}
+-
+-/* --- public DmaMgr API (signatures per src/boot/z_std_dma.c) --- */
++    ReadRom(ram, vrom, size);
++#endif
++}
++
++/* --- public DmaMgr API (signatures per src/boot/z_std_dma.c) --- */
+ 
+ typedef struct DmaRequest {
+     uintptr_t vromAddr;

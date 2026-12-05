@@ -1,0 +1,235 @@
+diff --git a/port/src/gfx/gfx_pc.c b/port/src/gfx/gfx_pc.c
+--- a/port/src/gfx/gfx_pc.c
++++ b/port/src/gfx/gfx_pc.c
+@@ -1325,82 +1325,98 @@
+     sTmemSlotBanks[slot] = banks;
+     sTmemSlotDxt[slot] = 0;
+ }
+-static uint32_t gfx_tmem_shadow_gather(unsigned slot) {
+-    unsigned base = sImpTile->tmem & 511u;
+-    unsigned line = sImpTile->line_size_bytes;
+-    sTmemImportRevision = 0;
+-    unsigned banks = sImpTile->siz == G_IM_SIZ_32b ? 2u : 1u;
+-    if (!line ||
+-        sImpTile->lrt < sImpTile->ult || sImpTile->lrs < sImpTile->uls ||
+-        ((sImpTile->cms & (G_TX_MIRROR|G_TX_CLAMP)) == (G_TX_MIRROR|G_TX_CLAMP)) ||
+-        ((sImpTile->cmt & (G_TX_MIRROR|G_TX_CLAMP)) == (G_TX_MIRROR|G_TX_CLAMP)))
+-        return 0;
+-    unsigned rows = (sImpTile->lrt - sImpTile->ult) / 4u + 1u;
+-    if (!(sImpTile->cmt & G_TX_CLAMP) && sImpTile->maskt &&
+-        rows > (1u << sImpTile->maskt)) rows = 1u << sImpTile->maskt;
+-    if (!rows || line > 4096u / (rows*banks) || (line & 7u)) return 0;
+-    unsigned n = line * rows / 8u, stride = line / 8u;
+-    /* Same owner/base is not sufficient: a render tile may change
+-     * the bank interpretation, or its row pitch may disagree with
+-     * the LOADBLOCK DXT accumulator. The source view is valid only
+-     * when its logical byte order equals the sampled physical view. */
+-    bool composite = base != sTmemSlotBase[slot] ||
+-                     banks != sTmemSlotBanks[slot];
+-    unsigned load_pitch = rdp.loaded_texture[slot].load_tile_pitch;
+-    if (load_pitch) {
+-        unsigned width = (sImpTile->lrs - sImpTile->uls)/4u+1u;
+-        unsigned visible_bytes = (width*(4u << sImpTile->siz)+7u)/8u;
+-        if (line != load_pitch || visible_bytes > rdp.loaded_texture[slot].line_size_bytes)
+-            composite = true;
+-    } else if (n*8u*banks > rdp.loaded_texture[slot].size_bytes) {
+-        /* A partial LOADBLOCK can expose retained bank halves or the
+-         * reference's zero-filled final non-32b word. */
+-        composite = true;
+-    }
+-    unsigned dxt = sTmemSlotDxt[slot];
+-    /* Exact power-of-two row DXT and unswapped single rows need no
+-     * extra per-word phase checks. Other layouts are verified below. */
+-    bool check_dxt = !load_pitch && !composite &&
+-        dxt * stride * banks != 2048u && !(rows == 1u && dxt == 0);
+-    uint64_t revision = 0;
+-    for (unsigned b = 0; b < banks; b++)
+-        for (unsigned i = 0; i < n; i++) {
+-            unsigned at = (base+i+256u*b)&511u;
+-            uint64_t owner = sTmemOwner[at];
+-            if (owner <= sTmemCutoff || sTmemValid[at] != 255u) return 0;
+-            if (owner != sTmemSlotOwner[slot]) composite = true;
+-            if (!b && check_dxt && !composite) {
+-                unsigned row_phase = (i / stride) & 1u;
+-                unsigned first = i * banks;
+-                if ((((first*dxt)>>11)&1u) != row_phase ||
+-                    (banks == 2u && ((((first+1u)*dxt)>>11)&1u) != row_phase))
+-                    composite = true;
+-            }
+-            if (owner > revision) revision = owner;
+-        }
+-    if (!composite) return 0;
+-    /* Read physical words in render-tile order. For RGBA32 reassemble
+-     * the two banks into the existing interleaved RGBA staging format. */
+-    for (unsigned y = 0; y < rows; y++)
+-        for (unsigned x = 0; x < stride; x++) {
+-            unsigned at = (base+y*stride+x)&511u;
+-            uint64_t word = sTmemWords[at];
+-            if (y & 1u) word = (word << 32) | (word >> 32);
+-            if (banks == 1u) {
+-                memcpy(sTexStage + y*line + x*8u, &word, 8);
+-            } else {
+-                uint64_t ba = sTmemWords[(at+256u)&511u];
+-                if (y & 1u) ba = (ba << 32) | (ba >> 32);
+-                uint8_t *dst = sTexStage + y*line*2u + x*16u;
+-                for (unsigned k = 0; k < 4; k++) {
+-                    uint32_t rgba = (uint32_t)((word>>(16*k))&65535u) |
+-                                    ((uint32_t)((ba>>(16*k))&65535u)<<16);
+-                    memcpy(dst+4*k, &rgba, 4);
+-                }
+-            }
+-        }
+-    sTmemImportRevision = revision;
+-    return n*8u*banks;
+-}
++#ifndef RGDS_P2_DEFER_TMEM_GATHER
++#define RGDS_P2_DEFER_TMEM_GATHER 1
++#endif
++/* Keep the physical-view proof independent from copying its bytes.
++ * No TMEM writer runs between this plan and cache lookup/import. */
++struct RgdsTmemImportPlan {
++    unsigned base, line, rows, banks, stride;
++};
++extern void rgds_gles_note_texture_cache(unsigned fmt, unsigned siz, unsigned unit,
++    unsigned cms, unsigned cmt, unsigned shadow_bytes, unsigned source_bytes,
++    unsigned hit, unsigned avoided_bytes);
++static uint32_t gfx_tmem_shadow_plan(unsigned slot, struct RgdsTmemImportPlan *plan) {
++    unsigned base = sImpTile->tmem & 511u;
++    unsigned line = sImpTile->line_size_bytes;
++    sTmemImportRevision = 0;
++    unsigned banks = sImpTile->siz == G_IM_SIZ_32b ? 2u : 1u;
++    if (!line ||
++        sImpTile->lrt < sImpTile->ult || sImpTile->lrs < sImpTile->uls ||
++        ((sImpTile->cms & (G_TX_MIRROR|G_TX_CLAMP)) == (G_TX_MIRROR|G_TX_CLAMP)) ||
++        ((sImpTile->cmt & (G_TX_MIRROR|G_TX_CLAMP)) == (G_TX_MIRROR|G_TX_CLAMP)))
++        return 0;
++    unsigned rows = (sImpTile->lrt - sImpTile->ult) / 4u + 1u;
++    if (!(sImpTile->cmt & G_TX_CLAMP) && sImpTile->maskt &&
++        rows > (1u << sImpTile->maskt)) rows = 1u << sImpTile->maskt;
++    if (!rows || line > 4096u / (rows*banks) || (line & 7u)) return 0;
++    unsigned n = line * rows / 8u, stride = line / 8u;
++    /* Same owner/base is not sufficient: a render tile may change
++     * the bank interpretation, or its row pitch may disagree with
++     * the LOADBLOCK DXT accumulator. The source view is valid only
++     * when its logical byte order equals the sampled physical view. */
++    bool composite = base != sTmemSlotBase[slot] ||
++                     banks != sTmemSlotBanks[slot];
++    unsigned load_pitch = rdp.loaded_texture[slot].load_tile_pitch;
++    if (load_pitch) {
++        unsigned width = (sImpTile->lrs - sImpTile->uls)/4u+1u;
++        unsigned visible_bytes = (width*(4u << sImpTile->siz)+7u)/8u;
++        if (line != load_pitch || visible_bytes > rdp.loaded_texture[slot].line_size_bytes)
++            composite = true;
++    } else if (n*8u*banks > rdp.loaded_texture[slot].size_bytes) {
++        /* A partial LOADBLOCK can expose retained bank halves or the
++         * reference's zero-filled final non-32b word. */
++        composite = true;
++    }
++    unsigned dxt = sTmemSlotDxt[slot];
++    /* Exact power-of-two row DXT and unswapped single rows need no
++     * extra per-word phase checks. Other layouts are verified below. */
++    bool check_dxt = !load_pitch && !composite &&
++        dxt * stride * banks != 2048u && !(rows == 1u && dxt == 0);
++    uint64_t revision = 0;
++    for (unsigned b = 0; b < banks; b++)
++        for (unsigned i = 0; i < n; i++) {
++            unsigned at = (base+i+256u*b)&511u;
++            uint64_t owner = sTmemOwner[at];
++            if (owner <= sTmemCutoff || sTmemValid[at] != 255u) return 0;
++            if (owner != sTmemSlotOwner[slot]) composite = true;
++            if (!b && check_dxt && !composite) {
++                unsigned row_phase = (i / stride) & 1u;
++                unsigned first = i * banks;
++                if ((((first*dxt)>>11)&1u) != row_phase ||
++                    (banks == 2u && ((((first+1u)*dxt)>>11)&1u) != row_phase))
++                    composite = true;
++            }
++            if (owner > revision) revision = owner;
++        }
++    if (!composite) return 0;
++    *plan = (struct RgdsTmemImportPlan){base,line,rows,banks,stride};
++    sTmemImportRevision = revision;
++    return n*8u*banks;
++}
++static void gfx_tmem_shadow_gather(const struct RgdsTmemImportPlan *plan) {
++    unsigned base=plan->base, line=plan->line, rows=plan->rows;
++    unsigned banks=plan->banks, stride=plan->stride;
++    /* Read physical words in render-tile order. For RGBA32 reassemble
++     * the two banks into the existing interleaved RGBA staging format. */
++    for (unsigned y = 0; y < rows; y++)
++        for (unsigned x = 0; x < stride; x++) {
++            unsigned at = (base+y*stride+x)&511u;
++            uint64_t word = sTmemWords[at];
++            if (y & 1u) word = (word << 32) | (word >> 32);
++            if (banks == 1u) {
++                memcpy(sTexStage + y*line + x*8u, &word, 8);
++            } else {
++                uint64_t ba = sTmemWords[(at+256u)&511u];
++                if (y & 1u) ba = (ba << 32) | (ba >> 32);
++                uint8_t *dst = sTexStage + y*line*2u + x*16u;
++                for (unsigned k = 0; k < 4; k++) {
++                    uint32_t rgba = (uint32_t)((word>>(16*k))&65535u) |
++                                    ((uint32_t)((ba>>(16*k))&65535u)<<16);
++                    memcpy(dst+4*k, &rgba, 4);
++                }
++            }
++        }
++}
+ #endif
+ static uint32_t gfx_gather_texture(int tile) {
+@@ -1532,16 +1548,28 @@
+ #ifdef PORT_RGDS_NATIVE
+-    uint32_t shadow_size = gfx_tmem_shadow_gather(tile);
+-    if (gfx_texture_cache_lookup(unit, &rendering_state.textures[unit],
+-                                 shadow_size ? &sTmemViewKey[sImpTile->tmem & 511u] : rdp.loaded_texture[tile].addr,
+-                                 fmt, siz,
+-                                 shadow_size ? shadow_size : rdp.loaded_texture[tile].size_bytes,
+-                                 shadow_size ? sImpTile->line_size_bytes : rdp.loaded_texture[tile].line_size_bytes,
+-                                 shadow_size ? sImpTile->line_size_bytes : rdp.loaded_texture[tile].full_image_line_size_bytes)) {
+-#else
+-    if (gfx_texture_cache_lookup(unit, &rendering_state.textures[unit], rdp.loaded_texture[tile].addr, fmt, siz,
+-                                 rdp.loaded_texture[tile].size_bytes, rdp.loaded_texture[tile].line_size_bytes,
+-                                 rdp.loaded_texture[tile].full_image_line_size_bytes)) {
+-#endif
+-        return;
+-    }
++    struct RgdsTmemImportPlan shadow_plan;
++    uint32_t shadow_size = gfx_tmem_shadow_plan(tile, &shadow_plan);
++    if (shadow_size && !RGDS_P2_DEFER_TMEM_GATHER)
++        gfx_tmem_shadow_gather(&shadow_plan);
++    if (gfx_texture_cache_lookup(unit, &rendering_state.textures[unit],
++                                 shadow_size ? &sTmemViewKey[sImpTile->tmem & 511u] : rdp.loaded_texture[tile].addr,
++                                 fmt, siz,
++                                 shadow_size ? shadow_size : rdp.loaded_texture[tile].size_bytes,
++                                 shadow_size ? sImpTile->line_size_bytes : rdp.loaded_texture[tile].line_size_bytes,
++                                 shadow_size ? sImpTile->line_size_bytes : rdp.loaded_texture[tile].full_image_line_size_bytes)) {
++#else
++    if (gfx_texture_cache_lookup(unit, &rendering_state.textures[unit], rdp.loaded_texture[tile].addr, fmt, siz,
++                                 rdp.loaded_texture[tile].size_bytes, rdp.loaded_texture[tile].line_size_bytes,
++                                 rdp.loaded_texture[tile].full_image_line_size_bytes)) {
++#endif
++#ifdef PORT_RGDS_NATIVE
++        rgds_gles_note_texture_cache(fmt,siz,unit,sImpTile->cms,sImpTile->cmt,
++            shadow_size,rdp.loaded_texture[tile].size_bytes,1,
++            RGDS_P2_DEFER_TMEM_GATHER ? shadow_size : 0);
++#endif
++        return;
++    }
++#ifdef PORT_RGDS_NATIVE
++    rgds_gles_note_texture_cache(fmt,siz,unit,sImpTile->cms,sImpTile->cmt,
++        shadow_size,rdp.loaded_texture[tile].size_bytes,0,0);
++#endif
+     sImpNode = rendering_state.textures[unit];
+@@ -1588,7 +1616,11 @@
+ #ifdef PORT_RGDS_NATIVE
+-    uint32_t staged = shadow_size ? shadow_size : gfx_gather_texture(tile);
++    uint32_t staged;
++    if (shadow_size) {
++        if (RGDS_P2_DEFER_TMEM_GATHER) gfx_tmem_shadow_gather(&shadow_plan);
++        staged = shadow_size;
++    } else staged = gfx_gather_texture(tile);
+ #else
+     uint32_t staged = gfx_gather_texture(tile);
+ #endif
+ #ifdef PORT_RGDS_NATIVE
+     /* Staging contains source bytes, not the expanded RGBA8 texels.

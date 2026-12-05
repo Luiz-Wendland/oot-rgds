@@ -1,0 +1,51 @@
+diff --git a/src/code/z_sram.c b/src/code/z_sram.c
+--- a/src/code/z_sram.c
++++ b/src/code/z_sram.c
+@@ -16,6 +16,7 @@
+ #include "save.h"
+ #include "scene.h"
+ #include "ss_sram.h"
++#include "play_state.h"
+-
++
+ #define SLOT_SIZE (sizeof(SaveContext) + 0x28)
+ #define CHECKSUM_SIZE (sizeof(Save) / 2)
+@@ -654,8 +655,27 @@ void Sram_WriteSave(SramContext* sramCtx) {
+     }
+ 
+     offset = gSramSlotOffsets[gSaveContext.fileNum + 3];
+     SRAM_WRITE(SRAM_DEVICE_ADDR + offset, &gSaveContext, SLOT_WRITE_SIZE);
+ }
++
++#ifdef PORT_RGDS_NATIVE
++/*
++ * Called only after the port's current-state safe gate has passed. Reuse the
++ * donor's serializer and active file number; never copy/serialize a cached
++ * SaveContext or choose a neighboring slot.
++ */
++int PortRgds_AutosaveSerialize(PlayState* play, u8 expectedFileNum) {
++    if (play == NULL || expectedFileNum >= 3 || gSaveContext.fileNum != expectedFileNum ||
++        play->sceneId < 0 || play->sceneId >= ARRAY_COUNT(gSaveContext.save.info.sceneFlags)) {
++        return 0;
++    }
++
++    Play_SaveSceneFlags(play);
++    gSaveContext.save.info.playerData.savedSceneId = play->sceneId;
++    Sram_WriteSave(&play->sramCtx);
++    return 1;
++}
++#endif
+ 
+ /**
+  *  For all 3 slots, verify that the checksum is correct. If corrupted, attempt to load a backup save.
+diff --git a/include/play_state.h b/include/play_state.h
+--- a/include/play_state.h
++++ b/include/play_state.h
+@@ -161,4 +161,7 @@
+ s32 Play_RequestCameraSetting(PlayState* this, s16 camId, s16 setting);
+ void Play_ReturnToMainCam(PlayState* this, s16 camId, s16 duration);
+ void Play_SaveSceneFlags(PlayState* this);
++#ifdef PORT_RGDS_NATIVE
++int PortRgds_AutosaveSerialize(PlayState* play, u8 expectedFileNum);
++#endif
+ void Play_SetupRespawnPoint(PlayState* this, s32 respawnMode, s32 playerParams);

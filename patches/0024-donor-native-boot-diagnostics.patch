@@ -1,0 +1,79 @@
+diff --git a/src/code/main.c b/src/code/main.c
+--- a/src/code/main.c
++++ b/src/code/main.c
+@@ -43,11 +43,11 @@
+ #include "debug.h"
+ #include "thread.h"
+ 
+-#ifdef __3DS__
+-extern void PortDbg(const char* s);
+-#else
+-#define PortDbg(s) ((void)0)
+-#endif
++#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
++extern void PortDbg(const char* s);
++#else
++#define PortDbg(s) ((void)0)
++#endif
+ 
+ #pragma increment_block_number "gc-eu:128 gc-eu-mq:128 gc-jp:128 gc-jp-ce:128 gc-jp-mq:128 gc-us:128 gc-us-mq:128" \
+                                "ique-cn:0 ntsc-1.0:51 ntsc-1.1:51 ntsc-1.2:51 pal-1.0:49 pal-1.1:49"
+diff --git a/src/code/graph.c b/src/code/graph.c
+--- a/src/code/graph.c
++++ b/src/code/graph.c
+@@ -142,11 +142,11 @@
+ }
+ #endif
+ 
+-#ifdef __3DS__
+-extern void PortDbg(const char* s);
+-#else
+-#define PortDbg(s) ((void)0)
+-#endif
++#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
++extern void PortDbg(const char* s);
++#else
++#define PortDbg(s) ((void)0)
++#endif
+ 
+ void Graph_InitTHGA(GraphicsContext* gfxCtx) {
+     GfxPool* pool = &gGfxPools[gfxCtx->gfxPoolIdx & 1];
+diff --git a/src/code/graph.c b/src/code/graph.c
+--- a/src/code/graph.c
++++ b/src/code/graph.c
+@@ -521,8 +521,13 @@
+     PortDbg("graph: Graph_Init done");
+ 
+     while (nextOvl != NULL) {
+-        ovl = nextOvl;
+-        PortDbg("graph: load ovl start");
++        ovl = nextOvl;
++#ifdef PORT_RGDS_NATIVE
++        { extern void PortDbgX(const char*, unsigned);
++          PortDbgX("graph: gamestate index", (unsigned)(ovl-gGameStateOverlayTable));
++          PortDbgX("graph: instance size", ovl->instanceSize); }
++#endif
++        PortDbg("graph: load ovl start");
+         Overlay_LoadGameState(ovl);
+         PortDbg("graph: load ovl done");
+ 
+diff --git a/src/code/graph.c b/src/code/graph.c
+--- a/src/code/graph.c
++++ b/src/code/graph.c
+@@ -585,8 +585,14 @@
+         PortDbg("graph: inner loop exited");
+ 
+ #ifdef PORT_RGDS_NATIVE
+-        nextOvl = PortRgds_ShouldQuit() ? NULL : Graph_GetNextGameState(gameState);
+-        PortRgds_ResetGameUI(); /* retire borrowed icon/map data before freeing game state */
++        nextOvl = PortRgds_ShouldQuit() ? NULL : Graph_GetNextGameState(gameState);
++        if (!nextOvl && !PortRgds_ShouldQuit()) {
++            extern void PortRgds_BadTransition(void);
++            extern void PortDbgX(const char*, unsigned);
++            PortDbgX("graph: unknown next init", (unsigned)(uintptr_t)GameState_GetInit(gameState));
++            PortRgds_BadTransition();
++        }
++        PortRgds_ResetGameUI(); /* retire borrowed icon/map data before freeing game state */
+ #else
+         nextOvl = Graph_GetNextGameState(gameState);
+ #endif

@@ -1,0 +1,24 @@
+diff --git a/src/libultra/gu/cosf.c b/src/libultra/gu/cosf.c
+--- a/src/libultra/gu/cosf.c
++++ b/src/libultra/gu/cosf.c
+@@ -1,7 +1,7 @@
+ #include "ultra64.h"
+ #include "z_math.h" // TODO: libultra should not have access to game-side headers
+ 
+-#ifdef __3DS__
++#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
+ /* PORT_DU_SWAPPED: du word pairs byte-word-swapped for the little-endian host.
+  * N64/GC/iQue are big-endian and MUST keep the stock order so the ROM matches. */
+ static const du P[] = {
+diff --git a/src/libultra/gu/sinf.c b/src/libultra/gu/sinf.c
+--- a/src/libultra/gu/sinf.c
++++ b/src/libultra/gu/sinf.c
+@@ -1,7 +1,7 @@
+ #include "ultra64.h"
+ #include "z_math.h" // TODO: libultra should not have access to game-side headers
+ 
+-#ifdef __3DS__
++#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
+ /* PORT_DU_SWAPPED: du word pairs byte-word-swapped for the little-endian host.
+  * N64/GC/iQue are big-endian and MUST keep the stock order so the ROM matches. */
+ static const du P[] = {

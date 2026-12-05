@@ -1,0 +1,184 @@
+diff --git a/src/code/code_n64dd_800AD410.c b/src/code/code_n64dd_800AD410.c
+--- a/src/code/code_n64dd_800AD410.c
++++ b/src/code/code_n64dd_800AD410.c
+@@ -10,14 +10,21 @@
+ vu8 D_80121214;
+ 
+ void func_800AD410(void) {
+-    if (!D_80121210) {
++    if (!D_80121210) {
++#ifdef PORT_RGDS_NATIVE
++        /* Retail cartridge port: no physical 64DD is attached. Do not
++         * DMA a MIPS overlay into an N64 address or execute it on ARM. */
++        D_80121210 = true;
++        D_80121211 = false;
++#else
+         DMA_REQUEST_SYNC(_n64ddSegmentStart, (uintptr_t)_n64ddSegmentRomStart,
+                          _n64ddSegmentRomEnd - _n64ddSegmentRomStart, UNK_FILE, UNK_LINE);
+         bzero(_n64ddSegmentBssStart, _n64ddSegmentBssEnd - _n64ddSegmentBssStart);
+         D_80121210 = true;
+         D_80121211 = func_801C6E80();
+-        if (D_80121211) {}
+-    }
++        if (D_80121211) {}
++#endif
++    }
+ }
+ 
+ void func_800AD488(void) {
+diff --git a/src/code/z_demo.c b/src/code/z_demo.c
+--- a/src/code/z_demo.c
++++ b/src/code/z_demo.c
+@@ -185,16 +185,16 @@
+ }
+ #endif
+ 
+-#ifdef __3DS__
+-void Cutscene_EnsureNormalized(void* script);
++#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
++void Cutscene_EnsureNormalized(void* script);
+ extern u32 gCsSceneLoadGeneration;
+ #endif
+ 
+ void Cutscene_InitContext(PlayState* play, CutsceneContext* csCtx) {
+     csCtx->state = CS_STATE_IDLE;
+     csCtx->timer = 0.0f;
+-#ifdef __3DS__
+-    /* PORT: reset the scene-cutscene byte-order-normalization guard once per scene load,
++#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
++    /* PORT: reset the scene-cutscene byte-order-normalization guard once per scene load,
+      * so a scene reload (e.g. title-demo loop) re-normalizes freshly-DMA'd packed data. */
+     gCsSceneNormalized = NULL;
+     gCsSceneLoadGeneration++;
+@@ -1399,8 +1399,8 @@
+                     Flags_GetEventChkInf(EVENTCHKINF_BD) && Flags_GetEventChkInf(EVENTCHKINF_BE) &&
+                     Flags_GetEventChkInf(EVENTCHKINF_BF) && Flags_GetEventChkInf(EVENTCHKINF_AD)) {
+                     play->csCtx.script = SEGMENTED_TO_VIRTUAL(gTowerBarrierCs);
+-#ifdef __3DS__
+-                    Cutscene_EnsureNormalized(play->csCtx.script); /* static array */
++#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
++                    Cutscene_EnsureNormalized(play->csCtx.script); /* static array */
+ #endif
+                     play->csCtx.curFrame = 0;
+                     gSaveContext.cutsceneTrigger = 1;
+@@ -1832,8 +1832,8 @@
+     }
+ }
+ 
+-#ifdef __3DS__
+-/* --- PORT: cutscene packed-field byte-order normalization -------------------------
++#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
++/* --- PORT: cutscene packed-field byte-order normalization -------------------------
+  * OoT cutscene scripts are authored as packed BIG-ENDIAN words (CMD_BBH/CMD_HH/CMD_HBB
+  * in cutscene_commands.h). On this little-endian port the packed u32 VALUE is correct but
+  * its sub-fields land byte-reversed vs the C struct overlays in cutscene.h - so every
+@@ -2145,11 +2145,21 @@
+  * is normalized exactly once before it runs. Static arrays live in the executable image (below
+  * __end__) and are never reloaded; anything else is loaded data (per-scene-load guard). */
+ void Cutscene_EnsureNormalized(void* script) {
+-    extern char __end__[];
+-    if (script == NULL) {
+-        return;
+-    }
+-    if ((uintptr_t)script < (uintptr_t)__end__) {
++#ifdef PORT_RGDS_NATIVE
++    extern char __executable_start[], _end[];
++#else
++    extern char __end__[];
++#endif
++    if (script == NULL) {
++        return;
++    }
++#ifdef PORT_RGDS_NATIVE
++    /* AArch64 low arena and the linked ELF are different address ranges.
++     * Check both bounds; unlike the 3DS, not every lower address is static. */
++    if ((uintptr_t)script >= (uintptr_t)__executable_start && (uintptr_t)script < (uintptr_t)_end) {
++#else
++    if ((uintptr_t)script < (uintptr_t)__end__) {
++#endif
+         Cutscene_NormalizePackedFieldsOnce(script);
+     } else {
+         Cutscene_NormalizeLoadedScript(script);
+@@ -2167,8 +2177,8 @@
+     s32 csFrameCount;
+     s16 j;
+ 
+-#ifdef __3DS__
+-    u8* csScriptStart = script; /* PORT_CS_BOUNDS */
++#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
++    u8* csScriptStart = script; /* PORT_CS_BOUNDS */
+ 
+     Cutscene_EnsureNormalized(script);
+ #endif
+@@ -2183,8 +2193,8 @@
+         return;
+     }
+ 
+-#ifdef __3DS__
+-    if (totalEntries < 0 || totalEntries > 100000) { /* PORT: garbage script -> stop safely */
++#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
++    if (totalEntries < 0 || totalEntries > 100000) { /* PORT: garbage script -> stop safely */
+         csCtx->state = CS_STATE_STOP; return;
+     }
+ #endif
+@@ -2197,8 +2207,8 @@
+ #endif
+ 
+     for (i = 0; i < totalEntries; i++) {
+-#ifdef __3DS__
+-        if (script < csScriptStart || (script - csScriptStart) > 0x40000) {
++#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
++        if (script < csScriptStart || (script - csScriptStart) > 0x40000) {
+             /* PORT: safety guard against a runaway script pointer (desync) */
+             csCtx->state = CS_STATE_STOP; return;
+         }
+@@ -2598,8 +2608,8 @@
+                 MemCpy(&cmdEntries, script, 4);
+                 script += sizeof(cmdEntries);
+ 
+-#ifdef __3DS__
+-                if (cmdEntries < 0 || cmdEntries > 1000) { /* PORT: garbage -> stop safely */
++#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
++                if (cmdEntries < 0 || cmdEntries > 1000) { /* PORT: garbage -> stop safely */
+                     csCtx->state = CS_STATE_STOP; return;
+                 }
+ #endif
+@@ -2835,8 +2845,8 @@
+     } else {
+         play->csCtx.script = script;
+     }
+-#ifdef __3DS__
+-    /* PORT: normalize once (static arrays: once ever; loaded data: once per scene load) */
++#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
++    /* PORT: normalize once (static arrays: once ever; loaded data: once per scene load) */
+     Cutscene_EnsureNormalized(play->csCtx.script);
+ #endif
+ }
+diff --git a/include/cutscene.h b/include/cutscene.h
+--- a/include/cutscene.h
++++ b/include/cutscene.h
+@@ -531,8 +531,8 @@
+ void Cutscene_HandleConditionalTriggers(struct PlayState* play);
+ void Cutscene_SetScript(struct PlayState* play, void* script);
+ 
+-#ifdef __3DS__
+-/* PORT: cutscene packed-field byte-order normalization (see z_demo.c). */
++#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
++/* PORT: cutscene packed-field byte-order normalization (see z_demo.c). */
+ extern void* gCsSceneNormalized;
+ void Cutscene_NormalizePackedFields(void* script);
+ void Cutscene_NormalizeSceneScript(void* script);       /* scene cutscenes (single-slot guard) */
+diff --git a/src/code/z_scene.c b/src/code/z_scene.c
+--- a/src/code/z_scene.c
++++ b/src/code/z_scene.c
+@@ -498,8 +498,8 @@
+ BAD_RETURN(s32) Scene_CommandCutsceneData(PlayState* play, SceneCmd* cmd) {
+     PRINTF("\ngame_play->demo_play.data=[%x]", play->csCtx.script);
+     play->csCtx.script = SEGMENTED_TO_VIRTUAL(cmd->cutsceneData.data);
+-#ifdef __3DS__
+-    /* PORT: scene cutscene data is DMA'd big-endian-packed and byte-order-reversed vs the C
++#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
++    /* PORT: scene cutscene data is DMA'd big-endian-packed and byte-order-reversed vs the C
+      * structs; normalize once per scene load (single-slot guard, reset in Cutscene_InitContext,
+      * so an alt-header re-run of this command doesn't double-swap but a scene reload does). */
+     {

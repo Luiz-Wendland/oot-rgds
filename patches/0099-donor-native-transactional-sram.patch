@@ -1,0 +1,179 @@
+diff --git a/port/src/dma_shim.c b/port/src/dma_shim.c
+--- a/port/src/dma_shim.c
++++ b/port/src/dma_shim.c
+@@ -271,72 +271,108 @@
+ static int sSramDirty, sSramDirtyAge;
+ 
+-static void SramLoad(void) {
+-    void* f = fopen(SRAM_FILE, "rb");
+-    if (f == NULL) {
+-        f = fopen(SRAM_BAK, "rb"); /* a save interrupted between the two renames below */
+-    }
+-    if (f != NULL) { fread(sSram, 1, PORT_SRAM_SIZE, f); fclose(f); }
+-    /* no file -> a fresh cartridge: SRAM reads 0xFF (as ares' blank SRAM). PORT (2026-09-28): it was zeroed,
+-     * and an all-zero slot passes the game's checksum (0 == 0), so file select loaded empty "valid" saves
+-     * instead of initializing new ones (tools/statediff/bootflow.py: 86 SaveContext differences) */
+-    else { memset(sSram, 0xFF, PORT_SRAM_SIZE); }
+-    sSramLoaded = 1;
+-}
+-/* PORT (2026-10-02): the new image is written completely before it replaces the old one, so a power loss or a
+- * removed SD card during a save leaves the previous save (save.bin, or save.bak between the renames), never a
+- * truncated file. Rewriting save.bin in place destroyed it in that case. */
+-static void SramFlush(void) {
+-    extern void PortDbgX(const char* label, unsigned val);
+-#ifdef PORT_RGDS_NATIVE
+-    extern u64 PortRgds_MonotonicNs(void);
+-    u64 t0 = PortRgds_MonotonicNs();
+-#else
+-    extern u64 svcGetSystemTick(void);
+-    u64 t0 = svcGetSystemTick();
+-#endif
+-    void* f = fopen(SRAM_TMP, "wb");
+-    u32 n;
+-    if (f == NULL) {
+-        PortDbgX("[save] FAILED to create save.tmp", 0);
+-        return;
+-    }
+-    n = fwrite(sSram, 1, PORT_SRAM_SIZE, f);
+-    if (fclose(f) != 0 || n != PORT_SRAM_SIZE) {
+-        remove(SRAM_TMP);
+-        PortDbgX("[save] FAILED to write save.tmp, bytes", n);
+-        return;
+-    }
+-    remove(SRAM_BAK);
+-    rename(SRAM_FILE, SRAM_BAK); /* fails harmlessly when there is no save yet */
+-    if (rename(SRAM_TMP, SRAM_FILE) != 0) {
+-        PortDbgX("[save] FAILED to rename save.tmp to save.bin", 0);
+-        return;
+-    }
+-    /* (one line per save, always: release checklist "saving is quick" is timed from it) */
+-#ifdef PORT_RGDS_NATIVE
+-    PortDbgX("[save] written, ms", (unsigned)((PortRgds_MonotonicNs()-t0)/1000000u));
+-#else
+-    PortDbgX("[save] written, ms", (unsigned)((svcGetSystemTick() - t0) / 268112u)); /* (ticks at 268.11 MHz) */
+-#endif
+-}
+-
+-/* PORT (2026-10-02): one file write per save. The game writes a save as several SRAM DMAs (the slot, its
+- * backup copy, the header), and each one rewrote the whole file; on 3DS SD cards creating a file can take
+- * very long (the Super Mario 64 3DS port measured seconds). The image is written 10 updates (0.5 s) after the
+- * last SRAM write (PortSram_Tick, every update) and at once when the software is closed (PortSram_FlushNow). */
+-void PortSram_Tick(void) {
+-    if (sSramDirty && ++sSramDirtyAge >= 10) {
+-        SramFlush();
+-        sSramDirty = 0;
+-    }
+-}
+-void PortSram_FlushNow(void) {
+-    if (sSramDirty) {
+-        SramFlush();
+-        sSramDirty = 0;
+-    }
+-}
+-
++#ifdef PORT_RGDS_NATIVE
++extern int PortRgds_SramLoad(void* image, unsigned len);
++extern int PortRgds_SramCommit(const void* image, unsigned len);
++static void SramLoad(void) {
++    int result = PortRgds_SramLoad(sSram, PORT_SRAM_SIZE);
++    if (result < 0) {
++        fprintf(stderr, "[save] invalid SRAM or locked save session; refusing blank save\n");
++        exit(1);
++    }
++    sSramLoaded = 1;
++    if (result == 2) {
++        fprintf(stderr, "[save] recovered complete backup SRAM; slot checks follow\n");
++        sSramDirty = 1;
++        sSramDirtyAge = 0;
++    }
++}
++int PortSram_FlushVerified(void) {
++    int result;
++    if (!sSramDirty) return 1;
++    result = PortRgds_SramCommit(sSram, PORT_SRAM_SIZE);
++    sSramDirtyAge = 0;
++    if (result == 1) {
++        sSramDirty = 0;
++        return 1;
++    }
++    fprintf(stderr, "[save] SRAM commit pending (result=%d); previous backup retained\n", result);
++    return 0;
++}
++void PortSram_Tick(void) {
++    if (sSramDirty && ++sSramDirtyAge >= 10) (void)PortSram_FlushVerified();
++}
++void PortSram_FlushNow(void) {
++    (void)PortSram_FlushVerified();
++}
++#else
++static void SramLoad(void) {
++    void* f = fopen(SRAM_FILE, "rb");
++    if (f == NULL) {
++        f = fopen(SRAM_BAK, "rb"); /* a save interrupted between the two renames below */
++    }
++    if (f != NULL) { fread(sSram, 1, PORT_SRAM_SIZE, f); fclose(f); }
++    /* no file -> a fresh cartridge: SRAM reads 0xFF (as ares' blank SRAM). PORT (2026-09-28): it was zeroed,
++     * and an all-zero slot passes the game's checksum (0 == 0), so file select loaded empty "valid" saves
++     * instead of initializing new ones (tools/statediff/bootflow.py: 86 SaveContext differences) */
++    else { memset(sSram, 0xFF, PORT_SRAM_SIZE); }
++    sSramLoaded = 1;
++}
++/* PORT (2026-10-02): the new image is written completely before it replaces the old one, so a power loss or a
++ * removed SD card during a save leaves the previous save (save.bin, or save.bak between the renames), never a
++ * truncated file. Rewriting save.bin in place destroyed it in that case. */
++static void SramFlush(void) {
++    extern void PortDbgX(const char* label, unsigned val);
++#ifdef PORT_RGDS_NATIVE
++    extern u64 PortRgds_MonotonicNs(void);
++    u64 t0 = PortRgds_MonotonicNs();
++#else
++    extern u64 svcGetSystemTick(void);
++    u64 t0 = svcGetSystemTick();
++#endif
++    void* f = fopen(SRAM_TMP, "wb");
++    u32 n;
++    if (f == NULL) {
++        PortDbgX("[save] FAILED to create save.tmp", 0);
++        return;
++    }
++    n = fwrite(sSram, 1, PORT_SRAM_SIZE, f);
++    if (fclose(f) != 0 || n != PORT_SRAM_SIZE) {
++        remove(SRAM_TMP);
++        PortDbgX("[save] FAILED to write save.tmp, bytes", n);
++        return;
++    }
++    remove(SRAM_BAK);
++    rename(SRAM_FILE, SRAM_BAK); /* fails harmlessly when there is no save yet */
++    if (rename(SRAM_TMP, SRAM_FILE) != 0) {
++        PortDbgX("[save] FAILED to rename save.tmp to save.bin", 0);
++        return;
++    }
++    /* (one line per save, always: release checklist "saving is quick" is timed from it) */
++#ifdef PORT_RGDS_NATIVE
++    PortDbgX("[save] written, ms", (unsigned)((PortRgds_MonotonicNs()-t0)/1000000u));
++#else
++    PortDbgX("[save] written, ms", (unsigned)((svcGetSystemTick() - t0) / 268112u)); /* (ticks at 268.11 MHz) */
++#endif
++}
++
++/* PORT (2026-10-02): one file write per save. The game writes a save as several SRAM DMAs (the slot, its
++ * backup copy, the header), and each one rewrote the whole file; on 3DS SD cards creating a file can take
++ * very long (the Super Mario 64 3DS port measured seconds). The image is written 10 updates (0.5 s) after the
++ * last SRAM write (PortSram_Tick, every update) and at once when the software is closed (PortSram_FlushNow). */
++void PortSram_Tick(void) {
++    if (sSramDirty && ++sSramDirtyAge >= 10) {
++        SramFlush();
++        sSramDirty = 0;
++    }
++}
++void PortSram_FlushNow(void) {
++    if (sSramDirty) {
++        SramFlush();
++        sSramDirty = 0;
++    }
++}
++#endif
++
+ s32 PortSram_Dma(OSIoMesg* mb, s32 direction) {
+     u32 off = (u32)mb->devAddr - 0x08000000u;
+     if (!sSramLoaded) SramLoad();

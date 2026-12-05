@@ -1,0 +1,14 @@
+diff --git a/port/src/gfx/gfx_pc.c b/port/src/gfx/gfx_pc.c
+--- a/port/src/gfx/gfx_pc.c
++++ b/port/src/gfx/gfx_pc.c
+@@ -5800,3 +5800,10 @@
+     if (fog_rdp5) cc_id1 |= RGDS_SHADER_OPT_FOG_RDP5;
++    /* RDP COPY mode tests the source texel's alpha bit for RGBA16
++     * writes; the blend-color threshold register is not involved.
++     * Keep COPY/FILL separate from the color-cycle combiner tests. */
++    if (cycle == G_CYC_COPY && alpha_mode == 1 &&
++        rdp.color_image_format == G_IM_FMT_RGBA &&
++        rdp.color_image_size == G_IM_SIZ_16b && (cc_id1 & SHADER_OPT_TEX0))
++        cc_id1 |= RGDS_SHADER_OPT_COPY_ALPHA;
+     if ((cc_id1 & (SHADER_OPT_TEX0 | SHADER_OPT_TEX1)) && color_cycle &&
+         (rdp.other_mode_h & (3u << G_MDSFT_TEXTFILT)) == G_TF_AVERAGE &&

@@ -1,0 +1,76 @@
+diff --git a/port/src/gfx/gfx_pc.c b/port/src/gfx/gfx_pc.c
+--- a/port/src/gfx/gfx_pc.c
++++ b/port/src/gfx/gfx_pc.c
+@@ -110,4 +110,5 @@
+     uint32_t pal_hash;   /* PORT: CI textures: hash of the palette colors they use (0 otherwise) */
+-    uint32_t line_size_bytes; /* PORT: the tile's row pitch: same bytes, different width = different texture */
+-    uint16_t width, height;   /* PORT: dimensions uploaded (texture coordinates are normalized to them) */
++    uint32_t line_size_bytes; /* PORT: the tile's row pitch: same bytes, different width = different texture */
++    uint32_t source_row_bytes, source_stride_bytes;
++    uint16_t width, height;   /* PORT: dimensions uploaded (texture coordinates are normalized to them) */
+     uint8_t mirror_key;       /* PORT: MIRROR+CLAMP per axis (gfx_upload_texture may build the mirrored copy in) */
+@@ -639,12 +640,19 @@
+ #endif
+-    const uint8_t* s = (const uint8_t*)start;
+-    const uint8_t* e = s + size;
+-    size_t i;
+-    if (e < s) e = (const uint8_t*)~(uintptr_t)0; /* the whole address space */
+-    for (i = 0; i < gfx_texture_cache.pool_pos; i++) {
+-        struct TextureHashmapNode* n = &gfx_texture_cache.pool[i];
+-        if (n->texture_addr >= s && n->texture_addr < e) {
+-            n->texture_addr = (const uint8_t*)1;
+-        }
+-    }
++    uintptr_t s = (uintptr_t)start;
++    if (!size) return;
++    uintptr_t e = size > UINTPTR_MAX - s ? UINTPTR_MAX : s + size;
++    size_t i;
++    for (i = 0; i < gfx_texture_cache.pool_pos; i++) {
++        struct TextureHashmapNode* n = &gfx_texture_cache.pool[i];
++        uintptr_t a = (uintptr_t)n->texture_addr;
++        uint64_t extent = n->size_bytes;
++        uint32_t row = n->source_row_bytes, stride = n->source_stride_bytes;
++        if (row && stride && row != stride && n->size_bytes >= row)
++            extent = (uint64_t)(n->size_bytes / row - 1) * stride + row;
++        uintptr_t b = extent > UINTPTR_MAX - a ? UINTPTR_MAX : a + (uintptr_t)extent;
++        /* A DMA can overwrite the middle of a cached texture. Include
++         * the source stride of LOADTILE, not just the gathered byte count. */
++        if (a > 1 && a < e && s < b)
++            n->texture_addr = (const uint8_t*)1;
++    }
+ }
+@@ -663,4 +671,4 @@
+ }
+-static bool gfx_texture_cache_lookup(int tile, struct TextureHashmapNode **n, const uint8_t *orig_addr, uint32_t fmt, uint32_t siz, uint32_t size_bytes) {
+-    uint32_t pal_hash = gfx_ci_palette_hash(fmt, siz);
++static bool gfx_texture_cache_lookup(int tile, struct TextureHashmapNode **n, const uint8_t *orig_addr, uint32_t fmt, uint32_t siz, uint32_t size_bytes, uint32_t source_row, uint32_t source_stride) {
++    uint32_t pal_hash = gfx_ci_palette_hash(fmt, siz);
+     uint8_t mirror_key = tile_mirror_key(sImpTile);
+@@ -677,4 +685,5 @@
+         if ((*node)->texture_addr == orig_addr && (*node)->fmt == fmt && (*node)->siz == siz && (*node)->size_bytes == size_bytes &&
+-            (*node)->pal_hash == pal_hash && (*node)->line_size_bytes == sImpTile->line_size_bytes &&
+-            (*node)->mirror_key == mirror_key) {
++            (*node)->pal_hash == pal_hash && (*node)->line_size_bytes == sImpTile->line_size_bytes &&
++            (*node)->source_row_bytes == source_row && (*node)->source_stride_bytes == source_stride &&
++            (*node)->mirror_key == mirror_key) {
+             gfx_rapi->select_texture(tile, (*node)->texture_id);
+@@ -712,4 +721,6 @@
+     (*node)->pal_hash = pal_hash;
+-    (*node)->line_size_bytes = sImpTile->line_size_bytes;
+-    (*node)->mirror_key = mirror_key;
++    (*node)->line_size_bytes = sImpTile->line_size_bytes;
++    (*node)->source_row_bytes = source_row;
++    (*node)->source_stride_bytes = source_stride;
++    (*node)->mirror_key = mirror_key;
+     (*node)->width = (*node)->height = 0;
+@@ -1116,5 +1127,7 @@
+ #endif
+-    if (gfx_texture_cache_lookup(unit, &rendering_state.textures[unit], rdp.loaded_texture[tile].addr, fmt, siz, rdp.loaded_texture[tile].size_bytes)) {
+-        return;
+-    }
++    if (gfx_texture_cache_lookup(unit, &rendering_state.textures[unit], rdp.loaded_texture[tile].addr, fmt, siz,
++                                 rdp.loaded_texture[tile].size_bytes, rdp.loaded_texture[tile].line_size_bytes,
++                                 rdp.loaded_texture[tile].full_image_line_size_bytes)) {
++        return;
++    }
+     sImpNode = rendering_state.textures[unit];

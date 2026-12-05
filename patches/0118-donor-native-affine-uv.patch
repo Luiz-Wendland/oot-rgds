@@ -1,0 +1,23 @@
+diff --git a/port/src/gfx/gfx_pc.c b/port/src/gfx/gfx_pc.c
+--- a/port/src/gfx/gfx_pc.c
++++ b/port/src/gfx/gfx_pc.c
+@@ -2900,5 +2900,8 @@
+ #define SUBDIV_MIN_PIXELS 10.0f
+ #define SUBDIV_MAX_DEPTH 3
+-#define SUBDIV_ENABLED 1
++/* GLES reconstructs screen-linear UVs and shade directly. Do not
++ * subdivide affine textured triangles using perspective UV recipes.
++ * Guard-band clipping and NoN near depth clamp are still executed. */
++#define SUBDIV_ENABLED (!(rendering_state.cc_id1 & RGDS_SHADER_OPT_AFFINE_UV))
+ #endif
+ #define SUBDIV_FLAT_RANGE (2.5f / 255.0f) /* shade/fog spread below which splitting changes nothing visible */
+@@ -5700,4 +5703,9 @@
+     uint32_t cc_id1 = (usage & (SHADER_OPT_TEX0 | SHADER_OPT_TEX1)) |
+                       (use_fog ? SHADER_OPT_FOG : 0) | alpha_flags | blend_flags;
++    /* Match Miyoo gfx_tri.c: without texture perspective correction,
++     * the screen-space reciprocal-W interpolation factor is one. */
++    if ((cc_id1 & (SHADER_OPT_TEX0 | SHADER_OPT_TEX1)) &&
++        (rdp.other_mode_h & (1u << G_MDSFT_TEXTPERSP)) == G_TP_NONE)
++        cc_id1 |= RGDS_SHADER_OPT_AFFINE_UV;
+ #else
+     uint32_t cc_id1 = (usage & (SHADER_OPT_TEX0 | SHADER_OPT_TEX1)) | (use_alpha ? SHADER_OPT_ALPHA : 0) |

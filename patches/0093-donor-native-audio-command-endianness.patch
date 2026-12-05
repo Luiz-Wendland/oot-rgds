@@ -1,0 +1,215 @@
+diff --git a/src/audio/internal/thread.c b/src/audio/internal/thread.c
+--- a/src/audio/internal/thread.c
++++ b/src/audio/internal/thread.c
+@@ -386,68 +386,94 @@
+ /**
+  * original name: Nap_PortSet
+  */
+-void AudioThread_QueueCmd(u32 opArgs, void** data) {
+-    AudioCmd* cmd = &gAudioCtx.threadCmdBuf[gAudioCtx.threadCmdWritePos & 0xFF];
+-
+-#ifdef __3DS__
+-    /* AUDIO_MK_CMD packs op into the HIGH byte (N64 big-endian). The AudioCmd
+-     * union reads op/arg0/arg1/arg2 from bytes 0..3, so on the little-endian
+-     * 3DS the op ends up in byte 3 and dispatch sees garbage. Byte-swap so op
+-     * lands in byte 0. Single fix point for every AUDIOCMD_* command. */
+-    opArgs = __builtin_bswap32(opArgs);
+-#endif
+-    cmd->opArgs = opArgs;
+-    cmd->data = *data;
+-
+-    gAudioCtx.threadCmdWritePos++;
+-
+-    if (gAudioCtx.threadCmdWritePos == gAudioCtx.threadCmdReadPos) {
+-        gAudioCtx.threadCmdWritePos--;
+-    }
+-}
+-
+-/**
+- * original name: Nap_SetF32
+- */
+-void AudioThread_QueueCmdF32(u32 opArgs, f32 data) {
+-    AudioThread_QueueCmd(opArgs, (void**)&data);
+-}
+-
+-/**
+- * original name: Nap_SetS32
+- */
+-void AudioThread_QueueCmdS32(u32 opArgs, s32 data) {
+-    AudioThread_QueueCmd(opArgs, (void**)&data);
+-}
+-
+-/**
+- * original name: Nap_SetS8
+- */
+-void AudioThread_QueueCmdS8(u32 opArgs, s8 data) {
+-#ifdef __3DS__
+-    // The value is read back through AudioCmd.asSbyte, the union's FIRST byte: the high byte on
+-    // the big-endian N64 (hence << 0x18), the low byte on the little-endian 3DS. Shifting here
+-    // made every s8 command (SFX IO ports, pan, mute, reverb...) arrive as 0.
+-    u32 uData = (u8)data;
+-#else
+-    u32 uData = data << 0x18;
+-#endif
+-
+-    AudioThread_QueueCmd(opArgs, (void**)&uData);
+-}
+-
+-/**
+- * original name: Nap_SetU16
+- */
+-void AudioThread_QueueCmdU16(u32 opArgs, u16 data) {
+-#ifdef __3DS__
+-    u32 uData = data; // read back through AudioCmd.asUShort (first 2 bytes): see QueueCmdS8
+-#else
+-    u32 uData = data << 0x10;
+-#endif
+-
+-    AudioThread_QueueCmd(opArgs, (void**)&uData);
+-}
++#ifdef PORT_RGDS_NATIVE
++/* Scalar payloads are 32 bits, whereas pointers are 64 bits on AArch64.
++ * Do not dereference a void** cast of a 4-byte scalar. Keep the existing
++ * direct pointer API and the donor's ring admission/ordering. */
++static void AudioThread_QueueCmdImpl(u32 opArgs, const void* data, s32 scalar) {
++#else
++void AudioThread_QueueCmd(u32 opArgs, void** data) {
++#endif
++    AudioCmd* cmd = &gAudioCtx.threadCmdBuf[gAudioCtx.threadCmdWritePos & 0xFF];
++
++#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
++    /* AUDIO_MK_CMD packs op into the HIGH byte (N64 big-endian). The AudioCmd
++     * union reads op/arg0/arg1/arg2 from bytes 0..3, so on the little-endian
++     * 3DS the op ends up in byte 3 and dispatch sees garbage. Byte-swap so op
++     * lands in byte 0. Single fix point for every AUDIOCMD_* command. */
++    opArgs = __builtin_bswap32(opArgs);
++#endif
++    cmd->opArgs = opArgs;
++#ifdef PORT_RGDS_NATIVE
++    if (scalar) {
++        cmd->data = NULL;
++        __builtin_memcpy(&cmd->asUInt, data, sizeof(cmd->asUInt));
++    } else {
++        __builtin_memcpy(&cmd->data, data, sizeof(cmd->data));
++    }
++#else
++    cmd->data = *data;
++#endif
++
++    gAudioCtx.threadCmdWritePos++;
++
++    if (gAudioCtx.threadCmdWritePos == gAudioCtx.threadCmdReadPos) {
++        gAudioCtx.threadCmdWritePos--;
++    }
++}
++
++#ifdef PORT_RGDS_NATIVE
++void AudioThread_QueueCmd(u32 opArgs, void** data) {
++    AudioThread_QueueCmdImpl(opArgs, data, false);
++}
++#define AUDIO_QUEUE_SCALAR(op, value) AudioThread_QueueCmdImpl((op), &(value), true)
++#else
++#define AUDIO_QUEUE_SCALAR(op, value) AudioThread_QueueCmd((op), (void**)&(value))
++#endif
++
++/**
++ * original name: Nap_SetF32
++ */
++void AudioThread_QueueCmdF32(u32 opArgs, f32 data) {
++    AUDIO_QUEUE_SCALAR(opArgs, data);
++}
++
++/**
++ * original name: Nap_SetS32
++ */
++void AudioThread_QueueCmdS32(u32 opArgs, s32 data) {
++    AUDIO_QUEUE_SCALAR(opArgs, data);
++}
++
++/**
++ * original name: Nap_SetS8
++ */
++void AudioThread_QueueCmdS8(u32 opArgs, s8 data) {
++#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
++    // The value is read back through AudioCmd.asSbyte, the union's FIRST byte: the high byte on
++    // the big-endian N64 (hence << 0x18), the low byte on the little-endian 3DS. Shifting here
++    // made every s8 command (SFX IO ports, pan, mute, reverb...) arrive as 0.
++    u32 uData = (u8)data;
++#else
++    u32 uData = data << 0x18;
++#endif
++
++    AUDIO_QUEUE_SCALAR(opArgs, uData);
++}
++
++/**
++ * original name: Nap_SetU16
++ */
++void AudioThread_QueueCmdU16(u32 opArgs, u16 data) {
++#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
++    u32 uData = data; // read back through AudioCmd.asUShort (first 2 bytes): see QueueCmdS8
++#else
++    u32 uData = data << 0x10;
++#endif
++
++    AUDIO_QUEUE_SCALAR(opArgs, uData);
++}
++#undef AUDIO_QUEUE_SCALAR
+ 
+ /**
+  * original name: Nap_SendStart
+diff --git a/src/audio/internal/seqplayer.c b/src/audio/internal/seqplayer.c
+--- a/src/audio/internal/seqplayer.c
++++ b/src/audio/internal/seqplayer.c
+@@ -1655,9 +1655,9 @@
+ 
+                 case ASEQ_OP_CHAN_LDSEQTOPTR:
+                     cmdArgU16 = (u16)cmdArgs[0];
+-#ifdef __3DS__
+-                    {
+-                        // PORT (2026-10-01): sequence data is big-endian; a native u16 read gave a byte-swapped
++#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
++                    {
++                        // PORT (2026-10-01): sequence data is big-endian; a native u16 read gave a byte-swapped
+                         // pointer (found while tracing the silent voices, whose cause was
+                         // AUDIO_RELOCATED_ADDRESS_START in audio.h)
+                         u8* ptr = seqPlayer->seqData + (u32)(cmdArgU16 + scriptState->value * 2);
+@@ -1673,9 +1673,9 @@
+                     break;
+ 
+                 case ASEQ_OP_CHAN_DYNTBLTOPTR:
+-#ifdef __3DS__
+-                    {
+-                        // PORT (2026-10-01): big-endian table entry (see ASEQ_OP_CHAN_LDSEQTOPTR)
++#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
++                    {
++                        // PORT (2026-10-01): big-endian table entry (see ASEQ_OP_CHAN_LDSEQTOPTR)
+                         u8* ptr = (u8*)channel->dynTable + scriptState->value * 2;
+                         channel->unk_22 = (u16)((ptr[0] << 8) | ptr[1]);
+                     }
+diff --git a/src/audio/internal/playback.c b/src/audio/internal/playback.c
+--- a/src/audio/internal/playback.c
++++ b/src/audio/internal/playback.c
+@@ -187,8 +187,8 @@
+         sampleState2 = &gAudioCtx.sampleStates[gAudioCtx.sampleStateOffset + i];
+         playbackState = &note->playbackState;
+         if (playbackState->parentLayer != NO_LAYER) {
+-#ifdef __3DS__
+-            // N64 sanity check "is this a KSEG0 (0x80xxxxxx) pointer". Every 3DS pointer is below
++#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
++            // N64 sanity check "is this a KSEG0 (0x80xxxxxx) pointer". Every 3DS pointer is below
+             // 0x7FFFFFFF, so the original test skipped every note with a layer: no envelope/volume/
+             // pitch updates and the per-update copy never refreshed -> notes only sounded in bursts.
+             if (playbackState->parentLayer == NULL) {
+diff --git a/include/audio.h b/include/audio.h
+--- a/include/audio.h
++++ b/include/audio.h
+@@ -20,7 +20,7 @@
+ #define REFRESH_RATE_DEVIATION_MPAL 0.99276f
+ #define REFRESH_RATE_DEVIATION_NTSC 1.00278f
+ 
+-#define AUDIO_MK_CMD(b0,b1,b2,b3) ((((b0) & 0xFF) << 0x18) | (((b1) & 0xFF) << 0x10) | (((b2) & 0xFF) << 0x8) | (((b3) & 0xFF) << 0))
++#define AUDIO_MK_CMD(b0,b1,b2,b3) (((u32)((b0) & 0xFF) << 24) | ((u32)((b1) & 0xFF) << 16) | ((u32)((b2) & 0xFF) << 8) | (u32)((b3) & 0xFF))
+ 
+ #define NO_LAYER ((SequenceLayer*)(-1))
+ 

@@ -1,0 +1,189 @@
+diff --git a/src/overlays/actors/ovl_En_Zo/z_en_zo.c b/src/overlays/actors/ovl_En_Zo/z_en_zo.c
+--- a/src/overlays/actors/ovl_En_Zo/z_en_zo.c
++++ b/src/overlays/actors/ovl_En_Zo/z_en_zo.c
+@@ -432,7 +432,13 @@
+                 return 0x402D;
+             }
+ 
+-            if (GET_EVENTCHKINF(EVENTCHKINF_GAVE_LETTER_TO_KING_ZORA)) {
++#ifdef PORT_RGDS_NATIVE
++            extern int PortRgds_FixZoraHintEnabled(void);
++            if (GET_EVENTCHKINF(EVENTCHKINF_GAVE_LETTER_TO_KING_ZORA) ||
++                (PortRgds_FixZoraHintEnabled() && GET_EVENTCHKINF(EVENTCHKINF_31))) {
++#else
++            if (GET_EVENTCHKINF(EVENTCHKINF_GAVE_LETTER_TO_KING_ZORA)) {
++#endif
+                 return 0x4010;
+             }
+             if (GET_EVENTCHKINF(EVENTCHKINF_30)) {
+diff --git a/src/overlays/actors/ovl_En_Encount1/z_en_encount1.c b/src/overlays/actors/ovl_En_Encount1/z_en_encount1.c
+--- a/src/overlays/actors/ovl_En_Encount1/z_en_encount1.c
++++ b/src/overlays/actors/ovl_En_Encount1/z_en_encount1.c
+@@ -1,4 +1,7 @@
+-#include "z_en_encount1.h"
++#include "z_en_encount1.h"
++#ifdef PORT_RGDS_NATIVE
++#include "rgds_fix_rules.h"
++#endif
+ #include "overlays/actors/ovl_En_Tite/z_en_tite.h"
+ #include "overlays/actors/ovl_En_Reeba/z_en_reeba.h"
+ 
+@@ -281,8 +281,15 @@
+                 if (floorY <= BGCHECK_Y_MIN) {
+                     break;
+                 }
+-                if ((player->actor.depthInWater != BGCHECK_Y_MIN) &&
+-                    (floorY < (player->actor.world.pos.y - player->actor.depthInWater))) {
++#ifdef PORT_RGDS_NATIVE
++                extern int PortRgds_FixWaterSpawnsEnabled(void);
++                if ((player->actor.depthInWater != BGCHECK_Y_MIN) &&
++                    rgds_fix_floor_under_water(floorY, player->actor.world.pos.y, player->actor.depthInWater,
++                                               PortRgds_FixWaterSpawnsEnabled())) {
++#else
++                if ((player->actor.depthInWater != BGCHECK_Y_MIN) &&
++                    (floorY < (player->actor.world.pos.y - player->actor.depthInWater))) {
++#endif
+                     break;
+                 }
+                 spawnPos.y = floorY;
+diff --git a/src/overlays/misc/ovl_kaleido_scope/z_kaleido_scope.c b/src/overlays/misc/ovl_kaleido_scope/z_kaleido_scope.c
+--- a/src/overlays/misc/ovl_kaleido_scope/z_kaleido_scope.c
++++ b/src/overlays/misc/ovl_kaleido_scope/z_kaleido_scope.c
+@@ -1861,7 +1861,15 @@
+     gSPVertex(POLY_OPA_DISP++, &pauseCtx->uiOverlayVtx[0], 16, 0);
+ 
+     // Draw UI_OVERLAY_QUAD_INFO_BG_LEFT, UI_OVERLAY_QUAD_INFO_BG_RIGHT
+-    gSPDisplayList(POLY_OPA_DISP++, gInfoPanelBgDL);
++    gSPDisplayList(POLY_OPA_DISP++, gInfoPanelBgDL);
++#ifdef PORT_RGDS_NATIVE
++    {
++        extern int PortRgds_FixPauseLREnabled(void);
++        if (PortRgds_FixPauseLREnabled()) {
++            gDPSetPrimColor(POLY_OPA_DISP++, 0, 0, 180, 210, 255, 220);
++        }
++    }
++#endif
+ 
+     if ((pauseCtx->cursorSpecialPos == PAUSE_CURSOR_PAGE_LEFT) && (pauseCtx->mainState == PAUSE_MAIN_STATE_IDLE)) {
+         gDPSetPrimColor(POLY_OPA_DISP++, 0, 0, sLRSelectedPrimR, sLRSelectedPrimG, sLRSelectedPrimB, sLRSelectedPrimA);
+diff --git a/src/code/z_map_exp.c b/src/code/z_map_exp.c
+--- a/src/code/z_map_exp.c
++++ b/src/code/z_map_exp.c
+@@ -25,7 +25,17 @@
+ s16 sPlayerInitialPosX = 0;
+ s16 sPlayerInitialPosZ = 0;
+ s16 sPlayerInitialDirection = 0;
+-s16 sEntranceIconMapIndex = 0;
++s16 sEntranceIconMapIndex = 0;
++
++#ifdef PORT_RGDS_NATIVE
++#include "rgds_fix_rules.h"
++extern int PortRgds_FixEntranceIconsEnabled(void);
++static int Map_RgdsEntranceVisible(int mapIndex) {
++    return rgds_fix_entrance_visible(mapIndex, sEntranceIconMapIndex,
++        gMapData->owEntranceFlag, gMapData->owEntranceIconPosY,
++        gSaveContext.save.info.infTable[INFTABLE_INDEX_1AX], PortRgds_FixEntranceIconsEnabled());
++}
++#endif
+ 
+ void Map_SavePlayerInitialInfo(PlayState* play) {
+     Player* player = GET_PLAYER(play);
+@@ -460,9 +460,13 @@
+         if (((play->sceneId != SCENE_KAKARIKO_VILLAGE) && (play->sceneId != SCENE_KOKIRI_FOREST) &&
+              (play->sceneId != SCENE_ZORAS_FOUNTAIN)) ||
+             (LINK_AGE_IN_YEARS != YEARS_ADULT)) {
+-            if ((gMapData->owEntranceFlag[sEntranceIconMapIndex] == 0xFFFF) ||
+-                ((gMapData->owEntranceFlag[sEntranceIconMapIndex] != 0xFFFF) &&
+-                 (gSaveContext.save.info.infTable[INFTABLE_INDEX_1AX] & gBitFlags[gMapData->owEntranceFlag[mapIndex]]))) {
++#ifdef PORT_RGDS_NATIVE
++            if (Map_RgdsEntranceVisible(mapIndex)) {
++#else
++            if ((gMapData->owEntranceFlag[sEntranceIconMapIndex] == 0xFFFF) ||
++                ((gMapData->owEntranceFlag[sEntranceIconMapIndex] != 0xFFFF) &&
++                 (gSaveContext.save.info.infTable[INFTABLE_INDEX_1AX] & gBitFlags[gMapData->owEntranceFlag[mapIndex]]))) {
++#endif
+                 m->iconX[m->numIcons] = gMapData->owEntranceIconPosX[sEntranceIconMapIndex];
+                 m->iconY[m->numIcons] = gMapData->owEntranceIconPosY[sEntranceIconMapIndex];
+                 m->numIcons++;
+@@ -603,10 +603,14 @@
+                     if (((play->sceneId != SCENE_KAKARIKO_VILLAGE) && (play->sceneId != SCENE_KOKIRI_FOREST) &&
+                          (play->sceneId != SCENE_ZORAS_FOUNTAIN)) ||
+                         (LINK_AGE_IN_YEARS != YEARS_ADULT)) {
+-                        if ((gMapData->owEntranceFlag[sEntranceIconMapIndex] == 0xFFFF) ||
+-                            ((gMapData->owEntranceFlag[sEntranceIconMapIndex] != 0xFFFF) &&
+-                             (gSaveContext.save.info.infTable[INFTABLE_INDEX_1AX] &
+-                              gBitFlags[gMapData->owEntranceFlag[mapIndex]]))) {
++#ifdef PORT_RGDS_NATIVE
++                        if (Map_RgdsEntranceVisible(mapIndex)) {
++#else
++                        if ((gMapData->owEntranceFlag[sEntranceIconMapIndex] == 0xFFFF) ||
++                            ((gMapData->owEntranceFlag[sEntranceIconMapIndex] != 0xFFFF) &&
++                             (gSaveContext.save.info.infTable[INFTABLE_INDEX_1AX] &
++                              gBitFlags[gMapData->owEntranceFlag[mapIndex]]))) {
++#endif
+ 
+                             gDPLoadTextureBlock(OVERLAY_DISP++, gMapDungeonEntranceIconTex, G_IM_FMT_RGBA, G_IM_SIZ_16b,
+                                                 8, 8, 0, G_TX_NOMIRROR | G_TX_WRAP, G_TX_NOMIRROR | G_TX_WRAP,
+diff --git a/src/overlays/actors/ovl_En_Ge3/z_en_ge3.c b/src/overlays/actors/ovl_En_Ge3/z_en_ge3.c
+--- a/src/overlays/actors/ovl_En_Ge3/z_en_ge3.c
++++ b/src/overlays/actors/ovl_En_Ge3/z_en_ge3.c
+@@ -249,9 +249,15 @@
+         // Turn head
+         case GERUDO_RED_LIMB_HEAD:
+             rot->x += this->headRot.y;
+-#if OOT_VERSION >= PAL_1_1
+-            FALLTHROUGH;
+-        default:
++#if OOT_VERSION >= PAL_1_1 || defined(PORT_RGDS_NATIVE)
++            FALLTHROUGH;
++        default:
++#if defined(PORT_RGDS_NATIVE) && OOT_VERSION < PAL_1_1
++            {
++                extern int PortRgds_FixGerudoClothesEnabled(void);
++                if (!PortRgds_FixGerudoClothesEnabled()) break;
++            }
++#endif
+             // This is a hack to fix a bug present before PAL 1.1, where the actor's clothes can change color
+             // depending on what was drawn earlier in the frame.
+             OPEN_DISPS(play->state.gfxCtx, "../z_en_ge3.c", 547);
+diff --git a/src/overlays/actors/ovl_player_actor/z_player.c b/src/overlays/actors/ovl_player_actor/z_player.c
+--- a/src/overlays/actors/ovl_player_actor/z_player.c
++++ b/src/overlays/actors/ovl_player_actor/z_player.c
+@@ -4,7 +4,10 @@
+  * Description: Link
+  */
+ 
+ #include "overlays/actors/ovl_Bg_Heavy_Block/z_bg_heavy_block.h"
++#ifdef PORT_RGDS_NATIVE
++#include "rgds_fix_rules.h"
++#endif
+ #include "overlays/actors/ovl_Demo_Kankyo/z_demo_kankyo.h"
+ #include "overlays/actors/ovl_En_Boom/z_en_boom.h"
+ #include "overlays/actors/ovl_En_Arrow/z_en_arrow.h"
+@@ -8340,11 +8340,21 @@
+                     //
+                     // Note that `FIDGET_SWORD_SWING` is the first common fidget type, which is why
+                     // all operations are done relative to this type.
+-                    if (((commonType + FIDGET_SWORD_SWING != FIDGET_SWORD_SWING) &&
+-                         (commonType + FIDGET_SWORD_SWING != FIDGET_ADJUST_SHIELD)) ||
+-                        ((this->rightHandType == PLAYER_MODELTYPE_RH_SHIELD) &&
+-                         ((commonType + FIDGET_SWORD_SWING == FIDGET_ADJUST_SHIELD) ||
+-                          (Player_GetMeleeWeaponHeld2(this) != 0)))) {
++#ifdef PORT_RGDS_NATIVE
++                    extern int PortRgds_FixTwoHandedIdleEnabled(void);
++                    if (rgds_fix_fidget_allowed(
++                            commonType + FIDGET_SWORD_SWING == FIDGET_SWORD_SWING,
++                            commonType + FIDGET_SWORD_SWING == FIDGET_ADJUST_SHIELD,
++                            this->rightHandType == PLAYER_MODELTYPE_RH_SHIELD,
++                            this->currentShield != PLAYER_SHIELD_NONE,
++                            Player_GetMeleeWeaponHeld2(this), PortRgds_FixTwoHandedIdleEnabled())) {
++#else
++                    if (((commonType + FIDGET_SWORD_SWING != FIDGET_SWORD_SWING) &&
++                         (commonType + FIDGET_SWORD_SWING != FIDGET_ADJUST_SHIELD)) ||
++                        ((this->rightHandType == PLAYER_MODELTYPE_RH_SHIELD) &&
++                         ((commonType + FIDGET_SWORD_SWING == FIDGET_ADJUST_SHIELD) ||
++                          (Player_GetMeleeWeaponHeld2(this) != 0)))) {
++#endif
+                         //! @bug It is possible for `FIDGET_ADJUST_SHIELD` to be used even if
+                         //! a shield is not currently equipped. This is because of how being shieldless
+                         //! is implemented. There is no sword-only model type, only

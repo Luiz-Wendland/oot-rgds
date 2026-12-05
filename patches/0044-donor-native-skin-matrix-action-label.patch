@@ -1,0 +1,24 @@
+diff --git a/src/code/z_skin_matrix.c b/src/code/z_skin_matrix.c
+--- a/src/code/z_skin_matrix.c
++++ b/src/code/z_skin_matrix.c
+@@ -522,7 +522,7 @@
+ }
+ 
+ void SkinMatrix_MtxFToMtx(MtxF* src, Mtx* dest) {
+-#ifdef __3DS__
++#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
+     /* PORT: same fix as Matrix_MtxFToMtx (sys_matrix.c): pack with guMtxF2L, the layout the renderer
+      * decodes on this little-endian host. The halfword-by-halfword N64 packing below came out pairwise
+      * swapped, so every skinned model (Epona and the other horses) was drawn with a garbage matrix:
+diff --git a/src/code/z_parameter.c b/src/code/z_parameter.c
+--- a/src/code/z_parameter.c
++++ b/src/code/z_parameter.c
+@@ -2170,7 +2170,7 @@
+         osRecvMesg(&interfaceCtx->loadQueue, NULL, OS_MESG_BLOCK);
+     } else {
+         gSegments[7] = OS_K0_TO_PHYSICAL(interfaceCtx->doActionSegment);
+-#ifdef __3DS__
++#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
+         {
+             // PORT: sDoActionTextures are segment-7 addresses on the N64 (0x07000000 + n * DO_ACTION_TEX_SIZE),
+             // but natively-linked asset symbols here, so SEGMENTED_TO_VIRTUAL returned the static

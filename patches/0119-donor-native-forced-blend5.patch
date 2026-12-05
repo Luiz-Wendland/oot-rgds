@@ -1,0 +1,22 @@
+diff --git a/port/src/gfx/gfx_pc.c b/port/src/gfx/gfx_pc.c
+--- a/port/src/gfx/gfx_pc.c
++++ b/port/src/gfx/gfx_pc.c
+@@ -5700,3 +5700,4 @@
+     bool coverage_select = (rdp.other_mode_l & ALPHA_CVG_SEL) != 0;
+     uint32_t blend_flags = 0;
++    bool blend_rdp5 = false;
+     if (color_cycle) {
+@@ -5720,5 +5721,7 @@
+             use_fog = plan.fog != 0;
+             fog_prim = plan.fog == 2;
+             blend_flags = rgds_gles_blend_flags(plan);
++            blend_rdp5 = rgds_gles_blend_rdp5(rdp.other_mode_l, plan,
++                (rdp.other_mode_h & (3u << G_MDSFT_ALPHADITHER)) == G_AD_DISABLE);
+         }
+     }
+@@ -5750,3 +5754,5 @@
+     uint32_t cc_id1 = (usage & (SHADER_OPT_TEX0 | SHADER_OPT_TEX1)) |
+                       (use_fog ? SHADER_OPT_FOG : 0) | alpha_flags | blend_flags;
++    /* Separate from blend_flags so input-alpha texture liveness is unchanged. */
++    if (blend_rdp5) cc_id1 |= RGDS_SHADER_OPT_BLEND_RDP5;
+     /* Match Miyoo gfx_tri.c: without texture perspective correction,

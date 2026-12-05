@@ -1,0 +1,96 @@
+# ROM-free fixture build. Production module builds must use real headers.
+CC ?= cc
+AR ?= ar
+CFLAGS ?= -O2
+WARN = -std=c11 -Wall -Wextra -Werror
+HOST_INC = -Icontracts -Iport
+SDL_TEST_INC = -Icontracts/sdl2
+SDL_TEST_LIBS ?= -l:libSDL2-2.0.so.0
+SDL_TEST_GL_DRIVER ?= libGL.so.1
+MODULES = gfx_rgds_gles rgds_panel banana_platform banana_audio frame_clock dobra_frame rgds_settings rgds_settings_panel perf_overlay rgds_autosave rgds_savestate
+.PHONY: all test clean target-modules
+all: test
+build:
+	mkdir -p $@
+build/gles_fixture.so: port/perf_overlay.c port/perf_overlay.h port/frame_clock.h port/dobra_frame.c port/dobra_frame.h port/dobra.h port/gfx_rgds_gles.c port/gl_dispatch.h port/gfx_rgds_gles.h port/rgds_shader_index.h tests/gles_fixture.c port/p2r_stall.h | build
+	$(CC) $(CFLAGS) $(WARN) $(HOST_INC) -fPIC -shared port/perf_overlay.c port/dobra_frame.c port/gfx_rgds_gles.c tests/gles_fixture.c -o $@
+build/gles_fixture_cc9_reference.so: port/perf_overlay.c port/perf_overlay.h port/frame_clock.h port/dobra_frame.c port/dobra_frame.h port/dobra.h port/gfx_rgds_gles.c port/gl_dispatch.h port/gfx_rgds_gles.h port/rgds_shader_index.h tests/gles_fixture.c port/p2r_stall.h | build
+	$(CC) $(CFLAGS) $(WARN) $(HOST_INC) -DRGDS_P2_CC9_SPECIALIZE=0 -DRGDS_P2_BYTE_TEXTURES=0 -DRGDS_P2_BYTE_COLOR=0 -DRGDS_P2_DISCARD_UPPER_DEPTH=0 -DRGDS_P2_LAZY_CANONICAL=0 -DRGDS_P2_EXPLICIT_LOD=0 -DRGDS_P2_EFFECTIVE_STATE=0 -DRGDS_P2_HIDDEN_CANONICAL=0 -DRGDS_P2_BYTE_ALPHA=0 -DRGDS_P2_FOG_AFTER_ALPHA=0 -DRGDS_P2_FOG_WEIGHTS=0 -DRGDS_P2_PACKED_DITHER=0 -DRGDS_P2_FILTER_BOUNDS=0 -DRGDS_P2_SINGLE_TEXEL=0 -DRGDS_P2_DEPTH_ONLY=0 -DRGDS_P2_EARLY_CYCLE0=0 -DRGDS_P2_STRIP_FILTER=0 -DRGDS_P2_LIVE_SAMPLERS=0 -DRGDS_P2_ELIDE_NO_EFFECT=0 -DRGDS_P2_COMPOSE_DISCARD=0 -DRGDS_P2_DECAL_ALIASES=0 -DRGDS_P2_REPLAY_FBO=0 -DRGDS_P2_COMPOSE_PLAIN=0 -DRGDS_P2_PANEL_DIRTY=0 -DRGDS_P2_COMPOSE_STATE=0 -DRGDS_P2_SHADER_INDEX=0 -DRGDS_P2_SCOPED_REPLAY=0 -DRGDS_P2_DRAW_VARIANTS=0 -DRGDS_P2_DEFER_ALPHA_TEXTURES=0 -DRGDS_P2_ELIDE_EMPTY_SCISSOR=0 -DRGDS_P2_ELIDE_CONST_ALPHA=0 -fPIC -shared port/perf_overlay.c port/dobra_frame.c port/gfx_rgds_gles.c tests/gles_fixture.c -o $@
+build/panel_fixture: port/dobra_frame.c port/dobra_frame.h port/dobra.h port/rgds_panel.c port/rgds_panel.h tests/panel_fixture.c | build
+	$(CC) $(CFLAGS) $(WARN) $(HOST_INC) port/dobra_frame.c port/rgds_panel.c tests/panel_fixture.c -lm -o $@
+build/clock_fixture: port/frame_clock.c port/frame_clock.h tests/clock_fixture.c port/p2r_stall.h port/audio_pump_clock.h | build
+	$(CC) $(CFLAGS) $(WARN) -Iport port/frame_clock.c tests/clock_fixture.c -o $@
+build/audio_pump_clock_fixture: port/audio_pump_clock.h tests/audio_pump_clock_fixture.c | build
+	$(CC) $(CFLAGS) $(WARN) -Iport tests/audio_pump_clock_fixture.c -o $@
+build/sdl_fixture: $(addprefix port/,$(addsuffix .c,$(MODULES))) $(wildcard port/*.h) tests/sdl_fixture.c | build
+	$(CC) $(CFLAGS) $(WARN) -DRGDS_PLATFORM_TESTING $(HOST_INC) $(SDL_TEST_INC) port/dobra_frame.c port/gfx_rgds_gles.c port/rgds_panel.c port/banana_platform.c port/banana_audio.c port/rgds_settings.c port/rgds_settings_panel.c port/perf_overlay.c tests/sdl_fixture.c $(SDL_TEST_LIBS) -lm -o $@
+build/banana_backlight_fixture: port/banana_backlight.h tests/banana_backlight_fixture.c | build
+	$(CC) $(CFLAGS) $(WARN) -Iport tests/banana_backlight_fixture.c -o $@
+build/desktop_input_fixture: port/desktop_input.h tests/desktop_input_fixture.c | build
+	$(CC) $(CFLAGS) $(WARN) -Iport tests/desktop_input_fixture.c -o $@
+
+build/banana_hotkeys_fixture: port/banana_hotkeys.h tests/banana_hotkeys_fixture.c | build
+	$(CC) $(CFLAGS) $(WARN) -Iport tests/banana_hotkeys_fixture.c -o $@
+
+build/rgds_settings_fixture: port/rgds_settings.c port/rgds_settings.h port/rgds_menu_font.h tests/rgds_settings_fixture.c | build
+	$(CC) $(CFLAGS) $(WARN) -DRGDS_SETTINGS_TESTING -Iport port/rgds_settings.c tests/rgds_settings_fixture.c -o $@
+
+build/agent5_gpu_fixture: tests/agent5_gpu_fixture.c port/perf_overlay.c port/perf_overlay.h port/gl_dispatch.h port/frame_clock.h port/p2r_stall.h | build
+	$(CC) $(CFLAGS) $(WARN) -Iport tests/agent5_gpu_fixture.c -o $@
+
+build/phase3_fixture: $(addprefix port/,$(addsuffix .c,$(MODULES))) $(wildcard port/*.h) tests/phase3_suspend_input_audio_fixture.c | build
+	$(CC) $(CFLAGS) $(WARN) $(HOST_INC) $(SDL_TEST_INC) port/dobra_frame.c port/gfx_rgds_gles.c port/rgds_panel.c port/banana_platform.c port/banana_audio.c port/rgds_settings.c port/rgds_settings_panel.c port/perf_overlay.c port/frame_clock.c tests/phase3_suspend_input_audio_fixture.c $(SDL_TEST_LIBS) -lm -o $@
+
+build/phase4_fixture: port/rgds_settings.c port/rgds_settings.h port/rgds_menu_font.h tests/phase4_enhancements_fixture.c | build
+	$(CC) $(CFLAGS) $(WARN) -Iport port/rgds_settings.c tests/phase4_enhancements_fixture.c -o $@
+
+build/phase5_saves_fixture: port/rgds_autosave.c port/rgds_autosave.h port/rgds_savestate.c port/rgds_savestate.h port/rgds_settings.c port/rgds_settings.h port/rgds_menu_font.h tests/phase5_saves_fixture.c | build
+	$(CC) $(CFLAGS) $(WARN) -DRGDS_AUTOSAVE_TESTING -Iport port/rgds_autosave.c port/rgds_savestate.c port/rgds_settings.c tests/phase5_saves_fixture.c -o $@
+
+build/autosave_policy_fixture: port/rgds_autosave.c port/rgds_autosave.h tests/autosave_policy_fixture.c | build
+	$(CC) $(CFLAGS) $(WARN) -Iport port/rgds_autosave.c tests/autosave_policy_fixture.c -o $@
+
+build/sram_store_fixture: port/rgds_autosave.c port/rgds_autosave.h tests/sram_store_fixture.c | build
+	$(CC) $(CFLAGS) $(WARN) -DRGDS_AUTOSAVE_TESTING -Iport port/rgds_autosave.c tests/sram_store_fixture.c -o $@
+
+build/miyoo_fixes_fixture: port/rgds_surface_blend.h port/rgds_fix_rules.h port/rgds_settings.c port/rgds_settings.h port/rgds_menu_font.h tests/miyoo_fixes_fixture.c | build
+	$(CC) $(CFLAGS) $(WARN) -Iport port/rgds_settings.c tests/miyoo_fixes_fixture.c -o $@
+
+test: build/miyoo_fixes_fixture build/sram_store_fixture build/autosave_policy_fixture build/agent5_gpu_fixture build/rgds_settings_fixture build/banana_hotkeys_fixture build/gles_fixture.so build/panel_fixture build/clock_fixture build/audio_pump_clock_fixture build/sdl_fixture build/banana_backlight_fixture build/desktop_input_fixture build/phase3_fixture build/phase4_fixture build/phase5_saves_fixture
+	python3 tests/run_gles.py "$(CURDIR)/build/gles_fixture.so"
+	./build/panel_fixture
+	./build/clock_fixture
+	./build/audio_pump_clock_fixture
+	./build/desktop_input_fixture build/desktop-input-test.txt
+	./build/banana_backlight_fixture
+	./build/banana_hotkeys_fixture
+	./build/rgds_settings_fixture
+	./build/agent5_gpu_fixture
+	./build/phase5_saves_fixture
+	SDL_VIDEODRIVER=offscreen SDL_AUDIODRIVER=dummy SDL_VIDEO_GL_DRIVER=$(SDL_TEST_GL_DRIVER) EGL_PLATFORM=surfaceless LIBGL_ALWAYS_SOFTWARE=1 ./build/sdl_fixture
+	SDL_VIDEODRIVER=offscreen SDL_AUDIODRIVER=dummy SDL_VIDEO_GL_DRIVER=$(SDL_TEST_GL_DRIVER) EGL_PLATFORM=surfaceless LIBGL_ALWAYS_SOFTWARE=1 ./build/phase3_fixture
+	./build/phase4_fixture
+	./build/autosave_policy_fixture
+	./build/sram_store_fixture
+	./build/miyoo_fixes_fixture
+	python3 tests/donor_autosave_patch_fixture.py
+	python3 tests/phase1_prep_fixtures.py
+	python3 tests/tool_fixtures.py
+	python3 tests/native-overlay-gate.py
+	python3 tests/p0-package-boundary.py
+	python3 tests/p0-candidate.py
+	python3 tests/p1-validation-gate.py
+# These objects are the tested platform components, not a complete game.
+# DONOR must be a checkout of the pinned source, SDL_CFLAGS must point at the
+# real SDK headers, and CC/AR must belong to the desired ABI toolchain.
+target-modules:
+	@test -n "$(DONOR)" && test -n "$(SDL_CFLAGS)" || { echo 'Set DONOR and SDL_CFLAGS to real donor/SDK directories'; exit 2; }
+	@test "$$(git -C "$(DONOR)" rev-parse HEAD)" = 2e5f586466b95fd64eb82914a1fc5e83e3de3f94 || { echo 'Wrong donor revision (use a clean pinned reference checkout)'; exit 2; }
+	mkdir -p build/target
+	@set -e; for module in $(MODULES); do \
+	  $(CC) $(CFLAGS) $(WARN) -I"$(DONOR)/port/src/gfx" -I"$(DONOR)/port/include" -Iport $(SDL_CFLAGS) -c "port/$$module.c" -o "build/target/$$module.o"; \
+	done
+	$(AR) rcs build/target/librgds-platform.a $(addprefix build/target/,$(addsuffix .o,$(MODULES)))
+	@echo 'Module archive only; not an installable game.'
+clean:
+	rm -rf build

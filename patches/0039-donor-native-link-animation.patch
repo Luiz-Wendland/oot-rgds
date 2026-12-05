@@ -1,0 +1,36 @@
+diff --git a/src/code/z_skelanime.c b/src/code/z_skelanime.c
+--- a/src/code/z_skelanime.c
++++ b/src/code/z_skelanime.c
+@@ -912,5 +912,31 @@
+         osCreateMesgQueue(&task->data.loadPlayerFrame.msgQueue, &task->data.loadPlayerFrame.msg, 1);
+-#ifdef __3DS__
++#if defined(PORT_RGDS_NATIVE)
++        /* Same native relocated frame representation as the 3DS donor.
++         * Do not truncate the linked pointer into a 24-bit VROM offset. */
++        {
++            extern const void *PortRgds_MappedFileBase(uintptr_t,u32);
++            extern void PortRgds_SceneFault(const char*,uintptr_t,uintptr_t) __attribute__((noreturn));
++            uintptr_t groupStart=(uintptr_t)_link_animetionSegmentRomStart;
++            uintptr_t groupEnd=(uintptr_t)_link_animetionSegmentRomEnd;
++            uintptr_t data,base;
++            size_t frameSize,offset,total;
++            if (!linkAnimHeader || !frameTable || limbCount<=0 || limbCount>255 ||
++                frame<0 || frame>=linkAnimHeader->common.frameCount ||
++                groupEnd<=groupStart || groupEnd-groupStart>0x10000000u)
++                PortRgds_SceneFault("invalid Link animation frame",frame,limbCount);
++            frameSize=sizeof(Vec3s)*(size_t)limbCount+2;
++            total=frameSize*(size_t)linkAnimHeader->common.frameCount;
++            offset=frameSize*(size_t)frame;
++            data=(uintptr_t)linkAnimHeader->segment;
++            base=(uintptr_t)PortRgds_MappedFileBase(groupStart,(u32)(groupEnd-groupStart));
++            if (!base || (data&1u) || data<base || data-base>groupEnd-groupStart ||
++                total>groupEnd-groupStart-(data-base))
++                PortRgds_SceneFault("Link animation data outside linked bank",data,total);
++            memcpy(frameTable,(const void*)(data+offset),frameSize);
++            if(osSendMesg(&task->data.loadPlayerFrame.msgQueue,NULL,OS_MESG_NOBLOCK)!=0)
++                PortRgds_SceneFault("Link animation completion queue",data,frame);
++        }
++#elif defined(__3DS__)
+         /* PORT: on the N64 the animation header's `segment` field is a segment-07
+          * VROM offset that gets DMA'd from link_animetion. On this port the decomp's
+          * asset relocation rewrites it to a *native little-endian pointer* to the

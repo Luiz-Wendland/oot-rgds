@@ -1,0 +1,50 @@
+diff --git a/port/src/gfx/gfx_pc.c b/port/src/gfx/gfx_pc.c
+index 49b0860c2..3fbab467d 100644
+--- a/port/src/gfx/gfx_pc.c
++++ b/port/src/gfx/gfx_pc.c
+@@ -2661,6 +2661,7 @@ static inline float stereo_offset(float w) {
+
+ #endif
+
++#if !defined(PORT_RGDS_NATIVE)
+ /* split thresholds (settings split_ratio x100, split_px, split_depth: measurement knobs for the cost/accuracy
+  * trade-off). PORT PERF (2026-10-02): swept against the N64 (tools/statediff, the 7 most shading-sensitive
+  * scenes + perfbench, GPU path): 1.15/10/6 -> 1.5/24/3 cut the split share 6.5% -> 1.6% of the frame and
+@@ -2681,10 +2682,18 @@ void gfx_split_thresholds(int coarse) {
+ #define SUBDIV_MAX_RATIO gPortSplitRatio
+ #define SUBDIV_MIN_PIXELS gPortSplitMinPx
+ #define SUBDIV_MAX_DEPTH gPortSplitDepth
+-#define SUBDIV_FLAT_RANGE (2.5f / 255.0f) /* shade/fog spread below which splitting changes nothing visible */
+ /* settings.txt shade_split=0: no splitting for the N64's screen-linear shade/fog interpolation (the GPU
+  * interpolates perspective-correctly, like PC ports). Near-plane and guard-band handling stay. */
+ int gPortShadeSplit = 1;
++#define SUBDIV_ENABLED gPortShadeSplit
++#else
++/* Native Linux always uses the donor's fine subdivision policy. */
++#define SUBDIV_MAX_RATIO 1.15f
++#define SUBDIV_MIN_PIXELS 10.0f
++#define SUBDIV_MAX_DEPTH 3
++#define SUBDIV_ENABLED 1
++#endif
++#define SUBDIV_FLAT_RANGE (2.5f / 255.0f) /* shade/fog spread below which splitting changes nothing visible */
+
+ #ifdef __3DS__
+ /* PORT PERF (2026-09-30): indexed batches (gfx_citro3d.c). Each vertex is written once per batch straight
+@@ -2896,7 +2905,7 @@ static float pvtx_edge_score(const PVtx* a, const PVtx* b) {
+  * recursion depth, no triangle-wide flatness test. Recursion goes on until no edge qualifies, so each edge ends
+  * up with exactly the points its own recursion gives, whatever order a triangle splits its edges in. */
+ static bool sub_edge_splits(const PVtx* a, const PVtx* b, int level) {
+-    return level < SUBDIV_MAX_DEPTH && gPortShadeSplit && pvtx_edge_score(a, b) > 0.0f;
++    return level < SUBDIV_MAX_DEPTH && SUBDIV_ENABLED && pvtx_edge_score(a, b) > 0.0f;
+ }
+
+ static void gfx_subdiv_tri(const PVtx* a, const PVtx* b, const PVtx* c, const uint8_t lv[3], int guard, bool zf) {
+@@ -2905,7 +2914,7 @@ static void gfx_subdiv_tri(const PVtx* a, const PVtx* b, const PVtx* c, const ui
+     float bestScore = 0.0f;
+     if (guard < 4 * 8) { /* never reached in practice (edge levels bound the recursion) */
+         for (int e = 0; e < 3; e++) {
+-            if (lv[e] < SUBDIV_MAX_DEPTH && gPortShadeSplit) {
++            if (lv[e] < SUBDIV_MAX_DEPTH && SUBDIV_ENABLED) {
+                 float sc = pvtx_edge_score(t[e], t[(e + 1) % 3]);
+                 if (sc > bestScore) {
+                     bestScore = sc;

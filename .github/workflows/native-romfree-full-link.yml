@@ -1,0 +1,99 @@
+name: Public ROM-free ARM64 build and audited test ZIP
+on:
+  push:
+    branches: ['feat/romfree-build']
+    paths:
+      - 'Makefile.native'
+      - 'patches/**'
+      - 'port/**'
+      - 'tools/**'
+      - 'contracts/**'
+      - '.github/workflows/native-romfree-full-link.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  independent-link:
+    if: github.repository == 'Luiz-Wendland/oot-rgds-native' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: Andresac90/OOT-64-3DS-Port
+          ref: 2e5f586466b95fd64eb82914a1fc5e83e3de3f94
+          path: donor
+          persist-credentials: false
+      - name: Require the complete hash-pinned portable reconstruction contract
+        run: |
+          PYTHONPATH=tools python3 tests/p19_recipe_gate.py
+      - name: Install host fixture and target SDK prerequisites
+        run: sudo apt-get update && sudo apt-get install -y build-essential pkg-config python3-pil python3-numpy libsdl2-dev libegl1-mesa-dev libgles2-mesa-dev libgl1-mesa-dri make curl xz-utils squashfs-tools binutils
+      - name: Apply exact donor patch series
+        run: |
+          set -euo pipefail
+          test "$(git -C donor rev-parse HEAD)" = 2e5f586466b95fd64eb82914a1fc5e83e3de3f94
+          for patch in "$PWD"/patches/[0-9][0-9][0-9][0-9]-*.patch; do
+            git -C donor apply --check "$patch"
+            git -C donor apply "$patch"
+          done
+      - name: Run actual donor GBI regression and ROM-free P1.10 probes
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash tools/test-donor-renderer.sh donor
+          python3 tests/p110_mote_alpha_probe.py
+          python3 tests/p110_clip_depth_probe.py
+          python3 tools/p110_visual_report.py --self-test
+      - name: Prepare isolated BananaOS 0.6.0 SDK
+        run: bash tools/ci_banana_sdk.sh "$RUNNER_TEMP/rgds-sdk"
+      - name: Build actual ARM64 player using only tracked structural metadata
+        shell: bash
+        run: |
+          set -euo pipefail
+          source "$RUNNER_TEMP/rgds-sdk/env.sh"
+          plan="$RUNNER_TEMP/romfree-plan"
+          python3 tools/native_romfree_build.py prepare --donor donor --plan "$plan" --cc "$BANANA_CC"
+          make -C donor -f "$PWD/Makefile.native" -j4 \
+            RGDS_ROMFREE=1 RGDS_ASSET_PLAN="$plan" TARGET_PAGE_SIZE=4096 RGDS_PRIVATE_AUTOSAVE=0 \
+            CC="$BANANA_CC" OBJCOPY="$BANANA_OBJCOPY" \
+            SDL_CFLAGS="$BANANA_SDL_CFLAGS" SDL_LIBS="$BANANA_SDL_LIBS" native-romfree-player
+          cat donor/build/rgds-romfree/player/link-report.json | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Seal and archive-audit ROM-free physical-test candidate (no ROM)
+        if: success()
+        shell: bash
+        run: |
+          set -euo pipefail
+          source "$RUNNER_TEMP/rgds-sdk/env.sh"
+          player=donor/build/rgds-romfree/player
+          strip="$("$BANANA_CC" -print-prog-name=strip)"
+          python3 tools/native_romfree_package.py --runtime "$player/runtime.fixed" \
+            --link-report "$player/link-report.json" --strip "$strip" \
+            --output "$player/oot-rgds-plus-review.zip" --report "$player/package-report.json"
+          cat "$player/package-report.json" | tee -a "$GITHUB_STEP_SUMMARY"
+          python3 tests/p19_archive_gate.py "$player/oot-rgds-plus-review.zip" "$player/package-report.json" "$player/link-report.json"
+          test -s "$player/oot-rgds-plus-review.zip"
+      - uses: actions/upload-artifact@v4
+        if: success() && github.event.repository.private == false
+        with:
+          name: oot-rgds-plus-romfree-test-candidate
+          path: |
+            donor/build/rgds-romfree/player/oot-rgds-plus-review.zip
+            donor/build/rgds-romfree/player/package-report.json
+          if-no-files-found: error
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        if: success() && github.event.repository.private == false
+        with:
+          name: source-only-link-report
+          path: donor/build/rgds-romfree/player/link-report.json
+          if-no-files-found: error
+          retention-days: 7
+      - name: Clean all unsealed ELF and build objects
+        if: always()
+        run: |
+          rm -rf donor/build/rgds-romfree "$RUNNER_TEMP/romfree-plan"
+          sudo rm -rf "$RUNNER_TEMP/rgds-sdk"

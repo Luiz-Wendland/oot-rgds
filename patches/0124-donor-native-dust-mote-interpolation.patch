@@ -1,0 +1,116 @@
+diff --git a/src/overlays/actors/ovl_Object_Kankyo/z_object_kankyo.c b/src/overlays/actors/ovl_Object_Kankyo/z_object_kankyo.c
+--- a/src/overlays/actors/ovl_Object_Kankyo/z_object_kankyo.c
++++ b/src/overlays/actors/ovl_Object_Kankyo/z_object_kankyo.c
+@@ -4,7 +4,16 @@
+  * Description: Environmental Effects
+  */
+ 
+-#include "z_object_kankyo.h"
++#include "z_object_kankyo.h"
++#ifdef PORT_RGDS_NATIVE
++#include "port_interp.h"
++/* The native-only discontinuity byte occupies existing alignment padding.
++ * Preserve the effect stride and every following field's retail offset. */
++_Static_assert(sizeof(ObjectKankyoEffect) == 0x54 &&
++               __builtin_offsetof(ObjectKankyoEffect, rgdsInterpSkip) == 1 &&
++               __builtin_offsetof(ObjectKankyoEffect, pos) == 4,
++               "ObjectKankyoEffect layout changed");
++#endif
+ 
+ #include "libc64/qrand.h"
+ #include "array_count.h"
+@@ -267,8 +276,12 @@
+         viewForwardsY = viewForwards.y;
+         viewForwardsZ = viewForwards.z;
+ 
+-        switch (this->effects[i].state) {
+-            case 0: // init
++#ifdef PORT_RGDS_NATIVE
++        u8 previousState = this->effects[i].state;
++        this->effects[i].rgdsInterpSkip = 0;
++#endif
++        switch (this->effects[i].state) {
++            case 0: // init
+                 this->effects[i].base.x = play->view.eye.x + viewForwardsX * 80.0f;
+                 this->effects[i].base.y = play->view.eye.y + viewForwardsY * 80.0f;
+                 this->effects[i].base.z = play->view.eye.z + viewForwardsZ * 80.0f;
+@@ -441,7 +454,11 @@
+                         this->effects[i].base.z + this->effects[i].pos.z - baseZ > maxDist ||
+                         this->effects[i].base.z + this->effects[i].pos.z - baseZ < -maxDist) {
+ 
+-                        // when a fairy moves off screen, wrap around to the other side
++#ifdef PORT_RGDS_NATIVE
++                        /* A wrap is a discontinuity, not a flight across the camera. */
++                        this->effects[i].rgdsInterpSkip = 1;
++#endif
++                        // when a fairy moves off screen, wrap around to the other side
+                         if (this->effects[i].base.x + this->effects[i].pos.x - baseX > maxDist) {
+                             this->effects[i].base.x = baseX - maxDist;
+                             this->effects[i].pos.x = 0.0f;
+@@ -470,13 +487,20 @@
+                 }
+                 break;
+ 
+-            case 3: // reset, never reached
+-                this->effects[i].state = 0;
+-                break;
+-
+-            default:
+-                break;
+-        }
++            case 3: // reset, never reached
++                this->effects[i].state = 0;
++                break;
++
++            default:
++                break;
++        }
++#ifdef PORT_RGDS_NATIVE
++        /* New/reconfigured trail slots start at their canonical pose.
++         * Keep the flag through Draw; the next logic update clears it. */
++        if (this->effects[i].state != previousState) {
++            this->effects[i].rgdsInterpSkip = 1;
++        }
++#endif
+     }
+ }
+ 
+@@ -591,8 +615,19 @@
+ 
+             Matrix_Mult(&play->billboardMtxF, MTXMODE_APPLY);
+             Matrix_RotateZ(DEG_TO_RAD(play->state.frames * 20.0f), MTXMODE_APPLY);
+-            MATRIX_FINALIZE_AND_LOAD(POLY_XLU_DISP++, play->state.gfxCtx, "../z_object_kankyo.c", 913);
+-            gSPDisplayList(POLY_XLU_DISP++, gKokiriDustMoteModelDL);
++#ifdef PORT_RGDS_NATIVE
++            /* One stable child identity per mote inside the existing actor group.
++             * Only spatial interpolation is gated: retain the original alpha,
++             * scale, billboard rotation, material and order of translucent draws. */
++            gPortInterpPush(POLY_XLU_DISP++, 0xD0570000u + (u32)i,
++                            (this->effects[i].rgdsInterpSkip || gPortInterpCameraCut)
++                                ? PORT_INTERP_SKIP : 0);
++#endif
++            MATRIX_FINALIZE_AND_LOAD(POLY_XLU_DISP++, play->state.gfxCtx, "../z_object_kankyo.c", 913);
++            gSPDisplayList(POLY_XLU_DISP++, gKokiriDustMoteModelDL);
++#ifdef PORT_RGDS_NATIVE
++            gPortInterpPop(POLY_XLU_DISP++);
++#endif
+         }
+         CLOSE_DISPS(play->state.gfxCtx, "../z_object_kankyo.c", 922);
+     }
+diff --git a/src/overlays/actors/ovl_Object_Kankyo/z_object_kankyo.h b/src/overlays/actors/ovl_Object_Kankyo/z_object_kankyo.h
+--- a/src/overlays/actors/ovl_Object_Kankyo/z_object_kankyo.h
++++ b/src/overlays/actors/ovl_Object_Kankyo/z_object_kankyo.h
+@@ -9,8 +9,11 @@
+ typedef void (*ObjectKankyoActionFunc)(struct ObjectKankyo*, struct PlayState*);
+ 
+ typedef struct ObjectKankyoEffect {
+-    /* 0x00 */ u8 state;
+-    /* 0x04 */ Vec3f pos; // relative to base
++    /* 0x00 */ u8 state;
++#ifdef PORT_RGDS_NATIVE
++    /* 0x01 */ u8 rgdsInterpSkip; // presentation-only; original alignment padding
++#endif
++    /* 0x04 */ Vec3f pos; // relative to base
+     /* 0x10 */ Vec3f prevPos;
+     /* 0x1C */ Vec3f base;
+     /* 0x28 */ Vec3f dirPhase; // input to sin/cos for movement direction

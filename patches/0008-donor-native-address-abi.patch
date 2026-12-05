@@ -1,0 +1,974 @@
+diff --git a/include/ultra64/gbi.h b/include/ultra64/gbi.h
+--- a/include/ultra64/gbi.h
++++ b/include/ultra64/gbi.h
+@@ -2043,59 +2043,76 @@
+ /*
+  * DMA macros
+  */
+-#define gDma0p(pkt, c, s, l)                \
+-_DW({                                       \
+-    Gfx *_g = (Gfx *)(pkt);                 \
+-                                            \
+-    _g->words.w0 = (_SHIFTL((c), 24,  8) |  \
+-                    _SHIFTL((l),  0, 24));  \
+-    _g->words.w1 = (unsigned int)(s);       \
+-})
++/* ARM64: static references are lowered to linker-resolved fixup records.
++ * Dynamic packet operands must fit the native/segmented 32-bit window. */
++#if defined(PORT_RGDS_NATIVE)
++#ifdef PORT_RGDS_STATIC_FIXUPS
++#define RGDS_STATIC_ADDRESS(x) __oot_static_guest(x)
++#else
++#define RGDS_STATIC_ADDRESS(x) ((unsigned int)(__UINTPTR_TYPE__)(x))
++#endif
++#define RGDS_DYNAMIC_ADDRESS(x) (__extension__ ({ \
++    __UINTPTR_TYPE__ rgds_address_ = (__UINTPTR_TYPE__)(x); \
++    if (rgds_address_ >= 0x80000000ULL) __builtin_trap(); \
++    (unsigned int)rgds_address_; }))
++#else
++#define RGDS_STATIC_ADDRESS(x) ((unsigned int)(x))
++#define RGDS_DYNAMIC_ADDRESS(x) ((unsigned int)(x))
++#endif
++
++#define gDma0p(pkt, c, s, l)                \
++_DW({                                       \
++    Gfx *_g = (Gfx *)(pkt);                 \
++                                            \
++    _g->words.w0 = (_SHIFTL((c), 24,  8) |  \
++                    _SHIFTL((l),  0, 24));  \
++    _g->words.w1 = RGDS_DYNAMIC_ADDRESS(s);       \
++})
+ 
+-#define gsDma0p(c, s, l)    \
+-{                           \
+-   (_SHIFTL((c), 24,  8) |  \
+-    _SHIFTL((l),  0, 24)),  \
+-    (unsigned int)(s)       \
+-}
++#define gsDma0p(c, s, l)    \
++{                           \
++   (_SHIFTL((c), 24,  8) |  \
++    _SHIFTL((l),  0, 24)),  \
++    RGDS_STATIC_ADDRESS(s)       \
++}
+ 
+-#define gDma1p(pkt, c, s, l, p)             \
+-_DW({                                       \
+-    Gfx *_g = (Gfx *)(pkt);                 \
+-                                            \
+-    _g->words.w0 = (_SHIFTL((c), 24,  8) |  \
+-                    _SHIFTL((p), 16,  8) |  \
+-                    _SHIFTL((l),  0, 16));  \
+-    _g->words.w1 = (unsigned int)(s);       \
+-})
++#define gDma1p(pkt, c, s, l, p)             \
++_DW({                                       \
++    Gfx *_g = (Gfx *)(pkt);                 \
++                                            \
++    _g->words.w0 = (_SHIFTL((c), 24,  8) |  \
++                    _SHIFTL((p), 16,  8) |  \
++                    _SHIFTL((l),  0, 16));  \
++    _g->words.w1 = RGDS_DYNAMIC_ADDRESS(s);       \
++})
+ 
+-#define gsDma1p(c, s, l, p) \
+-{                           \
+-   (_SHIFTL((c), 24,  8) |  \
+-    _SHIFTL((p), 16,  8) |  \
+-    _SHIFTL((l),  0, 16)),  \
+-    (unsigned int)(s)       \
+-}
++#define gsDma1p(c, s, l, p) \
++{                           \
++   (_SHIFTL((c), 24,  8) |  \
++    _SHIFTL((p), 16,  8) |  \
++    _SHIFTL((l),  0, 16)),  \
++    RGDS_STATIC_ADDRESS(s)       \
++}
+ 
+-#define gDma2p(pkt, c, adrs, len, idx, ofs)             \
+-_DW({                                                   \
+-    Gfx *_g = (Gfx *)(pkt);                             \
+-                                                        \
+-    _g->words.w0 = (_SHIFTL((c),             24, 8) |   \
+-                    _SHIFTL(((len) - 1) / 8, 19, 5) |   \
+-                    _SHIFTL((ofs) / 8,        8, 8) |   \
+-                    _SHIFTL((idx),            0, 8));   \
+-    _g->words.w1 = (unsigned int)(adrs);                \
+-})
++#define gDma2p(pkt, c, adrs, len, idx, ofs)             \
++_DW({                                                   \
++    Gfx *_g = (Gfx *)(pkt);                             \
++                                                        \
++    _g->words.w0 = (_SHIFTL((c),             24, 8) |   \
++                    _SHIFTL(((len) - 1) / 8, 19, 5) |   \
++                    _SHIFTL((ofs) / 8,        8, 8) |   \
++                    _SHIFTL((idx),            0, 8));   \
++    _g->words.w1 = RGDS_DYNAMIC_ADDRESS(adrs);                \
++})
+ 
+-#define gsDma2p(c, adrs, len, idx, ofs) \
+-{                                       \
+-   (_SHIFTL((c),             24, 8) |   \
+-    _SHIFTL(((len) - 1) / 8, 19, 5) |   \
+-    _SHIFTL((ofs) / 8,        8, 8) |   \
+-    _SHIFTL((idx),            0, 8)),   \
+-    (unsigned int)(adrs)                \
+-}
++#define gsDma2p(c, adrs, len, idx, ofs) \
++{                                       \
++   (_SHIFTL((c),             24, 8) |   \
++    _SHIFTL(((len) - 1) / 8, 19, 5) |   \
++    _SHIFTL((ofs) / 8,        8, 8) |   \
++    _SHIFTL((idx),            0, 8)),   \
++    RGDS_STATIC_ADDRESS(adrs)                \
++}
+ 
+ #define gSPNoOp(pkt)    gDma0p(pkt, G_SPNOOP, 0, 0)
+ #define gsSPNoOp()      gsDma0p(    G_SPNOOP, 0, 0)
+@@ -2120,23 +2137,23 @@
+  *        | |seg|         address             |
+  *        +-+---+-----------------------------+
+  */
+-# define    gSPVertex(pkt, v, n, v0)                \
+-_DW({                                               \
+-    Gfx *_g = (Gfx *)(pkt);                         \
+-                                                    \
+-    _g->words.w0 = (_SHIFTL(G_VTX,      24, 8) |    \
+-                    _SHIFTL((n),        12, 8) |    \
+-                    _SHIFTL((v0) + (n),  1, 7));    \
+-    _g->words.w1 = (unsigned int)(v);               \
+-})
++# define    gSPVertex(pkt, v, n, v0)                \
++_DW({                                               \
++    Gfx *_g = (Gfx *)(pkt);                         \
++                                                    \
++    _g->words.w0 = (_SHIFTL(G_VTX,      24, 8) |    \
++                    _SHIFTL((n),        12, 8) |    \
++                    _SHIFTL((v0) + (n),  1, 7));    \
++    _g->words.w1 = RGDS_DYNAMIC_ADDRESS(v);               \
++})
+ 
+-# define    gsSPVertex(v, n, v0)    \
+-{                                   \
+-   (_SHIFTL(G_VTX,      24, 8) |    \
+-    _SHIFTL((n),        12, 8) |    \
+-    _SHIFTL((v0) + (n),  1, 7)),    \
+-    (unsigned int)(v)               \
+-}
++# define    gsSPVertex(v, n, v0)    \
++{                                   \
++   (_SHIFTL(G_VTX,      24, 8) |    \
++    _SHIFTL((n),        12, 8) |    \
++    _SHIFTL((v0) + (n),  1, 7)),    \
++    RGDS_STATIC_ADDRESS(v)               \
++}
+ #elif   (defined(F3DEX_GBI) || defined(F3DLP_GBI))
+ /*
+  * F3DEX_GBI: G_VTX GBI format was changed to support 64 vertice.
+@@ -2721,32 +2738,32 @@
+ #define G_DEPTOZS(zval, near, far, flag) \
+     G_DEPTOZSrg(zval, near, far, flag, 0, G_MAXZ)
+ 
+-#define gSPBranchLessZrg(pkt, dl, vtx, zval, near, far, flag, zmin, zmax)   \
+-_DW({                                                                       \
+-    Gfx *_g = (Gfx *)(pkt);                                                 \
+-                                                                            \
+-    _g->words.w0 = _SHIFTL(G_RDPHALF_1, 24, 8);                             \
+-    _g->words.w1 = (unsigned int)(dl);                                      \
+-                                                                            \
+-    _g = (Gfx *)(pkt);                                                      \
+-                                                                            \
+-    _g->words.w0 = (_SHIFTL(G_BRANCH_Z, 24,  8) |                           \
+-                    _SHIFTL((vtx) * 5,  12, 12) |                           \
+-                    _SHIFTL((vtx) * 2,   0, 12));                           \
+-    _g->words.w1 = G_DEPTOZSrg(zval, near, far, flag, zmin, zmax);          \
+-})
++#define gSPBranchLessZrg(pkt, dl, vtx, zval, near, far, flag, zmin, zmax)   \
++_DW({                                                                       \
++    Gfx *_g = (Gfx *)(pkt);                                                 \
++                                                                            \
++    _g->words.w0 = _SHIFTL(G_RDPHALF_1, 24, 8);                             \
++    _g->words.w1 = RGDS_DYNAMIC_ADDRESS(dl);                                      \
++                                                                            \
++    _g = (Gfx *)(pkt);                                                      \
++                                                                            \
++    _g->words.w0 = (_SHIFTL(G_BRANCH_Z, 24,  8) |                           \
++                    _SHIFTL((vtx) * 5,  12, 12) |                           \
++                    _SHIFTL((vtx) * 2,   0, 12));                           \
++    _g->words.w1 = G_DEPTOZSrg(zval, near, far, flag, zmin, zmax);          \
++})
+ 
+-#define gsSPBranchLessZrg(dl, vtx, zval, near, far, flag, zmin, zmax)   \
+-{                                                                       \
+-    _SHIFTL(G_RDPHALF_1, 24, 8),                                        \
+-    (unsigned int)(dl),                                                 \
+-},                                                                      \
+-{                                                                       \
+-   (_SHIFTL(G_BRANCH_Z, 24, 8) |                                        \
+-    _SHIFTL((vtx) * 5, 12, 12) |                                        \
+-    _SHIFTL((vtx) * 2, 0, 12)),                                         \
+-    G_DEPTOZSrg(zval, near, far, flag, zmin, zmax),                     \
+-}
++#define gsSPBranchLessZrg(dl, vtx, zval, near, far, flag, zmin, zmax)   \
++{                                                                       \
++    _SHIFTL(G_RDPHALF_1, 24, 8),                                        \
++    RGDS_STATIC_ADDRESS(dl),                                                 \
++},                                                                      \
++{                                                                       \
++   (_SHIFTL(G_BRANCH_Z, 24, 8) |                                        \
++    _SHIFTL((vtx) * 5, 12, 12) |                                        \
++    _SHIFTL((vtx) * 2, 0, 12)),                                         \
++    G_DEPTOZSrg(zval, near, far, flag, zmin, zmax),                     \
++}
+ 
+ #define gSPBranchLessZ(pkt, dl, vtx, zval, near, far, flag)         \
+     gSPBranchLessZrg(pkt, dl, vtx, zval, near, far, flag, 0, G_MAXZ)
+@@ -2760,32 +2777,32 @@
+  *  vtx  = Vertex
+  *  zval = Raw value of screen depth
+  */
+-#define gSPBranchLessZraw(pkt, dl, vtx, zval)       \
+-_DW({                                               \
+-    Gfx *_g = (Gfx *)(pkt);                         \
+-                                                    \
+-    _g->words.w0 = _SHIFTL(G_RDPHALF_1, 24, 8);     \
+-    _g->words.w1 = (unsigned int)(dl);              \
+-                                                    \
+-    _g = (Gfx *)(pkt);                              \
+-                                                    \
+-    _g->words.w0 = (_SHIFTL(G_BRANCH_Z, 24,  8) |   \
+-                    _SHIFTL((vtx) * 5,  12, 12) |   \
+-                    _SHIFTL((vtx) * 2,   0, 12));   \
+-    _g->words.w1 = (unsigned int)(zval);            \
+-})
++#define gSPBranchLessZraw(pkt, dl, vtx, zval)       \
++_DW({                                               \
++    Gfx *_g = (Gfx *)(pkt);                         \
++                                                    \
++    _g->words.w0 = _SHIFTL(G_RDPHALF_1, 24, 8);     \
++    _g->words.w1 = RGDS_DYNAMIC_ADDRESS(dl);              \
++                                                    \
++    _g = (Gfx *)(pkt);                              \
++                                                    \
++    _g->words.w0 = (_SHIFTL(G_BRANCH_Z, 24,  8) |   \
++                    _SHIFTL((vtx) * 5,  12, 12) |   \
++                    _SHIFTL((vtx) * 2,   0, 12));   \
++    _g->words.w1 = (unsigned int)(zval);            \
++})
+ 
+-#define gsSPBranchLessZraw(dl, vtx, zval)   \
+-{                                           \
+-    _SHIFTL(G_RDPHALF_1, 24, 8),            \
+-    (unsigned int)(dl),                     \
+-},                                          \
+-{                                           \
+-   (_SHIFTL(G_BRANCH_Z, 24,  8) |           \
+-    _SHIFTL((vtx) * 5,  12, 12) |           \
+-    _SHIFTL((vtx) * 2,   0, 12)),           \
+-    (unsigned int)(zval),                   \
+-}
++#define gsSPBranchLessZraw(dl, vtx, zval)   \
++{                                           \
++    _SHIFTL(G_RDPHALF_1, 24, 8),            \
++    RGDS_STATIC_ADDRESS(dl),                     \
++},                                          \
++{                                           \
++   (_SHIFTL(G_BRANCH_Z, 24,  8) |           \
++    _SHIFTL((vtx) * 5,  12, 12) |           \
++    _SHIFTL((vtx) * 2,   0, 12)),           \
++    (unsigned int)(zval),                   \
++}
+ 
+ /*
+  * gSPLoadUcode   RSP loads specified ucode.
+@@ -2793,30 +2810,30 @@
+  * uc_start  = ucode text section start
+  * uc_dstart = ucode data section start
+  */
+-#define gSPLoadUcodeEx(pkt, uc_start, uc_dstart, uc_dsize)  \
+-_DW({                                                       \
+-    Gfx *_g = (Gfx *)(pkt);                                 \
+-                                                            \
+-    _g->words.w0 = _SHIFTL(G_RDPHALF_1, 24, 8);             \
+-    _g->words.w1 = (unsigned int)(uc_dstart);               \
+-                                                            \
+-    _g = (Gfx *)(pkt);                                      \
+-                                                            \
+-    _g->words.w0 = (_SHIFTL(G_LOAD_UCODE,        24,  8) |  \
+-                    _SHIFTL((int)(uc_dsize) - 1,  0, 16));  \
+-    _g->words.w1 = (unsigned int)(uc_start);                \
+-})
++#define gSPLoadUcodeEx(pkt, uc_start, uc_dstart, uc_dsize)  \
++_DW({                                                       \
++    Gfx *_g = (Gfx *)(pkt);                                 \
++                                                            \
++    _g->words.w0 = _SHIFTL(G_RDPHALF_1, 24, 8);             \
++    _g->words.w1 = RGDS_DYNAMIC_ADDRESS(uc_dstart);               \
++                                                            \
++    _g = (Gfx *)(pkt);                                      \
++                                                            \
++    _g->words.w0 = (_SHIFTL(G_LOAD_UCODE,        24,  8) |  \
++                    _SHIFTL((int)(uc_dsize) - 1,  0, 16));  \
++    _g->words.w1 = RGDS_DYNAMIC_ADDRESS(uc_start);                \
++})
+ 
+-#define gsSPLoadUcodeEx(uc_start, uc_dstart, uc_dsize)  \
+-{                                                       \
+-    _SHIFTL(G_RDPHALF_1, 24, 8),                        \
+-    (unsigned int)(uc_dstart),                          \
+-},                                                      \
+-{                                                       \
+-   (_SHIFTL(G_LOAD_UCODE,        24,  8) |              \
+-    _SHIFTL((int)(uc_dsize) - 1,  0, 16)),              \
+-    (unsigned int)(uc_start),                           \
+-}
++#define gsSPLoadUcodeEx(uc_start, uc_dstart, uc_dsize)  \
++{                                                       \
++    _SHIFTL(G_RDPHALF_1, 24, 8),                        \
++    RGDS_STATIC_ADDRESS(uc_dstart),                          \
++},                                                      \
++{                                                       \
++   (_SHIFTL(G_LOAD_UCODE,        24,  8) |              \
++    _SHIFTL((int)(uc_dsize) - 1,  0, 16)),              \
++    RGDS_STATIC_ADDRESS(uc_start),                           \
++}
+ 
+ #define gSPLoadUcode(pkt, uc_start, uc_dstart)  \
+         gSPLoadUcodeEx((pkt), (uc_start), (uc_dstart), SP_UCODE_DATA_SIZE)
+@@ -2835,25 +2852,25 @@
+ /*
+  * gSPDma_io  DMA to/from DMEM/IMEM for DEBUG.
+  */
+-#define gSPDma_io(pkt, flag, dmem, dram, size)      \
+-_DW({                                               \
+-    Gfx *_g = (Gfx *)(pkt);                         \
+-                                                    \
+-    _g->words.w0 = (_SHIFTL(G_DMA_IO, 24, 8) |      \
+-                    _SHIFTL((flag), 23, 1) |        \
+-                    _SHIFTL((dmem) / 8, 13, 10) |   \
+-                    _SHIFTL((size) - 1, 0, 12));    \
+-    _g->words.w1 = (unsigned int)(dram);            \
+-})
++#define gSPDma_io(pkt, flag, dmem, dram, size)      \
++_DW({                                               \
++    Gfx *_g = (Gfx *)(pkt);                         \
++                                                    \
++    _g->words.w0 = (_SHIFTL(G_DMA_IO, 24, 8) |      \
++                    _SHIFTL((flag), 23, 1) |        \
++                    _SHIFTL((dmem) / 8, 13, 10) |   \
++                    _SHIFTL((size) - 1, 0, 12));    \
++    _g->words.w1 = RGDS_DYNAMIC_ADDRESS(dram);            \
++})
+ 
+-#define gsSPDma_io(flag, dmem, dram, size)  \
+-{                                           \
+-   (_SHIFTL(G_DMA_IO,   24,  8) |           \
+-    _SHIFTL((flag),     23,  1) |           \
+-    _SHIFTL((dmem) / 8, 13, 10) |           \
+-    _SHIFTL((size) - 1,  0, 12)),           \
+-    (unsigned int)(dram)                    \
+-}
++#define gsSPDma_io(flag, dmem, dram, size)  \
++{                                           \
++   (_SHIFTL(G_DMA_IO,   24,  8) |           \
++    _SHIFTL((flag),     23,  1) |           \
++    _SHIFTL((dmem) / 8, 13, 10) |           \
++    _SHIFTL((size) - 1,  0, 12)),           \
++    RGDS_STATIC_ADDRESS(dram)                    \
++}
+ 
+ #define gSPDmaRead(pkt,dmem,dram,size)  gSPDma_io((pkt),0,(dmem),(dram),(size))
+ #define gsSPDmaRead(dmem,dram,size)     gsSPDma_io(     0,(dmem),(dram),(size))
+@@ -3486,25 +3503,25 @@
+ #define gsDPSetRenderMode(c0, c1)   \
+     gsSPSetOtherMode(    G_SETOTHERMODE_L, G_MDSFT_RENDERMODE, 29, (c0) | (c1))
+ 
+-#define gSetImage(pkt, cmd, fmt, siz, width, i)     \
+-_DW({                                               \
+-    Gfx *_g = (Gfx *)(pkt);                         \
+-                                                    \
+-    _g->words.w0 = (_SHIFTL(cmd,         24,  8) |  \
+-                    _SHIFTL(fmt,         21,  3) |  \
+-                    _SHIFTL(siz,         19,  2) |  \
+-                    _SHIFTL((width) - 1,  0, 12));  \
+-    _g->words.w1 = (unsigned int)(i);               \
+-})
++#define gSetImage(pkt, cmd, fmt, siz, width, i)     \
++_DW({                                               \
++    Gfx *_g = (Gfx *)(pkt);                         \
++                                                    \
++    _g->words.w0 = (_SHIFTL(cmd,         24,  8) |  \
++                    _SHIFTL(fmt,         21,  3) |  \
++                    _SHIFTL(siz,         19,  2) |  \
++                    _SHIFTL((width) - 1,  0, 12));  \
++    _g->words.w1 = RGDS_DYNAMIC_ADDRESS(i);               \
++})
+ 
+-#define gsSetImage(cmd, fmt, siz, width, i) \
+-{                                           \
+-   (_SHIFTL(cmd,         24,  8) |          \
+-    _SHIFTL(fmt,         21,  3) |          \
+-    _SHIFTL(siz,         19,  2) |          \
+-    _SHIFTL((width) - 1,  0, 12)),          \
+-    (unsigned int)(i)                       \
+-}
++#define gsSetImage(cmd, fmt, siz, width, i) \
++{                                           \
++   (_SHIFTL(cmd,         24,  8) |          \
++    _SHIFTL(fmt,         21,  3) |          \
++    _SHIFTL(siz,         19,  2) |          \
++    _SHIFTL((width) - 1,  0, 12)),          \
++    RGDS_STATIC_ADDRESS(i)                       \
++}
+ 
+ #define gDPSetColorImage(pkt, f, s, w, i)   gSetImage(pkt, G_SETCIMG, f, s, w, i)
+ #define gsDPSetColorImage(f, s, w, i)       gsSetImage(    G_SETCIMG, f, s, w, i)
+diff --git a/include/ultra64/gs2dex.h b/include/ultra64/gs2dex.h
+--- a/include/ultra64/gs2dex.h
++++ b/include/ultra64/gs2dex.h
+@@ -27,195 +27,215 @@
+ #define	G_BG_FLAG_FLIPS		0x01
+ #define	G_BG_FLAG_FLIPT		0x10
+ 
+-/* Non scalable background plane */
+-typedef	struct	{
+-  u16   imageX;		/* x-coordinate of upper-left position of texture (u10.5) */
+-  u16	imageW;		/* width of the texture (u10.2) */
+-  s16	frameX;		/* upper-left position of transferred frame (s10.2) */
+-  u16	frameW;		/* width of transferred frame (u10.2) */
+-
+-  u16   imageY; 	/* y-coordinate of upper-left position of texture (u10.5) */
+-  u16	imageH;		/* height of the texture (u10.2) */
+-  s16	frameY;		/* upper-left position of transferred frame (s10.2) */
+-  u16	frameH;		/* height of transferred frame (u10.2) */
+-
+-  u64  *imagePtr;	/* texture source address on DRAM */
+-  u16	imageLoad;	/* which to use, LoadBlock or  LoadTile */
+-  u8	imageFmt;	/* format of texel - G_IM_FMT_*  */
+-  u8	imageSiz;	/* size of texel - G_IM_SIZ_*   */
+-  u16   imagePal; 	/* pallet number  */
+-  u16	imageFlip;	/* right & left image inversion (Inverted by G_BG_FLAG_FLIPS) */
+-
+-  /* The following is set in the initialization routine guS2DInitBg(). There is no need for the user to set it. */
+-  u16	tmemW;		/* TMEM width and Word size of frame 1 line.
+-                           At LoadBlock, GS_PIX2TMEM(imageW/4,imageSiz)
+-                           At LoadTile  GS_PIX2TMEM(frameW/4,imageSiz)+1 */
+-  u16	tmemH;		/* height of TMEM loadable at a time (s13.2) 4 times value
+-			   When the normal texture, 512/tmemW*4
+-			   When the CI texture, 256/tmemW*4 */
+-  u16	tmemLoadSH;	/* SH value
+-			   At LoadBlock, tmemSize/2-1
+-			   At LoadTile, tmemW*16-1 */
+-  u16	tmemLoadTH;	/* TH value or Stride value
+-			   At LoadBlock, GS_CALC_DXT(tmemW)
+-			   At LoadTile, tmemH-1 */
+-  u16	tmemSizeW;	/* skip value of imagePtr for image 1-line
+-			   At LoadBlock, tmemW*2
+-                           At LoadTile, GS_PIX2TMEM(imageW/4,imageSiz)*2 */
+-  u16	tmemSize;	/* skip value of imagePtr for 1-loading
+-			   = tmemSizeW*tmemH                          */
+-} uObjBg_t;		/* 40 bytes */
+-
+-/* Scalable background plane */
+-typedef	struct	{
+-  u16   imageX;		/* x-coordinate of upper-left position of texture (u10.5) */
+-  u16	imageW;		/* width of texture (u10.2) */
+-  s16	frameX;		/* upper-left position of transferred frame (s10.2) */
+-  u16	frameW;		/* width of transferred frame (u10.2) */
+-
+-  u16   imageY; 	/* y-coordinate of upper-left position of texture (u10.5) */
+-  u16	imageH;		/* height of texture (u10.2) */
+-  s16	frameY;		/* upper-left position of transferred frame (s10.2) */
+-  u16	frameH;		/* height of transferred frame (u10.2) */
+-
+-  u64  *imagePtr;	/* texture source address on DRAM */
+-  u16	imageLoad;	/* Which to use, LoadBlock or LoadTile? */
+-  u8	imageFmt;	/* format of texel - G_IM_FMT_*  */
+-  u8	imageSiz;	/* size of texel - G_IM_SIZ_*  */
+-  u16   imagePal; 	/* pallet number */
+-  u16	imageFlip;	/* right & left image inversion (Inverted by G_BG_FLAG_FLIPS) */
+-
+-  u16	scaleW;		/* scale value of X-direction (u5.10) */
+-  u16	scaleH;		/* scale value of Y-direction (u5.10) */
+-  s32	imageYorig;	/* start point of drawing on image (s20.5) */
+-
+-  u8	padding[4];
+-
+-} uObjScaleBg_t;	/* 40 bytes */
+-
+-typedef union uObjBg {
+-  uObjBg_t        b;
+-  uObjScaleBg_t   s;
+-  long long int   force_structure_alignment;
+-} uObjBg;
+-
+-/*---------------------------------------------------------------------------*
+- *	2D Objects
+- *---------------------------------------------------------------------------*/
+-#define	G_OBJ_FLAG_FLIPS	1<<0		/* inversion to S-direction */
+-#define	G_OBJ_FLAG_FLIPT	1<<4		/* nversion to T-direction */
+-
+-typedef struct uObjSprite_t {
+-  s16  objX;		/* s10.2 OBJ x-coordinate of upper-left end */
+-  u16  scaleW;		/* u5.10 Scaling of u5.10 width direction   */
+-  u16  imageW;		/* u10.5 width of u10.5 texture (length of S-direction) */
+-  u16  paddingX;	/* Unused - Always 0 */
+-  s16  objY;		/* s10.2 OBJ y-coordinate of s10.2 OBJ upper-left end */
+-  u16  scaleH;		/* u5.10 Scaling of u5.10 height direction */
+-  u16  imageH;		/* u10.5 height of u10.5 texture (length of T-direction) */
+-  u16  paddingY;	/* Unused - Always 0 */
+-  u16  imageStride;	/* folding width of texel (In units of 64bit word) */
+-  u16  imageAdrs;	/* texture header position in TMEM (In units of 64bit word) */
+-  u8   imageFmt;	/* format of texel - G_IM_FMT_* */
+-  u8   imageSiz;	/* size of texel - G_IM_SIZ_* */
+-  u8   imagePal;	/* pallet number (0-7) */
+-  u8   imageFlags;	/* The display flag - G_OBJ_FLAG_FLIP* */
+-} uObjSprite_t;		/* 24 bytes */
+-
+-typedef union uObjSprite {
+-  uObjSprite_t      s;
+-  long long int   force_structure_alignment;
+-} uObjSprite;
+-
+-/*---------------------------------------------------------------------------*
+- *	2D Matrix
+- *---------------------------------------------------------------------------*/
+-typedef struct uObjMtx_t {
+-  s32   A, B, C, D;     /* s15.16 */
+-  s16   X, Y;           /* s10.2  */
+-  u16   BaseScaleX;	/* u5.10  */
+-  u16   BaseScaleY;	/* u5.10  */
+-} uObjMtx_t;		/* 24 bytes */
+-
+-typedef union uObjMtx {
+-  uObjMtx_t	m;
+-  long long int force_structure_alignment;
+-} uObjMtx;
+-
+-typedef struct uObjSubMtx_t {
+-  s16   X, Y;           /* s10.2  */
+-  u16   BaseScaleX;	/* u5.10  */
+-  u16   BaseScaleY;	/* u5.10  */
+-} uObjSubMtx_t;		/* 8 bytes */
+-
+-typedef union uObjSubMtx {
+-  uObjSubMtx_t	m;
+-  long long int force_structure_alignment;
+-} uObjSubMtx;
+-
+-/*---------------------------------------------------------------------------*
+- *	Loading into TMEM
+- *---------------------------------------------------------------------------*/
+-#define	G_OBJLT_TXTRBLOCK	0x00001033
+-#define	G_OBJLT_TXTRTILE	0x00fc1034
+-#define	G_OBJLT_TLUT		0x00000030
+-
+-#define	GS_TB_TSIZE(pix,siz)	(GS_PIX2TMEM((pix),(siz))-1)
+-#define	GS_TB_TLINE(pix,siz)	(GS_CALC_DXT(GS_PIX2TMEM((pix),(siz))))
+-
+-typedef	struct	{
+-  u32	type;		/* G_OBJLT_TXTRBLOCK divided into types */
+-  u64	*image;		/* texture source address on DRAM */
+-  u16	tmem;		/* loaded TMEM word address (8byteWORD) */
+-  u16	tsize;		/* Texture size, Specified by macro GS_TB_TSIZE() */
+-  u16	tline;		/* width of Texture 1-line, Specified by macro GS_TB_TLINE() */
+-  u16	sid;		/* STATE ID Multipled by 4 (Either one of  0, 4, 8 and 12) */
+-  u32	flag;		/* STATE flag  */
+-  u32	mask;		/* STATE mask  */
+-} uObjTxtrBlock_t;		/* 24 bytes */
+-
+-#define	GS_TT_TWIDTH(pix,siz)	((GS_PIX2TMEM((pix), (siz))<<2)-1)
+-#define	GS_TT_THEIGHT(pix,siz)	(((pix)<<2)-1)
+-
+-typedef	struct	{
+-  u32	type;		/* G_OBJLT_TXTRTILE divided into types */
+-  u64	*image;		/* texture source address on DRAM */
+-  u16	tmem;		/* loaded TMEM word address (8byteWORD)*/
+-  u16	twidth;		/* width of Texture (Specified by macro GS_TT_TWIDTH()) */
+-  u16	theight;	/* height of Texture (Specified by macro GS_TT_THEIGHT()) */
+-  u16	sid;		/* STATE ID Multipled by 4 (Either one of  0, 4, 8 and 12) */
+-  u32	flag;		/* STATE flag  */
+-  u32	mask;		/* STATE mask  */
+-} uObjTxtrTile_t;		/* 24 bytes */
+-
+-#define	GS_PAL_HEAD(head)	((head)+256)
+-#define	GS_PAL_NUM(num)		((num)-1)
+-
+-typedef	struct	{
+-  u32	type;		/* G_OBJLT_TLUT divided into types */
+-  u64	*image;		/* texture source address on DRAM */
+-  u16	phead;		/* pallet number of load header (Between 256 and 511) */
+-  u16	pnum;		/* loading pallet number -1 */
+-  u16   zero;		/* Assign 0 all the time */
+-  u16	sid;		/* STATE ID Multipled by 4 (Either one of  0, 4, 8 and 12)*/
+-  u32	flag;		/* STATE flag  */
+-  u32	mask;		/* STATE mask  */
+-} uObjTxtrTLUT_t;		/* 24 bytes */
+-
+-typedef union uObjTxtr {
+-  uObjTxtrBlock_t      block;
+-  uObjTxtrTile_t       tile;
+-  uObjTxtrTLUT_t       tlut;
+-  long long int   force_structure_alignment;
+-} uObjTxtr;
+-
+-/*---------------------------------------------------------------------------*
+- *	Loading into TMEM & 2D Objects
+- *---------------------------------------------------------------------------*/
+-typedef	struct	{
+-  uObjTxtr	txtr;
+-  uObjSprite	sprite;
+-} uObjTxSprite;		/* 48 bytes */
++/* Non scalable background plane */
++typedef	struct	{
++  u16   imageX;		/* x-coordinate of upper-left position of texture (u10.5) */
++  u16	imageW;		/* width of the texture (u10.2) */
++  s16	frameX;		/* upper-left position of transferred frame (s10.2) */
++  u16	frameW;		/* width of transferred frame (u10.2) */
++
++  u16   imageY; 	/* y-coordinate of upper-left position of texture (u10.5) */
++  u16	imageH;		/* height of the texture (u10.2) */
++  s16	frameY;		/* upper-left position of transferred frame (s10.2) */
++  u16	frameH;		/* height of transferred frame (u10.2) */
++
++#ifdef PORT_RGDS_NATIVE
++  u32   imagePtr;	/* texture source address on DRAM */
++#else
++  u64  *imagePtr;	/* texture source address on DRAM */
++#endif
++  u16	imageLoad;	/* which to use, LoadBlock or  LoadTile */
++  u8	imageFmt;	/* format of texel - G_IM_FMT_*  */
++  u8	imageSiz;	/* size of texel - G_IM_SIZ_*   */
++  u16   imagePal; 	/* pallet number  */
++  u16	imageFlip;	/* right & left image inversion (Inverted by G_BG_FLAG_FLIPS) */
++
++  /* The following is set in the initialization routine guS2DInitBg(). There is no need for the user to set it. */
++  u16	tmemW;		/* TMEM width and Word size of frame 1 line.
++                           At LoadBlock, GS_PIX2TMEM(imageW/4,imageSiz)
++                           At LoadTile  GS_PIX2TMEM(frameW/4,imageSiz)+1 */
++  u16	tmemH;		/* height of TMEM loadable at a time (s13.2) 4 times value
++			   When the normal texture, 512/tmemW*4
++			   When the CI texture, 256/tmemW*4 */
++  u16	tmemLoadSH;	/* SH value
++			   At LoadBlock, tmemSize/2-1
++			   At LoadTile, tmemW*16-1 */
++  u16	tmemLoadTH;	/* TH value or Stride value
++			   At LoadBlock, GS_CALC_DXT(tmemW)
++			   At LoadTile, tmemH-1 */
++  u16	tmemSizeW;	/* skip value of imagePtr for image 1-line
++			   At LoadBlock, tmemW*2
++                           At LoadTile, GS_PIX2TMEM(imageW/4,imageSiz)*2 */
++  u16	tmemSize;	/* skip value of imagePtr for 1-loading
++			   = tmemSizeW*tmemH                          */
++} uObjBg_t;		/* 40 bytes */
++
++/* Scalable background plane */
++typedef	struct	{
++  u16   imageX;		/* x-coordinate of upper-left position of texture (u10.5) */
++  u16	imageW;		/* width of texture (u10.2) */
++  s16	frameX;		/* upper-left position of transferred frame (s10.2) */
++  u16	frameW;		/* width of transferred frame (u10.2) */
++
++  u16   imageY; 	/* y-coordinate of upper-left position of texture (u10.5) */
++  u16	imageH;		/* height of texture (u10.2) */
++  s16	frameY;		/* upper-left position of transferred frame (s10.2) */
++  u16	frameH;		/* height of transferred frame (u10.2) */
++
++#ifdef PORT_RGDS_NATIVE
++  u32   imagePtr;	/* texture source address on DRAM */
++#else
++  u64  *imagePtr;	/* texture source address on DRAM */
++#endif
++  u16	imageLoad;	/* Which to use, LoadBlock or LoadTile? */
++  u8	imageFmt;	/* format of texel - G_IM_FMT_*  */
++  u8	imageSiz;	/* size of texel - G_IM_SIZ_*  */
++  u16   imagePal; 	/* pallet number */
++  u16	imageFlip;	/* right & left image inversion (Inverted by G_BG_FLAG_FLIPS) */
++
++  u16	scaleW;		/* scale value of X-direction (u5.10) */
++  u16	scaleH;		/* scale value of Y-direction (u5.10) */
++  s32	imageYorig;	/* start point of drawing on image (s20.5) */
++
++  u8	padding[4];
++
++} uObjScaleBg_t;	/* 40 bytes */
++
++typedef union uObjBg {
++  uObjBg_t        b;
++  uObjScaleBg_t   s;
++  long long int   force_structure_alignment;
++} uObjBg;
++
++/*---------------------------------------------------------------------------*
++ *	2D Objects
++ *---------------------------------------------------------------------------*/
++#define	G_OBJ_FLAG_FLIPS	1<<0		/* inversion to S-direction */
++#define	G_OBJ_FLAG_FLIPT	1<<4		/* nversion to T-direction */
++
++typedef struct uObjSprite_t {
++  s16  objX;		/* s10.2 OBJ x-coordinate of upper-left end */
++  u16  scaleW;		/* u5.10 Scaling of u5.10 width direction   */
++  u16  imageW;		/* u10.5 width of u10.5 texture (length of S-direction) */
++  u16  paddingX;	/* Unused - Always 0 */
++  s16  objY;		/* s10.2 OBJ y-coordinate of s10.2 OBJ upper-left end */
++  u16  scaleH;		/* u5.10 Scaling of u5.10 height direction */
++  u16  imageH;		/* u10.5 height of u10.5 texture (length of T-direction) */
++  u16  paddingY;	/* Unused - Always 0 */
++  u16  imageStride;	/* folding width of texel (In units of 64bit word) */
++  u16  imageAdrs;	/* texture header position in TMEM (In units of 64bit word) */
++  u8   imageFmt;	/* format of texel - G_IM_FMT_* */
++  u8   imageSiz;	/* size of texel - G_IM_SIZ_* */
++  u8   imagePal;	/* pallet number (0-7) */
++  u8   imageFlags;	/* The display flag - G_OBJ_FLAG_FLIP* */
++} uObjSprite_t;		/* 24 bytes */
++
++typedef union uObjSprite {
++  uObjSprite_t      s;
++  long long int   force_structure_alignment;
++} uObjSprite;
++
++/*---------------------------------------------------------------------------*
++ *	2D Matrix
++ *---------------------------------------------------------------------------*/
++typedef struct uObjMtx_t {
++  s32   A, B, C, D;     /* s15.16 */
++  s16   X, Y;           /* s10.2  */
++  u16   BaseScaleX;	/* u5.10  */
++  u16   BaseScaleY;	/* u5.10  */
++} uObjMtx_t;		/* 24 bytes */
++
++typedef union uObjMtx {
++  uObjMtx_t	m;
++  long long int force_structure_alignment;
++} uObjMtx;
++
++typedef struct uObjSubMtx_t {
++  s16   X, Y;           /* s10.2  */
++  u16   BaseScaleX;	/* u5.10  */
++  u16   BaseScaleY;	/* u5.10  */
++} uObjSubMtx_t;		/* 8 bytes */
++
++typedef union uObjSubMtx {
++  uObjSubMtx_t	m;
++  long long int force_structure_alignment;
++} uObjSubMtx;
++
++/*---------------------------------------------------------------------------*
++ *	Loading into TMEM
++ *---------------------------------------------------------------------------*/
++#define	G_OBJLT_TXTRBLOCK	0x00001033
++#define	G_OBJLT_TXTRTILE	0x00fc1034
++#define	G_OBJLT_TLUT		0x00000030
++
++#define	GS_TB_TSIZE(pix,siz)	(GS_PIX2TMEM((pix),(siz))-1)
++#define	GS_TB_TLINE(pix,siz)	(GS_CALC_DXT(GS_PIX2TMEM((pix),(siz))))
++
++typedef	struct	{
++  u32	type;		/* G_OBJLT_TXTRBLOCK divided into types */
++#ifdef PORT_RGDS_NATIVE
++  u32   image;		/* texture source address on DRAM */
++#else
++  u64	*image;		/* texture source address on DRAM */
++#endif
++  u16	tmem;		/* loaded TMEM word address (8byteWORD) */
++  u16	tsize;		/* Texture size, Specified by macro GS_TB_TSIZE() */
++  u16	tline;		/* width of Texture 1-line, Specified by macro GS_TB_TLINE() */
++  u16	sid;		/* STATE ID Multipled by 4 (Either one of  0, 4, 8 and 12) */
++  u32	flag;		/* STATE flag  */
++  u32	mask;		/* STATE mask  */
++} uObjTxtrBlock_t;		/* 24 bytes */
++
++#define	GS_TT_TWIDTH(pix,siz)	((GS_PIX2TMEM((pix), (siz))<<2)-1)
++#define	GS_TT_THEIGHT(pix,siz)	(((pix)<<2)-1)
++
++typedef	struct	{
++  u32	type;		/* G_OBJLT_TXTRTILE divided into types */
++#ifdef PORT_RGDS_NATIVE
++  u32   image;		/* texture source address on DRAM */
++#else
++  u64	*image;		/* texture source address on DRAM */
++#endif
++  u16	tmem;		/* loaded TMEM word address (8byteWORD)*/
++  u16	twidth;		/* width of Texture (Specified by macro GS_TT_TWIDTH()) */
++  u16	theight;	/* height of Texture (Specified by macro GS_TT_THEIGHT()) */
++  u16	sid;		/* STATE ID Multipled by 4 (Either one of  0, 4, 8 and 12) */
++  u32	flag;		/* STATE flag  */
++  u32	mask;		/* STATE mask  */
++} uObjTxtrTile_t;		/* 24 bytes */
++
++#define	GS_PAL_HEAD(head)	((head)+256)
++#define	GS_PAL_NUM(num)		((num)-1)
++
++typedef	struct	{
++  u32	type;		/* G_OBJLT_TLUT divided into types */
++#ifdef PORT_RGDS_NATIVE
++  u32   image;		/* texture source address on DRAM */
++#else
++  u64	*image;		/* texture source address on DRAM */
++#endif
++  u16	phead;		/* pallet number of load header (Between 256 and 511) */
++  u16	pnum;		/* loading pallet number -1 */
++  u16   zero;		/* Assign 0 all the time */
++  u16	sid;		/* STATE ID Multipled by 4 (Either one of  0, 4, 8 and 12)*/
++  u32	flag;		/* STATE flag  */
++  u32	mask;		/* STATE mask  */
++} uObjTxtrTLUT_t;		/* 24 bytes */
++
++typedef union uObjTxtr {
++  uObjTxtrBlock_t      block;
++  uObjTxtrTile_t       tile;
++  uObjTxtrTLUT_t       tlut;
++  long long int   force_structure_alignment;
++} uObjTxtr;
++
++/*---------------------------------------------------------------------------*
++ *	Loading into TMEM & 2D Objects
++ *---------------------------------------------------------------------------*/
++typedef	struct	{
++  uObjTxtr	txtr;
++  uObjSprite	sprite;
++} uObjTxSprite;		/* 48 bytes */
+ 
+ /*===========================================================================*
+  *	GBI Commands for S2DEX microcode
+diff --git a/src/code/z_room.c b/src/code/z_room.c
+--- a/src/code/z_room.c
++++ b/src/code/z_room.c
+@@ -337,7 +337,11 @@
+     bg->b.imageY = 0;
+     bg->b.imageH = height * (1 << 2);
+     bg->b.frameY = offsetY * (1 << 2);
+-    bg->b.imagePtr = tex;
++#ifdef PORT_RGDS_NATIVE
++    bg->b.imagePtr = RGDS_DYNAMIC_ADDRESS(tex);
++#else
++    bg->b.imagePtr = tex;
++#endif
+     bg->b.imageLoad = G_BGLT_LOADTILE;
+     bg->b.imageFmt = fmt;
+     bg->b.imageSiz = siz;
+diff --git a/include/libc/stdint.h b/include/libc/stdint.h
+--- a/include/libc/stdint.h
++++ b/include/libc/stdint.h
+@@ -1,8 +1,21 @@
+ #ifndef STDINT_H
+ #define STDINT_H
+ 
+-typedef signed long intptr_t;
+-typedef unsigned long uintptr_t;
++#ifdef PORT_RGDS_NATIVE
++typedef __INT8_TYPE__ int8_t;
++typedef __UINT8_TYPE__ uint8_t;
++typedef __INT16_TYPE__ int16_t;
++typedef __UINT16_TYPE__ uint16_t;
++typedef __INT32_TYPE__ int32_t;
++typedef __UINT32_TYPE__ uint32_t;
++typedef __INT64_TYPE__ int64_t;
++typedef __UINT64_TYPE__ uint64_t;
++typedef __INTPTR_TYPE__ intptr_t;
++typedef __UINTPTR_TYPE__ uintptr_t;
++#else
++typedef signed long intptr_t;
++typedef unsigned long uintptr_t;
++#endif
+ 
+ #define INT8_MIN    (-0x80)
+ #define INT16_MIN   (-0x8000)
+@@ -19,8 +32,14 @@
+ #define UINT32_MAX  0xFFFFFFFF
+ #define UINT64_MAX  0xFFFFFFFFFFFFFFFF
+ 
+-#define INTPTR_MIN  INT32_MIN
+-#define INTPTR_MAX  INT32_MAX
+-#define UINTPTR_MAX UINT32_MAX
++#ifdef PORT_RGDS_NATIVE
++#define INTPTR_MIN (-__INTPTR_MAX__ - 1)
++#define INTPTR_MAX __INTPTR_MAX__
++#define UINTPTR_MAX __UINTPTR_MAX__
++#else
++#define INTPTR_MIN  INT32_MIN
++#define INTPTR_MAX  INT32_MAX
++#define UINTPTR_MAX UINT32_MAX
++#endif
+ 
+ #endif
+diff --git a/include/ultra64/convert.h b/include/ultra64/convert.h
+--- a/include/ultra64/convert.h
++++ b/include/ultra64/convert.h
+@@ -11,8 +11,18 @@
+ 
+ /* PORT native guard: 3DS host pointers pass through; N64/GC/iQue keep the stock
+  * macros so the ROM byte-matches. */
+-#ifdef __3DS__
+-#define OS_K0_TO_PHYSICAL(x)    ((u32)(x) >= 0x80000000u ? (u32)((char*)(x)-0x80000000) : (u32)(x))
++#ifdef PORT_RGDS_NATIVE
++/* A host address is not a KSEG0 address. Check before converting. */
++#define RGDS_PHYSICAL(x) (__extension__ ({ \
++    __UINTPTR_TYPE__ a_ = (__UINTPTR_TYPE__)(x); \
++    if (a_ >= 0x80000000ULL) __builtin_trap(); \
++    (u32)a_; }))
++#define OS_K0_TO_PHYSICAL(x) RGDS_PHYSICAL(x)
++#define OS_K1_TO_PHYSICAL(x) RGDS_PHYSICAL(x)
++#define OS_PHYSICAL_TO_K0(x) ((void*)(__UINTPTR_TYPE__)(x))
++#define OS_PHYSICAL_TO_K1(x) ((void*)(__UINTPTR_TYPE__)(x))
++#elif defined(__3DS__)
++#define OS_K0_TO_PHYSICAL(x)    ((u32)(x) >= 0x80000000u ? (u32)((char*)(x)-0x80000000) : (u32)(x))
+ #define OS_K1_TO_PHYSICAL(x)    ((u32)(x) >= 0xA0000000u ? (u32)((char*)(x)-0xA0000000) : (u32)(x))
+ 
+ #define OS_PHYSICAL_TO_K0(x)    ((u32)(x) >= 0x10000000u ? (void*)(u32)(x) : (void*)((u32)(x)+0x80000000))
+diff --git a/port/src/ultra_shims.c b/port/src/ultra_shims.c
+--- a/port/src/ultra_shims.c
++++ b/port/src/ultra_shims.c
+@@ -148,7 +148,11 @@
+ void osInvalICache(void* addr, s32 size) { (void)addr; (void)size; }
+ void osWritebackDCache(void* addr, s32 size) { (void)addr; (void)size; }
+ void osWritebackDCacheAll(void) {}
+-u32 osVirtualToPhysical(void* addr) { return (u32)(uintptr_t)addr; }
++#ifdef PORT_RGDS_NATIVE
++u32 osVirtualToPhysical(void* addr) { return RGDS_PHYSICAL(addr); }
++#else
++u32 osVirtualToPhysical(void* addr) { return (u32)(uintptr_t)addr; }
++#endif
+ void osMapTLBRdb(void) {}
+ void osUnmapTLBAll(void) {}
+ s32 osAfterPreNMI(void) { return 0; }
+diff --git a/port/include/segmented_address.h b/port/include/segmented_address.h
+--- a/port/include/segmented_address.h
++++ b/port/include/segmented_address.h
+@@ -62,8 +62,14 @@
+         v &= 0x1FFFFFFFu; /* segment base was a KSEG0 address */
+     }
+     return (void*)v;
+-#else
+-    if (addr >= 0x10000000u) {
++#elif defined(PORT_RGDS_NATIVE)
++    if (addr == 0 || addr >= 0x10000000u) return (void*)addr;
++    v = gSegments[SEGMENT_NUMBER(addr)];
++    if (!v) __builtin_trap();
++    if (v > (__UINTPTR_TYPE__)-1 - SEGMENT_OFFSET(addr)) __builtin_trap();
++    return (void*)(v + SEGMENT_OFFSET(addr));
++#else
++    if (addr >= 0x10000000u) {
+         return (void*)addr; /* already a native (or KSEG) pointer */
+     }
+     v = gSegments[SEGMENT_NUMBER(addr)] + SEGMENT_OFFSET(addr);
+diff --git a/port/src/gfx/gfx_pc.c b/port/src/gfx/gfx_pc.c
+--- a/port/src/gfx/gfx_pc.c
++++ b/port/src/gfx/gfx_pc.c
+@@ -4925,8 +4925,13 @@
+         }
+         return (void *) v;
+     }
+-#else
+-    if (w1 >= 0x10000000u || w1 == 0) {
++#elif defined(PORT_RGDS_NATIVE)
++    if (w1 == 0 || w1 >= 0x10000000u) return (void*)w1;
++    v = gfx_port_segments[(w1 >> 24) & 15u];
++    if (!v || v > UINTPTR_MAX - (w1 & 0x00ffffffu)) __builtin_trap();
++    return (void*)(v + (w1 & 0x00ffffffu));
++#else
++    if (w1 >= 0x10000000u || w1 == 0) {
+         return (void *) w1; /* native pointer (or NULL) */
+     }
+     v = gfx_port_segments[(w1 << 4) >> 28] + (w1 & 0x00FFFFFF);

@@ -1,0 +1,81 @@
+diff --git a/src/overlays/misc/ovl_kaleido_scope/z_kaleido_scope.c b/src/overlays/misc/ovl_kaleido_scope/z_kaleido_scope.c
+--- a/src/overlays/misc/ovl_kaleido_scope/z_kaleido_scope.c
++++ b/src/overlays/misc/ovl_kaleido_scope/z_kaleido_scope.c
+@@ -4320,12 +4320,26 @@
+                         } else {
++#ifndef PORT_RGDS_NATIVE
+                             SFX_PLAY_CENTERED(NA_SE_SY_PIECE_OF_HEART);
++#endif
+                             Play_SaveSceneFlags(play);
+                             gSaveContext.save.info.playerData.savedSceneId = play->sceneId;
+                             Sram_WriteSave(&play->sramCtx);
++#ifdef PORT_RGDS_NATIVE
++                            {
++                                extern int PortSram_FlushVerified(void);
++                                /* The save sound and confirmation mean a durable SRAM commit,
++                                 * not merely that two in-memory DMA writes were scheduled. */
++                                if (!PortSram_FlushVerified()) {
++                                    SFX_PLAY_CENTERED(NA_SE_SY_ERROR);
++                                    break; /* remain at the choice prompt; A may retry */
++                                }
++                            }
++                            SFX_PLAY_CENTERED(NA_SE_SY_PIECE_OF_HEART);
++#endif
+                             pauseCtx->savePromptState = PAUSE_SAVE_PROMPT_STATE_SAVED;
+ #ifdef PORT_RGDS_NATIVE
+                             {
+                                 extern int PortRgds_FastSaveEnabled(void);
+                                 sDelayTimer = PortRgds_FastSaveEnabled() ? 3 : 90;
+                             }
+ #elif !PLATFORM_GC
+diff --git a/src/code/z_map_exp.c b/src/code/z_map_exp.c
+--- a/src/code/z_map_exp.c
++++ b/src/code/z_map_exp.c
+@@ -635,10 +635,11 @@
+                                                 G_TX_NOMASK, G_TX_NOMASK, G_TX_NOLOD, G_TX_NOLOD);
+ 
++                            /* Signed map coordinates can be negative; shifting them is undefined. */
+                             gSPTextureRectangle(OVERLAY_DISP++,
++                                                gMapData->owEntranceIconPosX[sEntranceIconMapIndex] * 4,
++                                                gMapData->owEntranceIconPosY[sEntranceIconMapIndex] * 4,
++                                                (gMapData->owEntranceIconPosX[sEntranceIconMapIndex] + 8) * 4,
++                                                (gMapData->owEntranceIconPosY[sEntranceIconMapIndex] + 8) * 4,
+-                                                gMapData->owEntranceIconPosX[sEntranceIconMapIndex] << 2,
+-                                                gMapData->owEntranceIconPosY[sEntranceIconMapIndex] << 2,
+-                                                (gMapData->owEntranceIconPosX[sEntranceIconMapIndex] + 8) << 2,
+-                                                (gMapData->owEntranceIconPosY[sEntranceIconMapIndex] + 8) << 2,
+                                                 G_TX_RENDERTILE, 0, 0, 1 << 10, 1 << 10);
+                         }
+                     }
+diff --git a/src/overlays/actors/ovl_player_actor/z_player.c b/src/overlays/actors/ovl_player_actor/z_player.c
+--- a/src/overlays/actors/ovl_player_actor/z_player.c
++++ b/src/overlays/actors/ovl_player_actor/z_player.c
+@@ -14900,21 +14900,23 @@
+ void Player_Action_FaroresWindArrive(Player* this, PlayState* play) {
+     s32 respawnData = gSaveContext.respawn[RESPAWN_MODE_TOP].data;
+ #ifdef PORT_RGDS_NATIVE
+     extern int PortRgds_FastFaroreEnabled(void);
++    /* Jump to the canonical event frame, never past it. The option may
++     * change mid-arrival; the respawn update and sound must still run once. */
++    if (this->av2.appearTimer == 2 && PortRgds_FastFaroreEnabled()) {
++        this->av2.appearTimer = 20;
++    }
+-    s32 arriveDelay = PortRgds_FastFaroreEnabled() ? 2 : 20;
+-#else
+-    s32 arriveDelay = 20;
+ #endif
+ 
++    if (this->av2.appearTimer > 20) {
+-    if (this->av2.appearTimer > arriveDelay) {
+         this->actor.draw = Player_Draw;
+         this->actor.world.pos.y += 60.0f;
+         func_80837B9C(this, play);
+         return;
+     }
+ 
++    if (this->av2.appearTimer++ == 20) {
+-    if (this->av2.appearTimer++ == arriveDelay) {
+         gSaveContext.respawn[RESPAWN_MODE_TOP].data = respawnData + 1;
+         Sfx_PlaySfxAtPos(&gSaveContext.respawn[RESPAWN_MODE_TOP].pos, NA_SE_PL_MAGIC_WIND_WARP);
+     }
+ }

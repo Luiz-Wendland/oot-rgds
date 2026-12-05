@@ -1,0 +1,59 @@
+diff --git a/port/src/gfx/gfx_pc.c b/port/src/gfx/gfx_pc.c
+--- a/port/src/gfx/gfx_pc.c
++++ b/port/src/gfx/gfx_pc.c
+@@ -527,9 +527,22 @@
+         for (int ch = 0; ch < 2; ch++) {
+             uint8_t* t = s[c][ch];
+             for (int j = 0; j < 4; j++) {
+-                t[j] = ch ? cc_alpha_src(m[c][ch][j], j) : cc_rgb_src(m[c][ch][j], j);
+-                if (!two_cycle) { /* 1-cycle: TEXEL1 reads the same texel as TEXEL0 (libultraship) */
+-                    t[j] = t[j] == CCS_TEX1 ? CCS_TEX0 : t[j] == CCS_TEX1A ? CCS_TEX0A : t[j];
++#ifdef PORT_RGDS_NATIVE
++                /* The RDP's 1-cycle combiner uses the second mux set
++                 * (Miyoo gfx_tri.c uses comb.cy[1]). Map it to the
++                 * backend's first evaluation, followed by pass-through.
++                 * Retain the donor's existing TEXEL1 alias policy. */
++                const int mux_cycle = two_cycle ? c : 1;
++                t[j] = ch ? cc_alpha_src(m[mux_cycle][ch][j], j) : cc_rgb_src(m[mux_cycle][ch][j], j);
++#else
++                t[j] = ch ? cc_alpha_src(m[c][ch][j], j) : cc_rgb_src(m[c][ch][j], j);
++#endif
++                if (!two_cycle) { /* 1-cycle: TEXEL1 reads the same texel as TEXEL0 (libultraship) */
++                    t[j] = t[j] == CCS_TEX1 ? CCS_TEX0 : t[j] == CCS_TEX1A ? CCS_TEX0A : t[j];
++#ifdef PORT_RGDS_NATIVE
++                    /* Like Miyoo, no previous-pixel combiner recurrence. */
++                    if (t[j] == CCS_COMB || t[j] == CCS_COMBA) t[j] = CCS_0;
++#endif
+                 } else if (c == 1) { /* the 2nd cycle sees the next tile: TEXEL0 <-> TEXEL1 */
+                     static const uint8_t sw[16] = { 0, 1, CCS_TEX1, CCS_TEX0, CCS_TEX1A, CCS_TEX0A, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15 };
+                     t[j] = sw[t[j]];
+@@ -555,12 +568,23 @@
+             s[0][1][0] = s[0][1][1] = s[0][1][2] = s[0][1][3] = CCS_0;
+         }
+     }
+-    if (!use_alpha) { /* alpha unused (no blending, no alpha test): constant 1 */
+-        s[0][1][0] = s[0][1][1] = s[0][1][2] = CCS_0;
+-        s[0][1][3] = CCS_1;
+-        s[1][1][0] = s[1][1][1] = s[1][1][2] = CCS_0;
+-        s[1][1][3] = CCS_COMB;
+-    }
++    if (!use_alpha) { /* alpha unused (no blending, no alpha test): constant 1 */
++#ifdef PORT_RGDS_NATIVE
++        /* Final alpha is dead, but cycle-0 alpha can be live RGB input.
++         * Keep its entire expression (including texture dependencies).
++         * Only cycle-1 alpha becomes opaque in that case. */
++        if (two_cycle && cc_refs(s[1][0], CCS_COMBA, CCS_COMBA)) {
++            s[1][1][0] = s[1][1][1] = s[1][1][2] = CCS_0;
++            s[1][1][3] = CCS_1;
++        } else
++#endif
++        {
++            s[0][1][0] = s[0][1][1] = s[0][1][2] = CCS_0;
++            s[0][1][3] = CCS_1;
++            s[1][1][0] = s[1][1][1] = s[1][1][2] = CCS_0;
++            s[1][1][3] = CCS_COMB;
++        }
++    }
+     uint64_t key = 0;
+     for (int c = 0; c < 2; c++) {
+         for (int ch = 0; ch < 2; ch++) {
