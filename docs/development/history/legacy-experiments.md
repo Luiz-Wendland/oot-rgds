@@ -1,0 +1,19 @@
+# Earlier native and renderer experiments — retained evidence
+
+Curated from the earlier RGDS64 and Miyoo-derived OoT development records, reviewed 2026-12-05. Original issue/comment identifiers and revisions are provenance metadata only. The original Gists, old CI archives, private binary, retail assets and screenshots are not reproduced here. These are transcribed report findings, not independently repeated measurements.
+
+| Historical test | Physical result | Limitation |
+| --- | --- | --- |
+| RGDS64 report 1, c82032e, BananaOS 0.5.3.6 | Six synthetic diagnostic groups passed; suite 0.92 s; EGL/GLES on Mali-G52 r1 / Panfrost | Startup-inclusive duration, root SSH test, not gameplay or launcher/scanout validation |
+| RGDS64 report 2 and comment 7331406010 | Six capture replays succeeded; RGB error >32 in at least one channel on 0.04–3.89% of pixels; shadow and blending/fog approximation issues; 26.04 ms/frame headless, 27.85 ms/frame GBM | Capture workload only; first standalone KMSDRM swap failed |
+| RGDS64 report 2, comments 7330831427 and 7331399135 | ARMHF/AArch64 bridge initially failed on S2DEX at the menu; later passed backgrounds and hit unsupported fill target after 96 s and 2,079 tasks/presents, exit 70 | Missing renderer operation then target failure; not independent scanout FPS or audible quality |
+| RGDS64 report 3, Zelda 2ff8cc5 / worker 85f90a9 | 3,993 tasks/presents; later windows about 17–20 host presentations/s; 11,861 depth queries, 10,532 readbacks, zero full shared-RAM copies; 1,093,967,872 bytes cumulative static mirroring at task 3,960 | Horizontal bands in asynchronous scanout reads may be capture tearing; flicker reported separately; no causal determination |
+| RGDS64 report 3, comment 7332793916, fc88a4b / 565823b | 3,336 tasks/presents, 3,820 readbacks, 156 s session exited 0; lower backlight restored using firmware routine | Readbacks/task 2.64 → 1.15 versus previous unmatched scene; not controlled batching gain; audible sound not verified |
+| Direct ARM64 trial, old OoT reports 1–2 | 007b40b/88e4387 audio-thread stack-smashing abort; dcbc896/a11b49e later completed 569 audio tasks and 480 presents before rejecting a decoded S2DEX background | Stack detection site does not identify corrupting write |
+| Next A/B, old OoT reports 3–5, e2a16d1 / 4b5181c, build c457949 | Resident Next removed previously observed glitches in one session; fog still missing; another session hung and was closed by SSH | No confirmed fog/hang root cause, no broad stability claim |
+| RGDS64 report 9, Foundation 463129a | Experimental RDP raster/coverage variant at 320×240/20 was severely slow on the device and was removed from Ports | No matched numeric A/B; accumulated task/swap counters not FPS |
+| Old OoT report 6, comment 7358177640, d0c2799 / 6986577 + patch 7002238 | Kokiri noon, scene 85 room 0, 30 s per profile, Dobra/FI enabled, resident, 60 target: Candidate 25 windows mean 28.64, median 25.97, range 10.95–40.71; Replay 29 windows mean 34.69, median 37.28, range 19.21–44.97 | One run per mode; unmatched window coverage; host_fps, not panel flips or sustained 60 |
+| Old OoT report 6, comment 7357500079 | Replay trial reported about 38 FPS or more by player; 4,046 canonical tasks, 1,826 intermediate swaps, 181 drops, 5,568 host swaps, 378 hd_bg_begin rejections | Observation rather than timed mean; no general benefit claim |
+| Shipwright ARM64 experimental route | Native source-only AArch64 ELF build, vendored LUS, GLES, VBO diagnostics, OTR/O2R | Not a comparable verified gameplay performance result |
+
+The ARM32 software path remained a useful control and was physically playable, but its target architecture and software graphics were not the chosen production design. See [architecture retrospective](architecture.md) for interpretation, [consolidation record](consolidation.md) for inventory and [later hardware reports](README.md) for copied original benchmark archives.

@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="branding/icon.png" alt="OoT RGDS" width="128" />
+  <img src="branding/icon.webp" alt="Hylian Shield" height="128" />
 </p>
 
 <h1 align="center">OoT RGDS</h1>
@@ -47,6 +47,10 @@ Tested for first launch, gameplay and settings on the RG DS Plus running Banana 
 60 FPS is an interpolation target, not guaranteed performance. In historical hardware benchmarks, 320 × 240 reached about 59 host swaps/s. At 640 × 480, Zora's Domain dropped to 39.82 swaps/s; at 1024 × 768 it dropped to 18.76. These are host measurements from earlier builds, not measured physical FPS or certified results for the current package. Sustained 60 FPS has not been established for this configuration.
 
 See [performance results](docs/performance.md) for the full tables and conditions.
+
+## Development history
+
+This was the result of several native ARM32 and ARM64 attempts, a split GPU worker, renderer experiments and a separate Shipwright investigation. We ultimately chose the 3DS donor's integrated native architecture because it was the strongest basis for faithful dual-screen gameplay on this hardware. The failures, measured limitations and reasoning are documented in the [development retrospective](docs/development/history/architecture.md), with [local historical evidence](docs/development/history/README.md).
 
 ## Installation
 

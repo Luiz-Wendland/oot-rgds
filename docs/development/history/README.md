@@ -1,5 +1,8 @@
 # Historical hardware evidence
 
+- [Development retrospective: why this approach was selected](architecture.md)
+- [Earlier hardware and architecture experiments](legacy-experiments.md)
+
 These reports and files are retained in this repository, independent of the earlier development tracker. The logs and archives are exact Git blob copies; their original SHA-256 values, where recorded, remain in the reports. Archive member names were screened for ROM, save and executable extensions; the full payloads were not independently privacy-audited.
 
 - [Report 1: RG DS Plus: logo da Nintendo invertida, segunda tela inoperante e saída antes do gameplay](report-1.md)
