@@ -519,3 +519,10 @@ This tests source identity and fixture prevalence only, not Mali
 instruction counts, shader creation cost, scene coverage or FPS.
 Consider any future cache aliasing only after real workload evidence,
 separate bounded-capacity and donor identity design, and full A/B.
+
+P6c.1 CI repair (run 49371734918): the alpha-pass laboratory used a
+canonical-ready debug capture API on intermediate poses. It correctly
+refused the capture. Read the actual default framebuffer directly as
+in the existing P2.4 fixture and check GL error after each read;
+retain every full-image comparison and final canonical RGBA/D24 check.
+No runtime renderer, lazy canonical or test acceptance policy changes.

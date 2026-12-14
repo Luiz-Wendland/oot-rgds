@@ -3249,6 +3249,14 @@ static void test_p2_safe_elisions(RgdsGetProc get){
  * cache policy. All three real poses, two upper presets, full pixels
  * and canonical D24 must agree. */
 int run_p6_alpha_pass_fixture(RgdsGetProc get){
+    /* Intermediate display poses intentionally have no canonical depth.
+     * Read the actual composed default FBO, like the P2.4 pose fixture,
+     * instead of imposing a canonical-ready debug capture contract. */
+    typedef void (*Read)(GLint,GLint,GLsizei,GLsizei,GLenum,GLenum,void*);
+    typedef GLenum (*Error)(void);
+    Read read;Error error;void *proc=get("glReadPixels");memcpy(&read,&proc,sizeof read);
+    proc=get("glGetError");memcpy(&error,&proc,sizeof error);
+    assert(read&&error);
     real_get=get;
     assert(rgds_gles_open(counted_get));api->init();
     assert(rgds_gles_prepare_resolution(2,640,480));
@@ -3322,7 +3330,8 @@ int run_p6_alpha_pass_fixture(RgdsGetProc get){
             assert(rgds_gles_record_seal());
             for(unsigned pose=1;pose<=3;pose++){
                 assert(rgds_gles_draw_recorded(pose)&&rgds_gles_finish_top()&&rgds_gles_compose(320,480));
-                assert(rgds_gles_debug_capture_stacked(320,480,actual,sizeof actual));
+                read(0,0,320,480,GL_RGBA,GL_UNSIGNED_BYTE,actual);
+                assert(error()==GL_NO_ERROR);
                 if(!candidate)memcpy(stack[pose-1],actual,sizeof actual);
                 else{assert(!memcmp(stack[pose-1],actual,sizeof actual));comparisons++;}
             }
