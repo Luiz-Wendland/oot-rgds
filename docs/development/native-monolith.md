@@ -217,3 +217,23 @@ A mocked GLES fixture exercises allocation, upload/subimage,
 generation pinning, failure cleanup, default retirement, exact-size
 reuse, capacity rejection and balanced teardown. Existing real GLES
 and donor visual tests remain unchanged. No new performance claim.
+
+## P4c.1: immutable record ownership
+
+rgds_replay_record.c owns the bounded vertex/batch arrays, adjacent
+coalescing, conservative skip classification, input-batch census,
+logo/preview boundaries, one-time vertex layout and buffer upload.
+Shader program slot identity and shared register equality are private
+C contracts; the existing 80-byte vertex layout and source strides
+(13 canonical floats, eight alternate floats) are unchanged.
+The renderer still resolves live programs, validates textures and pins
+the actual generation, then records the batch. Canonical retirement
+happens before texture retirement and record reset; the backend checks
+GL before sealing and retains all draw, lazy canonical and preview
+completion policy. No reordered draws, new thread, extra per-vertex
+copy, or per-pose vertex upload. A host fixture checks raw attribute
+bytes, adjacency, texture generation, logo/preview boundaries, empty
+scissor, reuse of allocated buffers, one-time VAO setup and seal/close.
+Full optimized/reference and real donor visual regressions still apply.
+The actual per-pass GLES replay remains in the backend for the next
+extraction; this is not a complete replay-execution rewrite.

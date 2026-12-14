@@ -6,6 +6,7 @@
 #include "rgds_shader_index.h"
 #include "rgds_shader_source.h"
 #include "rgds_texture_resources.h"
+#include "rgds_replay_record.h"
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
@@ -15,12 +16,6 @@
 #include <time.h>
 #define SHADER_LIMIT RGDS_SHADER_INDEX_LIMIT
 enum GpuProbe { GPU_PROBE_EXACT, GPU_PROBE_FLAT_RGB, GPU_PROBE_DEC_ALIAS, GPU_PROBE_DEC_MAIN };
-struct ShaderProgram {uint64_t key;uint32_t flags;GLuint id;GLint prim,env,fog,lod,plod,filter0,filter1,blend,pose,dither,dither_width,alpha_ref,blend_weight,decal_slope,sampler_loc[2];
-    /* Derived DEC, KEEP depth-only, and combined variants. Programs
-     * occupy stable slots until the entire context closes. */
-    struct ShaderProgram *draw_variant[3];
-    struct ShaderProgram *probe_variant;
-};
 static struct rgds_gl_dispatch gl;
 #ifdef RGDS_HOST_SHADER_AUDIT
 static const char *audit_dir;
@@ -77,35 +72,7 @@ static struct {
     int blend,depthtest,depthmask,decal,ready,frame,frame_draws;
     char error[1024];
 } s;
-/* Immutable draw record. Canonical attributes and the two donor-derived
- * clip positions share one GPU upload for the entire update. Retain the
- * precise texture generation when a cache slot is uploaded again. */
-#define REC_VERTEX_LIMIT 262144u
-#define REC_BATCH_LIMIT 8192u
-/* The donor's thirteenth float is its stereo flag. Native GLES consumes
- * only position, two UVs and shade; retain all 12 floats and both poses
- * bit-for-bit, without uploading the unused 3DS stereo attribute. */
-struct ReplayVertex { float v[12],alt[2][4]; };
-_Static_assert(sizeof(struct ReplayVertex)==80,"native replay vertex layout");
-struct ReplayBatch {
-    struct ShaderProgram *program;
-    struct GfxCombineConsts cc;
-    struct Tex tex[2];
-    unsigned tex_slot[2];
-    int vp[4],sc[4],sc_on,blend,depthtest,depthmask,decal;
-    unsigned first,count,dither_mode;
-    int preview;
-    unsigned skip_reason;
-};
-static struct {
-    struct ReplayVertex *vertices;
-    struct ReplayBatch *batches;
-    size_t nv,nb,cv,cb;
-    GLuint vao,vbo;
-    int recording,sealed,target,preview_batches,vanishing_paths;
-    int logo_open,logo_done;
-    size_t logo_first,logo_end;
-} rec;
+static struct RgdsReplayRecord rec;
 static struct RgdsTextureResources textures;
 static const struct RgdsTextureServices texture_services;
 /* A deferred target is valid only while this exact sealed record owns
@@ -122,8 +89,7 @@ static void replay_reset(int retain) {
     /* Only record_begin may retain retired images. Abort/close drain
      * everything. No batch from this record can be replayed. */
     rgds_textures_retire_record(&textures,&texture_services,retain);
-    rec.nv=rec.nb=0;rec.recording=rec.sealed=rec.target=rec.preview_batches=0;
-    rec.logo_open=rec.logo_done=0;rec.logo_first=rec.logo_end=0;
+    rgds_record_reset(&rec);
 }
 static int fail(const char *fmt,...){if(!s.error[0]){va_list a;va_start(a,fmt);vsnprintf(s.error,sizeof s.error,fmt,a);va_end(a);fprintf(stderr,"[rgds-gles] %s\n",s.error);}return 0;}
 const char *rgds_gles_error(void){return s.error;}
@@ -711,15 +677,8 @@ static GLint dither_uniform(unsigned mode){
     /* The same noise epoch for all three poses of a recorded update. */
     return (GLint)((s.dither_epoch<<2)|(s.dither_disabled?3u:mode));
 }
-/* The first passing rounded byte is max(blend alpha, 32) when
- * coverage-times-alpha is also active. A zero reference accepts zero. */
-/* One integer normalization for both uploaded state and comparison.
- * Never clamp the independent cycle-0 threshold. */
-static uint8_t effective_alpha_ref(uint32_t flags,uint8_t ref){
-    return (flags&RGDS_SHADER_OPT_COVERAGE32)&&!(flags&RGDS_SHADER_OPT_ALPHA_CYCLE0)&&ref<32?32:ref;
-}
 static float alpha_cutoff(uint32_t flags,uint8_t ref){
-    ref=effective_alpha_ref(flags,ref);
+    ref=rgds_effective_alpha_ref(flags,ref);
     return rgds_shader_cc9_byte_alpha(flags)?(float)ref:((float)ref-0.5f)/255.0f;
 }
 static float blend_weight(uint32_t flags,uint8_t fog_alpha){
@@ -805,7 +764,7 @@ static void start(void){start_impl(0,NULL);}
  * never count a copied image or an incomplete record as a rendered pose. */
 int rgds_gles_record_begin(void){
     if(!s.ready||s.frame||rec.recording||s.error[0])return 0;
-    replay_reset(1);rec.vanishing_paths=s.vanishing_paths;rec.recording=1;return 1;
+    replay_reset(1);rgds_record_begin(&rec,s.vanishing_paths);return 1;
 }
 void rgds_gles_record_abort(void){
     end_decal_target();s.frame=0;replay_reset(0);
@@ -873,167 +832,10 @@ static int preview_capture(void){
     preview.complete=1;s.stats.preview_readbacks++;
     return 1;
 }
-static int reserve_record(void **p,size_t *cap,size_t n,size_t limit,size_t stride){
-    if(n>limit)return fail("replay record capacity");
-    if(n<=*cap)return 1;
-    size_t k=*cap?*cap:256;
-    while(k<n)k*=2;
-    if(k>limit)k=limit;
-    void *q=realloc(*p,k*stride);
-    if(!q)return fail("replay allocation");
-    *p=q;*cap=k;return 1;
-}
-/* Only contiguous triangle lists with identical effective state can
- * share a draw. No material sort, no movement across target boundaries
- * or texture generations; shader has no draw/vertex ID dependency. */
-static int batch_tex_equal(const struct Tex *a,const struct Tex *b){
-    return a->id==b->id&&a->w==b->w&&a->h==b->h&&a->filter==b->filter&&a->cms==b->cms&&a->cmt==b->cmt;
-}
-/* Linked GLSL uniform locations describe the actual register inputs of
- * this program. Keep every live register, including independent blend
- * weight and alpha threshold. Only ignore registers optimized out by
- * the linker. Texture generations and fixed-function state are still
- * compared strictly, and only adjacent batches may coalesce. */
-/* Exactly the values uniform_fog_color and alpha_cutoff upload.
- * Fog RGB is never rounded here. Independent blend weight below
- * still compares raw fog alpha, including on a merged batch. */
-static int effective_fog_equal(const struct ShaderProgram *p,const uint8_t *a,const uint8_t *b){
-    if(!memcmp(a,b,4))return 1;
-    return RGDS_P2_EFFECTIVE_STATE&&!s.raw_registers&&rgds_shader_fog_register_weight(p->flags)&&
-           !memcmp(a,b,3)&&(a[3]>>3)==(b[3]>>3);
-}
-static int effective_ref_equal(const struct ShaderProgram *p,uint8_t a,uint8_t b){
-    return a==b||(RGDS_P2_EFFECTIVE_STATE&&!s.raw_registers&&
-           effective_alpha_ref(p->flags,a)==effective_alpha_ref(p->flags,b));
-}
-static int cc_registers_equal(const struct ReplayBatch *a,const struct ReplayBatch *b){
-    const struct ShaderProgram *p=a->program;
-    return ((RGDS_P2_EFFECTIVE_STATE&&p->prim<0)||!memcmp(a->cc.prim,b->cc.prim,4))&&
-        ((RGDS_P2_EFFECTIVE_STATE&&p->env<0)||!memcmp(a->cc.env,b->cc.env,4))&&
-        ((RGDS_P2_EFFECTIVE_STATE&&p->fog<0)||effective_fog_equal(p,a->cc.fog,b->cc.fog))&&
-        ((RGDS_P2_EFFECTIVE_STATE&&p->lod<0)||a->cc.lod_frac==b->cc.lod_frac)&&
-        ((RGDS_P2_EFFECTIVE_STATE&&p->plod<0)||a->cc.prim_lod_frac==b->cc.prim_lod_frac)&&
-        (p->blend_weight<0||a->cc.fog[3]==b->cc.fog[3])&&
-        (p->alpha_ref<0||effective_ref_equal(p,a->cc.alpha_ref,b->cc.alpha_ref));
-}
-/* No homogeneous-clip, occlusion or viewport-area guesses. Only an
- * enabled, empty scissor or one wholly beyond a target edge. All
- * supported upper targets scale canonical edges monotonically and
- * map 0/W/H exactly; equal edges stay equal. Bound inputs so the
- * existing signed scaled_edge conversion cannot overflow. Preview
- * and diagnostic records remain entirely outside this optimization. */
-static int empty_record_scissor(const struct ReplayBatch *b){
-    if(!b->sc_on)return 0;
-    const int *r=b->sc;
-    if(r[0]<-32768||r[0]>32768||r[1]<-32768||r[1]>32768||
-       r[2]<0||r[2]>32768||r[3]<0||r[3]>32768)return 0;
-    return !r[2]||!r[3]||r[0]>=RGDS_W||r[1]>=RGDS_H||
-        (int64_t)r[0]+r[2]<=0||(int64_t)r[1]+r[3]<=0;
-}
-/* Conservative exact constant subset of the optimized CC9 alpha
- * emitter. Only direct D (A=B, zero C, or initial zero COMBINED).
- * Do not infer texture/shade values, or reassociate signed products.
- * Known raw D values are [0,256], already in ABD's [-128,383];
- * clamping to the threshold byte domain changes only ONE (256). */
-static int constant_alpha_lane(uint64_t key,int cycle,int prev,const struct GfxCombineConsts *cc){
-    unsigned a=CC_SRC(key,cycle,1,0),b=CC_SRC(key,cycle,1,1);
-    unsigned c=CC_SRC(key,cycle,1,2),d=CC_SRC(key,cycle,1,3);
-    /* A runtime-zero C from cycle 0 does not prove the generator
-     * eliminated an unknown product (e.g. nonfinite interpolant).
-     * Accept only the initial COMBINED=0 collapse, never infer that
-     * multiplying an unknown runtime expression by zero is safe. */
-    if(a!=b&&c!=CCS_0&&!(cycle==0&&rgds_shader_cc9_combined(c)))return -1;
-    switch(d){
-    case CCS_0:return 0;
-    case CCS_1:return 256;
-    case CCS_PRIM:case CCS_PRIMA:return cc->prim[3];
-    case CCS_ENV:case CCS_ENVA:return cc->env[3];
-    case CCS_LODF:return cc->lod_frac;
-    case CCS_PRIMLODF:return cc->prim_lod_frac;
-    case CCS_COMB:case CCS_COMBA:return prev;
-    default:return -1;
-    }
-}
-static int alpha_below(int raw,unsigned ref){
-    return raw>=0&&(unsigned)(raw>255?255:raw)<ref;
-}
-static int constant_alpha_reject(const struct ReplayBatch *b){
-    uint32_t f=b->program->flags;
-    const uint32_t need=RGDS_SHADER_OPT_CC9|RGDS_SHADER_OPT_ALPHA_THRESHOLD;
-    /* Threshold tests occur before coverage replacement or blend
-     * weights. An integer byte is below either ref or (ref-.5)/255
-     * iff it is strictly below ref. Ordered alpha pattern can rescue
-     * an otherwise rejected fragment; exclude it and COPY entirely. */
-    if(!RGDS_P2_CC9_SPECIALIZE||(f&need)!=need||
-       (f&(RGDS_SHADER_OPT_ALPHA_PATTERN|RGDS_SHADER_OPT_COPY_ALPHA)))return 0;
-    int first=constant_alpha_lane(b->program->key,0,0,&b->cc);
-    unsigned ref=b->cc.alpha_ref;
-    if(f&RGDS_SHADER_OPT_ALPHA_CYCLE0){
-        if(alpha_below(first,ref))return 1;
-        if(!(f&RGDS_SHADER_OPT_COVERAGE32))return 0;
-        return alpha_below(constant_alpha_lane(b->program->key,1,first,&b->cc),32);
-    }
-    if((f&RGDS_SHADER_OPT_COVERAGE32)&&ref<32)ref=32;
-    return alpha_below(constant_alpha_lane(b->program->key,1,first,&b->cc),ref);
-}
-/* R.5 diagnostic: prove redundant threshold tests per immutable input
- * batch. Do not remove flags, create variants or change raster state
- * until this opportunity is shown on the Mali. Other discard causes
- * remain excluded, and the final coverage test must also pass. */
-static void census_alpha_pass(const struct ReplayBatch *b){
-    uint32_t f=b->program->flags;
-    const uint32_t need=RGDS_SHADER_OPT_CC9|RGDS_SHADER_OPT_ALPHA_THRESHOLD;
-    const uint32_t exclude=SHADER_OPT_TEXTURE_EDGE|RGDS_SHADER_OPT_ALPHA_DITHER|
-        RGDS_SHADER_OPT_ALPHA_PATTERN|RGDS_SHADER_OPT_COPY_ALPHA|RGDS_SHADER_OPT_DECAL_COMPARE|
-        RGDS_SHADER_OPT_DEPTH_ONLY|RGDS_SHADER_OPT_KEEP_COLOR;
-    if(!RGDS_P2_CC9_SPECIALIZE||!b->depthtest||b->preview||
-       (f&need)!=need||(f&exclude))return;
-    struct RgdsWorkStats *w=&s.stats.work;
-    w->alpha_pass_examined++;
-    int first=constant_alpha_lane(b->program->key,0,0,&b->cc);
-    unsigned ref=b->cc.alpha_ref;
-    if(f&RGDS_SHADER_OPT_ALPHA_CYCLE0){
-        if(first<0||alpha_below(first,ref))return;
-        if(f&RGDS_SHADER_OPT_COVERAGE32){
-            int final=constant_alpha_lane(b->program->key,1,first,&b->cc);
-            if(final<0||alpha_below(final,32))return;
-        }
-    }else{
-        if((f&RGDS_SHADER_OPT_COVERAGE32)&&ref<32)ref=32;
-        int final=constant_alpha_lane(b->program->key,1,first,&b->cc);
-        if(final<0||alpha_below(final,ref))return;
-    }
-    w->alpha_pass_candidates++;
-    w->alpha_pass_candidate_triangles+=b->count/3u;
-}
-enum { SKIP_EMPTY_SCISSOR=1, SKIP_CONST_ALPHA=2 };
-static unsigned batch_skip_reason(const struct ReplayBatch *b){
-    if(b->preview)return 0;
-    if(RGDS_P2_ELIDE_EMPTY_SCISSOR&&empty_record_scissor(b))return SKIP_EMPTY_SCISSOR;
-    if(RGDS_P2_ELIDE_CONST_ALPHA&&constant_alpha_reject(b))return SKIP_CONST_ALPHA;
-    return 0;
-}
-static int batch_equal(const struct ReplayBatch *a,const struct ReplayBatch *b){
-    return a->program==b->program&&a->preview==b->preview&&a->skip_reason==b->skip_reason&&a->dither_mode==b->dither_mode&&
-        a->first+a->count==b->first&&
-        cc_registers_equal(a,b)&&
-        batch_tex_equal(&a->tex[0],&b->tex[0])&&batch_tex_equal(&a->tex[1],&b->tex[1])&&
-        a->tex_slot[0]==b->tex_slot[0]&&a->tex_slot[1]==b->tex_slot[1]&&
-        !memcmp(a->vp,b->vp,sizeof a->vp)&&a->sc_on==b->sc_on&&
-        (!a->sc_on||!memcmp(a->sc,b->sc,sizeof a->sc))&&
-        a->blend==b->blend&&a->depthtest==b->depthtest&&a->depthmask==b->depthmask&&a->decal==b->decal;
-}
-/* Only the real console-logo DL marks this one diagnostic record. */
-void rgds_gles_record_logo_mark(int end){
-    if(!rec.recording)return;
-    if(!end){rec.logo_first=rec.nv;rec.logo_open=1;rec.logo_done=0;}
-    else if(rec.logo_open){rec.logo_end=rec.nv;rec.logo_open=0;rec.logo_done=1;
-        fprintf(stderr,"[native-logo] model vertices=%zu triangles=%zu\n",
-            rec.logo_end-rec.logo_first,(rec.logo_end-rec.logo_first)/3);}
-}
+void rgds_gles_record_logo_mark(int end){rgds_record_logo_mark(&rec,end);}
 int rgds_gles_record_batch(const float *v,const float *alt,size_t n){
     if(!rec.recording||!s.frame||!v||!alt||!n||n%3||n>REC_VERTEX_LIMIT-rec.nv||!draw_textures())return fail("invalid donor replay batch");
-    if(!reserve_record((void**)&rec.vertices,&rec.cv,rec.nv+n,REC_VERTEX_LIMIT,sizeof *rec.vertices))return 0;
+    if(!rgds_record_prepare_vertices(&rec,n,fail))return 0;
     struct ReplayBatch next;
     struct ReplayBatch *b=&next;
     memset(b,0,sizeof *b);
@@ -1057,70 +859,15 @@ int rgds_gles_record_batch(const float *v,const float *alt,size_t n){
     }
     memcpy(b->vp,s.vp,sizeof b->vp);memcpy(b->sc,s.sc,sizeof b->sc);
     b->sc_on=s.sc_on;b->blend=s.blend;b->depthtest=s.depthtest;b->depthmask=s.depthmask;b->decal=s.decal;
-    b->first=(unsigned)rec.nv;b->count=(unsigned)n;b->preview=rec.target;
-    b->skip_reason=batch_skip_reason(b);
-    if(!b->skip_reason&&!rec.logo_open&&!rec.logo_done&&!preview.dst)census_alpha_pass(b);
-    int logo_boundary=(rec.logo_open&&rec.nv==rec.logo_first)||(rec.logo_done&&rec.nv==rec.logo_end);
-    if(rec.nb&&!logo_boundary&&batch_equal(&rec.batches[rec.nb-1],b)){
-        struct ReplayBatch *last=&rec.batches[rec.nb-1];
-        /* Count only merges enabled by a changed live quantized
-         * register; dead-register merges already existed. */
-        if(RGDS_P2_EFFECTIVE_STATE&&!s.raw_registers&&
-           ((b->program->fog>=0&&memcmp(last->cc.fog,b->cc.fog,4))||
-            (b->program->alpha_ref>=0&&last->cc.alpha_ref!=b->cc.alpha_ref)))
-            s.stats.work.quantized_register_merges++;
-        last->count+=b->count;
-        s.stats.replay_merged_batches++;
-    }else{
-        if(!reserve_record((void**)&rec.batches,&rec.cb,rec.nb+1,REC_BATCH_LIMIT,sizeof *rec.batches))return 0;
-        rec.batches[rec.nb++]=next;
-    }
-    s.stats.replay_input_batches++;
-    if(b->preview)rec.preview_batches++;
-    /* Input-batch opportunity census. Equal generation alone is NOT
-     * proof: two RDP tiles can have different wraps, filtering or UVs.
-     * Only compare the coordinates during the existing copy loop for
-     * the rare same-generation/same-sampler candidate. Raw UV bits are
-     * a necessary condition, not a claim of equal GPU sampling cost. */
-    int dual=b->program->sampler_loc[0]>=0&&b->program->sampler_loc[1]>=0;
-    int generation=dual&&b->tex[0].id&&b->tex[0].id==b->tex[1].id;
-    int sampler=generation&&b->tex[0].filter==b->tex[1].filter&&
-        rgds_texture_wrap(b->tex[0].cms)==rgds_texture_wrap(b->tex[1].cms)&&rgds_texture_wrap(b->tex[0].cmt)==rgds_texture_wrap(b->tex[1].cmt);
-    int same_uv=sampler;
-    for(size_t i=0;i<n;i++){
-        struct ReplayVertex *d=&rec.vertices[rec.nv+i];
-        memcpy(d->v,v+i*13,sizeof d->v);memcpy(d->alt,alt+i*8,sizeof d->alt);
-        if(same_uv&&memcmp(d->v+4,d->v+6,2*sizeof(float)))same_uv=0;
-    }
-    if(dual){
-        struct RgdsWorkStats *w=&s.stats.work;
-        w->dual_record_batches++;w->dual_record_triangles+=n/3;
-        if(generation){w->same_generation_batches++;w->same_generation_triangles+=n/3;}
-        if(sampler){w->same_sampler_batches++;w->same_sampler_triangles+=n/3;}
-        if(same_uv){w->same_uv_batches++;w->same_uv_triangles+=n/3;}
-    }
-    rec.nv+=n;return 1;
+    return rgds_record_append(&rec,b,v,alt,n,preview.dst!=NULL,s.raw_registers,&s.stats,fail);
 }
 int rgds_gles_record_seal(void){
     if(preview.dst&&!rec.preview_batches)fail("requested preview has no recorded draws");
     if(!rec.recording||!s.frame||!rec.nv||s.error[0]){rgds_gles_record_abort();return 0;}
-    /* Vertex attrib pointers are VAO state and reference the buffer
-     * object, not its current data store. BufferData may replace storage
-     * without changing the layout. Set it up only on first use. */
-    if(!rec.vao){
-        gl.GenVertexArrays(1,&rec.vao);gl.GenBuffers(1,&rec.vbo);
-        gl.BindVertexArray(rec.vao);gl.BindBuffer(GL_ARRAY_BUFFER,rec.vbo);
-        for(unsigned i=0;i<5;i++){
-            size_t off=i<3?i*4*sizeof(float):offsetof(struct ReplayVertex,alt)+(i-3)*4*sizeof(float);
-            gl.EnableVertexAttribArray(i);
-            gl.VertexAttribPointer(i,4,GL_FLOAT,GL_FALSE,sizeof(struct ReplayVertex),(void*)(uintptr_t)off);
-        }
-        s.stats.replay_layout_setups++;
-    }else gl.BindBuffer(GL_ARRAY_BUFFER,rec.vbo);
-    gl.BufferData(GL_ARRAY_BUFFER,(GLsizeiptr)(rec.nv*sizeof *rec.vertices),rec.vertices,GL_STREAM_DRAW);
-    rec.recording=0;s.frame=0;
+    rgds_record_upload(&rec,&gl,&s.stats);
+    s.frame=0;
     if(!check("seal donor replay")){rgds_gles_record_abort();return 0;}
-    rec.sealed=1;s.stats.replay_records++;s.stats.replay_upload_bytes+=rec.nv*sizeof *rec.vertices;
+    rgds_record_publish_sealed(&rec,&s.stats);
     return 1;
 }
 static void replay_tex(unsigned unit,const struct Tex *t){
@@ -1222,7 +969,7 @@ static void replay_state(const struct ReplayBatch *b,const struct ReplayBatch *p
     if((!RGDS_P2_EFFECTIVE_STATE||p->prim>=0)&&(!uniform_prev||memcmp(b->cc.prim,uniform_prev->cc.prim,4)))REPLAY_GL(uniform_cc_color(p,p->prim,b->cc.prim));
     if((!RGDS_P2_EFFECTIVE_STATE||p->env>=0)&&(!uniform_prev||memcmp(b->cc.env,uniform_prev->cc.env,4)))REPLAY_GL(uniform_cc_color(p,p->env,b->cc.env));
     if(!RGDS_P2_EFFECTIVE_STATE||p->fog>=0){
-        if(!uniform_prev||!effective_fog_equal(p,b->cc.fog,uniform_prev->cc.fog))
+        if(!uniform_prev||!rgds_effective_fog_equal(p,b->cc.fog,uniform_prev->cc.fog,s.raw_registers))
             REPLAY_GL(uniform_fog_color(p,b->cc.fog));
         else if(p->fog>=0&&memcmp(b->cc.fog,uniform_prev->cc.fog,4))
             s.stats.work.quantized_fog_uniform_skips++;
@@ -1230,7 +977,7 @@ static void replay_state(const struct ReplayBatch *b,const struct ReplayBatch *p
     if((!RGDS_P2_EFFECTIVE_STATE||p->lod>=0)&&(!uniform_prev||b->cc.lod_frac!=uniform_prev->cc.lod_frac))REPLAY_GL(uniform_cc_scalar(p,p->lod,b->cc.lod_frac));
     if((!RGDS_P2_EFFECTIVE_STATE||p->plod>=0)&&(!uniform_prev||b->cc.prim_lod_frac!=uniform_prev->cc.prim_lod_frac))REPLAY_GL(uniform_cc_scalar(p,p->plod,b->cc.prim_lod_frac));
     if(p->alpha_ref>=0){
-        if(!uniform_prev||!effective_ref_equal(p,b->cc.alpha_ref,uniform_prev->cc.alpha_ref))
+        if(!uniform_prev||!rgds_effective_ref_equal(p,b->cc.alpha_ref,uniform_prev->cc.alpha_ref,s.raw_registers))
             REPLAY_GL(gl.Uniform1f(p->alpha_ref,alpha_cutoff(p->flags,b->cc.alpha_ref)));
         else if(b->cc.alpha_ref!=uniform_prev->cc.alpha_ref)
             s.stats.work.quantized_alpha_uniform_skips++;
@@ -1899,11 +1646,7 @@ void rgds_gles_close(void){
     if(preview.depth)gl.DeleteTextures(1,&preview.depth);
     memset(&preview,0,sizeof preview);
     replay_reset(0);
-    if(rec.vao)gl.DeleteVertexArrays(1,&rec.vao);
-    if(rec.vbo)gl.DeleteBuffers(1,&rec.vbo);
-    free(rec.vertices);
-    free(rec.batches);
-    memset(&rec,0,sizeof rec);
+    rgds_record_destroy(&rec,&gl);
     for(unsigned i=0;i<s.np;i++)gl.DeleteProgram(s.prog[i].id);
     rgds_textures_close_slots(&textures,&texture_services);
     if(s.vs)gl.DeleteShader(s.vs);

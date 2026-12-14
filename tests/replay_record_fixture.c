@@ -1,0 +1,94 @@
+#include "rgds_replay_record.h"
+#include <assert.h>
+#include <stdio.h>
+#include <stdint.h>
+
+static unsigned errors,vao_gen,vbo_gen,vao_bind,buffer_bind,attrib_enable,attrib_ptr,uploads,vao_del,vbo_del;
+static const void *uploaded;
+static size_t upload_bytes;
+static int fail(const char *message,...){assert(message);errors++;return 0;}
+static void gen_vao(GLsizei n,GLuint *p){assert(n==1);*p=11;vao_gen++;}
+static void gen_vbo(GLsizei n,GLuint *p){assert(n==1);*p=12;vbo_gen++;}
+static void bind_vao(GLuint id){assert(id==11);vao_bind++;}
+static void bind_vbo(GLenum type,GLuint id){assert(type==GL_ARRAY_BUFFER&&id==12);buffer_bind++;}
+static void enable_attrib(GLuint i){assert(i==attrib_enable%5);attrib_enable++;}
+static void attrib(GLuint i,GLint n,GLenum type,GLboolean normalized,GLsizei stride,const void *offset){
+    assert(i==attrib_ptr%5&&n==4&&type==GL_FLOAT&&!normalized&&stride==80);
+    assert((uintptr_t)offset==i*16u);attrib_ptr++;
+}
+static void buffer(GLenum target,GLsizeiptr bytes,const void *p,GLenum usage){
+    assert(target==GL_ARRAY_BUFFER&&usage==GL_STREAM_DRAW&&p&&bytes>0);
+    uploaded=p;upload_bytes=(size_t)bytes;uploads++;
+}
+static void del_vao(GLsizei n,const GLuint *p){assert(n==1&&*p==11);vao_del++;}
+static void del_vbo(GLsizei n,const GLuint *p){assert(n==1&&*p==12);vbo_del++;}
+static int append(struct RgdsReplayRecord *r,struct ReplayBatch b,const float *v,const float *alt,
+                  int raw,struct RgdsRenderStats *stats){
+    return rgds_record_prepare_vertices(r,3,fail)&&
+        rgds_record_append(r,&b,v,alt,3,0,raw,stats,fail);
+}
+int main(void){
+    struct RgdsReplayRecord r={0};
+    struct RgdsRenderStats stats={0};
+    struct ShaderProgram program={.flags=RGDS_SHADER_OPT_CC9|RGDS_SHADER_OPT_ALPHA_THRESHOLD,
+        .sampler_loc={0,1},.prim=0,.env=0,.fog=0,.lod=0,.plod=0,.blend_weight=-1,.alpha_ref=0};
+    struct ReplayBatch b={.program=&program,.depthtest=1,.depthmask=1,.sc_on=1,
+        .vp={0,0,320,240},.sc={0,0,320,240}};
+    b.tex[0]=(struct Tex){.id=51,.w=4,.h=4,.cms=1};
+    b.tex[1]=b.tex[0];b.tex_slot[0]=b.tex_slot[1]=7;
+    float v[39],alt[24];
+    for(unsigned i=0;i<39;i++)v[i]=(float)(i+1);
+    for(unsigned i=0;i<24;i++)alt[i]=(float)(100+i);
+    /* Identical raw UVs; stereo field must never enter the upload. */
+    for(unsigned i=0;i<3;i++){v[i*13+6]=v[i*13+4];v[i*13+7]=v[i*13+5];v[i*13+12]=999;}
+    assert(!rgds_record_prepare_vertices(&r,3,fail));
+    rgds_record_begin(&r,1);
+    assert(!rgds_record_prepare_vertices(&r,0,fail));
+    assert(!rgds_record_prepare_vertices(&r,REC_VERTEX_LIMIT+2u,fail));
+    assert(append(&r,b,v,alt,0,&stats));
+    assert(r.nv==3&&r.nb==1&&r.cv==256&&r.cb==256&&r.vanishing_paths);
+    for(unsigned i=0;i<3;i++){
+        assert(!memcmp(r.vertices[i].v,v+i*13,12*sizeof(float)));
+        assert(!memcmp(r.vertices[i].alt,alt+i*8,8*sizeof(float)));
+    }
+    assert(append(&r,b,v,alt,0,&stats));
+    assert(r.nv==6&&r.nb==1&&r.batches[0].count==6&&stats.replay_merged_batches==1);
+    assert(stats.work.dual_record_batches==2&&stats.work.same_uv_batches==2);
+    /* Same slot but different generation can never merge. */
+    b.tex[0].id=b.tex[1].id=52;
+    assert(append(&r,b,v,alt,0,&stats)&&r.nb==2);
+    rgds_record_logo_mark(&r,0);
+    assert(append(&r,b,v,alt,0,&stats)&&r.nb==3&&r.logo_first==9);
+    rgds_record_logo_mark(&r,1);
+    assert(append(&r,b,v,alt,0,&stats)&&r.nb==4&&r.logo_end==12);
+    r.target=1;
+    assert(append(&r,b,v,alt,0,&stats)&&r.nb==5&&r.preview_batches==1);
+    r.target=0;
+    b.sc[2]=0;
+    assert(append(&r,b,v,alt,0,&stats)&&r.nb==6);
+    assert(r.batches[5].skip_reason==SKIP_EMPTY_SCISSOR);
+    assert(r.batches[1].first==6&&r.batches[2].first==9&&r.batches[3].first==12);
+    const struct rgds_gl_dispatch gl={.GenVertexArrays=gen_vao,.GenBuffers=gen_vbo,
+        .BindVertexArray=bind_vao,.BindBuffer=bind_vbo,.EnableVertexAttribArray=enable_attrib,
+        .VertexAttribPointer=attrib,.BufferData=buffer,.DeleteVertexArrays=del_vao,.DeleteBuffers=del_vbo};
+    size_t used=r.nv*sizeof *r.vertices;
+    rgds_record_upload(&r,&gl,&stats);
+    assert(!r.recording&&!r.sealed&&uploaded==r.vertices&&upload_bytes==used&&attrib_ptr==5);
+    rgds_record_publish_sealed(&r,&stats);
+    assert(r.sealed&&stats.replay_records==1&&stats.replay_upload_bytes==used);
+    assert(!rgds_record_prepare_vertices(&r,3,fail));
+    struct ReplayVertex *vertices=r.vertices;
+    struct ReplayBatch *batches=r.batches;
+    rgds_record_reset(&r);
+    assert(!r.sealed&&!r.nv&&!r.nb&&!r.preview_batches&&!r.logo_done&&r.vertices==vertices&&r.batches==batches);
+    rgds_record_begin(&r,0);
+    b.sc[2]=320;
+    assert(append(&r,b,v,alt,1,&stats));
+    rgds_record_upload(&r,&gl,&stats);rgds_record_publish_sealed(&r,&stats);
+    assert(vao_gen==1&&vbo_gen==1&&vao_bind==1&&buffer_bind==2&&attrib_enable==5&&uploads==2);
+    assert(stats.replay_layout_setups==1&&stats.replay_records==2&&stats.replay_upload_bytes==used+240);
+    rgds_record_reset(&r);rgds_record_destroy(&r,&gl);
+    assert(!r.vertices&&!r.batches&&!r.vao&&!r.vbo&&!r.cv&&!r.cb&&vao_del==1&&vbo_del==1&&errors==4);
+    puts("PASS: immutable replay vertices, ordered coalescing, generation/logo/preview boundaries, seal and buffer lifetime");
+    return 0;
+}
