@@ -14,6 +14,8 @@ Use the repository's Issues page. Include the RG DS model, firmware version, rel
 - Keep dependencies pinned and use the build instructions in [docs/building.md](docs/building.md).
 - Respect original author attribution, component-specific licenses and [third-party notices](THIRD_PARTY_NOTICES.md). Only submit changes you are entitled to contribute under the applicable terms.
 
+For work on the experimental modular branch, follow the [native monolith maintainer guide](docs/development/native-monolith-guide.md). Keep changes within the owning module; use the reviewed local donor-delta workflow rather than editing historical patches by hand. Automated architecture, ABI and visual gates do not replace physical acceptance.
+
 ## Commit messages
 
 Use [Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.0/), in English, with a short imperative description. Examples:

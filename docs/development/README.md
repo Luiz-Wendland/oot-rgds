@@ -12,6 +12,9 @@ The initial release snapshot was compared against the historical build tree: run
 
 ## Technical references
 
+- [Experimental modular architecture: maintainer guide](native-monolith-guide.md)
+- [Native monolith migration and test history](native-monolith.md)
+
 - [NATIVE-BUILD.md](../NATIVE-BUILD.md)
 - [ROM-FREE-BUILD.md](../ROM-FREE-BUILD.md)
 - [INTEGRATION-AUDIT.md](../INTEGRATION-AUDIT.md)

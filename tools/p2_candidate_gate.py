@@ -19,6 +19,16 @@ def require(ok,message):
 def digest(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
+def check_p6_defaults(vertices,renderer,native_build,launcher):
+    require(re.findall(r"^#define RGDS_P6_VERTEX_PACK (\d+)$",vertices,re.M)==["0"],
+            "P6 vertex pack must remain the reference default")
+    require('getenv("RGDS_P6_BATCH_CENSUS")' in renderer and
+            'rec.census_enabled=census&&strcmp(census,"1")==0;' in renderer,
+            "P6 batch census must remain explicit opt-in")
+    for name in ("RGDS_P6_VERTEX_PACK","RGDS_P6_BATCH_CENSUS"):
+        require(name not in native_build and name not in launcher,
+                "experimental P6 policy injected into production build/launcher: "+name)
+
 def load_manifest():
     data=json.loads(MANIFEST.read_text())
     rows=data["compile_switches"]
@@ -54,6 +64,7 @@ def load_manifest():
     rows=data["runtime_policies"]
     require(len(rows)==len(policies) and {x["name"] for x in rows}==set(policies),"runtime policy inventory drift")
     launcher=(ROOT/"tools/run-oot-banana.sh").read_text()
+    check_p6_defaults((ROOT/"port/rgds_replay_vertices.h").read_text(),renderer,build,launcher)
     for row in rows:
         name=row["name"]
         default,reference,source,expression=policies[name]

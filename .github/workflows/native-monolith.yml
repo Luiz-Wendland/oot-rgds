@@ -25,6 +25,7 @@ jobs:
           set -euo pipefail
           python3 tools/native_architecture_gate.py --output build/architecture/dependencies.json
           python3 tests/native_architecture_fixture.py
+          python3 tests/native_workspace_delta_fixture.py
       - name: Verify immutable P2 physical evidence and parser negative cases
         run: |
           set -euo pipefail
@@ -237,7 +238,10 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: native-arm64-build-contract
-          path: build/architecture/arm64-build.json
+          path: |
+            build/architecture/arm64-build.json
+            build/native-workspace.json
+            donor/build/rgds-romfree/player/p2-candidate-manifest.json
           if-no-files-found: error
           retention-days: 7
       - name: Clean all unsealed ELF and build objects

@@ -1,0 +1,135 @@
+# Native monolith: maintainer guide
+
+Status: experimental branch. This guide describes the implementation,
+not a release approval or a statement of physical compatibility.
+See [migration and test history](native-monolith.md) for individual
+phases and [the experimental workflow](../../.github/workflows/native-monolith.yml)
+for executable acceptance gates.
+
+## Design and ownership
+
+One ARM64 Linux executable and one owner thread; game/compatibility
+code preserves the donor freestanding C90 ABI, hosted code uses C11.
+The original GBI interpreter records actual geometry. At 20/30/60 Hz
+presentation targets, the scheduler decides which poses to draw and
+which composed frame may request a swap; the game advances at 20 Hz.
+
+| Boundary | Main owners | Contract |
+| --- | --- | --- |
+| Device identity and events | platform_identity, platform_controller, platform_evdev, platform_lifecycle | Probe hardware, latch input, report lifecycle; no gameplay decisions |
+| Display | platform_display, dobra_frame | Context, physical geometry, dual-screen layout and swap token |
+| Settings and UI | platform_settings, platform_ui, rgds_settings, rgds_settings_store, rgds_settings_panel, rgds_panel | Validated settings, owned snapshots, actions; never retain arbitrary game pointers |
+| Runtime | banana_game_loop, frame_clock, runtime_audio, runtime_capture, runtime_telemetry | Sole update/record/pose orchestration; no game update or swap from an observer |
+| Audio | banana_audio | PCM queue, pause/resync and queue observations; no new mixer thread |
+| Renderer | gfx_rgds_gles | Pass ordering, error propagation and donor ABI |
+| Shader state | rgds_shader_source, rgds_cc9_analysis, rgds_alpha_proof, rgds_shader_pool, rgds_register_state | Stable logical program identities, unchanged GLSL, constants and exact proof subset |
+| Geometry | rgds_replay_record, rgds_replay_vertices, rgds_replay_state | Immutable sealed record; pin texture generations, preserve order and replay side effects |
+| GL resources | rgds_texture_resources, rgds_render_targets, rgds_target_types, rgds_compositor | Context-owned names and lifetime, transactional presets, borrowed presentation image, final compose |
+| Memory | native_lowmem, native_arena, native_vrom_lookup, native_vrom, native_texture_order | Low 32-bit command addressing, LP64 bounds, map/retired checks and texture provenance |
+| External boot | native_external_boot, native_external_file, native_external_auth, native_external_load | Read into private staging, authenticate against trusted linked digest, only then restore |
+| Persistence | rgds_autosave, rgds_savestate | Existing game save semantics and explicit ownership |
+
+Game-facing symbols are adapters, not invitations to import game state
+into unrelated owners. The renderer coordinates the owners rather than
+sharing mutable implementation internals. The include gate audits 19
+families; the build gate checks the actual compiled source inventory.
+Do not make new public APIs just to mirror every private helper.
+
+## Making a change
+
+1. For platform/renderer changes, edit the owning source under `port/`.
+   Keep its interface narrow, preserve owner-thread and failure contracts.
+2. For donor game/shim changes, materialize the pinned checkout using
+   `tools/native_workspace.py prepare --compare-legacy`; edit its C
+   directly. The public historical patch stack stays as provenance and
+   delivery, not as the editor's working copy.
+3. Add a fixture at the smallest relevant boundary and preserve existing
+   integration and reference parity tests. Run the matching host test,
+   then the real donor and ARM64 workflow on the branch.
+4. Do not turn an experimental switch on because a synthetic benchmark
+   improves. Use physical matched evidence. Review both resulting images
+   and mandatory canonical/capture effects.
+5. Keep changes scoped. Do not change game assets, original game ABI,
+   fixed link layout, save/config formats or install paths as a side effect.
+
+### Reviewed donor delta (local only)
+
+After the workspace is prepared, leave the reviewed edits unstaged.
+Export only existing tracked text C/header changes under the approved
+source roots; enumerate **all** changed paths explicitly:
+
+```sh
+python3 tools/native_workspace.py status
+python3 tools/native_workspace_delta.py \
+  --path src/code/graph.c \
+  --out build/reviewed-graph-change
+```
+
+This example assumes only that file has changed. The exporter rejects
+untracked, staged, generated/private, new/deleted/renamed and binary
+changes. Two independent temporary indices compare the tree of the
+edited worktree with the tree produced by replaying the exact diff.
+It leaves the real checkout and its index unchanged. Inspect
+`reviewed.patch` and `receipt.json` locally. The output is ignored,
+not a commit, upload or license/redistribution grant. Incorporating a
+reviewed delta into the public pinned series is a separate explicit
+review action; no exporter automatically updates that series.
+
+## Reuse in the other RG DS ports
+
+This is a source-level reuse map, not a claim that SM64 or Zelda3
+currently share an ABI or have been migrated. Start with a standalone
+fixture per candidate, then a game-specific adapter in each port.
+
+| Candidate | Reuse boundary |
+| --- | --- |
+| Identity probing, display geometry/Dobra layout, physical-input/hotkey primitives | Highest value. Share hardware facts and mapping primitives; preserve each game's semantic controls. |
+| Frame clock and PCM queue | Reuse contracts selectively; do not impose OoT's 20 Hz logic or audio format on another game. |
+| Settings persistence and overlay presentation | Reuse mechanism, not OoT option IDs, menu contents or save format. |
+| GLES dispatch, resource lifetime and texture/target helpers | Candidate after matching GL formats, context and ownership; no forced shared renderer. |
+| N64 combiner, immutable replay, VROM, low arena, ROM-free reconstruction | OoT/donor-specific until independently proven applicable. Zelda3 need not implement N64 contracts. |
+| HUD, touch actions, equipment preview, game-side shims and saves | Remain game-specific. |
+
+No new shared library or cross-repository dependency is required to
+finish this branch. An independent shared platform can be evaluated
+later with explicit versioning and real tests for each consumer.
+
+## Acceptance and release boundary
+
+Automated acceptance is the **exact commit** with both
+`real-donor-visual` and `p2-arm64-candidate` successful, not merely a
+green compilation. Check donor tree parity, architecture boundaries,
+actual donor ABI, fixture/source/pixel/D24 parity, all native objects
+and the sealed ROM-free archive gate. The workflow retains structural
+JSON and visual/text evidence only. The candidate manifest binds
+source, ZIP, sealed ELF, recipe and link identities. The archive and
+unsealed objects are not uploaded by this workflow. Rebuilding is a
+separate operation; do not assume a later archive has the same hash.
+
+Physical acceptance is deliberately short and separate. After explicit
+authorization to build a test package, back up the game folder and
+keep the local ROM/data tree as described in [installation](../installation.md).
+Record candidate identity, model, firmware and settings; do not upload
+the ROM, cache or saves.
+
+| Smoke test | Pass criterion |
+| --- | --- |
+| First launch/cache | Local preparation completes and title opens; second launch reuses the valid cache |
+| Normal gameplay | At 320x240 and normal 60 FPS target, upper image, lower map/HUD, audio and controls behave as on the prior build; no new crash or obvious regression |
+| Menu/ownership | F2+Start opens/closes settings; change one presentation preset and restore it; close/reopen lid; resume both displays and sound |
+| Save/relaunch | Normal save survives exit via F1+Start and relaunch; use a safe test slot or backup |
+| Original RG DS | Separate physical check if a device becomes available: geometry, two sticks, lower touch and hotkeys; otherwise retain experimental support |
+
+No exhaustive new playthrough or resolution sweep is required just
+to establish this initial smoke test. It does not certify every
+scene, long-run stability or FPS. A new performance claim needs a
+matched physical measurement; diagnostic-enabled runs are not default
+benchmarks. Keep vertex packing at reference default and batch census
+off unless explicitly running a diagnostic. Alpha and material-key
+labs must never be selected by production code.
+
+If a smoke test fails, keep the known release and report the precise
+candidate identity, failing subsystem and minimal reproduction. Do not
+repair it by weakening the parity or archive gates. Main and release
+publication require separate maintainer authorization. The historical
+baseline is not evidence of physical validation of this branch.

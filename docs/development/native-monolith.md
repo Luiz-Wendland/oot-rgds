@@ -604,3 +604,32 @@ assets. Mutation fixtures exercise inventory, dependency and linked
 symbol failures. This is a selected interface/build audit, not a
 complete ABI signature or hardware equivalence proof. No change to
 compiler flags, donor tree, runtime algorithms or release policy.
+
+## P7c: maintainer closure and reviewed donor edits
+
+The [maintainer guide](native-monolith-guide.md) records the definitive
+ownership map, contribution workflow, reuse boundaries for the other
+RG DS ports and a minimal physical smoke acceptance checklist.
+The local reviewed-delta exporter closes the previously documented P0
+workflow gap for modifications to existing tracked donor C/header
+files. It requires an exact explicit path inventory, excludes
+generated/private and binary inputs, refuses staged/untracked edits
+and validates the resulting tree through two independent temporary
+Git indices. Its output is ignored and private; it never mutates the
+donor checkout/index, publishes a patch or changes the historical
+series. New/deleted files and public incorporation remain deliberate
+review operations, not automatic export. Synthetic negative controls
+and exact tree replay run in CI without the actual donor.
+
+The existing candidate policy gate now explicitly protects P6
+reference vertex packing and diagnostic-only batch census defaults;
+negative fixtures reject accidental activation in source, build or
+launcher. The final structural ARM64 artifact also retains the
+workspace receipt and the existing exact-identity candidate manifest,
+not the ZIP, executable or assets.
+
+Architecture implementation scope is closed with P7c, subject to
+exact-commit CI. Physical acceptance, an optional matched performance
+run, and an expressly authorized merge/release remain separate.
+There is no requirement to invent another optimization or to move
+the other ports into a shared library before closing this branch.

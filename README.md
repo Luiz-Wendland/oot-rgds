@@ -86,6 +86,8 @@ This was the result of several native ARM32 and ARM64 attempts, an ARM32/ARM64 G
 
 [Development retrospective](docs/development/history/architecture.md) · [Historical evidence](docs/development/history/README.md) · [Build guide](docs/building.md) · [Release review](docs/release-review.md) · [Contributing](CONTRIBUTING.md)
 
+The experimental modular branch is documented in the [native architecture and maintainer guide](docs/development/native-monolith-guide.md). This branch's CI results are separate from physical compatibility and release claims above.
+
 ## Credits
 
 - [Andresac90/OOT-64-3DS-Port](https://github.com/Andresac90/OOT-64-3DS-Port) and its contributors — the original native 3DS port, dual-screen interface, gameplay integration and interpolation. Special thanks for making this project possible.
