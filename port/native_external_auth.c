@@ -90,12 +90,12 @@ static uint64_t read_little(const unsigned char *p, unsigned width) {
 
 int rgds_external_authenticate_portable(const void *data, size_t length, void *opaque) {
     const RgdsPortableTrust *ctx = opaque;
-    if(!data||!ctx||!ctx->manifest||!(void *)ctx->trusted_digest)return 0;
+    if(!data||!ctx||!ctx->manifest||!ctx->trusted_digest)return 0;
     static const unsigned char magic[8] = { 'R','G','D','S','R','P','2',0 };
     const unsigned char *p = ctx->manifest;
     size_t remaining = ctx->manifest_len;
     if (remaining < AUTH_HEADER || remaining > RGDS_EXTERNAL_MAX_MANIFEST ||
-        !rgds_external_authenticate(p, remaining, ctx->trusted_digest) ||
+        !rgds_external_authenticate(p, remaining, (void *)ctx->trusted_digest) ||
         memcmp(p, magic, 8) || read_little(p+8,4) != ctx->count ||
         ctx->count > (SIZE_MAX-BUNDLE_HEADER)/BUNDLE_ENTRY)
         return 0;
