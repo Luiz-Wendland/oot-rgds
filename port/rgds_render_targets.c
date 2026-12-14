@@ -228,7 +228,7 @@ void rgds_targets_close_aliases_upper(struct RgdsRenderTargets *t,const struct R
     if(svc->gl->DeleteFramebuffers)svc->gl->DeleteFramebuffers(5,t->decal_aliases);
     memset(t->decal_aliases,0,sizeof t->decal_aliases);
     t->decal_fbo=t->decal_color=t->decal_original=0;t->decal_active=0;
-    for(unsigned i=0;i<sizeof upper_targets/sizeof t->upper_targets[0];i++)
+    for(unsigned i=0;i<sizeof t->upper_targets/sizeof t->upper_targets[0];i++)
         if(t->upper_targets[i].fbo)free_upper_target(svc,&t->upper_targets[i]);
     t->upper_selected=NULL;
     t->present_top=0;
