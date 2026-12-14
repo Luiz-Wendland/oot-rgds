@@ -74,9 +74,17 @@ def backlight():
         power.write_bytes(b"4\n")
         assert u.release_panel_policy(marker,root)=="no-marker"
         assert power.read_bytes()==b"4\n"
+        # BananaOS 0.7.0 one_panel_dark ... follow records the dark
+        # panel's DRM connector on a second line for bananad; the
+        # released backlight still comes from the first line alone.
         for raw in (b"/sys/class/backlight/../bad\n",b"/sys/class/backlight/.\n",
-                    b"/sys/class/backlight/backlight-lower\nextra\n",b"/etc/passwd\n",
-                    b"/sys/class/backlight/backlight-lower",b"x"*300):
+                    b"/sys/class/backlight/backlight-lower\n\n",b"/etc/passwd\n",
+                    b"/sys/class/backlight/backlight-lower",b"x"*300,
+                    b"/sys/class/backlight/backlight-lower\nDSI-1",
+                    b"/sys/class/backlight/backlight-lower\nDSI 1\n",
+                    b"/sys/class/backlight/backlight-lower\nDSI/1\n",
+                    b"/sys/class/backlight/backlight-lower\nDSI-1\nDSI-2\n",
+                    b"/sys/class/backlight/backlight-lower\nHDMI-A-1 extra\n"):
             marker.write_bytes(raw)
             try:u.release_panel_policy(marker,root)
             except ValueError:pass
@@ -90,8 +98,13 @@ def backlight():
         marker.write_bytes(b"/sys/class/backlight/backlight-lower\n")
         assert u.release_panel_policy(marker,root)=="backlight-lower"
         assert not marker.exists() and power.read_bytes()==b"0\n"
+        for conn in (b"DSI-1",b"DSI-2",b"HDMI-A-1"):
+            power.write_bytes(b"4\n")
+            marker.write_bytes(b"/sys/class/backlight/backlight-lower\n"+conn+b"\n")
+            assert u.release_panel_policy(marker,root)=="backlight-lower"
+            assert not marker.exists() and power.read_bytes()==b"0\n"
         assert u.release_panel_policy(marker,root)=="no-marker"
-    print("PASS: stock BananaOS panel-off policy released exactly once; invalid paths untouched")
+    print("PASS: stock BananaOS panel-off policy released exactly once; 0.7.0 connector markers released; invalid paths untouched")
 
 
 def visibility():
@@ -106,8 +119,8 @@ def visibility():
         (upper/"phandle").write_bytes(b"\x00\x00\x00\x03")
         link=panel/"backlight"
         link.write_bytes(b"\x00\x00\x00\x02")
-        device=sys/"backlight0";device.mkdir()
-        other=sys/"backlight1";other.mkdir()
+        device=sys/"backlight0";other=sys/"backlight1"
+        device.mkdir();other.mkdir()
         (other/"bl_power").write_text("0\n")
         (other/"actual_brightness").write_text("666\n")
         power=device/"bl_power";brightness=device/"actual_brightness"
@@ -231,7 +244,7 @@ def snapshots(out):
     from prep_font import WIDTHS,OFFSETS,ALPHA
     header=(Path(__file__).resolve().parents[1]/"port/rgds_menu_font.h").read_text()
     for name,data in (("width",WIDTHS),("offset",OFFSETS),("alpha",ALPHA)):
-        body=re.search(r"rgds_menu_"+name+r"\[\d*\]\s*=\s*\{([^}]+)\}",header)[1]
+        body=re.search(r"rgds_menu_"+name+r"[\d*]\s*=\s*\{([^}]+)\}",header)[1]
         assert list(data)==list(map(int,re.findall(r"\d+",body)))
     for n,state in states().items():
         Image.frombytes("RGBA",(v.WIDTH,v.HEIGHT),v.panels(state,84,5,True,True)[0]).save(out/("upper-"+n+".png"))

@@ -47,11 +47,11 @@ class Progress:
         with self.lock:
             old=self.state
             self.state=State(step,detail,done,total,unit,
-                             old.reused if reused is None else tuple(reused),ready)
+                old.reused if reused is None else tuple(reused),ready)
             now=time.monotonic()
             if step!=old.step or detail!=old.detail or ready or now-self.logged_at>=1 or (total and done==total):
                 print(f"[prep-ui] step={step+1}/4 {detail} {done}/{total} {unit}".strip(),
-                      file=sys.stderr,flush=True)
+                    file=sys.stderr,flush=True)
                 self.logged_at=now
 
 
@@ -66,7 +66,11 @@ def release_panel_policy(marker=Path("/run/banana/panel-off"),classdir=Path("/sy
             data=f.read(257)
     except FileNotFoundError:
         return "no-marker"
-    match=re.fullmatch(rb"/sys/class/backlight/([A-Za-z0-9._-]+)\n",data)
+    # BananaOS 0.6.0 writes the backlight path alone; 0.7.0's
+    # one_panel_dark ... follow appends the dark panel's DRM
+    # connector (DSI-1) for bananad's panel_follow. The connector
+    # never selects the released backlight.
+    match=re.fullmatch(rb"/sys/class/backlight/([A-Za-z0-9._-]+)\n(?:([A-Za-z0-9._-]+)\n)?",data)
     if len(data)>255 or not match or match[1] in (b".",b".."):
         raise ValueError("invalid BananaOS panel-off marker")
     name=match[1].decode("ascii")
@@ -154,7 +158,7 @@ class PanelBlitter:
             "glDeleteTextures":(None,[I,C.POINTER(U)]),"glActiveTexture":(None,[U]),
             "glBindTexture":(None,[U,U]),"glTexParameteri":(None,[U,U,I]),
             "glTexImage2D":(None,[U,I,I,I,I,I,U,U,P]),
-            "glTexSubImage2D":(None,[U,I,I,I,I,I,U,U,P]),
+            "glTexSubImage2D":(None,[U,I,I,I,I,U,U,P]),
             "glGenVertexArrays":(None,[I,C.POINTER(U)]),
             "glDeleteVertexArrays":(None,[I,C.POINTER(U)]),"glBindVertexArray":(None,[U]),
             "glDrawArrays":(None,[U,I,I]),"glViewport":(None,[I,I,I,I]),
@@ -232,7 +236,7 @@ class PanelBlitter:
             gl.glBindTexture(0x0DE1,self.textures[i])
             if data!=self.previous[i]:
                 buf=C.c_char_p(data)
-                gl.glTexSubImage2D(0x0DE1,0,0,0,WIDTH,HEIGHT,0x1908,0x1401,C.cast(buf,C.c_void_p))
+                gl.glTexSubImage2D(0x0DE1,0,0,0,WIDTH,HEIGHT,0,1908,0x1401,C.cast(buf,C.c_void_p))
                 self.previous[i]=data
             gl.glViewport(x,height-y-h,w,h)
             gl.glDrawArrays(0x0004,0,3)
@@ -592,7 +596,7 @@ def error_details(exc):
     if isinstance(exc,OSError):
         if exc.errno==errno.ENOSPC:return 1,("Low disk space","No space left on device.","Free space on the SD card and retry.")
         if exc.errno in (errno.EACCES,errno.EPERM,errno.EROFS):
-            return 1,("Permission error","Storage is read-only.","Check SD card permissions and retry.")
+            return 1,("Storage is read-only","Storage is read-only.","Check SD card permissions and retry.")
         return 1,("Storage error","Could not read or write game data.","Check the SD card and retry.")
     return 1,("Preparation error","Game data could not be verified.","Check the ROM and package. See launch.log.")
 
