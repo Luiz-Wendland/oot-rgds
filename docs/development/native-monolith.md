@@ -293,3 +293,21 @@ split binding restoration and balanced teardown. No change to shader
 equations, target sizes, GPU allocations, or replay order. No physical
 validation/performance claim. The policy gate still checks the exact
 keep-upper-depth override, now on the target owner.
+
+## P5a: native memory arena
+
+native_arena.c owns first-fit block layout, 16-byte alignment,
+splitting/coalescing, reallocation and statistics over supplied storage.
+native_lowmem.c owns the original 64 MiB low-address mmap reservation
+and donor-facing PortRgds_Low* ABI. On repacked builds it injects the
+existing texture provenance/cache invalidation and copy tracking hooks.
+Retirement precedes reuse; copy provenance is tracked before memcpy,
+then the original block retires. The arena core has no GL, SDL, mapping,
+or donor asset dependency. The LP64 header remains 32 bytes and original
+split/merge rules are preserved. New initialization validation protects
+the internal borrowed-storage boundary, not a new game address model.
+A UBSan host fixture covers deterministic hook order, failed growth,
+coalescing, invalid pointers, zero-size ABI semantics and 12,000 mixed
+operations with content/non-overlap checks. Existing QEMU low-address
+and repacked ABI/shim tests link the new core; fixed mapping window,
+donor Gfx/Acmd ABI, ROM-free link layout and assets remain unchanged.

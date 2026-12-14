@@ -12,6 +12,9 @@ MODULES = gfx_rgds_gles rgds_shader_source rgds_texture_resources rgds_replay_re
 all: test
 build:
 	mkdir -p $@
+build/native_arena_fixture: port/native_arena.c port/native_arena.h tests/native_arena_fixture.c | build
+	$(CC) $(CFLAGS) $(WARN) $(HOST_INC) -fsanitize=undefined -fno-sanitize-recover=undefined port/native_arena.c tests/native_arena_fixture.c -o $@
+
 build/render_targets_fixture: port/rgds_render_targets.c port/rgds_render_targets.h port/rgds_draw_state.h port/rgds_replay_record.h port/gfx_rgds_gles.h port/gl_dispatch.h tests/render_targets_fixture.c | build
 	$(CC) $(CFLAGS) $(WARN) $(HOST_INC) port/rgds_render_targets.c tests/render_targets_fixture.c -o $@
 
@@ -92,7 +95,7 @@ build/sram_store_fixture: port/rgds_autosave.c port/rgds_autosave.h tests/sram_s
 build/miyoo_fixes_fixture: port/rgds_surface_blend.h port/rgds_fix_rules.h port/rgds_settings.c port/rgds_settings_store.c port/rgds_settings_internal.h port/rgds_settings.h port/rgds_menu_font.h tests/miyoo_fixes_fixture.c | build
 	$(CC) $(CFLAGS) $(WARN) -Iport port/rgds_settings.c port/rgds_settings_store.c tests/miyoo_fixes_fixture.c -o $@
 
-test: build/render_targets_fixture build/compositor_fixture build/replay_state_fixture build/replay_record_fixture build/texture_resources_fixture build/runtime_audio_fixture build/runtime_capture_fixture build/rgds_settings_store_fixture build/platform_evdev_fixture build/platform_controller_fixture build/platform_identity_fixture build/miyoo_fixes_fixture build/sram_store_fixture build/autosave_policy_fixture build/agent5_gpu_fixture build/rgds_settings_fixture build/banana_hotkeys_fixture build/banana_physical_input_fixture build/gles_fixture.so build/panel_fixture build/clock_fixture build/audio_pump_clock_fixture build/sdl_fixture build/banana_backlight_fixture build/desktop_input_fixture build/phase3_fixture build/phase4_fixture build/phase5_saves_fixture
+test: build/native_arena_fixture build/render_targets_fixture build/compositor_fixture build/replay_state_fixture build/replay_record_fixture build/texture_resources_fixture build/runtime_audio_fixture build/runtime_capture_fixture build/rgds_settings_store_fixture build/platform_evdev_fixture build/platform_controller_fixture build/platform_identity_fixture build/miyoo_fixes_fixture build/sram_store_fixture build/autosave_policy_fixture build/agent5_gpu_fixture build/rgds_settings_fixture build/banana_hotkeys_fixture build/banana_physical_input_fixture build/gles_fixture.so build/panel_fixture build/clock_fixture build/audio_pump_clock_fixture build/sdl_fixture build/banana_backlight_fixture build/desktop_input_fixture build/phase3_fixture build/phase4_fixture build/phase5_saves_fixture
 	python3 tests/run_gles.py "$(CURDIR)/build/gles_fixture.so"
 	./build/panel_fixture
 	./build/clock_fixture
@@ -104,6 +107,7 @@ test: build/render_targets_fixture build/compositor_fixture build/replay_state_f
 	./build/replay_state_fixture
 	./build/compositor_fixture
 	./build/render_targets_fixture
+	./build/native_arena_fixture
 	./build/desktop_input_fixture build/desktop-input-test.txt
 	./build/banana_backlight_fixture
 	./build/banana_hotkeys_fixture

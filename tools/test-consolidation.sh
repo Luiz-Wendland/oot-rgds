@@ -20,7 +20,7 @@ mkdir -p build
     "$donor/port/src_gen/u32_asset_ranges.c" -o build/native-vrom-test
 "$QEMU_AARCH64" build/native-vrom-test
 "$AARCH64_CC" -std=c11 -Wall -Wextra -Werror -static -O2 \
-    tests/native-lowmem.c port/native_lowmem.c -o build/native-lowmem-test
+    tests/native-lowmem.c port/native_lowmem.c port/native_arena.c -o build/native-lowmem-test
 "$QEMU_AARCH64" build/native-lowmem-test
 make -s -C "$donor" -f "$root/Makefile.native" ARCH= native-manifest > build/native-manifest.txt
 for required in src/code/graph.c src/code/main.c port/src/gfx/gfx_pc.c port/src/audio_microcode.c native/banana_main.c native/banana_game_loop.c; do
