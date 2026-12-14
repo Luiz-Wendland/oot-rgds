@@ -332,3 +332,24 @@ changed-layout reads, table mismatch and overflow. The existing QEMU
 texture-range oracle now links the provenance owner alone, without
 dummy VROM tables. All ARM64/real-donor/ROM-free build consumers are
 updated. Physical equivalence remains unverified.
+
+## P5c: external asset boot, staging and trust
+
+native_external_boot.c owns only the linker-provided trust and overlay
+sections, page-size checks, trusted range assembly and boot diagnostics.
+native_external_file.c owns the existing regular-file admission, ENOENT
+fallback, bounded private staging and exact EOF read. native_external_auth.c
+owns the existing SHA-256 and portable manifest/pointer provenance
+verification; it does not access game memory or a filesystem. The existing
+native_external_load.c remains the sole writer of game ranges, using
+the trusted linker table only after all validation and authentication.
+The assembly trust record and overlay table definitions are byte-for-byte
+unchanged. No changes to v1/v2 format, authentication equations, pointer
+window, limits, restore ordering or packaging policy. The verifier rejects
+missing input pointers at its new explicit API boundary. New CI runs an
+independent hashlib oracle over 267 lengths (including SHA padding
+boundaries) and 801 rejected digest mutations, plus the existing host
+portable-auth, overlay and package integration fixtures. The existing
+ARM64 boot/diagnostic fixtures link the split modules; historical overlay
+diagnostics retain compatibility with a monolithic runtime source tree.
+No physical test or performance claim.

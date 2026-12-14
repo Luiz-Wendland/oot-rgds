@@ -53,11 +53,13 @@ PY
 "$AARCH64_CC" -fno-pie -I"$root/port" -c code.c -o code.o
 "$AARCH64_CC" -fno-pie -std=gnu11 -c "$root/port/native_external_boot.c" -o boot.o
 "$AARCH64_CC" -fno-pie -std=gnu11 -c "$root/port/native_external_load.c" -o load.o
+"$AARCH64_CC" -fno-pie -std=gnu11 -c "$root/port/native_external_auth.c" -o auth.o
+"$AARCH64_CC" -fno-pie -std=gnu11 -c "$root/port/native_external_file.c" -o file.o
 python3 "$root/tools/native_link_layout.py" --plan plan/plan.json --format linker > layout.ld
 python3 "$root/tools/native_link_layout.py" --plan plan/plan.json --format table > table.s
 "$AARCH64_CC" -c table.s -o table.o
 "$AARCH64_CC" -no-pie -Wl,-Ttext-segment=0x20000000 -Wl,-z,max-page-size=0x10000 -Wl,-T,layout.ld \
-  code.o boot.o load.o assets.s table.o -o private.raw
+  code.o boot.o auth.o file.o load.o assets.s table.o -o private.raw
 python3 "$root/tools/native_gfx_fixups.py" elf private.raw private.fixed
 sha256sum private.raw > raw.sha256
 external_make() {
@@ -65,7 +67,7 @@ external_make() {
     RGDS_ASSET_PLAN=plan CC="$AARCH64_CC" OBJCOPY="${AARCH64_CC%gcc}objcopy" \
     RAW_ELF=private.raw ELF=private.fixed RAW_LINK_EVIDENCE=raw.sha256 \
     AUDIO_SAMPLE_OFFSETS=port/audio_syms_stub.ld GROUP_RSP=stage-empty.rsp \
-    CODE_OBJS='code.o boot.o load.o' LINK_LAYOUT=layout.ld LINK_TABLE=table.o TARGET_PAGE_SIZE=65536 \
+    CODE_OBJS='code.o boot.o auth.o file.o load.o' LINK_LAYOUT=layout.ld LINK_TABLE=table.o TARGET_PAGE_SIZE=65536 \
     -o layout.ld -o table.o "$1"
 }
 external_make native-external-diagnostic

@@ -100,7 +100,7 @@ printf '%s\n' 'ARM64 external loader: both ranges restored; rejected inputs left
 build_boot() {
   "$AARCH64_CC" -std=c11 -O2 -Wall -Wextra -Werror -fno-pie -no-pie -DBOOT_FIXTURE \
     -Wl,-Ttext-segment=0x20000000 -Wl,-T,layout.ld -I"$root/port" "$@" \
-    test.c "$root/port/native_external_load.c" "$root/port/native_external_boot.c"
+    test.c "$root/port/native_external_load.c" "$root/port/native_external_boot.c" "$root/port/native_external_auth.c" "$root/port/native_external_file.c"
 }
 run() {
   "$QEMU_AARCH64" -L "$AARCH64_SYSROOT" "$@"
@@ -175,7 +175,7 @@ INSERT AFTER .bss;
 EOF
 "$AARCH64_CC" -std=c11 -O2 -fno-pie -no-pie -DBOOT_FIXTURE \
   -Wl,-Ttext-segment=0x20000000 -Wl,-T,reference.ld -I"$root/port" \
-  test.c "$root/port/native_external_load.c" "$root/port/native_external_boot.c" -o reference
+  test.c "$root/port/native_external_load.c" "$root/port/native_external_boot.c" "$root/port/native_external_auth.c" "$root/port/native_external_file.c" -o reference
 PYTHONPATH="$root/tools" python3 -B - "${AARCH64_CC%gcc}strip" "$page_size" <<'PY'
 import hashlib
 import json

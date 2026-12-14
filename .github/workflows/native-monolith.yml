@@ -46,6 +46,13 @@ jobs:
           set -euo pipefail
           git fetch --no-tags --depth=1 origin 0330e221fa0593c9c4409f3602e3d77121cb3ae8
           python3 tests/shader_source_parity.py
+      - name: Verify external asset authentication and boot integration
+        run: |
+          set -euo pipefail
+          python3 tests/native_external_auth_fixture.py
+          python3 tests/romfree-auth.py
+          python3 tests/native-overlay-host-fixture.py
+          python3 tests/romfree-package.py
       - name: Native host regressions and reference shader
         run: |
           set -euo pipefail
