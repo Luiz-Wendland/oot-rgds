@@ -119,8 +119,8 @@ def visibility():
         (upper/"phandle").write_bytes(b"\x00\x00\x00\x03")
         link=panel/"backlight"
         link.write_bytes(b"\x00\x00\x00\x02")
-        device=sys/"backlight0";other=sys/"backlight1"
-        device.mkdir();other.mkdir()
+        device=sys/"backlight0";device.mkdir()
+        other=sys/"backlight1";other.mkdir()
         (other/"bl_power").write_text("0\n")
         (other/"actual_brightness").write_text("666\n")
         power=device/"bl_power";brightness=device/"actual_brightness"
@@ -244,7 +244,7 @@ def snapshots(out):
     from prep_font import WIDTHS,OFFSETS,ALPHA
     header=(Path(__file__).resolve().parents[1]/"port/rgds_menu_font.h").read_text()
     for name,data in (("width",WIDTHS),("offset",OFFSETS),("alpha",ALPHA)):
-        body=re.search(r"rgds_menu_"+name+r"[\d*]\s*=\s*\{([^}]+)\}",header)[1]
+        body=re.search(r"rgds_menu_"+name+r"\[\d*\]\s*=\s*\{([^}]+)\}",header)[1]
         assert list(data)==list(map(int,re.findall(r"\d+",body)))
     for n,state in states().items():
         Image.frombytes("RGBA",(v.WIDTH,v.HEIGHT),v.panels(state,84,5,True,True)[0]).save(out/("upper-"+n+".png"))
