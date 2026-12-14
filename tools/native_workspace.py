@@ -1,0 +1,131 @@
+#!/usr/bin/env python3
+"""Materialize the pinned donor as editable C in a disposable, ignored checkout.
+
+Never commits or publishes donor files. Keeps HEAD pinned for existing ABI/asset
+gates; the index records the exact applied baseline. No ROM is required.
+"""
+import argparse
+import hashlib
+import json
+from pathlib import Path
+import subprocess
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[1]
+
+def git(path, *args, capture=False):
+    cmd = ["git", "-C", str(path), *map(str, args)]
+    if capture:
+        return subprocess.check_output(cmd, text=True).strip()
+    subprocess.run(cmd, check=True)
+
+def pin():
+    return dict(line.split("=", 1) for line in
+                (ROOT / "donor.lock").read_text().splitlines() if "=" in line)["commit"]
+
+def patches():
+    paths = sorted((ROOT / "patches").glob("[0-9][0-9][0-9][0-9]-*.patch"))
+    if not paths:
+        raise ValueError("empty donor series")
+    return paths
+
+def ensure_donor(path):
+    if not (path == ROOT / "donor" or (ROOT / "build") in path.parents):
+        raise ValueError("donor must be the ignored donor/ or build/ checkout")
+    if Path(git(path, "rev-parse", "--show-toplevel", capture=True)).resolve() != path:
+        raise ValueError("not the donor checkout root")
+    if git(path, "rev-parse", "HEAD", capture=True) != pin():
+        raise ValueError("wrong donor revision")
+    for name in ("extracted", "build/ntsc-1.0", "baseroms/ntsc-1.0/baserom.z64",
+                 "baseroms/ntsc-1.0/baserom-decompressed.z64"):
+        p = path / name
+        if p.exists() or p.is_symlink():
+            raise ValueError("source workspace refuses private inputs: " + name)
+
+def manifest(path, tree):
+    return {
+        "schema": 1,
+        "donor_commit": pin(),
+        "baseline_tree": tree,
+        "patches": [{"name": p.name, "sha256": hashlib.sha256(p.read_bytes()).hexdigest()}
+                    for p in patches()],
+    }
+
+def verify_legacy(path, expected):
+    # Independent checkout; use exactly the historic non-indexed apply method.
+    with tempfile.TemporaryDirectory(prefix="native-parity-", dir=ROOT / "build") as tmp:
+        reference = Path(tmp) / "legacy"
+        git(path, "worktree", "add", "--detach", reference, pin())
+        try:
+            for patch in patches():
+                git(reference, "apply", "--check", patch)
+                git(reference, "apply", patch)
+            git(reference, "add", "-A")
+            observed = git(reference, "write-tree", capture=True)
+            if observed != expected:
+                raise ValueError("materialized tree differs from legacy application: " + observed)
+        finally:
+            git(path, "worktree", "remove", "--force", reference)
+
+def prepare(path, receipt, compare):
+    ensure_donor(path)
+    if git(path, "status", "--porcelain", "--untracked-files=all", capture=True):
+        raise ValueError("checkout is not clean; refusing to overwrite edits")
+    if receipt.exists():
+        raise ValueError("receipt already exists; use a separate receipt for a fresh checkout")
+    for patch in patches():
+        git(path, "apply", "--index", "--check", patch)
+        git(path, "apply", "--index", patch)
+    tree = git(path, "write-tree", capture=True)
+    if compare:
+        verify_legacy(path, tree)
+    result = manifest(path, tree)
+    receipt.parent.mkdir(parents=True, exist_ok=True)
+    with receipt.open("x") as f:
+        json.dump(result, f, indent=2)
+        f.write("\n")
+    print("Editable source ready; baseline tree:", tree)
+
+def verify(path, receipt):
+    ensure_donor(path)
+    saved = json.loads(receipt.read_text())
+    if saved != manifest(path, saved["baseline_tree"]):
+        raise ValueError("donor pin or patch inputs changed since preparation")
+    tree = saved["baseline_tree"]
+    if git(path, "write-tree", capture=True) != tree:
+        raise ValueError("index differs from recorded baseline")
+    git(path, "diff", "--exit-code", tree, "--")
+    if git(path, "ls-files", "--others", "--exclude-standard", capture=True):
+        raise ValueError("untracked source files exist")
+    print("PASS: editable baseline unchanged:", tree)
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("mode", choices=("prepare", "verify", "status"))
+    p.add_argument("--donor", type=Path, default=ROOT / "donor")
+    p.add_argument("--receipt", type=Path, default=ROOT / "build/native-workspace.json")
+    p.add_argument("--compare-legacy", action="store_true")
+    a = p.parse_args()
+    path, receipt = a.donor.resolve(), a.receipt.resolve()
+    if ROOT / "build" not in receipt.parents:
+        p.error("receipt must remain in ignored build/")
+    (ROOT / "build").mkdir(exist_ok=True)
+    try:
+        if a.mode == "prepare":
+            prepare(path, receipt, a.compare_legacy)
+        elif a.mode == "verify":
+            verify(path, receipt)
+        else:
+            ensure_donor(path)
+            saved = json.loads(receipt.read_text())
+            if saved != manifest(path, saved["baseline_tree"]):
+                raise ValueError("donor pin or patch inputs changed")
+            git(path, "diff", "--stat", saved["baseline_tree"], "--")
+            untracked = git(path, "ls-files", "--others", "--exclude-standard", capture=True)
+            if untracked:
+                print("Untracked files (not part of the baseline):\n" + untracked)
+    except (OSError, ValueError, KeyError, subprocess.CalledProcessError) as e:
+        p.exit(1, "native workspace: " + str(e) + "\n")
+
+if __name__ == "__main__":
+    main()

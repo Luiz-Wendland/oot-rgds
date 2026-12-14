@@ -9,6 +9,7 @@
 #include "port_minimap.h"
 #include "desktop_input.h"
 #include "banana_physical_input.h"
+#include "platform_identity.h"
 #include "banana_hotkeys.h"
 #include "banana_input_remap.h"
 #include <SDL.h>
@@ -192,28 +193,6 @@ int gPortInCutscene,gPortMenuInput;
 unsigned gPortPlaySerial;
 signed char gPortCamX,gPortCamY;
 static int reject(const char *why){fprintf(stderr,"[platform] %s: %s\n",why,SDL_GetError());platform_failed=quit=1;return 0;}
-static int read_identity(const char *path,char *v,size_t size){
-    FILE *f=fopen(path,"rb");if(!f)return 0;
-    size_t n=fread(v,1,size-1,f);
-    int ok=!ferror(f);fclose(f);v[n]=0;v[strcspn(v,"\r\n")]=0;
-    return ok&&n>0;
-}
-static int detect_input_board(void){
-    char v[4096];int board;
-    if(read_identity("/etc/banana/board",v,sizeof v)&&
-       (board=rgds_board_from_token(v))!=RGDS_BOARD_UNKNOWN)return board;
-    if(read_identity("/proc/device-tree/model",v,sizeof v)&&
-       (board=rgds_board_from_model(v))!=RGDS_BOARD_UNKNOWN)return board;
-    if(read_identity("/sys/firmware/devicetree/base/model",v,sizeof v)&&
-       (board=rgds_board_from_model(v))!=RGDS_BOARD_UNKNOWN)return board;
-    if(read_identity("/proc/cmdline",v,sizeof v))return rgds_board_from_cmdline(v);
-    return RGDS_BOARD_UNKNOWN;
-}
-static int version_ok(void){
-    char v[64];
-    return read_identity("/etc/banana/version",v,sizeof v)&&
-        (!strcmp(v,"0.6.0")||!strncmp(v,"0.6.0.",6))&&input_board!=RGDS_BOARD_UNKNOWN;
-}
 /* SDL2 loads SDL_GAMECONTROLLERCONFIG at USER priority, above AddMapping
  * at API priority. Append our built-in mappings before SDL_Init, so an
  * inherited 0.6.0.1 one-stick mapping cannot mask the original's stick
@@ -415,7 +394,7 @@ int rgds_platform_open(int desktop){
     lid_closed=system_suspended=system_resumed=0;sigcont_seen=0;platform_desktop=desktop;
     settings_touch_contact=-1;menu_needs_present=0;menu_input_armed=menu_release_pending=0;
     handheld_input=!desktop;input_suspended=0;input_trace=0;
-    input_board=desktop?RGDS_BOARD_UNKNOWN:detect_input_board();
+    input_board=desktop?RGDS_BOARD_UNKNOWN:rgds_platform_identity_detect();
     rgds_hotkeys_reset(&hotkeys);
     rgds_physical_latch_bind(&physical_latch,0,0);
     {
@@ -438,7 +417,7 @@ int rgds_platform_open(int desktop){
         scripted=1;
         fprintf(stderr,"[desktop] loaded %u input intervals\n",desktop_script.count);
     }
-    if(!desktop&&!version_ok())
+    if(!desktop&&!rgds_platform_identity_firmware_ok(input_board))
         fprintf(stderr,"[platform] warning: unrecognized BananaOS version/board; continuing\n");
     if(!desktop){
         if(getenv("EGL_PLATFORM")){fprintf(stderr,"[platform] clearing inherited EGL_PLATFORM\n");unsetenv("EGL_PLATFORM");}

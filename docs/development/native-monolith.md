@@ -1,0 +1,89 @@
+# Native monolith — architecture and migration
+
+Status: experimental, no merge or release authorization. Baseline: `2065059f7c742894d0ccf56b0370fe893ab0c316`
+(the audited v1.0.1-rc.1 source; hardware acceptance remains separate).
+
+## Decision
+
+One ARM64 process and executable. Original game code keeps its freestanding
+GNU C90 ABI; platform/runtime code uses GNU C11. Python remains tooling,
+not a per-frame runtime dependency. No new renderer, IPC, ECS, Vulkan,
+mandatory shared engine or language migration. Preserve the actual
+GBI interpreter and GLES replay, original 20 Hz updates, 20/30/60 presentation,
+canonical side effects, texture generations, PCM behavior, SRAM and ROM-free
+contracts. Keep existing installation paths.
+
+## Phase P0: editable source and parity
+
+The public repository does not assert a blanket redistribution grant for
+the donor. Do not vendor its full source or commit retail inputs. Instead,
+materialize the pinned source into an ignored local checkout:
+
+    git clone https://github.com/Andresac90/OOT-64-3DS-Port.git donor
+    git -C donor checkout --detach 2e5f586466b95fd64eb82914a1fc5e83e3de3f94
+    python3 tools/native_workspace.py prepare --compare-legacy
+    python3 tools/native_workspace.py verify
+
+The preparation stages the entire original series and records the resulting
+Git tree and per-patch SHA-256s in build/native-workspace.json. The independent
+legacy apply must produce the same Git tree. HEAD stays at the pin for the
+existing structural gates. Edit donor C directly, not historical diffs; use
+`python3 tools/native_workspace.py status` to view changes from the baseline.
+No automatic export or commit of donor files yet. A future reviewed delta
+export must reproduce the exact edited tree, exclude generated/private files,
+and maintain provenance. Existing public patch delivery is retained until
+that gate is implemented. Reusing a dirty checkout is rejected.
+
+## Module boundaries and invariants
+
+| Domain | Owns | Does not own |
+|---|---|---|
+| Game / compatibility | N64 game state, shims and ABI | SDL, device identification |
+| Runtime | update phase, record lifetime, scheduler, suspend/menu coordination | shader equations |
+| Graphics | GBI, RDP state, texture generations, immutable replay, targets | physical input |
+| Presentation | stacked display, compose and swap ownership | gameplay timing decisions |
+| Platform | identity, device discovery, SDL/evdev and lifecycle primitives | gameplay/UI policy |
+| Input | physical events, latch and semantic mapping | draw calls |
+| UI | owned snapshots, action requests, panel/menu drawing | scene pointer lifetime |
+| Audio | PCM delivery and queue telemetry | graphics |
+| Memory/storage | checked 32-bit command addressing, payload, save/config durability | display |
+
+Cyclic ownership is forbidden; game ABI adapter symbols may forward into
+module APIs. No copies, new allocations, locks or indirect calls in hot
+paths without evidence. Keep per-frame record and texture generation
+invariants. Do not widen Gfx/Acmd or change low-memory/link layouts as
+part of source-only cleanup.
+
+## First C extraction
+
+`port/platform_identity.c` owns filesystem identity detection and firmware
+policy. It is independent of SDL, GLES and game headers. The platform uses
+its API, preserving original fallback order and warning behavior. Its reader
+boundary allows deterministic host tests without /proc or device hardware.
+The first pass deliberately leaves mapping/latch logic in the existing
+physical-input helpers. Do not infer board from the shared controller GUID.
+
+## Roadmap
+
+- P0: editable workspace, independent tree parity, host and real ARM64 gates.
+- P1: extract device discovery, input event/latch ownership and lifecycle from
+  banana_platform.c; introduce a capability snapshot grounded in actual
+  probes rather than model-specific gameplay branches.
+- P2: split settings validation/persistence/presentation; UI snapshots and
+  action interfaces; preserve save and input behavior.
+- P3: split loop orchestration/diagnostics and declare record phase ownership;
+  preserve frame_clock and canonical obligations.
+- P4: separate renderer shader, resource, record/replay, targets and compose
+  responsibilities internally. Keep order, texture generations and precision.
+- P5: assess explicit address domain and asset/tooling simplification
+  independently, only after baseline and ROM-free gates.
+- P6: profile CPU/GPU/memory, improve layout or allocations only on evidence.
+
+## Gates
+
+Experimental CI runs the existing host, real donor pixel/reference and
+source-only ARM64 audit on this branch, plus source-tree parity and identity
+fixtures. It does not publish releases or upload a player ZIP. Preserve
+previous regression coverage; never weaken tests merely to pass a refactor.
+Device-specific SDL/GLES/firmware behavior still needs physical acceptance.
+No new performance claim. Build flags and asset contracts remain pinned.
