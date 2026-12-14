@@ -6,6 +6,13 @@ extern "C" {
 #endif
 
 typedef struct { DobraRect upper, lower; int has_lower; } DobraLayout;
+/* Two equal 4:3 panels. Require whole pixels and avoid product overflow. */
+static inline int dobra_stacked_4_3(int width, int height)
+{
+    return width > 0 && height > 0 && width % 4 == 0 &&
+           height % 6 == 0 && width / 4 == height / 6;
+}
+
 /* Coordinates use the drawable's top-left origin, in physical pixels. */
 int dobra_layout(int w, int h, int top_w, int top_h,
     const DobraLayer *upper, const DobraLayer *lower, DobraLayout *layout);
