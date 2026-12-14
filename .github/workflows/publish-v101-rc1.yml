@@ -1,0 +1,92 @@
+name: Publish already audited v1.0.1-rc.1
+on:
+  push:
+    branches: [release/v1.0.1-rc.1]
+    paths: [.github/workflows/publish-v101-rc1.yml]
+  workflow_dispatch:
+permissions:
+  actions: read
+  contents: read
+concurrency:
+  group: publish-v101-rc1
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.repository == 'Luiz-Wendland/oot-rgds' && github.ref == 'refs/heads/release/v1.0.1-rc.1'
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      SOURCE_SHA: 2065059f7c742894d0ccf56b0370fe893ab0c316
+      RUN_ID: '49354121535'
+      ARTIFACT_ID: '16789364667'
+      ARTIFACT_NAME: oot-rgds-plus-p2-candidate
+      ARTIFACT_DIGEST: sha256:02568f51973265d35f34dc4042e88fc92e358950e6fd915e1e89f2077aabe557
+      TAG: v1.0.1-rc.1
+    steps:
+      - name: Verify successful original run and exact artifact
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID" > "$RUNNER_TEMP/verified-run.json"
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/jobs?per_page=100" > "$RUNNER_TEMP/verified-jobs.json"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$ARTIFACT_ID" > "$RUNNER_TEMP/verified-artifact.json"
+          python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          d = Path(os.environ["RUNNER_TEMP"])
+          run, jobs, artifact = [json.loads((d / f"verified-{k}.json").read_text()) for k in ("run", "jobs", "artifact")]
+          sha = os.environ["SOURCE_SHA"]
+          assert run["id"] == int(os.environ["RUN_ID"])
+          assert run["head_sha"] == sha and run["head_branch"] == "main"
+          assert run["status"] == "completed" and run["conclusion"] == "success"
+          statuses = {j["name"]: j["conclusion"] for j in jobs["jobs"]}
+          assert statuses.get("real-donor-visual") == statuses.get("p2-arm64-candidate") == "success"
+          assert artifact["id"] == int(os.environ["ARTIFACT_ID"])
+          assert artifact["name"] == os.environ["ARTIFACT_NAME"] and not artifact["expired"]
+          assert artifact["workflow_run"]["id"] == run["id"] and artifact["workflow_run"]["head_sha"] == sha
+          assert artifact["digest"] == os.environ["ARTIFACT_DIGEST"]
+          PY
+      - name: Download and verify the existing CI candidate, without recompiling
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          mkdir verified-candidate
+          cd verified-candidate
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$ARTIFACT_ID/zip" > artifact.zip
+          printf '%s  artifact.zip\n' "${ARTIFACT_DIGEST#sha256:}" | sha256sum --check
+          unzip -q artifact.zip
+          python3 - <<'PY'
+          import hashlib, json, os
+          from pathlib import Path
+          sha = lambda p: hashlib.sha256(Path(p).read_bytes()).hexdigest()
+          m = json.loads(Path("p2-candidate-manifest.json").read_text())
+          p = json.loads(Path("package-report.json").read_text())
+          l = json.loads(Path("link-report.json").read_text())
+          assert m["source_commit"] == p["source_commit"] == l["source_commit"] == os.environ["SOURCE_SHA"]
+          assert m["status"] == "p2_candidate_archive_audited_device_pending"
+          assert p["status"] == "source_only_zip_review_candidate"
+          assert l["status"] == "source_only_full_link_verified_unsealed"
+          assert m["candidate_zip_sha256"] == p["zip_sha256"] == sha("oot-rgds-plus-p2-candidate.zip")
+          assert m["package_receipt_sha256"] == sha("package-report.json")
+          assert m["link_receipt_sha256"] == sha("link-report.json")
+          PY
+          mv oot-rgds-plus-p2-candidate.zip oot-rgds-prebuilt.zip
+          unzip -tq oot-rgds-prebuilt.zip
+          sha256sum oot-rgds-prebuilt.zip | tee SHA256SUMS
+      - name: Publish experimental pre-release without replacing stable
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/verified-candidate"
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release already exists; refusing to replace it"
+            exit 1
+          fi
+          gh release create "$TAG" oot-rgds-prebuilt.zip SHA256SUMS \
+            --repo "$GITHUB_REPOSITORY" --target "$SOURCE_SHA" --prerelease --latest=false \
+            --title "v1.0.1-rc.1 - Experimental original RG DS support" \
+            --notes "Experimental build for issue #1. Thanks to @Malboury for the report and patch. One ZIP for both RG DS models on Banana OS; original RG DS right stick, Home (F2), and lower-touch routing are experimental. Host and ARM64 CI passed; original-device testing is still pending. Preserve your own USA 1.0 ROM, back up saves, and keep the oot-rgds-plus folder. Stable v1.0.0 remains unchanged. Exact audited build: https://github.com/Luiz-Wendland/oot-rgds/actions/runs/49354121535"
