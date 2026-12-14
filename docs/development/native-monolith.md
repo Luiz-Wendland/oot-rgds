@@ -633,3 +633,19 @@ exact-commit CI. Physical acceptance, an optional matched performance
 run, and an expressly authorized merge/release remain separate.
 There is no requirement to invent another optimization or to move
 the other ports into a shared library before closing this branch.
+
+### Final acceptance coverage (no new architecture phase)
+
+The exact P7c commit 0e198ab10e59d67704ee415245440a3d7df8b45a
+passed both experimental jobs (run 49375666055): 115 files, 175 local
+include edges, 33 policy roots, 742 code objects, 45 native dependency
+records, 44 linked bridge functions, two ABI tables and sealed candidate
+identity. The earlier legacy integration workflow also contains actual
+AArch64 donor shim/game/audio tests and synthetic loader/link/VROM/arena
+fixtures that were not all invoked by the monolith workflow. Run those
+existing scripts in a parallel native-donor-abi job on every exact
+experimental commit. This is a coverage closure, not a new algorithm,
+ABI change, additional architecture phase or physical game validation.
+No assets, ROMs, compiled files or new player archive are uploaded by
+this job; no test is removed or relaxed. Require all three jobs green
+before calling the automated acceptance complete.

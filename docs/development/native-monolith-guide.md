@@ -96,9 +96,11 @@ later with explicit versioning and real tests for each consumer.
 
 ## Acceptance and release boundary
 
-Automated acceptance is the **exact commit** with both
-`real-donor-visual` and `p2-arm64-candidate` successful, not merely a
-green compilation. Check donor tree parity, architecture boundaries,
+Automated acceptance is the **exact commit** with all three jobs
+`real-donor-visual`, `native-donor-abi` and `p2-arm64-candidate`
+successful, not merely a green compilation. The donor ABI job runs the
+existing ARM64 game/audio and synthetic consolidation suites; it does
+not execute a complete retail game or require a ROM. Check donor tree parity, architecture boundaries,
 actual donor ABI, fixture/source/pixel/D24 parity, all native objects
 and the sealed ROM-free archive gate. The workflow retains structural
 JSON and visual/text evidence only. The candidate manifest binds
