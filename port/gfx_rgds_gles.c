@@ -9,6 +9,7 @@
 #include "rgds_replay_record.h"
 #include "rgds_replay_state.h"
 #include "rgds_compositor.h"
+#include "rgds_render_targets.h"
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
@@ -23,27 +24,13 @@ static const char *audit_dir;
 struct HostShaderAudit {uint64_t draws,triangles,pixel_bound,scissor_bound,early_depth,depth_writes,blended; unsigned filter_pairs,filter[2],source_bytes;};
 static struct HostShaderAudit audit[SHADER_LIMIT];
 #endif
-/* The donor renders a 64x112 equipment preview into the game's texture.
- * Use a separate 320x240 coordinate-space FBO, like the donor, but
- * allocate it only when the preview is requested. */
-#define PREVIEW_W 64
-#define PREVIEW_H 112
-static struct {GLuint fbo,color,depth;void *dst;int complete;} preview;
-static struct UpperTarget upper_targets[3],*upper_selected;
-static GLuint present_top;
 static struct {
     struct ShaderProgram prog[SHADER_LIMIT],*current;
 #if RGDS_P2_SHADER_INDEX
     struct RgdsShaderIndex shader_index;
 #endif
     unsigned np;
-    GLuint vs,fbo,depth,top,stream,vao;
-    GLuint depth_fbo,depth_rgba,depth_program;
-    GLuint decal_fbo,decal_color,decal_original;
-    /* One color-only alias for canonical, preview and each upper preset.
-     * They borrow existing color storage; no new render target images. */
-    GLuint decal_aliases[5];
-    int decal_active;
+    GLuint vs,stream,vao;
     int canonical,depth_ready,depth_cached,depth_requested;
     int canonical_pending,canonical_force,canonical_dither_disabled;
     unsigned canonical_dither_epoch;
@@ -56,7 +43,7 @@ static struct {
     int material_trace;
     /* Diagnostic, fixed for a context lifetime. These disable only
      * GLES invalidate hints, never shader equations or target sizes. */
-    int keep_upper_depth,raw_registers;
+    int raw_registers;
     enum GpuProbe gpu_probe;
     unsigned material_trace_lines;
     uint32_t material_trace_seen[SHADER_LIMIT];
@@ -66,6 +53,7 @@ static struct {
 } s;
 static struct RgdsReplayRecord rec;
 static struct RgdsCompositor compositor;
+static struct RgdsRenderTargets targets;
 static struct RgdsTextureResources textures;
 static const struct RgdsTextureServices texture_services;
 /* A deferred target is valid only while this exact sealed record owns
@@ -113,6 +101,7 @@ struct RgdsStallSpan rgds_gles_take_shader_stall_window(void){
 }
 static int check(const char *where){GLenum e=gl.GetError();return e==GL_NO_ERROR&&!s.error[0]?1:fail("%s: GLES error 0x%x",where,e);}
 static const struct RgdsComposeServices compose_services={&gl,&s.stats,fail,check};
+static const struct RgdsTargetServices target_services={&gl,&s.stats,fail,check};
 static GLuint shader(GLenum kind,const char *src){GLuint sh=gl.CreateShader(kind);GLint ok=0;if(!sh){fail("CreateShader");return 0;}gl.ShaderSource(sh,1,&src,NULL);gl.CompileShader(sh);gl.GetShaderiv(sh,GL_COMPILE_STATUS,&ok);if(!ok){char log[768]={0};gl.GetShaderInfoLog(sh,sizeof log,NULL,log);fail("shader compile: %s",log);gl.DeleteShader(sh);return 0;}return sh;}
 static GLuint link_program(GLuint vs,GLuint fs){if(!vs||!fs)return 0;GLuint p=gl.CreateProgram();GLint ok=0;if(!p){fail("CreateProgram");return 0;}gl.AttachShader(p,vs);gl.AttachShader(p,fs);gl.LinkProgram(p);gl.GetProgramiv(p,GL_LINK_STATUS,&ok);if(!ok){char log[768]={0};gl.GetProgramInfoLog(p,sizeof log,NULL,log);fail("shader link: %s",log);gl.DeleteProgram(p);return 0;}return p;}
 #ifdef RGDS_HOST_SHADER_AUDIT
@@ -162,8 +151,8 @@ static void audit_draw(const struct ShaderProgram *p,enum RgdsWorkTarget target,
     unsigned f0=p->sampler_loc[0]>=0?a->filter[0]:0;
     unsigned f1=p->sampler_loc[1]>=0?a->filter[1]:0;
     a->draws++;a->triangles+=tris;a->filter_pairs|=1u<<(4u*f0+f1);
-    int width=target==RGDS_WORK_UPPER&&upper_selected?upper_selected->width:RGDS_W;
-    int height=target==RGDS_WORK_UPPER&&upper_selected?upper_selected->height:RGDS_H;
+    int width=target==RGDS_WORK_UPPER&&targets.upper_selected?targets.upper_selected->width:RGDS_W;
+    int height=target==RGDS_WORK_UPPER&&targets.upper_selected?targets.upper_selected->height:RGDS_H;
     a->pixel_bound+=(uint64_t)width*height*tris;
     a->scissor_bound+=audit_scissor_area(scissor,width,height)*tris;
     a->early_depth+=!!natural_depth;a->depth_writes+=!!depthmask;a->blended+=!!blending;
@@ -248,117 +237,24 @@ static struct ShaderProgram *new_shader(uint64_t k,uint32_t f){struct ShaderProg
 }
 static void shader_info(struct ShaderProgram *p,uint8_t *n,bool used[2]){*n=1;used[0]=p&&(p->flags&SHADER_OPT_TEX0);used[1]=p&&(p->flags&SHADER_OPT_TEX1);}
 static void constants(const struct GfxCombineConsts *c){if(c)s.cc=*c;}
-/* Count exact submissions without introducing GL queries or sync. */
-static void work_bind_fbo(GLenum target,GLuint id){
-    gl.BindFramebuffer(target,id);
-    s.stats.work.fbo_binds++;
-    if(target==GL_READ_FRAMEBUFFER)s.stats.work.fbo_read_binds++;
-}
-static void work_attach(GLenum target,GLenum attachment,GLenum textarget,GLuint texture,GLint level){
-    gl.FramebufferTexture2D(target,attachment,textarget,texture,level);
-    s.stats.work.fbo_attachments++;
-}
-static GLenum work_check_fbo(GLenum target){
-    s.stats.work.fbo_checks++;
-    return gl.CheckFramebufferStatus(target);
-}
-static void work_read(GLint x,GLint y,GLsizei w,GLsizei h,GLenum format,GLenum type,void *pixels){
-    gl.ReadPixels(x,y,w,h,format,type,pixels);
-    s.stats.work.read_calls++;
-    if(w>0&&h>0&&format==GL_RGBA&&type==GL_UNSIGNED_BYTE)
-        s.stats.work.read_rgba_bytes+=(uint64_t)w*(uint64_t)h*4u;
+/* Shared resource-owner accounting, no extra GL operations. */
+static inline void work_bind_fbo(GLenum target,GLuint id){rgds_target_bind(&target_services,target,id);}
+static inline void work_read(GLint x,GLint y,GLsizei w,GLsizei h,GLenum format,GLenum type,void *pixels){
+    rgds_target_read(&target_services,x,y,w,h,format,type,pixels);
 }
 static void work_clear(enum RgdsWorkTarget target){
     gl.Clear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
     s.stats.work.pass_clears[target]++;
 }
-static void bind(unsigned unit,GLuint t){gl.ActiveTexture(GL_TEXTURE0+unit);gl.BindTexture(GL_TEXTURE_2D,t);}
-static void init_tex(GLuint t,int w,int h,const void *data){bind(0,t);gl.TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_NEAREST);gl.TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_NEAREST);gl.TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_CLAMP_TO_EDGE);gl.TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);gl.TexImage2D(GL_TEXTURE_2D,0,GL_RGBA8,w,h,0,GL_RGBA,GL_UNSIGNED_BYTE,data);}
-static void free_upper_target(struct UpperTarget *target){
-    gl.DeleteFramebuffers(1,&target->fbo);
-    gl.DeleteTextures(1,&target->color);
-    gl.DeleteTextures(1,&target->depth);
-    *target=(struct UpperTarget){0};
-}
-/* Prepare an inactive target without changing what is drawn. Apply only
- * selects it after the settings file has been written successfully. */
+static inline void bind(unsigned unit,GLuint t){rgds_target_bind_texture(&target_services,unit,t);}
+static void init_tex(GLuint t,int w,int h,const void *data){rgds_target_init_texture(&target_services,t,w,h,data);}
 int rgds_gles_prepare_resolution(int preset,int width,int height){
-    static const int sizes[4][2]={{320,240},{480,360},{640,480},{1024,768}};
-    if(!s.ready||s.frame||rec.recording||preset<0||preset>3||s.error[0])return 0;
-    if(width!=sizes[preset][0]||height!=sizes[preset][1])return 0;
-    if(!preset)return 1;
-    struct UpperTarget *target=&upper_targets[preset-1];
-    if(target->fbo)return target->width==width&&target->height==height&&target->color&&target->depth;
-    GLint fb,read_fb,active,tex;
-    gl.GetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING,&fb);
-    gl.GetIntegerv(GL_READ_FRAMEBUFFER_BINDING,&read_fb);
-    gl.GetIntegerv(GL_ACTIVE_TEXTURE,&active);
-    gl.ActiveTexture(GL_TEXTURE0);
-    gl.GetIntegerv(GL_TEXTURE_BINDING_2D,&tex);
-    /* Inactive storage is a transaction. A zero name or failed
-     * stage must never be bound/attached, especially framebuffer 0.
-     * Do not publish even a partial target to the persistent array. */
-    struct UpperTarget pending={.width=width,.height=height};
-    GLenum status=0,error=gl.GetError();
-    if(error!=GL_NO_ERROR)goto restore;
-    gl.GenTextures(1,&pending.color);
-    error=gl.GetError();
-    if(!pending.color||error!=GL_NO_ERROR)goto restore;
-    init_tex(pending.color,width,height,NULL);
-    error=gl.GetError();
-    if(error!=GL_NO_ERROR)goto restore;
-    gl.GenTextures(1,&pending.depth);
-    error=gl.GetError();
-    if(!pending.depth||error!=GL_NO_ERROR)goto restore;
-    bind(0,pending.depth);
-    gl.TexImage2D(GL_TEXTURE_2D,0,GL_DEPTH_COMPONENT24,width,height,0,
-                GL_DEPTH_COMPONENT,GL_UNSIGNED_INT,NULL);
-    error=gl.GetError();
-    if(error!=GL_NO_ERROR)goto restore;
-    gl.GenFramebuffers(1,&pending.fbo);
-    error=gl.GetError();
-    if(!pending.fbo||error!=GL_NO_ERROR)goto restore;
-    work_bind_fbo(GL_FRAMEBUFFER,pending.fbo);
-    work_attach(GL_FRAMEBUFFER,GL_COLOR_ATTACHMENT0,GL_TEXTURE_2D,pending.color,0);
-    work_attach(GL_FRAMEBUFFER,GL_DEPTH_ATTACHMENT,GL_TEXTURE_2D,pending.depth,0);
-    status=work_check_fbo(GL_FRAMEBUFFER);
-    error=gl.GetError();
-restore:;
-    /* Consume remaining errors from a failed allocation sequence
-     * before distinguishing restoration failure. Bound the drain. */
-    int drained=0;
-    for(unsigned i=0;i<8;i++){
-        GLenum extra=gl.GetError();
-        if(extra==GL_NO_ERROR){drained=1;break;}
-        if(error==GL_NO_ERROR)error=extra;
-    }
-    work_bind_fbo(GL_DRAW_FRAMEBUFFER,(GLuint)fb);
-    work_bind_fbo(GL_READ_FRAMEBUFFER,(GLuint)read_fb);
-    bind(0,(GLuint)tex);
-    gl.ActiveTexture((GLenum)active);
-    GLenum restore_error=gl.GetError();
-    if(drained&&restore_error==GL_NO_ERROR&&status==GL_FRAMEBUFFER_COMPLETE&&error==GL_NO_ERROR&&
-       pending.fbo&&pending.color&&pending.depth){
-        *target=pending;return 1;
-    }
-    free_upper_target(&pending);
-    if(!drained||restore_error!=GL_NO_ERROR||gl.GetError()!=GL_NO_ERROR)
-        return fail("upper target rollback failed");
-    fprintf(stderr,"[rgds-gles] upper resolution %d unavailable: framebuffer=0x%x GLES=0x%x\n",
-            preset,status,error);
-    return 0;
+    if(!s.ready||s.frame||rec.recording||s.error[0])return 0;
+    return rgds_targets_prepare_upper(&targets,&target_services,preset,width,height);
 }
 void rgds_gles_select_resolution(int preset){
-    /* The settings transaction first validates/prepares the target and
-     * only then commits selection. Defend direct callers, too. Never
-     * point at absent storage, alter an in-progress draw or publish a
-     * newly allocated but unrendered image to the compositor. */
-    if(!s.ready||s.frame||rec.recording||preset<0||preset>3||s.error[0]||
-       (preset&&(!upper_targets[preset-1].fbo||!upper_targets[preset-1].color||!upper_targets[preset-1].depth))){
+    if(!s.ready||s.frame||rec.recording||s.error[0]||!rgds_targets_select_upper(&targets,preset))
         fprintf(stderr,"[rgds-gles] resolution selection rejected: preset=%d\n",preset);
-        return;
-    }
-    upper_selected=preset?&upper_targets[preset-1]:NULL;
 }
 /* The donor ABI retains its context-free callbacks. Resource operations
  * use the explicit context owner; draw policy stays in this backend. */
@@ -509,73 +405,12 @@ static void draw_geometry(const struct ShaderProgram *p,int blending,enum RgdsWo
  * depth is read-only during this run, with no copy, extra draw or CPU
  * readback. Ordered transitions return to the original color+depth FBO
  * before any depth-writing draw, clear, preview capture or composition. */
-static void end_decal_target(void){
-    if(!s.decal_active)return;
-    work_bind_fbo(GL_FRAMEBUFFER,s.decal_original);
-    bind(2,0);gl.BindSampler(2,0);gl.ActiveTexture(GL_TEXTURE0);
-    s.decal_active=0;s.stats.decal_target_exits++;
-}
-/* Only upper presentation depth dies at the end of an entire pass.
- * Each subsequent upper pass clears depth before drawing. DEC may sample
- * that depth within this pass, so discard only after every DEC draw has
- * completed and its color-only alias has been closed. Never discard
- * canonical or preview depth, or any color attachment. GLES3 core;
- * permits tile drivers to avoid writing a dead attachment to memory. */
+static void end_decal_target(void){rgds_targets_end_decal(&targets,&target_services);}
 static void discard_upper_depth(const struct UpperTarget *upper){
-    if(RGDS_P2_DISCARD_UPPER_DEPTH&&!s.keep_upper_depth&&upper){
-        const GLenum dead=GL_DEPTH_ATTACHMENT;
-        gl.InvalidateFramebuffer(GL_FRAMEBUFFER,1,&dead);
-        s.stats.upper_depth_discards++;
-    }
+    rgds_targets_discard_upper_depth(&targets,&target_services,upper);
 }
 static int select_decal_target(uint32_t flags,const struct UpperTarget *upper,int is_preview){
-    if(!(flags&RGDS_SHADER_OPT_DECAL_COMPARE)){end_decal_target();return 1;}
-    GLuint color=is_preview?preview.color:upper?upper->color:s.top;
-    GLuint depth=is_preview?preview.depth:upper?upper->depth:s.depth;
-    GLuint original=is_preview?preview.fbo:upper?upper->fbo:s.fbo;
-    if(s.decal_active&&s.decal_original==original)return 1;
-    end_decal_target();
-    if(RGDS_P2_DECAL_ALIASES){
-        /* UpperTarget pointers always refer to the three fixed slots.
-         * Each slot's images are created once and never resized in
-         * place. The aliases die before those images at context close. */
-        unsigned slot=is_preview?1u:upper?2u+(unsigned)(upper-upper_targets):0u;
-        if(slot>=sizeof s.decal_aliases/sizeof s.decal_aliases[0])
-            return fail("invalid decal alias slot");
-        GLuint alias=s.decal_aliases[slot];
-        if(!alias){
-            gl.GenFramebuffers(1,&alias);
-            if(!alias)return fail("decal alias allocation");
-            work_bind_fbo(GL_FRAMEBUFFER,alias);
-            work_attach(GL_FRAMEBUFFER,GL_COLOR_ATTACHMENT0,GL_TEXTURE_2D,color,0);
-            s.stats.decal_attachment_updates++;s.stats.decal_completeness_checks++;
-            GLenum complete=work_check_fbo(GL_FRAMEBUFFER);
-            if(complete!=GL_FRAMEBUFFER_COMPLETE||!check("decal alias allocation")){
-                work_bind_fbo(GL_FRAMEBUFFER,original);
-                gl.DeleteFramebuffers(1,&alias);
-                return fail("incomplete decal alias framebuffer");
-            }
-            s.decal_aliases[slot]=alias;s.stats.decal_alias_creates++;
-        }else work_bind_fbo(GL_FRAMEBUFFER,alias);
-    }else{
-        if(!s.decal_fbo)gl.GenFramebuffers(1,&s.decal_fbo);
-        if(!s.decal_fbo)return fail("decal color-only framebuffer allocation");
-        work_bind_fbo(GL_FRAMEBUFFER,s.decal_fbo);
-        if(s.decal_color!=color){
-            work_attach(GL_FRAMEBUFFER,GL_COLOR_ATTACHMENT0,GL_TEXTURE_2D,color,0);
-            s.stats.decal_attachment_updates++;s.stats.decal_completeness_checks++;
-            if(work_check_fbo(GL_FRAMEBUFFER)!=GL_FRAMEBUFFER_COMPLETE){
-                work_bind_fbo(GL_FRAMEBUFFER,original);
-                return fail("incomplete decal color-only framebuffer");
-            }
-            s.decal_color=color;
-        }
-    }
-    /* Upper D24 storage has no mip chain; use an existing complete
-     * nearest/clamp sampler independently of the texture defaults. */
-    bind(2,depth);gl.BindSampler(2,textures.samplers[8]);gl.ActiveTexture(GL_TEXTURE0);
-    s.decal_original=original;s.decal_active=1;s.stats.decal_target_entries++;
-    return check("decal color-only target");
+    return rgds_targets_select_decal(&targets,&target_services,flags,upper,is_preview,textures.samplers[8]);
 }
 /* Depth write can be enabled independently of compare in the N64. */
 static void apply_depth(void){
@@ -678,8 +513,8 @@ static void start_impl(int replay,const struct UpperTarget *upper){
     forget_pending_canonical();
     if(!replay)s.dither_epoch=(s.dither_epoch+1u)&0x1fffffffu;
     s.canonical=1;s.depth_ready=s.depth_cached=0;
-    if(!rec.recording)present_top=upper?upper->color:s.top;
-    if(!defer_record(1))work_bind_fbo(GL_FRAMEBUFFER,upper?upper->fbo:s.fbo);
+    if(!rec.recording)targets.present_top=upper?upper->color:targets.top;
+    if(!defer_record(1))work_bind_fbo(GL_FRAMEBUFFER,upper?upper->fbo:targets.fbo);
     viewport(0,0,RGDS_W,RGDS_H);
     s.sc_on=0;if(!defer_record(1))gl.Disable(GL_SCISSOR_TEST);
     /* Recording only snapshots batches. Clearing here submits an extra
@@ -702,69 +537,31 @@ int rgds_gles_record_begin(void){
 void rgds_gles_record_abort(void){
     end_decal_target();s.frame=0;replay_reset(0);
     /* The game-owned destination must never survive a rejected record. */
-    preview.dst=NULL;preview.complete=0;
+    targets.preview.dst=NULL;targets.preview.complete=0;
 }
-int rgds_gles_preview_pending(void){return preview.dst!=NULL;}
+int rgds_gles_preview_pending(void){return targets.preview.dst!=NULL;}
 int rgds_gles_request_preview(void *dst,unsigned w,unsigned h){
     if(!s.ready||s.frame||rec.recording||!dst||((uintptr_t)dst&7u)||w!=PREVIEW_W||h!=PREVIEW_H)return 0;
-    if(preview.dst)return preview.dst==dst&&!preview.complete;
-    preview.dst=dst;preview.complete=0;return 1;
+    if(targets.preview.dst)return targets.preview.dst==dst&&!targets.preview.complete;
+    targets.preview.dst=dst;targets.preview.complete=0;return 1;
 }
 int rgds_gles_record_target(const void *addr,unsigned width){
     if(!rec.recording)return 0;
-    rec.target=preview.dst&&addr==preview.dst;
+    rec.target=targets.preview.dst&&addr==targets.preview.dst;
     return !rec.target||width==PREVIEW_W||fail("preview color image width mismatch");
 }
 void *rgds_gles_take_preview(size_t *bytes){
     if(bytes)*bytes=0;
-    if(!preview.complete||s.frame)return NULL;
-    void *dst=preview.dst;preview.dst=NULL;preview.complete=0;
+    if(!targets.preview.complete||s.frame)return NULL;
+    void *dst=targets.preview.dst;targets.preview.dst=NULL;targets.preview.complete=0;
     if(bytes)*bytes=PREVIEW_W*PREVIEW_H*2u;
     return dst;
 }
-static int preview_open(void){
-    if(preview.fbo)return 1;
-    gl.GenTextures(1,&preview.color);init_tex(preview.color,RGDS_W,RGDS_H,NULL);
-    gl.GenTextures(1,&preview.depth);bind(0,preview.depth);
-    gl.TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_NEAREST);
-    gl.TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_NEAREST);
-    gl.TexImage2D(GL_TEXTURE_2D,0,GL_DEPTH_COMPONENT24,RGDS_W,RGDS_H,0,GL_DEPTH_COMPONENT,GL_UNSIGNED_INT,NULL);
-    gl.GenFramebuffers(1,&preview.fbo);work_bind_fbo(GL_FRAMEBUFFER,preview.fbo);
-    work_attach(GL_FRAMEBUFFER,GL_COLOR_ATTACHMENT0,GL_TEXTURE_2D,preview.color,0);
-    work_attach(GL_FRAMEBUFFER,GL_DEPTH_ATTACHMENT,GL_TEXTURE_2D,preview.depth,0);
-    if(work_check_fbo(GL_FRAMEBUFFER)!=GL_FRAMEBUFFER_COMPLETE)return fail("incomplete equipment preview target");
-    return check("equipment preview allocation");
-}
-/* GLES3 permits separate READ and DRAW framebuffer bindings. Save
- * both across capture/readback, including the color-only DEC target.
- * The combined temporary bind matches the existing SDL read path. */
+static int preview_open(void){return rgds_targets_open_preview(&targets,&target_services);}
 static int read_rgba_target(GLuint fbo,int x,int y,int w,int h,void *out,const char *label){
-    GLint read_fb=0,draw_fb=0;
-    gl.GetIntegerv(GL_READ_FRAMEBUFFER_BINDING,&read_fb);
-    gl.GetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING,&draw_fb);
-    /* Use the same combined FBO bind as the proven SDL path. Restore
-     * BOTH actual bindings; no draw is issued while reading. */
-    work_bind_fbo(GL_FRAMEBUFFER,fbo);
-    work_read(x,y,w,h,GL_RGBA,GL_UNSIGNED_BYTE,out);
-    if(read_fb==draw_fb)work_bind_fbo(GL_FRAMEBUFFER,(GLuint)read_fb);
-    else{
-        work_bind_fbo(GL_DRAW_FRAMEBUFFER,(GLuint)draw_fb);
-        work_bind_fbo(GL_READ_FRAMEBUFFER,(GLuint)read_fb);
-    }
-    return check(label);
+    return rgds_targets_read_rgba(&target_services,fbo,x,y,w,h,out,label);
 }
-static int preview_capture(void){
-    static uint8_t rgba[PREVIEW_W*PREVIEW_H*4];
-    if(!preview.dst||preview.complete)return fail("invalid equipment preview completion");
-    if(!read_rgba_target(preview.fbo,0,RGDS_H-PREVIEW_H,PREVIEW_W,PREVIEW_H,rgba,"equipment preview readback"))return 0;
-    uint16_t *out=preview.dst;
-    for(unsigned y=0;y<PREVIEW_H;y++)for(unsigned x=0;x<PREVIEW_W;x++){
-        const uint8_t *q=rgba+4*((PREVIEW_H-1-y)*PREVIEW_W+x);
-        out[(y*PREVIEW_W+x)^3u]=(uint16_t)(((q[0]>>3)<<11)|((q[1]>>3)<<6)|((q[2]>>3)<<1)|1);
-    }
-    preview.complete=1;s.stats.preview_readbacks++;
-    return 1;
-}
+static int preview_capture(void){return rgds_targets_capture_preview(&targets,&target_services);}
 void rgds_gles_record_logo_mark(int end){rgds_record_logo_mark(&rec,end);}
 int rgds_gles_record_batch(const float *v,const float *alt,size_t n){
     if(!rec.recording||!s.frame||!v||!alt||!n||n%3||n>REC_VERTEX_LIMIT-rec.nv||!draw_textures())return fail("invalid donor replay batch");
@@ -792,10 +589,10 @@ int rgds_gles_record_batch(const float *v,const float *alt,size_t n){
     }
     memcpy(b->vp,s.vp,sizeof b->vp);memcpy(b->sc,s.sc,sizeof b->sc);
     b->sc_on=s.sc_on;b->blend=s.blend;b->depthtest=s.depthtest;b->depthmask=s.depthmask;b->decal=s.decal;
-    return rgds_record_append(&rec,b,v,alt,n,preview.dst!=NULL,s.raw_registers,&s.stats,fail);
+    return rgds_record_append(&rec,b,v,alt,n,targets.preview.dst!=NULL,s.raw_registers,&s.stats,fail);
 }
 int rgds_gles_record_seal(void){
-    if(preview.dst&&!rec.preview_batches)fail("requested preview has no recorded draws");
+    if(targets.preview.dst&&!rec.preview_batches)fail("requested preview has no recorded draws");
     if(!rec.recording||!s.frame||!rec.nv||s.error[0]){rgds_gles_record_abort();return 0;}
     rgds_record_upload(&rec,&gl,&s.stats);
     s.frame=0;
@@ -807,7 +604,7 @@ int rgds_gles_record_seal(void){
  * decisions or canonical/preview passes. Only high-resolution gameplay
  * presentation may select a different linked program. */
 static enum GpuProbe upper_probe(const struct UpperTarget *upper){
-    return s.gpu_probe&&upper&&!rec.preview_batches&&!preview.dst&&
+    return s.gpu_probe&&upper&&!rec.preview_batches&&!targets.preview.dst&&
            !rec.logo_open&&!rec.logo_done?s.gpu_probe:GPU_PROBE_EXACT;
 }
 static const struct ShaderProgram *probe_program(struct ShaderProgram *p,enum GpuProbe mode){
@@ -881,7 +678,7 @@ static int elide_replay_batch(const struct ReplayBatch *b,const struct ReplayBat
      * prev and ReplayScope still describe the actual installed state.
      * Resource validation, pins, geometry and record ownership already
      * happened and are not bypassed by this replay-only decision. */
-    if(!prev||rec.logo_open||rec.logo_done||rec.preview_batches||preview.dst||b->preview)return 0;
+    if(!prev||rec.logo_open||rec.logo_done||rec.preview_batches||targets.preview.dst||b->preview)return 0;
     if(b->skip_reason==SKIP_EMPTY_SCISSOR){
         s.stats.work.empty_scissor_draws_elided++;
         s.stats.work.empty_scissor_triangles_elided+=b->count/3u;
@@ -901,12 +698,12 @@ static int elide_replay_batch(const struct ReplayBatch *b,const struct ReplayBat
 }
 static int draw_recorded_impl(unsigned pose,int hidden){
     if(!rec.sealed||s.frame||pose<1||pose>3||s.error[0])return 0;
-    if(hidden&&(pose!=3||preview.dst||rec.preview_batches))return 0;
-    GLuint held_top=present_top;
-    const int lazy=RGDS_P2_LAZY_CANONICAL&&!hidden&&pose==3&&upper_selected&&
-        !s.canonical_force&&!preview.dst&&!rec.preview_batches&&!rec.logo_done;
+    if(hidden&&(pose!=3||targets.preview.dst||rec.preview_batches))return 0;
+    GLuint held_top=targets.present_top;
+    const int lazy=RGDS_P2_LAZY_CANONICAL&&!hidden&&pose==3&&targets.upper_selected&&
+        !s.canonical_force&&!targets.preview.dst&&!rec.preview_batches&&!rec.logo_done;
     if(pose==3)s.canonical_force=0;
-    const struct UpperTarget *upper=pose==3&&!lazy?NULL:upper_selected;
+    const struct UpperTarget *upper=pose==3&&!lazy?NULL:targets.upper_selected;
     enum GpuProbe mode=upper_probe(upper);
     start_impl(1,upper);
     s.canonical=(pose==3);
@@ -931,12 +728,12 @@ static int draw_recorded_impl(unsigned pose,int hidden){
             if(RGDS_P2_SCOPED_REPLAY)memset(&scope,0,sizeof scope);
             if(target&&!preview_drawn){
                 if(!preview_open()){free(probe);s.frame=0;return 0;}
-                work_bind_fbo(GL_FRAMEBUFFER,preview.fbo);
+                work_bind_fbo(GL_FRAMEBUFFER,targets.preview.fbo);
                 gl.Disable(GL_SCISSOR_TEST);gl.DepthMask(GL_TRUE);
                 gl.ClearColor(0,0,0,1);gl.ClearDepthf(1);
                 work_clear(RGDS_WORK_PREVIEW);
                 preview_drawn=1;
-            }else work_bind_fbo(GL_FRAMEBUFFER,target?preview.fbo:s.fbo);
+            }else work_bind_fbo(GL_FRAMEBUFFER,target?targets.preview.fbo:targets.fbo);
         }
         if(probe&&!target&&b->first==rec.logo_first){
             work_read(0,0,RGDS_W,RGDS_H,GL_RGBA,GL_UNSIGNED_BYTE,probe);
@@ -958,7 +755,7 @@ static int draw_recorded_impl(unsigned pose,int hidden){
      * preview readback also restored both bindings. A logo probe or
      * a final preview target still needs the canonical bind. Otherwise
      * the current target is correct and compose/captures bind explicitly. */
-    if(!RGDS_P2_REPLAY_FBO||target||probe)work_bind_fbo(GL_FRAMEBUFFER,s.fbo);
+    if(!RGDS_P2_REPLAY_FBO||target||probe)work_bind_fbo(GL_FRAMEBUFFER,targets.fbo);
     else s.stats.replay_canonical_bind_skips++;
     if(probe){
         if(before_read&&model_read){
@@ -967,10 +764,10 @@ static int draw_recorded_impl(unsigned pose,int hidden){
         }else fprintf(stderr,"[native-logo] incomplete batch boundaries\n");
         free(probe);
     }
-    if(pose==3&&upper_selected&&!lazy&&!hidden){
+    if(pose==3&&targets.upper_selected&&!lazy&&!hidden){
         /* Keep the real canonical color/depth and preview for the game.
          * Replay the same current pose at the presentation resolution. */
-        upper=upper_selected;
+        upper=targets.upper_selected;
         mode=upper_probe(upper);
         work_bind_fbo(GL_FRAMEBUFFER,upper->fbo);
         gl.Disable(GL_SCISSOR_TEST);gl.DepthMask(GL_TRUE);
@@ -986,11 +783,11 @@ static int draw_recorded_impl(unsigned pose,int hidden){
         }
         end_decal_target();
         discard_upper_depth(upper);
-        present_top=upper->color;
+        targets.present_top=upper->color;
         /* No intermediate canonical DRAW activation after the upper
          * pass. The next composition binds default FBO before sampling
-         * present_top; any canonical CPU capture names s.fbo itself. */
-        if(!RGDS_P2_REPLAY_FBO)work_bind_fbo(GL_FRAMEBUFFER,s.fbo);
+         * present_top; any canonical CPU capture names targets.fbo itself. */
+        if(!RGDS_P2_REPLAY_FBO)work_bind_fbo(GL_FRAMEBUFFER,targets.fbo);
         else s.stats.replay_canonical_bind_skips++;
     }
     /* No texture-object wrap mutation: no per-pose restore required. */
@@ -1005,7 +802,7 @@ static int draw_recorded_impl(unsigned pose,int hidden){
      * presentation work. Preserve the last available upper texture for
      * a settings-menu repaint; never overwrite it with a hidden replay. */
     if(hidden){
-        if(held_top)present_top=held_top;
+        if(held_top)targets.present_top=held_top;
         s.stats.hidden_canonical_only++;
     }
     s.stats.replay_pose_draws++;return 1;
@@ -1048,7 +845,7 @@ static int ensure_canonical(void){
     for(unsigned i=0;i<sizeof caps/sizeof caps[0];i++)enabled[i]=gl.IsEnabled(caps[i]);
     unsigned epoch=s.dither_epoch;int disabled=s.dither_disabled;
     s.dither_epoch=s.canonical_dither_epoch;s.dither_disabled=s.canonical_dither_disabled;
-    work_bind_fbo(GL_FRAMEBUFFER,s.fbo);gl.BindVertexArray(rec.vao);
+    work_bind_fbo(GL_FRAMEBUFFER,targets.fbo);gl.BindVertexArray(rec.vao);
     if(RGDS_P2_DEPTH_ONLY)gl.ColorMask(GL_TRUE,GL_TRUE,GL_TRUE,GL_TRUE);
     gl.Disable(GL_SCISSOR_TEST);gl.DepthMask(GL_TRUE);
     gl.ClearColor(0,0,0,1);gl.ClearDepthf(1);
@@ -1089,11 +886,11 @@ static int ensure_canonical(void){
 static void api_init(void){if(!s.ready)fail("platform must create GLES context and call rgds_gles_open first");}
 struct GfxRenderingAPI gfx_rgds_gles_api={z01,unload,load,new_shader,lookup,shader_info,constants,new_texture,select_tile,upload,sampler,depth_test,depth_mask,decal,viewport,scissor,blend,draw,api_init,start};
 int rgds_gles_finish_top(void){end_decal_target();if(!s.frame||!s.frame_draws)return fail("top frame has no draw");s.frame=0;if(!check("top finish"))return 0;s.depth_ready=s.canonical;s.stats.top_frames++;return 1;}
-int rgds_gles_read_top(int x,int y,uint8_t rgba[4]){if(!s.ready||x<0||x>=RGDS_W||y<0||y>=RGDS_H||!rgba||!ensure_canonical())return 0;return read_rgba_target(s.fbo,x,y,1,1,rgba,"readback");}
+int rgds_gles_read_top(int x,int y,uint8_t rgba[4]){if(!s.ready||x<0||x>=RGDS_W||y<0||y>=RGDS_H||!rgba||!ensure_canonical())return 0;return read_rgba_target(targets.fbo,x,y,1,1,rgba,"readback");}
 int rgds_gles_debug_capture_top(uint8_t *rgba,size_t bytes){
     if(!s.ready||s.frame||!s.depth_ready||s.error[0]||!rgba||
        bytes!=RGDS_W*RGDS_H*4u||!ensure_canonical())return 0;
-    return read_rgba_target(s.fbo,0,0,RGDS_W,RGDS_H,rgba,"desktop canonical capture");
+    return read_rgba_target(targets.fbo,0,0,RGDS_W,RGDS_H,rgba,"desktop canonical capture");
 }
 /* Read the actual stacked default framebuffer after canonical composition.
  * Call before swap, with dimensions from SDL's current drawable. */
@@ -1116,7 +913,7 @@ int rgds_gles_capture_top5551(void *dst,size_t bytes){
     static uint8_t rgba[RGDS_W*RGDS_H*4];
     if(!s.ready||s.frame||!s.depth_ready||s.error[0]||!dst||
        ((uintptr_t)dst&7u)||bytes!=RGDS_W*RGDS_H*2u)return 0;
-    if(!ensure_canonical()||!read_rgba_target(s.fbo,0,0,RGDS_W,RGDS_H,rgba,"canonical color snapshot"))return 0;
+    if(!ensure_canonical()||!read_rgba_target(targets.fbo,0,0,RGDS_W,RGDS_H,rgba,"canonical color snapshot"))return 0;
     uint16_t *out=dst;
     for(unsigned y=0;y<RGDS_H;y++)for(unsigned x=0;x<RGDS_W;x++){
         const uint8_t *q=rgba+4*((RGDS_H-1-y)*RGDS_W+x);
@@ -1144,11 +941,11 @@ static int capture_depth(void){
     }
     gl.GetIntegerv(GL_COLOR_WRITEMASK,color_mask);
     gl.ColorMask(GL_TRUE,GL_TRUE,GL_TRUE,GL_TRUE);
-    work_bind_fbo(GL_FRAMEBUFFER,s.depth_fbo);
+    work_bind_fbo(GL_FRAMEBUFFER,targets.depth_fbo);
     gl.Viewport(0,0,RGDS_W,RGDS_H);
-    gl.UseProgram(s.depth_program);
+    gl.UseProgram(targets.depth_program);
     gl.BindVertexArray(compositor.cvao);
-    gl.BindTexture(GL_TEXTURE_2D,s.depth);
+    gl.BindTexture(GL_TEXTURE_2D,targets.depth);
     gl.DrawArrays(GL_TRIANGLES,0,3);
     work_read(0,0,RGDS_W,RGDS_H,GL_RGBA,GL_UNSIGNED_BYTE,s.depth_cpu);
     gl.ColorMask(!!color_mask[0],!!color_mask[1],!!color_mask[2],!!color_mask[3]);
@@ -1186,7 +983,7 @@ int rgds_gles_bottom(const uint8_t rgba[RGDS_W*RGDS_H*4]){
 int rgds_gles_compose(int w,int h){
     /* A failed frame must never become a swap candidate. */
     if(!s.ready||s.frame||s.error[0])return fail("invalid composition");
-    if(!rgds_compositor_draw(&compositor,&compose_services,present_top?present_top:s.top,w,h))return 0;
+    if(!rgds_compositor_draw(&compositor,&compose_services,targets.present_top?targets.present_top:targets.top,w,h))return 0;
     if(s.current)gl.UseProgram(s.current->id);
     apply_depth();blend(s.blend);
     if(!check("compose"))return 0;
@@ -1209,17 +1006,17 @@ int rgds_gles_probe_top(void){
     if(!s.ready||s.frame)return fail("invalid display probe");
     forget_pending_canonical();
     static const float colors[4][3]={{1,0,0},{0,1,0},{0,0,1},{1,1,0}};
-    work_bind_fbo(GL_FRAMEBUFFER,s.fbo);gl.Enable(GL_SCISSOR_TEST);
+    work_bind_fbo(GL_FRAMEBUFFER,targets.fbo);gl.Enable(GL_SCISSOR_TEST);
     for(unsigned i=0;i<4;i++){
         gl.Scissor((i&1)*160,i<2?120:0,160,120);
         gl.ClearColor(colors[i][0],colors[i][1],colors[i][2],1);
         gl.Clear(GL_COLOR_BUFFER_BIT);
     }
     gl.Disable(GL_SCISSOR_TEST);s.depth_ready=s.depth_cached=0;
-    present_top=s.top;
+    targets.present_top=targets.top;
     return check("display probe");
 }
-int rgds_gles_open(RgdsGetProc get){if(s.ready||!get)return 0;memset(&s,0,sizeof s);memset(&compositor,0,sizeof compositor);memset(&textures,0,sizeof textures);rgds_textures_reset_selection(&textures);s.dither_mode=3;
+int rgds_gles_open(RgdsGetProc get){if(s.ready||!get)return 0;memset(&s,0,sizeof s);memset(&targets,0,sizeof targets);memset(&compositor,0,sizeof compositor);memset(&textures,0,sizeof textures);rgds_textures_reset_selection(&textures);s.dither_mode=3;
 #define LOAD(ret,name,args) do{void *p=get("gl" #name);if(!p)return fail("missing GLES function gl%s",#name);_Static_assert(sizeof p==sizeof gl.name,"proc pointer ABI");memcpy(&gl.name,&p,sizeof p);}while(0);
 RGDS_GL_FUNCTIONS(LOAD)
 #undef LOAD
@@ -1240,37 +1037,23 @@ RGDS_GL_FUNCTIONS(LOAD)
     s.material_trace=trace&&strcmp(trace,"1")==0;
     const char *clear=getenv("RGDS_P2R_COMPOSE_CLEAR"),*keep=getenv("RGDS_P2R_KEEP_UPPER_DEPTH");
     compositor.force_compose_clear=clear&&strcmp(clear,"1")==0;
-    s.keep_upper_depth=keep&&strcmp(keep,"1")==0;
+    targets.keep_upper_depth=keep&&strcmp(keep,"1")==0;
     const char *raw=getenv("RGDS_P2R_RAW_REGISTERS");
     s.raw_registers=raw&&strcmp(raw,"1")==0;
     fprintf(stderr,"[p2r-register-policy] effective_quantized=%d\n",
             RGDS_P2_EFFECTIVE_STATE&&!s.raw_registers);
     fprintf(stderr,"[p2r-fbo-policy] compose_invalidate=%d upper_depth_invalidate=%d\n",
             RGDS_P2_COMPOSE_DISCARD&&!compositor.force_compose_clear,
-            RGDS_P2_DISCARD_UPPER_DEPTH&&!s.keep_upper_depth);
+            RGDS_P2_DISCARD_UPPER_DEPTH&&!targets.keep_upper_depth);
     const char *pool=getenv("RGDS_P2_EXPERIMENTAL_RETIRED_POOL");
     textures.pool_enabled=pool&&strcmp(pool,"1")==0;
     const char *version=(const char*)gl.GetString(GL_VERSION);if(!version||strncmp(version,"OpenGL ES 3",11))return fail("GLES 3 context required");
     if(!rgds_textures_open_samplers(&textures,&texture_services))goto error;
     s.vs=shader(GL_VERTEX_SHADER,rgds_shader_vertex_source);if(!s.vs)goto error;
-    if(!rgds_compositor_open_programs(&compositor,&compose_services,&s.depth_program,shader,link_program))goto error;
-    gl.GenTextures(1,&s.top);init_tex(s.top,RGDS_W,RGDS_H,NULL);
+    if(!rgds_compositor_open_programs(&compositor,&compose_services,&targets.depth_program,shader,link_program))goto error;
+    rgds_targets_open_top(&targets,&target_services);
     if(!rgds_compositor_open_bottom(&compositor,&compose_services,init_tex))goto error;
-    gl.GenTextures(1,&s.depth);bind(0,s.depth);
-    gl.TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_NEAREST);
-    gl.TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_NEAREST);
-    gl.TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_CLAMP_TO_EDGE);
-    gl.TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);
-    gl.TexImage2D(GL_TEXTURE_2D,0,GL_DEPTH_COMPONENT24,RGDS_W,RGDS_H,0,GL_DEPTH_COMPONENT,GL_UNSIGNED_INT,NULL);
-    gl.GenFramebuffers(1,&s.fbo);work_bind_fbo(GL_FRAMEBUFFER,s.fbo);
-    work_attach(GL_FRAMEBUFFER,GL_COLOR_ATTACHMENT0,GL_TEXTURE_2D,s.top,0);
-    work_attach(GL_FRAMEBUFFER,GL_DEPTH_ATTACHMENT,GL_TEXTURE_2D,s.depth,0);
-    if(work_check_fbo(GL_FRAMEBUFFER)!=GL_FRAMEBUFFER_COMPLETE){fail("incomplete native target");goto error;}
-    gl.GenTextures(1,&s.depth_rgba);init_tex(s.depth_rgba,RGDS_W,RGDS_H,NULL);
-    gl.GenFramebuffers(1,&s.depth_fbo);work_bind_fbo(GL_FRAMEBUFFER,s.depth_fbo);
-    work_attach(GL_FRAMEBUFFER,GL_COLOR_ATTACHMENT0,GL_TEXTURE_2D,s.depth_rgba,0);
-    if(work_check_fbo(GL_FRAMEBUFFER)!=GL_FRAMEBUFFER_COMPLETE){fail("incomplete depth snapshot target");goto error;}
-    work_bind_fbo(GL_FRAMEBUFFER,s.fbo);
+    if(!rgds_targets_open_canonical(&targets,&target_services))goto error;
     gl.GenVertexArrays(1,&s.vao);gl.GenBuffers(1,&s.stream);layout(s.vao,s.stream);gl.Disable(GL_CULL_FACE);gl.Disable(GL_BLEND);gl.Disable(GL_SCISSOR_TEST);apply_depth();if(!check("init"))goto error;s.ready=1;return 1;
 error:rgds_gles_close();return 0;
 }
@@ -1278,21 +1061,10 @@ void rgds_gles_close(void){
 #ifdef RGDS_HOST_SHADER_AUDIT
     audit_close();
 #endif
-    if(s.decal_fbo)gl.DeleteFramebuffers(1,&s.decal_fbo);
-    /* Delete all color aliases before deleting any borrowed storage. */
-    if(gl.DeleteFramebuffers)gl.DeleteFramebuffers(5,s.decal_aliases);
-    memset(s.decal_aliases,0,sizeof s.decal_aliases);
-    s.decal_fbo=s.decal_color=s.decal_original=0;s.decal_active=0;
-    for(unsigned i=0;i<sizeof upper_targets/sizeof upper_targets[0];i++)
-        if(upper_targets[i].fbo)free_upper_target(&upper_targets[i]);
-    upper_selected=NULL;
-    present_top=0;
+    rgds_targets_close_aliases_upper(&targets,&target_services);
     rgds_perf_overlay_gl_close(&gl);
     rgds_textures_close_samplers(&textures,&texture_services);
-    if(preview.fbo)gl.DeleteFramebuffers(1,&preview.fbo);
-    if(preview.color)gl.DeleteTextures(1,&preview.color);
-    if(preview.depth)gl.DeleteTextures(1,&preview.depth);
-    memset(&preview,0,sizeof preview);
+    rgds_targets_close_preview(&targets,&target_services);
     replay_reset(0);
     rgds_record_destroy(&rec,&gl);
     for(unsigned i=0;i<s.np;i++)gl.DeleteProgram(s.prog[i].id);
@@ -1302,17 +1074,12 @@ void rgds_gles_close(void){
     if(s.stream)gl.DeleteBuffers(1,&s.stream);
     if(s.vao)gl.DeleteVertexArrays(1,&s.vao);
     rgds_compositor_close_vao(&compositor,&gl);
-    if(s.depth_program)gl.DeleteProgram(s.depth_program);
-    if(s.depth)gl.DeleteTextures(1,&s.depth);
-    if(s.depth_rgba)gl.DeleteTextures(1,&s.depth_rgba);
-    if(s.depth_fbo)gl.DeleteFramebuffers(1,&s.depth_fbo);
-    if(s.fbo)gl.DeleteFramebuffers(1,&s.fbo);
-    if(s.top)gl.DeleteTextures(1,&s.top);
+    rgds_targets_close_canonical(&targets,&target_services);
     rgds_compositor_close_bottom(&compositor,&gl);
     s.ready=0;s.np=0;
 #if RGDS_P2_SHADER_INDEX
     memset(&s.shader_index,0,sizeof s.shader_index);
 #endif
-    s.vs=s.stream=s.vao=s.depth=s.fbo=s.top=s.depth_program=s.depth_rgba=s.depth_fbo=0;
+    s.vs=s.stream=s.vao=0;
     s.current=NULL;s.frame=s.depth_ready=s.depth_cached=s.depth_requested=0;
 }

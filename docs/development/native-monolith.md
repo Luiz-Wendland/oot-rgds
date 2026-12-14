@@ -273,3 +273,23 @@ layout, effects/plain/overlay paths and mandatory clear for letterbox
 or partial channel mask. The ARM64 policy gate still checks the exact
 opt-in override, now against the relocated compositor field. Existing
 real GLES/GBI regression and ROM-free gates remain mandatory.
+
+## P4d.2: render target ownership
+
+rgds_render_targets.c owns canonical color/D24, depth conversion
+storage and program, the three prepared upper presets, equipment
+preview resources, DEC color-only aliases and the upper presentation
+image reference. The renderer remains responsible for record
+lifetime, canonical force/lazy policy, borrowed game capture requests
+and pass sequencing. Target preparation still saves both FBO
+bindings, unit-zero texture and active texture, allocates a private
+candidate and publishes only after successful allocation/restoration.
+Resource retirement preserves the existing ordering; aliases are
+destroyed before their borrowed images. Shared inline dispatch helpers
+preserve FBO/readback counters in the target owner and renderer.
+Tests exercise zero-name and incomplete-FBO rollback, selection
+without publication, stable aliases, explicit depth discard policy,
+split binding restoration and balanced teardown. No change to shader
+equations, target sizes, GPU allocations, or replay order. No physical
+validation/performance claim. The policy gate still checks the exact
+keep-upper-depth override, now on the target owner.

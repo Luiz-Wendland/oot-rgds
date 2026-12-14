@@ -1,0 +1,68 @@
+#ifndef RGDS_RENDER_TARGETS_H
+#define RGDS_RENDER_TARGETS_H
+#include "rgds_draw_state.h"
+
+/* Context resources are distinct from record/canonical scheduling.
+ * The preview borrows game memory until the renderer completes or
+ * aborts the corresponding record. Upper presets never resize in place. */
+#define PREVIEW_W 64
+#define PREVIEW_H 112
+struct RgdsPreviewTarget {GLuint fbo,color,depth;void *dst;int complete;};
+struct RgdsRenderTargets {
+    struct RgdsPreviewTarget preview;
+    struct UpperTarget upper_targets[3],*upper_selected;
+    GLuint present_top,fbo,depth,top;
+    GLuint depth_fbo,depth_rgba,depth_program;
+    GLuint decal_fbo,decal_color,decal_original;
+    /* One color-only alias for canonical, preview and each upper preset.
+     * They borrow existing color storage; no new render target images. */
+    GLuint decal_aliases[5];
+    int decal_active;
+    int keep_upper_depth;
+};
+struct RgdsTargetServices {
+    const struct rgds_gl_dispatch *gl;
+    struct RgdsRenderStats *stats;
+    int (*fail)(const char *,...);
+    int (*check)(const char *);
+};
+/* Resource operations deliberately leave frame/record policy to the
+ * renderer. No GL synchronization or additional allocation is added. */
+void rgds_targets_open_top(struct RgdsRenderTargets *t,const struct RgdsTargetServices *svc);
+int rgds_targets_open_canonical(struct RgdsRenderTargets *t,const struct RgdsTargetServices *svc);
+int rgds_targets_prepare_upper(struct RgdsRenderTargets *t,const struct RgdsTargetServices *svc,int preset,int width,int height);
+int rgds_targets_select_upper(struct RgdsRenderTargets *t,int preset);
+int rgds_targets_open_preview(struct RgdsRenderTargets *t,const struct RgdsTargetServices *svc);
+int rgds_targets_read_rgba(const struct RgdsTargetServices *svc,GLuint fbo,int x,int y,int w,int h,void *out,const char *label);
+int rgds_targets_capture_preview(struct RgdsRenderTargets *t,const struct RgdsTargetServices *svc);
+void rgds_targets_end_decal(struct RgdsRenderTargets *t,const struct RgdsTargetServices *svc);
+void rgds_targets_discard_upper_depth(const struct RgdsRenderTargets *t,const struct RgdsTargetServices *svc,const struct UpperTarget *upper);
+int rgds_targets_select_decal(struct RgdsRenderTargets *t,const struct RgdsTargetServices *svc,uint32_t flags,const struct UpperTarget *upper,int is_preview,GLuint sampler);
+/* Alias FBOs must be destroyed before their borrowed color storage. */
+void rgds_targets_close_aliases_upper(struct RgdsRenderTargets *t,const struct RgdsTargetServices *svc);
+void rgds_targets_close_preview(struct RgdsRenderTargets *t,const struct RgdsTargetServices *svc);
+void rgds_targets_close_canonical(struct RgdsRenderTargets *t,const struct RgdsTargetServices *svc);
+/* Count exact submissions without introducing GL queries or sync. */
+static inline void rgds_target_bind(const struct RgdsTargetServices *svc,GLenum target,GLuint id){
+    svc->gl->BindFramebuffer(target,id);
+    svc->stats->work.fbo_binds++;
+    if(target==GL_READ_FRAMEBUFFER)svc->stats->work.fbo_read_binds++;
+}
+static inline void rgds_target_attach(const struct RgdsTargetServices *svc,GLenum target,GLenum attachment,GLenum textarget,GLuint texture,GLint level){
+    svc->gl->FramebufferTexture2D(target,attachment,textarget,texture,level);
+    svc->stats->work.fbo_attachments++;
+}
+static inline GLenum rgds_target_check_fbo(const struct RgdsTargetServices *svc,GLenum target){
+    svc->stats->work.fbo_checks++;
+    return svc->gl->CheckFramebufferStatus(target);
+}
+static inline void rgds_target_read(const struct RgdsTargetServices *svc,GLint x,GLint y,GLsizei w,GLsizei h,GLenum format,GLenum type,void *pixels){
+    svc->gl->ReadPixels(x,y,w,h,format,type,pixels);
+    svc->stats->work.read_calls++;
+    if(w>0&&h>0&&format==GL_RGBA&&type==GL_UNSIGNED_BYTE)
+        svc->stats->work.read_rgba_bytes+=(uint64_t)w*(uint64_t)h*4u;
+}
+static inline void rgds_target_bind_texture(const struct RgdsTargetServices *svc,unsigned unit,GLuint t){svc->gl->ActiveTexture(GL_TEXTURE0+unit);svc->gl->BindTexture(GL_TEXTURE_2D,t);}
+static inline void rgds_target_init_texture(const struct RgdsTargetServices *svc,GLuint t,int w,int h,const void *data){rgds_target_bind_texture(svc,0,t);svc->gl->TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_NEAREST);svc->gl->TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_NEAREST);svc->gl->TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_CLAMP_TO_EDGE);svc->gl->TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);svc->gl->TexImage2D(GL_TEXTURE_2D,0,GL_RGBA8,w,h,0,GL_RGBA,GL_UNSIGNED_BYTE,data);}
+
+#endif
