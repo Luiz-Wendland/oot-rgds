@@ -20,6 +20,11 @@ jobs:
           ref: 2e5f586466b95fd64eb82914a1fc5e83e3de3f94
           path: donor
           persist-credentials: false
+      - name: Enforce native modular dependency boundaries
+        run: |
+          set -euo pipefail
+          python3 tools/native_architecture_gate.py --output build/architecture/dependencies.json
+          python3 tests/native_architecture_fixture.py
       - name: Verify immutable P2 physical evidence and parser negative cases
         run: |
           set -euo pipefail
@@ -136,6 +141,7 @@ jobs:
             build/p2-shaders/report.json
             build/p2-shaders/material-identity.json
             build/p2-evidence/p6-workload.json
+            build/architecture/dependencies.json
             build/p6-vertex-pack/host.csv
             build/p6-vertex-pack/host.txt
             build/p6-batch-census/fixture-row.txt

@@ -1,6 +1,7 @@
 #ifndef RGDS_RENDER_TARGETS_H
 #define RGDS_RENDER_TARGETS_H
-#include "rgds_draw_state.h"
+#include "gfx_rgds_gles.h"
+#include "rgds_target_types.h"
 
 /* Context resources are distinct from record/canonical scheduling.
  * The preview borrows game memory until the renderer completes or

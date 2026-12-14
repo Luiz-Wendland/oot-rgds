@@ -1,8 +1,8 @@
 #ifndef RGDS_DRAW_STATE_H
 #define RGDS_DRAW_STATE_H
-#include "rgds_replay_record.h"
+#include "rgds_register_state.h"
+#include "rgds_target_types.h"
 
-struct UpperTarget {GLuint fbo,color,depth;int width,height;};
 enum GpuProbe { GPU_PROBE_EXACT, GPU_PROBE_FLAT_RGB, GPU_PROBE_DEC_ALIAS, GPU_PROBE_DEC_MAIN };
 
 /* Miyoo gfx_tri.c uses 2 * resolution_scale * (abs(dz/dx)+abs(dz/dy)).

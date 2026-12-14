@@ -545,3 +545,32 @@ all 1,024 slots, failed admission, exact retirement order and reuse
 after context close. Run under both index and linear-reference policies
 on UBSan host and ARMv8-A QEMU. Existing visual, source parity and ARM64
 package gates remain mandatory. No physical latency or FPS claim.
+
+## P7a: enforce the module boundaries
+
+The target owner previously included draw-state rules, which in turn
+included the entire replay recorder. Extract the UpperTarget descriptor
+to rgds_target_types.h and the exact effective alpha/fog register helpers
+to rgds_register_state.h. Draw state now uses only the small shared
+contracts; replay state explicitly borrows the record, while render
+targets need only the GLES ABI and target descriptor. Function bodies,
+layouts, shader flags, pass ordering and resource lifetimes are unchanged.
+
+tools/native_architecture_gate.py inventories literal includes of
+top-level port and checked-in contract sources, including inactive
+preprocessor branches, then enforces transitive allowed dependencies for
+19 extracted owner families. CPU-only leaves reject OS/SDL/GLES headers;
+the shader and target families cannot import recorder/orchestration
+ownership. Production cannot include experimental lab headers or other
+implementation files. Audited roots reject include cycles. A separate
+fixture verifies the real graph and rejects eight mutations; CI exports
+the graph as a JSON evidence artifact. This is a source-level boundary
+check, not a full C compiler dependency graph or proof of runtime
+ownership. Donor/generated headers and macro-generated includes are
+outside its scope. Changes to a boundary require a deliberate reviewed
+policy change rather than silently accumulating includes.
+
+P7 follow-up: inventory public donor ABI and explicit build consumers;
+retain all existing parity/ROM-free gates and physical acceptance as a
+separate requirement. No merge, new release, default optimization or
+performance claim.

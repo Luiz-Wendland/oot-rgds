@@ -1,6 +1,7 @@
 #ifndef RGDS_REPLAY_STATE_H
 #define RGDS_REPLAY_STATE_H
 #include "rgds_draw_state.h"
+#include "rgds_replay_record.h"
 #include "rgds_shader_index.h"
 
 /* A replay scope spans one actual target pass only. All batches and

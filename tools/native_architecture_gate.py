@@ -1,0 +1,169 @@
+#!/usr/bin/env python3
+"""Static include boundaries for the native monolith.
+
+This checks literal source/header dependencies, including inactive
+preprocessor branches. It is not a C parser, linker call graph, proof
+of ownership at runtime, or audit of the external donor's headers.
+"""
+import argparse
+from collections import deque
+import json
+from pathlib import Path
+import posixpath
+import re
+
+ROOT = Path(__file__).resolve().parents[1]
+TOKEN = re.compile(r'/\*[\s\S]*?\*/|//[^\n]*|"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'')
+INCLUDE = re.compile(r'^[ \t]*#[ \t]*include[ \t]*([<"])([^>"\n]+)[>"]', re.M)
+
+class ArchitectureError(ValueError):
+    pass
+
+def require(condition, message):
+    if not condition:
+        raise ArchitectureError(message)
+
+def read_sources(root=ROOT):
+    # Track all top-level platform C/header files and checked-in ABI
+    # contracts. Generated/third-party donor code is outside this graph.
+    return {p.relative_to(root).as_posix(): p.read_text()
+            for directory in ("port", "contracts")
+            for p in sorted((root/directory).iterdir())
+            if p.is_file() and p.suffix in (".c",".h")}
+
+def includes(source):
+    source = source.replace("\\\n","")
+    def replace(m):
+        token=m.group(0)
+        if token.startswith(("//","/*")):
+            return " " + "\n"*token.count("\n")
+        return token
+    return [name for _,name in INCLUDE.findall(TOKEN.sub(replace,source))]
+
+def build_graph(sources):
+    graph, external = {}, {}
+    for path, source in sorted(sources.items()):
+        edges, ext = set(), set()
+        for name in includes(source):
+            candidates = [posixpath.normpath(posixpath.join(posixpath.dirname(path),name)),
+                          posixpath.normpath("port/"+name),
+                          posixpath.normpath("contracts/"+name)]
+            hit = next((candidate for candidate in candidates if candidate in sources),None)
+            (edges if hit else ext).add(hit or name)
+        graph[path] = sorted(edges)
+        external[path] = sorted(ext)
+    return graph,external
+
+def reachable(graph, root):
+    paths = {root:[root]}
+    queue=deque([root])
+    while queue:
+        parent=queue.popleft()
+        for child in graph[parent]:
+            if child not in paths:
+                paths[child]=paths[parent]+[child]
+                queue.append(child)
+    return paths
+
+def no_cycle(graph, root):
+    visiting,done=set(),set()
+    def visit(node, chain):
+        require(node not in visiting,"include cycle: "+" -> ".join(chain+[node]))
+        if node in done:
+            return
+        visiting.add(node)
+        for child in graph[node]:
+            visit(child,chain+[node])
+        visiting.remove(node);done.add(node)
+    visit(root,[])
+
+def ports(names):
+    return {"port/"+name for name in names.split()}
+
+ABI = ports("gfx_rgds_gles.h p2r_stall.h") | {
+    "contracts/gfx_cc.h", "contracts/gfx_rendering_api.h"}
+GL = ABI | ports("gl_dispatch.h")
+SHADER = ABI | ports("rgds_shader_source.h rgds_cc9_analysis.h")
+PROGRAM = GL | SHADER | ports("rgds_shader_program.h")
+REGISTER = PROGRAM | ports("rgds_register_state.h")
+TARGET_TYPE = GL | ports("rgds_target_types.h")
+DRAW = REGISTER | TARGET_TYPE | ports("rgds_draw_state.h")
+TEXTURE = GL | ports("rgds_texture_resources.h")
+RECORD = REGISTER | TEXTURE | ports(
+    "rgds_replay_record.h rgds_replay_vertices.h rgds_batch_census.h rgds_alpha_proof.h")
+CLOCK = ports("frame_clock.h p2r_stall.h")
+COMPOSE = GL | CLOCK | ports("rgds_compositor.h dobra_frame.h dobra.h perf_overlay.h")
+STD = set("assert.h stddef.h stdint.h stdbool.h limits.h stdlib.h string.h stdarg.h stdio.h math.h".split())
+
+# Small, deliberate contracts for extracted owners, not a frozen list
+# of every file's direct includes. Each allows its existing interface
+# family, but rejects a newly reachable unrelated owner or dependency.
+# For CPU-only leaves, also reject OS/graphics/external donor headers.
+POLICIES = [
+    ("arena","native_arena.c native_arena.h",set(),STD),
+    ("vrom-lookup","native_vrom_lookup.c native_vrom_lookup.h",set(),STD),
+    ("asset-auth","native_external_auth.c native_external_auth.h",set(),STD),
+    ("asset-restore","native_external_load.c native_external_load.h",set(),STD),
+    ("asset-file","native_external_file.c native_external_file.h",
+     ports("native_external_auth.h native_external_load.h"),STD|{"errno.h","fcntl.h","sys/stat.h","unistd.h"}),
+    ("platform-identity","platform_identity.c platform_identity.h",ports("banana_physical_input.h"),STD),
+    ("scheduler-clock","frame_clock.c frame_clock.h",CLOCK,STD),
+    ("shader-source","rgds_shader_source.c rgds_shader_source.h rgds_cc9_analysis.h",SHADER,STD),
+    ("alpha-proof","rgds_alpha_proof.h",SHADER,STD),
+    ("shader-index","rgds_shader_index.h",set(),STD),
+    ("shader-pool","rgds_shader_pool.h",PROGRAM|ports("rgds_shader_index.h"),STD),
+    ("register-state","rgds_register_state.h",PROGRAM,STD),
+    ("target-types","rgds_target_types.h",ports("gl_dispatch.h"),STD),
+    ("draw-state","rgds_draw_state.h",DRAW,STD),
+    ("texture-resources","rgds_texture_resources.c rgds_texture_resources.h",TEXTURE,STD),
+    ("replay-record","rgds_replay_record.c rgds_replay_record.h",RECORD,STD),
+    ("replay-state","rgds_replay_state.c rgds_replay_state.h",RECORD|DRAW|ports("rgds_shader_index.h"),STD),
+    ("render-targets","rgds_render_targets.c rgds_render_targets.h",TARGET_TYPE,STD),
+    ("compositor","rgds_compositor.c rgds_compositor.h",COMPOSE,STD),
+]
+
+def verify(sources):
+    graph,external=build_graph(sources)
+    labs={p for p in graph if p.startswith("port/") and p.endswith("_lab.h")}
+    for lab in ports("rgds_alpha_pass_lab.h rgds_material_key_lab.h"):
+        require(lab in labs,"missing quarantined lab: "+lab)
+    for root in graph:
+        if not root.startswith("port/") or root in labs:
+            continue
+        for node,chain in reachable(graph,root).items():
+            require(node not in labs,"lab dependency in production: "+" -> ".join(chain))
+            require(not (node!=root and node.endswith(".c")),"implementation included: "+" -> ".join(chain))
+    results=[]
+    for name,roots,allowed,ext_allowed in POLICIES:
+        roots=ports(roots)
+        for root in sorted(roots):
+            require(root in graph,"missing architecture root: "+root)
+            paths=reachable(graph,root)
+            for node,chain in paths.items():
+                require(node in allowed|roots,
+                        name+" forbidden dependency: "+" -> ".join(chain))
+                for header in external[node]:
+                    require(header in ext_allowed,
+                            name+" forbidden external header: "+" -> ".join(chain+[header]))
+            no_cycle(graph,root)
+            results.append({"policy":name,"root":root,"reachable":sorted(paths)})
+    return {"schema":1,"scope":"top-level port and tracked contracts; literal includes, all branches",
+            "files":len(graph),"local_edges":sum(map(len,graph.values())),
+            "policy_roots":len(results),"quarantined_labs":sorted(labs),
+            "policies":results,"dependencies":graph,"unresolved_or_system_headers":external,
+            "limits":["Does not resolve donor/generated includes or macro-generated includes.",
+                      "Does not prove symbol-level coupling, runtime ownership or physical performance."]}
+
+def main():
+    p=argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--output",type=Path)
+    args=p.parse_args()
+    report=verify(read_sources())
+    if args.output:
+        args.output.parent.mkdir(parents=True,exist_ok=True)
+        args.output.write_text(json.dumps(report,indent=2,sort_keys=True)+"\n")
+    print("PASS: architecture boundaries: %d files, %d local edges, %d checked roots, %d isolated labs"%
+          (report["files"],report["local_edges"],report["policy_roots"],len(report["quarantined_labs"])))
+
+if __name__=="__main__":
+    main()
