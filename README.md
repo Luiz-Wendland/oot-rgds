@@ -4,7 +4,7 @@
 
 <h1 align="center">OoT RGDS</h1>
 
-<p align="center">A native dual-screen port of The Legend of Zelda: Ocarina of Time for the Anbernic RG DS Plus running Banana OS.</p>
+<p align="center">A native dual-screen port of The Legend of Zelda: Ocarina of Time for the Anbernic RG DS Plus and original RG DS (experimental) running Banana OS.</p>
 <p align="center"><em>Journey through Hyrule on the upper display, with a dedicated map, status panel and touch item shortcuts below.</em></p>
 
 <p align="center">
@@ -66,7 +66,7 @@ For exact file paths and update instructions, see the [installation guide](docs/
 
 ## Compatibility and performance
 
-First launch, gameplay and settings were tested on the **RG DS Plus with Banana OS 0.6.0.1**. Other devices and firmware remain untested.
+First launch, gameplay and settings were tested on the **RG DS Plus with Banana OS 0.6.0.1**. The original **RG DS (640×960 stacked)** uses the same ZIP. Support is experimental. [Malboury](https://github.com/Luiz-Wendland/oot-rgds/issues/1) reported early gameplay on a modified v1.0.0 build. Performance figures below apply only to the Plus.
 
 The 60 FPS option is an interpolation target, not a locked frame rate. Earlier physical-device benchmarks recorded about 59 host swaps/s at 320×240; Zora's Domain dropped to 39.82 at 640×480 and 18.76 at 1024×768. Higher resolutions are substantially more demanding. These measurements are from earlier builds and are not independent measurements of panel FPS or a certification of v1.0.0.
 

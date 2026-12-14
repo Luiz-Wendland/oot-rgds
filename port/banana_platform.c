@@ -189,7 +189,13 @@ int gPortInCutscene,gPortMenuInput;
 unsigned gPortPlaySerial;
 signed char gPortCamX,gPortCamY;
 static int reject(const char *why){fprintf(stderr,"[platform] %s: %s\n",why,SDL_GetError());platform_failed=quit=1;return 0;}
-static int version_ok(void){FILE *f=fopen("/etc/banana/version","r");char v[64]={0};if(!f)return 0;int ok=fgets(v,sizeof v,f)!=NULL;fclose(f);v[strcspn(v,"\r\n")]=0;if(!ok||(strcmp(v,"0.6.0")&&strncmp(v,"0.6.0.",6)))return 0;f=fopen("/etc/banana/board","r");if(!f)return 0;ok=fgets(v,sizeof v,f)!=NULL;fclose(f);v[strcspn(v,"\r\n")]=0;return ok&&!strcmp(v,"rgds-plus");}
+static int supported_stacked_mode(int width, int height)
+{
+    return (width == 640 && height == 960) ||
+           (width == 1024 && height == 1536);
+}
+
+static int version_ok(void){FILE *f=fopen("/etc/banana/version","r");char v[64]={0};if(!f)return 0;int ok=fgets(v,sizeof v,f)!=NULL;fclose(f);v[strcspn(v,"\r\n")]=0;if(!ok||(strcmp(v,"0.6.0")&&strncmp(v,"0.6.0.",6)))return 0;f=fopen("/etc/banana/board","r");if(!f)return 0;ok=fgets(v,sizeof v,f)!=NULL;fclose(f);v[strcspn(v,"\r\n")]=0;return ok&&(!strcmp(v,"rgds-plus")||!strcmp(v,"rgds"));}
 static int builtin_guid(SDL_JoystickGUID guid){
     char name[33];SDL_JoystickGetGUIDString(guid,name,sizeof name);
     return rgds_physical_is_builtin(name);
@@ -392,7 +398,7 @@ int rgds_platform_open(int desktop){
     if(handheld_input&&SDL_GameControllerAddMapping(RGDS_BUILTIN_PAD_CRC_MAPPING)<0)
         fprintf(stderr,"[physical-input] built-in CRC mapping registration failed: %s\n",SDL_GetError());
     int w=640,h=960;SDL_DisplayMode mode;
-    if(!desktop){if(SDL_GetCurrentDisplayMode(0,&mode)<0||mode.w!=1024||mode.h!=1536){reject("stacked Plus display not found");goto error;}w=mode.w;h=mode.h;}
+    if(!desktop){if(SDL_GetCurrentDisplayMode(0,&mode)<0||!supported_stacked_mode(mode.w,mode.h)){reject("expected stacked RG DS display (640x960 or 1024x1536)");goto error;}w=mode.w;h=mode.h;}
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK,SDL_GL_CONTEXT_PROFILE_ES);SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION,3);SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION,0);SDL_GL_SetAttribute(SDL_GL_RED_SIZE,8);SDL_GL_SetAttribute(SDL_GL_GREEN_SIZE,8);SDL_GL_SetAttribute(SDL_GL_BLUE_SIZE,8);SDL_GL_SetAttribute(SDL_GL_ALPHA_SIZE,8);SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE,0);SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER,1);
     window=SDL_CreateWindow("OoT RGDS native (development)",SDL_WINDOWPOS_UNDEFINED,SDL_WINDOWPOS_UNDEFINED,w,h,SDL_WINDOW_OPENGL|SDL_WINDOW_SHOWN|(desktop?0:SDL_WINDOW_FULLSCREEN));
     if(!window){reject("SDL_CreateWindow");goto error;}

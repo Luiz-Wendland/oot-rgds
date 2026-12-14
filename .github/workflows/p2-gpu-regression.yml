@@ -212,3 +212,26 @@ jobs:
           rm -rf donor/build/rgds-romfree "$RUNNER_TEMP/romfree-plan"
           sudo rm -rf "$RUNNER_TEMP/rgds-sdk"
 
+
+  publish-101:
+    needs: p2-arm64-candidate
+    if: github.event_name == 'push' && contains(github.event.head_commit.message, '[release-v1.0.1]')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: oot-rgds-plus-p2-candidate
+      - name: Publish the audited installation ZIP and checksum
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mv oot-rgds-plus-p2-candidate.zip oot-rgds-prebuilt.zip
+          unzip -tq oot-rgds-prebuilt.zip
+          sha256sum oot-rgds-prebuilt.zip | tee SHA256SUMS
+          gh release create v1.0.1 oot-rgds-prebuilt.zip SHA256SUMS \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "v1.0.1 — Experimental original RG DS support" \
+            --notes "One Banana OS package for RG DS Plus and original RG DS (experimental). Keep the oot-rgds-plus directory on both. Supply your own USA 1.0 ROM. Back up saves before updating. Thanks to @Malboury for the diagnosis and early gameplay report on modified v1.0.0 (#1). This release has no new hardware validation. [Installation](https://github.com/Luiz-Wendland/oot-rgds/blob/v1.0.1/docs/installation.md)"

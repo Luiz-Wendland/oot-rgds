@@ -2,13 +2,15 @@
 
 Requires your own USA 1.0 N64 ROM of *Ocarina of Time*. Game assets are prepared locally on first launch.
 
-## Prebuilt release (Anbernic RG DS Plus / Banana OS)
+## Prebuilt release (Anbernic RG DS Plus and experimental RG DS / Banana OS)
 
-1. Download `oot-rgds-prebuilt.zip` from [Releases](https://github.com/Luiz-Wendland/oot-rgds/releases/tag/v1.0.0).
+1. Download `oot-rgds-prebuilt.zip` from [Releases](https://github.com/Luiz-Wendland/oot-rgds/releases/latest).
 2. Extract the installation ZIP.
 3. Copy the launcher and game folder together into `/data/roms/ports/`, preserving their names.
 4. Place your ROM at `/data/roms/ports/oot-rgds-plus/baserom.z64`.
 5. Launch **Ocarina of Time** from the Ports menu.
+
+Both models use the same `oot-rgds-plus/` folder.
 
 Expected layout (selected files):
 
