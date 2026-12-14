@@ -88,7 +88,7 @@ endif
 
 DONOR_HOST_SRCS := port/src/gfx/gfx_pc.c port/src/jpeg_port.c \
  port/src/zbuffer_port.c port/src/overlay_statics.c
-NATIVE_MODULES := gfx_rgds_gles rgds_panel banana_platform platform_identity platform_controller platform_evdev platform_lifecycle platform_display platform_settings platform_ui banana_audio dobra_frame \
+NATIVE_MODULES := gfx_rgds_gles rgds_shader_source rgds_panel banana_platform platform_identity platform_controller platform_evdev platform_lifecycle platform_display platform_settings platform_ui banana_audio dobra_frame \
  frame_clock banana_game_loop runtime_capture runtime_audio runtime_telemetry banana_main native_lowmem font64 font64_cache native_printf native_diag \
  native_external_boot native_external_load rgds_settings rgds_settings_store rgds_settings_panel perf_overlay rgds_autosave rgds_savestate
 ifneq ($(strip $(PLAN)),)

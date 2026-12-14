@@ -181,3 +181,20 @@ All legacy log tags, fields, denominators and cadence are retained.
 The scheduler still owns mode changes, the 20 Hz update boundary and
 canonical presentation. CI must verify the full ARM64 link and regression
 suite. Physical equivalence and timing changes are not yet established.
+
+## P4a: shader source generation
+
+rgds_shader_source.c is a context-free CPU module for GLSL source
+construction. It owns the vertex source, fragment emitter, CC9 range
+analysis, fog/dither/sample emission and late texture mask. Shared
+quantization predicates remain inline in the private header to keep
+hot-path behavior. The GLES backend retains shader compilation, program
+cache, uniforms, resource lifetimes, replay and sticky error ownership.
+The full extracted GLSL string literal sequence is unchanged. CI compiles
+the frozen pre-extraction generator (0330e221fa0593c9c4409f3602e3d77121cb3ae8) as an independent
+host oracle and compares the actual output bytes, vertex source, bounded
+buffer failure and late texture mask across 4096 deterministic full
+cases and 512 short-buffer cases in both candidate and reference modes
+under UBSan. Existing 48 stacked image comparisons and real donor
+GBI/GL regressions are still mandatory. This is a source extraction,
+not a new shader algorithm or a performance claim.

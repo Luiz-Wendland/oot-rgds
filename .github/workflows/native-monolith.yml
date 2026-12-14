@@ -41,6 +41,11 @@ jobs:
           python3 tests/prep_device_probe_fixture.py
           python3 tests/prep_launcher_fixture.py
           python3 tests/prep_ports_probe_fixture.py
+      - name: Verify frozen pre-refactor shader source parity
+        run: |
+          set -euo pipefail
+          git fetch --no-tags --depth=1 origin 0330e221fa0593c9c4409f3602e3d77121cb3ae8
+          python3 tests/shader_source_parity.py
       - name: Native host regressions and reference shader
         run: |
           set -euo pipefail
