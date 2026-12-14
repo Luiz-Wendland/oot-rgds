@@ -26,9 +26,44 @@ int main(void){
     put(marker,"/sys/class/backlight/../elsewhere\n");
     assert(!rgds_banana_enable_panels(marker,root));
     check_power(power,'4');assert(access(marker,F_OK)==0);
-    put(marker,"/sys/class/backlight/backlight-lower\nextra\n");
-    assert(!rgds_banana_enable_panels(marker,root));
-    check_power(power,'4');assert(access(marker,F_OK)==0);
+    /* BananaOS 0.7.0 run-port launches every port with
+     * "one_panel_dark top follow": the dark panel's DRM connector
+     * (DSI-1) follows on a second line for bananad's panel_follow.
+     * The connector identifies the panel; the released backlight
+     * still comes from the first line alone. */
+    put(marker,"/sys/class/backlight/backlight-lower\nDSI-1\n");
+    assert(rgds_banana_enable_panels(marker,root));
+    check_power(power,'0');assert(access(marker,F_OK)!=0);
+    put(power,"4\n");
+    put(marker,"/sys/class/backlight/backlight-lower\nDSI-2\n");
+    assert(rgds_banana_enable_panels(marker,root));
+    check_power(power,'0');assert(access(marker,F_OK)!=0);
+    put(power,"4\n");
+    /* A second line must be one bounded connector token: empty,
+     * unterminated, separator-bearing or trailing extra lines stay
+     * invalid, exactly as 0.6.0 corruption cases do. */
+    static const char *const bad[]={
+        "/sys/class/backlight/backlight-lower\n\n",
+        "/sys/class/backlight/backlight-lower\nDSI-1",
+        "/sys/class/backlight/backlight-lower\nDSI 1\n",
+        "/sys/class/backlight/backlight-lower\nDSI/1\n",
+        "/sys/class/backlight/backlight-lower\nDSI-1\nDSI-2\n",
+        "/sys/class/backlight/backlight-lower\nDSI-1\n\n",
+        "/sys/class/backlight/backlight-lower\nHDMI-A-1 extra\n",
+    };
+    for(size_t i=0;i<sizeof bad/sizeof *bad;i++){
+        put(marker,bad[i]);
+        assert(!rgds_banana_enable_panels(marker,root));
+        check_power(power,'4');assert(access(marker,F_OK)==0);
+    }
+    {
+        char overlong[512];
+        assert(snprintf(overlong,sizeof overlong,
+            "/sys/class/backlight/backlight-lower\n%063d\n",0)<(int)sizeof overlong);
+        put(marker,overlong);
+        assert(!rgds_banana_enable_panels(marker,root));
+        check_power(power,'4');assert(access(marker,F_OK)==0);
+    }
     put(marker,"/sys/class/backlight/missing\n");
     assert(!rgds_banana_enable_panels(marker,root));
     assert(access(marker,F_OK)==0);
@@ -39,6 +74,6 @@ int main(void){
     assert(rgds_banana_enable_panels(marker,root));
     check_power(power,'0');
     assert(unlink(power)==0);assert(rmdir(dev)==0);assert(rmdir(root)==0);
-    puts("PASS: BananaOS launcher backlight marker, restore, invalid and missing paths");
+    puts("PASS: BananaOS launcher backlight marker, follow connector, restore, invalid and missing paths");
     return 0;
 }
