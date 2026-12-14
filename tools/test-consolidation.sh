@@ -16,7 +16,7 @@ mkdir -p build
 # Preserve the original P0 gates. Do not require a retail ROM,
 # extracted assets, the developer's VROM plan or a full private ELF.
 "$AARCH64_CC" -std=c11 -Wall -Wextra -Werror -static -O2 \
-    tests/native-vrom.c port/native_vrom.c -I"$donor/port/include" \
+    tests/native-vrom.c port/native_vrom.c port/native_vrom_lookup.c port/native_texture_order.c -I"$donor/port/include" \
     "$donor/port/src_gen/u32_asset_ranges.c" -o build/native-vrom-test
 "$QEMU_AARCH64" build/native-vrom-test
 "$AARCH64_CC" -std=c11 -Wall -Wextra -Werror -static -O2 \

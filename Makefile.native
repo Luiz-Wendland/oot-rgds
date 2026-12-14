@@ -92,7 +92,7 @@ NATIVE_MODULES := gfx_rgds_gles rgds_shader_source rgds_texture_resources rgds_r
  frame_clock banana_game_loop runtime_capture runtime_audio runtime_telemetry banana_main native_lowmem native_arena font64 font64_cache native_printf native_diag \
  native_external_boot native_external_load rgds_settings rgds_settings_store rgds_settings_panel perf_overlay rgds_autosave rgds_savestate
 ifneq ($(strip $(PLAN)),)
-NATIVE_MODULES += native_vrom native_messages
+NATIVE_MODULES += native_vrom native_vrom_lookup native_texture_order native_messages
 endif
 ASSET_BUILDDIR := build/$(VERSION)
 ASSET_EXTRACTED := extracted/$(VERSION)

@@ -78,7 +78,7 @@ echo 'PASS: actual donor sprintf/vsprintf/PrintUtils callback formatting on AArc
 
 # Exercise indexed provenance with actual production implementation on AArch64.
 "$cc" -std=c11 -O2 -Wall -Wextra -Werror -static -I"$repo/port" -I"$donor/port/include" \
-    "$repo/tests/native-texture-ranges.c" "$repo/port/native_vrom.c" -o "$tmp/texture-ranges"
+    "$repo/tests/native-texture-ranges.c" "$repo/port/native_texture_order.c" -o "$tmp/texture-ranges"
 "$qemu" "$tmp/texture-ranges"
 
 # Actual DMA shim plus actual VROM map lookup, using non-game synthetic bytes.
@@ -93,7 +93,7 @@ PY
 "$cc" "${flags[@]}" -ffunction-sections -fdata-sections \
     -c "$repo/tests/native-dma.c" -o "$tmp/native-dma-test.o"
 "$cc" -std=c11 -O2 -static -no-pie -Wl,--gc-sections \
-    "$tmp/native-dma-test.o" "$tmp/native-dma.o" "$repo/port/native_vrom.c" -I"$donor/port/include" "$donor/port/src_gen/u32_asset_ranges.c" -o "$tmp/native-dma-test"
+    "$tmp/native-dma-test.o" "$tmp/native-dma.o" "$repo/port/native_vrom.c" "$repo/port/native_vrom_lookup.c" "$repo/port/native_texture_order.c" -I"$donor/port/include" "$donor/port/src_gen/u32_asset_ranges.c" -o "$tmp/native-dma-test"
 "$qemu" "$tmp/native-dma-test" "$tmp/synthetic-cart.bin"
 : >"$tmp/empty-cart.bin"
 truncate -s 268435457 "$tmp/oversized-cart.bin"
@@ -144,7 +144,7 @@ for src in src/code/z_sram.c src/code/z_ss_sram.c port/src/ultra_shims.c port/sr
         -c "$donor/$src" -o "$tmp/$(basename "$src" .c)-sram.o"
 done
 "$cc" "${flags[@]}" -ffunction-sections -fdata-sections -c "$repo/tests/native-sram.c" -o "$tmp/sram-test.o"
-"$cc" -static -no-pie -Wl,--gc-sections "$tmp/sram-test.o" "$tmp/"*-sram.o "$tmp/native-dma.o" "$repo/port/rgds_autosave.c" "$repo/port/native_vrom.c" -I"$donor/port/include" "$donor/port/src_gen/u32_asset_ranges.c" -o "$tmp/sram-test"
+"$cc" -static -no-pie -Wl,--gc-sections "$tmp/sram-test.o" "$tmp/"*-sram.o "$tmp/native-dma.o" "$repo/port/rgds_autosave.c" "$repo/port/native_vrom.c" "$repo/port/native_vrom_lookup.c" "$repo/port/native_texture_order.c" -I"$donor/port/include" "$donor/port/src_gen/u32_asset_ranges.c" -o "$tmp/sram-test"
 mkdir "$tmp/private-sram"
 (cd "$tmp/private-sram"; "$qemu" "$tmp/sram-test" write; test "$(wc -c <oot-native.sram)" = 32768; "$qemu" "$tmp/sram-test" read)
 echo 'PASS: actual retail logo SRAM initialization, header/offset DMA and persistence on AArch64'
@@ -198,7 +198,7 @@ python3 "$repo/tools/native_message_spans.py" --plan "$tmp/messages.json" --out 
 "$cc" -std=c11 -Wall -Wextra -Werror -O2 -static -no-pie -Wl,--gc-sections \
     -I"$tmp" -I"$repo/port" -I"$donor/port/include" \
     "$tmp/font-test.o" "$tmp/font.o" "$tmp/kanread.o" "$tmp/native-dma.o" \
-    "$repo/port/native_messages.c" "$repo/port/native_vrom.c" "$donor/port/src_gen/u32_asset_ranges.c" \
+    "$repo/port/native_messages.c" "$repo/port/native_vrom.c" "$repo/port/native_vrom_lookup.c" "$repo/port/native_texture_order.c" "$donor/port/src_gen/u32_asset_ranges.c" \
     "$repo/tests/native-messages.S" -o "$tmp/font-test"
 "$qemu" "$tmp/font-test" "$tmp/synthetic-cart.bin"
 echo 'PASS: real NTSC ordered font initialization, actual kanji DMA, bounded JPN/NES/staff messages on AArch64'

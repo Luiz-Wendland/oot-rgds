@@ -311,3 +311,24 @@ coalescing, invalid pointers, zero-size ABI semantics and 12,000 mixed
 operations with content/non-overlap checks. Existing QEMU low-address
 and repacked ABI/shim tests link the new core; fixed mapping window,
 donor Gfx/Acmd ABI, ROM-free link layout and assets remain unchanged.
+
+## P5b: VROM lookup and texture provenance
+
+native_vrom_lookup.c owns the pure binary interval lookup and paired
+generated-row identity checks. The donor-facing native_vrom.c adapter
+owns the linked tables and preserves the exact public result convention:
+1 copied, 0 entirely unclaimed, -1 rejected (raw fallback forbidden).
+The exact-file lookup shares the same resolver and retains the
+changed-layout restriction. A successful DMA still tracks texture
+provenance before the same memcpy. native_texture_order.c owns only
+the static and dynamic u32 interval inventory, independently of VROM
+or the arena; the original implementation body is unchanged except
+for its explicit string.h dependency. No assets or address layouts
+are replaced. The generated map object keeps its existing filename;
+the core is named native_vrom_lookup to avoid an object collision.
+A UBSan fixture compares 44,880 synthetic lookups with an independent
+linear oracle, including retired precedence, adjacency, crossings,
+changed-layout reads, table mismatch and overflow. The existing QEMU
+texture-range oracle now links the provenance owner alone, without
+dummy VROM tables. All ARM64/real-donor/ROM-free build consumers are
+updated. Physical equivalence remains unverified.

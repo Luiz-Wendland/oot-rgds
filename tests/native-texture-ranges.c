@@ -4,12 +4,6 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
-typedef struct {void *romStart,*romEnd,*native;} VromMapEntry;
-typedef struct {uintptr_t start,end;unsigned changed;} RgdsVromRange;
-VromMapEntry gVromMap[1];
-unsigned int gVromMapCount;
-const RgdsVromRange gRgdsVromRanges[1],gRgdsRetiredVrom[1];
-const unsigned int gRgdsRetiredVromCount;
 static _Alignas(8) unsigned char src[256],buf[3][256];
 const PortU32Asset gPortU32Assets[]={
     {src+80,16},{src+32,16},{NULL,48},{src+24,16},{src,8},
