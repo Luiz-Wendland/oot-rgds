@@ -292,6 +292,9 @@ int rgds_gles_verify_state(void);
 const char *rgds_gles_error(void);
 const char *rgds_gles_renderer(void);
 struct RgdsRenderStats rgds_gles_stats(void);
+/* Optional diagnostic snapshot, independent of the legacy stats ABI. */
+struct RgdsBatchCensus;
+int rgds_gles_batch_census(struct RgdsBatchCensus *out);
 /* Shader construction is nested in host record/draw time. The peak
  * does not carry a logic tick and must not be added to those spans. */
 struct RgdsStallSpan rgds_gles_take_shader_stall_window(void);

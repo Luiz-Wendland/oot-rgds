@@ -14,6 +14,7 @@
 #include "ultra64/gs2dex.h"
 #include "gfx_pc.h"
 #include "gfx_rgds_gles.h"
+#include "rgds_batch_census_log.h"
 #include "banana_platform.h"
 #include "rgds_settings.h"
 #include "port_minimap.h"
@@ -2768,6 +2769,24 @@ int main(void){
     test_dither();
     test_cache_churn();
     test_cpu_depth_last();
+    const char *census_env=getenv("RGDS_P6_BATCH_CENSUS");
+    struct RgdsBatchCensus census={0},zero={0};
+    int enabled=rgds_gles_batch_census(&census);
+    require(enabled==(census_env&&strcmp(census_env,"1")==0),"batch census explicit opt-in");
+    if(enabled){
+        struct RgdsRenderStats stats=rgds_gles_stats();
+        uint64_t input=0,triangles=0,sealed=rgds_batch_total(census.sealed.batches);
+        for(unsigned i=0;i<RGDS_BATCH_INPUT_CLASSES;i++){
+            input+=rgds_batch_total(census.input[i].batches);
+            triangles+=rgds_batch_total(census.input[i].triangles);
+        }
+        require(census.records==stats.replay_records&&census.records>0&&
+            census.vertex_bytes==stats.replay_upload_bytes&&census.vertex_bytes==triangles*240&&
+            triangles==rgds_batch_total(census.sealed.triangles)&&
+            census.records<=census.target_runs&&census.target_runs<=census.program_runs&&
+            census.program_runs<=sealed&&sealed<=input,"sealed batch census partition");
+        rgds_batch_census_log(stderr,"p6-fixture-batch-census",0,&census,&zero);
+    }
     rgds_platform_close();
     puts("PASS: pinned donor F3DEX2 gfx_run -> SDL/GLES, RGB fills, scissor, signed Mtx and segmented Vtx triangle, three distinct drawn frames; donor interpolation of matrix and skinned positions, one walk and one upload for three poses");
     return 0;

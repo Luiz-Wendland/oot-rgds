@@ -7,7 +7,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/"tools"))
 from p2r_session_report import EvidenceError
-from p6_workload_report import report
+from p6_workload_report import report, SCHEMA
 
 def reject(raw):
     try:
@@ -54,7 +54,33 @@ def main():
     absent = report(b"".join(x for x in lines if not x.startswith(b"[p2-sampling] ")))
     assert absent["all_complete_windows"]["counters"]["p2-sampling"] is None
     assert absent["all_complete_windows"]["opportunities"]["same_uv_fraction_of_dual_batches"] is None
-    print("PASS: P6 physical workload census, exact partitions, unknown counters/modes and five rejected mutations")
+    assert all_["batch_distribution"] is None
+    # Explicit synthetic additions exercise the new schema, not a claim
+    # that historical hardware produced these batch distributions.
+    rows = []
+    for line in lines:
+        if line.startswith(b"[native-frame] logic="):
+            tick = int(line.split(b"logic=",1)[1].split()[0])
+            census = dict.fromkeys(SCHEMA["p6-batch-census"],0)
+            census.update(records=1,program_runs=2,target_runs=1,descriptor_bytes=320,
+                          vertex_bytes=720,input_ineligible_b0=2,input_ineligible_t0=2,
+                          input_mismatch_b0=1,input_mismatch_t0=1,sealed_b0=1,sealed_t0=1,
+                          sealed_b1=1,sealed_t1=2)
+            rows.append((f"[p6-batch-census] schema=1 end_tick={tick} "+
+                         " ".join(f"{k}={v}" for k,v in census.items())+"\n").encode())
+        rows.append(line)
+    synthetic = b"".join(rows)
+    dist = report(synthetic)["all_complete_windows"]["batch_distribution"]
+    assert dist["input_batches"]==102 and dist["sealed_batches"]==68 and dist["merged_batches"]==34
+    assert dist["input_small_batch_fraction"]==1 and dist["eligible_batch_fraction"]==1/3
+    assert dist["program_runs_per_sealed_batch"]==1 and dist["vertex_payload_bytes"]==24480
+    row = next(x for x in rows if x.startswith(b"[p6-batch-census] "))
+    reject(synthetic.replace(row,b"",1))
+    reject(synthetic.replace(row,row.replace(b"schema=1",b"schema=2"),1))
+    reject(synthetic.replace(row,row.replace(b"vertex_bytes=720",b"vertex_bytes=721"),1))
+    reject(synthetic.replace(row,row.replace(b"input_ineligible_t0=2",b"input_ineligible_t0=3"),1))
+    reject(synthetic.replace(row,row.replace(b"program_runs=2",b"program_runs=3"),1))
+    print("PASS: P6 historical workload and optional sealed batch census, partitions, missing families and ten rejected mutations")
 
 if __name__ == "__main__":
     main()

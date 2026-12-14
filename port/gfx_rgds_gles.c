@@ -94,6 +94,10 @@ void rgds_gles_note_texture_cache(unsigned fmt,unsigned siz,unsigned unit,unsign
 }
 const char *rgds_gles_renderer(void){return s.ready?(const char*)gl.GetString(GL_RENDERER):NULL;}
 struct RgdsRenderStats rgds_gles_stats(void){return s.stats;}
+int rgds_gles_batch_census(struct RgdsBatchCensus *out){
+    if(!s.ready||!rec.census_enabled||!out)return 0;
+    *out=rec.census_total;return 1;
+}
 struct RgdsStallSpan rgds_gles_take_shader_stall_window(void){
     struct RgdsStallSpan out=s.shader_stall;
     s.shader_stall=(struct RgdsStallSpan){0};
@@ -1033,6 +1037,9 @@ RGDS_GL_FUNCTIONS(LOAD)
     else return fail("unknown RGDS_P2_GPU_PROBE (exact, flat-rgb, dec-alias, dec-main)");
     fprintf(stderr,"[p2-gpu-probe] mode=%s scope=upper-presentation-only diagnostic=%d\n",
             probe?probe:"exact",s.gpu_probe!=GPU_PROBE_EXACT);
+    const char *census=getenv("RGDS_P6_BATCH_CENSUS");
+    rec.census_enabled=census&&strcmp(census,"1")==0;
+    if(rec.census_enabled)fprintf(stderr,"[p6-batch-policy] enabled=1 scope=sealed-records diagnostic=1\n");
     const char *trace=getenv("RGDS_P2_MATERIAL_TRACE");
     s.material_trace=trace&&strcmp(trace,"1")==0;
     const char *clear=getenv("RGDS_P2R_COMPOSE_CLEAR"),*keep=getenv("RGDS_P2R_KEEP_UPPER_DEPTH");

@@ -4,6 +4,7 @@
 #include "rgds_shader_source.h"
 #include "rgds_shader_program.h"
 #include "rgds_replay_vertices.h"
+#include "rgds_batch_census.h"
 #include <string.h>
 
 /* Immutable draw record. Canonical attributes and the two donor-derived
@@ -29,6 +30,8 @@ struct RgdsReplayRecord {
     int recording,sealed,target,preview_batches,vanishing_paths;
     int logo_open,logo_done;
     size_t logo_first,logo_end;
+    int census_enabled;
+    struct RgdsBatchCensus census_pending,census_total;
 };
 
 enum { SKIP_EMPTY_SCISSOR=1, SKIP_CONST_ALPHA=2 };

@@ -29,6 +29,7 @@ static int append(struct RgdsReplayRecord *r,struct ReplayBatch b,const float *v
 }
 int main(void){
     struct RgdsReplayRecord r={0};
+    r.census_enabled=1;
     struct RgdsRenderStats stats={0};
     struct ShaderProgram program={.flags=RGDS_SHADER_OPT_CC9|RGDS_SHADER_OPT_ALPHA_THRESHOLD,
         .sampler_loc={0,1},.prim=0,.env=0,.fog=0,.lod=0,.plod=0,.blend_weight=-1,.alpha_ref=0};
@@ -76,6 +77,11 @@ int main(void){
     assert(!r.recording&&!r.sealed&&uploaded==r.vertices&&upload_bytes==used&&attrib_ptr==5);
     rgds_record_publish_sealed(&r,&stats);
     assert(r.sealed&&stats.replay_records==1&&stats.replay_upload_bytes==used);
+    const struct RgdsBatchCensus *c=&r.census_total;
+    assert(c->records==1&&c->target_runs==3&&c->program_runs==3);
+    assert(c->input[RGDS_BATCH_UV_EQUAL].batches[0]==7&&c->input[RGDS_BATCH_UV_EQUAL].triangles[0]==7);
+    assert(c->sealed.batches[0]==5&&c->sealed.batches[1]==1&&c->sealed.triangles[1]==2);
+    assert(c->descriptor_bytes==6*sizeof(struct ReplayBatch)&&c->vertex_bytes==used);
     assert(!rgds_record_prepare_vertices(&r,3,fail));
     struct ReplayVertex *vertices=r.vertices;
     struct ReplayBatch *batches=r.batches;
@@ -87,7 +93,31 @@ int main(void){
     rgds_record_upload(&r,&gl,&stats);rgds_record_publish_sealed(&r,&stats);
     assert(vao_gen==1&&vbo_gen==1&&vao_bind==1&&buffer_bind==2&&attrib_enable==5&&uploads==2);
     assert(stats.replay_layout_setups==1&&stats.replay_records==2&&stats.replay_upload_bytes==used+240);
-    rgds_record_reset(&r);rgds_record_destroy(&r,&gl);
+    assert(c->records==2&&c->target_runs==4&&c->program_runs==4&&c->vertex_bytes==used+240);
+    /* Classify two distinct input paths, then abort: neither becomes
+     * part of the published distribution. */
+    rgds_record_reset(&r);rgds_record_begin(&r,0);
+    b.tex[1].id=99;
+    assert(append(&r,b,v,alt,0,&stats));
+    assert(r.census_pending.input[RGDS_BATCH_INELIGIBLE].batches[0]==1);
+    b.tex[1]=b.tex[0];v[6]=v[4]+1;
+    assert(append(&r,b,v,alt,0,&stats));
+    assert(r.census_pending.input[RGDS_BATCH_UV_MISMATCH].batches[0]==1);
+    rgds_record_reset(&r);
+    assert(c->records==2&&c->input[RGDS_BATCH_UV_EQUAL].batches[0]==8&&
+           !c->input[RGDS_BATCH_INELIGIBLE].batches[0]&&!c->input[RGDS_BATCH_UV_MISMATCH].batches[0]);
+    rgds_record_begin(&r,0);r.census_enabled=0;
+    assert(append(&r,b,v,alt,0,&stats));
+    assert(!r.census_pending.input[RGDS_BATCH_UV_MISMATCH].batches[0]);
+    assert(c->records==2);rgds_record_reset(&r);
+    const unsigned sizes[]={1,2,3,8,9,32,33,128,129,341,342,87381};
+    const unsigned bins[]={0,1,2,2,3,3,4,4,5,5,6,6};
+    struct RgdsBatchDistribution distribution={0};
+    for(unsigned i=0;i<sizeof sizes/sizeof sizes[0];i++){
+        assert(rgds_batch_bin(sizes[i])==bins[i]);rgds_batch_note(&distribution,sizes[i]);
+    }
+    assert(rgds_batch_total(distribution.batches)==12&&distribution.triangles[6]==87723);
+    rgds_record_destroy(&r,&gl);
     assert(!r.vertices&&!r.batches&&!r.vao&&!r.vbo&&!r.cv&&!r.cb&&vao_del==1&&vbo_del==1&&errors==4);
     puts("PASS: immutable replay vertices, ordered coalescing, generation/logo/preview boundaries, seal and buffer lifetime");
     return 0;

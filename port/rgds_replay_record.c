@@ -8,6 +8,7 @@ void rgds_record_reset(struct RgdsReplayRecord *r){
 }
 void rgds_record_begin(struct RgdsReplayRecord *r,int vanishing_paths){
     r->vanishing_paths=vanishing_paths;r->recording=1;
+    if(r->census_enabled)r->census_pending=(struct RgdsBatchCensus){0};
 }
 static int reserve_record(void **p,size_t *cap,size_t n,size_t limit,size_t stride,int (*fail)(const char *,...)){
     if(n>limit)return fail("replay record capacity");
@@ -193,6 +194,8 @@ int rgds_record_append(struct RgdsReplayRecord *r,struct ReplayBatch *b,
     int sampler=generation&&b->tex[0].filter==b->tex[1].filter&&
         rgds_texture_wrap(b->tex[0].cms)==rgds_texture_wrap(b->tex[1].cms)&&rgds_texture_wrap(b->tex[0].cmt)==rgds_texture_wrap(b->tex[1].cmt);
     int same_uv=rgds_pack_vertices(r->vertices+r->nv,v,alt,n,sampler);
+    if(r->census_enabled)rgds_batch_note(&r->census_pending.input[!sampler?RGDS_BATCH_INELIGIBLE:
+        same_uv?RGDS_BATCH_UV_EQUAL:RGDS_BATCH_UV_MISMATCH],(unsigned)(n/3));
     if(dual){
         struct RgdsWorkStats *w=&stats->work;
         w->dual_record_batches++;w->dual_record_triangles+=n/3;
@@ -221,8 +224,28 @@ void rgds_record_upload(struct RgdsReplayRecord *r,const struct rgds_gl_dispatch
     gl->BufferData(GL_ARRAY_BUFFER,(GLsizeiptr)(r->nv*sizeof *r->vertices),r->vertices,GL_STREAM_DRAW);
     r->recording=0;
 }
+/* Walk only the immutable sealed descriptors, never the per-pose draw
+ * loop. A run is a contiguous program or target sequence, not a GL
+ * call, cache miss or measure of shader execution. Aborted records
+ * never contribute to the cumulative census. */
+static void census_sealed(struct RgdsReplayRecord *r){
+    struct RgdsBatchCensus *c=&r->census_pending;
+    c->records=1;c->descriptor_bytes=r->nb*sizeof *r->batches;
+    c->vertex_bytes=r->nv*sizeof *r->vertices;
+    const struct ReplayBatch *prev=NULL;
+    for(size_t i=0;i<r->nb;i++){
+        const struct ReplayBatch *b=&r->batches[i];
+        rgds_batch_note(&c->sealed,b->count/3);
+        int target_changed=!prev||prev->preview!=b->preview;
+        if(target_changed)c->target_runs++;
+        if(target_changed||prev->program!=b->program)c->program_runs++;
+        prev=b;
+    }
+    rgds_batch_census_add(&r->census_total,c);
+}
 void rgds_record_publish_sealed(struct RgdsReplayRecord *r,struct RgdsRenderStats *stats){
     r->sealed=1;stats->replay_records++;stats->replay_upload_bytes+=r->nv*sizeof *r->vertices;
+    if(r->census_enabled)census_sealed(r);
 }
 void rgds_record_destroy(struct RgdsReplayRecord *r,const struct rgds_gl_dispatch *gl){
     if(r->vao)gl->DeleteVertexArrays(1,&r->vao);

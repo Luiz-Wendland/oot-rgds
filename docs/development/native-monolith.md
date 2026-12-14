@@ -424,3 +424,34 @@ promote the candidate. No default optimization, ARM64 timing result or
 FPS gain is claimed. Further work should measure actual batch-size
 distribution and preserve the default until matching Cortex-A55 evidence
 justifies promotion.
+
+## P6b.2: sealed batch locality census (diagnostic only)
+
+RGDS_P6_BATCH_CENSUS=1, sampled once at GLES open, enables an optional
+CPU-only inventory owned by the immutable record module. Default is
+off; no per-vertex timing, logging, new GL state, allocation or sorting.
+The pending inventory counts input batches by triangle size and by the
+existing pack eligibility predicate (ineligible, eligible UV mismatch,
+eligible equal UV). At successful seal, the final merged descriptor
+array is scanned once for size distribution, contiguous program runs
+(including target transitions), target runs, vertex and descriptor
+payload bytes. Only sealed records publish; aborted input does not leak
+into the next record. The legacy RgdsRenderStats layout and log fields
+are unchanged. Runtime prints a versioned delta every existing report
+window only when enabled. Resume does not reset the accumulated census.
+Bins in triangles: 1, 2, 3-8, 9-32, 33-128, 129-341, 342-87381.
+Tools retain absent counters as null, validate size bounds, input/sealed
+triangle conservation, run partitions and the 240-byte triangle
+payload. They separate count-weighted and triangle-weighted small
+batch fractions, eligible fractions and merge ratios.
+
+CI exercises the record lifecycle, all bin boundaries, aborted and
+disabled input, parser negative cases and an isolated real-donor
+diagnostic-on/off visual comparison. The donor fixture records a
+separate census row, not gameplay ticks or target performance.
+No promotion of the P6b.1 experimental packing kernel, no replay
+sorting, no new memory layout, and no physical improvement claimed.
+Use the diagnostic only for measurement: its extra descriptor walk
+and counters add CPU work, so do not treat a diagnostic run as a
+default-mode benchmark. Program runs are not cache misses or driver
+calls, and payload bytes are not memory bus traffic.

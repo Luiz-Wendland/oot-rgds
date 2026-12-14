@@ -13,6 +13,9 @@ from collections import defaultdict
 from p2r_session_report import analyze, fields, uint, require
 
 MATERIALS = ("opaque", "cutout", "blend", "decal", "keep")
+BATCH_BINS = ((1,1),(2,2),(3,8),(9,32),(33,128),(129,341),(342,87381))
+BATCH_INPUT = ("input_ineligible", "input_mismatch", "input_equal")
+BATCH_CLASSES = BATCH_INPUT + ("sealed",)
 SCHEMA = {
     "p2-work": ("geometry_draws", "triangles", "canonical_draws", "upper_draws",
         "preview_draws", "canonical_triangles", "upper_triangles", "preview_triangles",
@@ -31,6 +34,8 @@ SCHEMA = {
     "p2-sampling": tuple(k+"_"+v for v in ("batches", "triangles")
         for k in ("dual", "generation", "sampler", "uv")),
     "p2r-alpha-pass": ("examined_batches", "candidate_batches", "candidate_triangles"),
+    "p6-batch-census": ("records", "program_runs", "target_runs", "descriptor_bytes", "vertex_bytes")
+        + tuple(f"{c}_{kind}{i}" for c in BATCH_CLASSES for i in range(len(BATCH_BINS)) for kind in ("b","t")),
 }
 TAGS = {"["+key+"]": key for key in SCHEMA}
 
@@ -52,6 +57,8 @@ def collect(raw, windows):
             require(index < len(expected) and tick == expected[index] and tick in allowed,
                     "counter outside current complete window: "+key)
             require(key not in current, "duplicate workload row: "+key)
+            if key == "p6-batch-census":
+                require(uint(row,"schema")==1,"unsupported batch census schema")
             current[key] = {k: uint(row, k) for k in SCHEMA[key]}
         elif line.startswith("[native-frame] logic="):
             tick = uint(fields(line), "logic")
@@ -103,6 +110,49 @@ def validate(row):
         require(a["candidate_batches"] <= a["examined_batches"] and
                 a["candidate_triangles"] >= a["candidate_batches"], "alpha census nesting")
 
+    census = row.get("p6-batch-census")
+    if census is not None:
+        counts, triangles = batch_totals(census)
+        for c in BATCH_CLASSES:
+            for i,(lo,hi) in enumerate(BATCH_BINS):
+                b,t = census[f"{c}_b{i}"],census[f"{c}_t{i}"]
+                require(b*lo<=t<=b*hi,"batch size bounds: "+c)
+        input_batches = sum(counts[c] for c in BATCH_INPUT)
+        input_triangles = sum(triangles[c] for c in BATCH_INPUT)
+        require(input_triangles==triangles["sealed"] and counts["sealed"]<=input_batches,
+                "batch census input/sealed partition")
+        require(census["records"]<=census["target_runs"]<=census["program_runs"]<=counts["sealed"],
+                "batch census run partition")
+        require(bool(census["records"])==bool(counts["sealed"]),"batch census record partition")
+        require(census["vertex_bytes"]==240*input_triangles,"batch census vertex bytes")
+        require((counts["sealed"] and census["descriptor_bytes"]>0 and
+                 census["descriptor_bytes"]%counts["sealed"]==0) or
+                (not counts["sealed"] and not census["descriptor_bytes"]),"batch census descriptor bytes")
+
+def batch_totals(census):
+    return tuple({c:sum(census[f"{c}_{kind}{i}"] for i in range(len(BATCH_BINS)))
+                  for c in BATCH_CLASSES} for kind in ("b","t"))
+
+def batch_summary(census):
+    if census is None:
+        return None
+    counts, triangles = batch_totals(census)
+    n = sum(counts[c] for c in BATCH_INPUT)
+    total_triangles = sum(triangles[c] for c in BATCH_INPUT)
+    return {
+        "bins_triangles": BATCH_BINS, "input_batches": n, "input_triangles": total_triangles,
+        "sealed_batches": counts["sealed"], "merged_batches": n-counts["sealed"],
+        "input_small_batch_fraction": ratio(sum(census[f"{c}_b{i}"] for c in BATCH_INPUT for i in (0,1)),n),
+        "input_small_triangle_fraction": ratio(sum(census[f"{c}_t{i}"] for c in BATCH_INPUT for i in (0,1)),total_triangles),
+        "eligible_batch_fraction": ratio(counts["input_mismatch"]+counts["input_equal"],n),
+        "eligible_triangle_fraction": ratio(triangles["input_mismatch"]+triangles["input_equal"],total_triangles),
+        "merge_fraction": ratio(n-counts["sealed"],n),
+        "program_runs_per_sealed_batch": ratio(census["program_runs"],counts["sealed"]),
+        "target_runs_per_sealed_batch": ratio(census["target_runs"],counts["sealed"]),
+        "descriptor_payload_bytes": census["descriptor_bytes"], "vertex_payload_bytes": census["vertex_bytes"],
+        "counts_by_class": counts, "triangles_by_class": triangles
+    }
+
 def ratio(num, den):
     # Missing families and zero denominators are unknown, never zero.
     return None if not den else num/den
@@ -126,6 +176,7 @@ def summarize(windows, records, coverage):
             for k in ("record", "draw", "swap", "wait")
         },
         "counters": totals,
+        "batch_distribution": batch_summary(totals["p6-batch-census"]),
         "opportunities": {
             "same_uv_fraction_of_dual_batches": ratio(s["uv_batches"], s["dual_batches"]) if s else None,
             "same_uv_fraction_of_dual_triangles": ratio(s["uv_triangles"], s["dual_triangles"]) if s else None,
@@ -167,6 +218,7 @@ def report(raw):
             "Alpha pass candidates are necessary evidence, not permission to change shader variants.",
             "Host phase spans may include driver waits; do not add nested spans or infer utilization.",
             "Unknown resolution stays unknown; this report is not a matched A/B or physical scanout measurement.",
+            "Batch census counts only successfully sealed records. Program/target runs are not GL calls or cache misses.",
             "Missing counter families and zero denominators remain null."
         ]
     }

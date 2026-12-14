@@ -2,6 +2,7 @@
 #include "runtime_audio.h"
 #include "frame_clock.h"
 #include "gfx_rgds_gles.h"
+#include "rgds_batch_census_log.h"
 #include "banana_platform.h"
 #include "perf_overlay.h"
 #include <stdio.h>
@@ -13,6 +14,7 @@ static uint64_t report_owner_skips,report_owner_intermediate,report_owner_canoni
 static uint64_t report_at,report_swaps,report_draws,report_logic;
 static struct RgdsFrameTiming report_timing;
 static struct RgdsRenderStats report_render;
+static struct RgdsBatchCensus report_batch_census;
 static struct RgdsPoseHostStats report_pose_host;
 static struct RgdsPanelStats report_panel;
 void rgds_runtime_report_begin(uint64_t now){report_at=now;}
@@ -159,6 +161,11 @@ void rgds_runtime_report_update(struct RgdsFrameClock *clock,struct RgdsRuntimeA
         struct RgdsFrameTiming t=clock->timing;
         struct RgdsRenderStats rs=rgds_gles_stats();
         report_p2_work(clock,at,nd,ns,&t,&rs);
+        struct RgdsBatchCensus census;
+        if(rgds_gles_batch_census(&census)){
+            rgds_batch_census_log(stderr,"p6-batch-census",clock->logic_updates,&census,&report_batch_census);
+            report_batch_census=census;
+        }
         struct RgdsStallSpan shader_stall=rgds_gles_take_shader_stall_window();
         report_stall(clock,"record",&clock->record_stall);
         report_stall(clock,"draw",&clock->draw_stall);

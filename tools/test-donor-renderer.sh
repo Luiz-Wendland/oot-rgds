@@ -102,3 +102,15 @@ if [[ "${RGDS_P6_PACK_COMPARE:-0}" == 1 ]]; then
     diff -r "$repo/build/donor-p0/visual" "$repo/build/donor-p0/visual-vertex-pack"
     echo "PASS: isolated vertex pack switch, all donor visual artifacts identical"
 fi
+
+# Isolate the diagnostic itself. Same executable and graphics switches
+# as the normal fixture; record counts are not gameplay performance.
+if [[ "${RGDS_P6_CENSUS_COMPARE:-0}" == 1 ]]; then
+    mkdir -p "$repo/build/p6-batch-census"
+    RGDS_P6_BATCH_CENSUS=1 run_fixture "$repo/build/donor-p0/fixture" "$repo/build/donor-p0/visual-batch-census" "" \
+        2>&1 | tee "$repo/build/p6-batch-census/donor.log"
+    diff -r "$repo/build/donor-p0/visual" "$repo/build/donor-p0/visual-batch-census"
+    grep '^\[p6-fixture-batch-census\] ' "$repo/build/p6-batch-census/donor.log" > "$repo/build/p6-batch-census/fixture-row.txt"
+    test "$(wc -l < "$repo/build/p6-batch-census/fixture-row.txt")" -eq 1
+    echo "PASS: isolated batch census diagnostic, all donor visual artifacts identical"
+fi
