@@ -248,6 +248,18 @@ class PanelBlitter:
         self.textures=(C.c_uint*2)()
 
 
+def is_upper_touch(touch_id,readlink=os.readlink):
+    """SDL 2.32.10 evdev uses fd as touch ID; Banana stacks both touches low."""
+    if not 0<=touch_id<=0x7fffffff:return False
+    try:
+        node=readlink(f"/proc/self/fd/{touch_id}")
+        if not re.fullmatch(r"/dev/input/event[0-9]+",node):return False
+        sysfs=readlink("/sys/class/input/"+node.rsplit("/",1)[1])
+        return "/fe5c0000.i2c/" in sysfs
+    except (OSError,ValueError):
+        return False
+
+
 def decode_action(event,window,drawable,rect):
     """SDL2 public ABI; no raw controller button-index assumptions."""
     kind=struct.unpack_from("=I",event)[0]
@@ -356,8 +368,8 @@ class StatusScreen:
             print(f"[prep-ui] display mode={w}x{h} window={self.window} drawable={self.drawable} panels={len(self.rects)}",file=sys.stderr,flush=True)
             self.try_panel_policy("context-open")
             if not self.desktop:
-                if self.drawable!=(1024,1536):
-                    print(f"[prep-ui] unexpected Plus drawable={self.drawable}; single-panel fallback if needed",file=sys.stderr,flush=True)
+                if len(self.rects)!=2:
+                    print(f"[prep-ui] single-panel drawable={self.drawable}; stacked output unavailable",file=sys.stderr,flush=True)
                 if self.sdl.SDL_GL_SetSwapInterval(1)<0:
                     print("[prep-ui] swap interval unavailable",file=sys.stderr,flush=True)
         except (OSError,AttributeError,RuntimeError) as exc:
@@ -442,6 +454,8 @@ class StatusScreen:
                 self.exit_requested=True
                 if allow_actions:return "exit"
             if allow_actions and self.rects:
+                if kind==0x700 and not self.desktop and is_upper_touch(struct.unpack_from("=q",raw,8)[0]):
+                    continue
                 for rect in reversed(self.rects):
                     action=decode_action(raw,self.window,self.drawable,rect)
                     if action:return action

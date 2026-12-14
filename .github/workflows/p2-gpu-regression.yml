@@ -31,6 +31,10 @@ on:
         description: 'Build, audit and publish v1.0.1 from main'
         type: boolean
         default: false
+      preview_original:
+        description: 'Build, audit and publish v1.0.1-rc.1 (experimental RG DS original input)'
+        type: boolean
+        default: false
       build_arm64:
         description: 'Build one audited ARM64 P2 test candidate after host gates'
         type: boolean
@@ -83,10 +87,10 @@ jobs:
           RGDS_P2_ELISION_DUMP="$PWD/build/p2-compose/elision-reference.raw" RGDS_P2_COMPOSE_DUMP_DIR="$PWD/build/p2-compose/reference" python3 tests/run_gles.py "$PWD/build/gles_fixture_cc9_reference.so"
           cmp build/p2-compose/elision-optimized.raw build/p2-compose/elision-reference.raw
           echo "PASS: P2.4 exact complete stacked RGBA and canonical RGBA/D24 across all elision cases"
-          test "$(find build/p2-compose/optimized -name '*.rgba' | wc -l)" -eq 36
-          test "$(find build/p2-compose/reference -name '*.rgba' | wc -l)" -eq 36
+          test "$(find build/p2-compose/optimized -name '*.rgba' | wc -l)" -eq 48
+          test "$(find build/p2-compose/reference -name '*.rgba' | wc -l)" -eq 48
           diff -r build/p2-compose/optimized build/p2-compose/reference
-          echo "PASS: 36 complete composed RGBA images byte-identical to reference"
+          echo "PASS: 48 complete composed RGBA images byte-identical to reference"
           # Focused UBSan on pure timing/renderer fixtures. Keep normal
           # optimized build and all captured images intact.
           cc -std=c11 -O2 -g -Wall -Wextra -Werror -fsanitize=undefined -fno-sanitize-recover=undefined -Iport port/frame_clock.c tests/clock_fixture.c -o build/p2-clock-ubsan
@@ -136,7 +140,7 @@ jobs:
 
   p2-arm64-candidate:
     needs: real-donor-visual
-    if: github.repository == 'Luiz-Wendland/oot-rgds' && github.ref == 'refs/heads/main' && github.event.repository.private == false && (inputs.publish_101 == true || inputs.build_arm64 == true || contains(github.event.head_commit.message, '[p2-candidate]'))
+    if: github.repository == 'Luiz-Wendland/oot-rgds' && github.ref == 'refs/heads/main' && github.event.repository.private == false && (inputs.publish_101 == true || inputs.preview_original == true || inputs.build_arm64 == true || contains(github.event.head_commit.message, '[p2-candidate]') || contains(github.event.head_commit.message, '[preview-rgds-original]'))
     runs-on: ubuntu-24.04
     timeout-minutes: 55
     steps:
@@ -219,7 +223,7 @@ jobs:
 
   publish-101:
     needs: p2-arm64-candidate
-    if: inputs.publish_101 == true || (github.event_name == 'push' && contains(github.event.head_commit.message, '[release-v1.0.1]'))
+    if: inputs.preview_original != true && (inputs.publish_101 == true || (github.event_name == 'push' && contains(github.event.head_commit.message, '[release-v1.0.1]')))
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -239,3 +243,26 @@ jobs:
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "v1.0.1 — Experimental original RG DS support" \
             --notes "One Banana OS package for RG DS Plus and original RG DS (experimental). Keep the oot-rgds-plus directory on both. Supply your own USA 1.0 ROM. Back up saves before updating. Thanks to @Malboury for the diagnosis and early gameplay report on modified v1.0.0 (#1). This release has no new hardware validation. [Installation](https://github.com/Luiz-Wendland/oot-rgds/blob/v1.0.1/docs/installation.md)"
+
+  publish-original-preview:
+    needs: p2-arm64-candidate
+    if: inputs.publish_101 != true && (inputs.preview_original == true || (github.event_name == 'push' && contains(github.event.head_commit.message, '[preview-rgds-original]')))
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: oot-rgds-plus-p2-candidate
+      - name: Publish only an audited experimental pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mv oot-rgds-plus-p2-candidate.zip oot-rgds-prebuilt.zip
+          unzip -tq oot-rgds-prebuilt.zip
+          sha256sum oot-rgds-prebuilt.zip | tee SHA256SUMS
+          gh release create v1.0.1-rc.1 oot-rgds-prebuilt.zip SHA256SUMS \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --latest=false \
+            --title "v1.0.1-rc.1 - Experimental original RG DS support" \
+            --notes "Experimental build for issue #1, thanks to @Malboury. One ZIP for both models; original RG DS has a real right stick and Home (F2), Plus retains its one-stick filter and Back (F2). Upper touchscreen input on the original is ignored when its physical source is identified. Please test both analog sticks, lower touch, upper touch rejection, F + Start, Home + Start and ordinary Start. No new hardware validation. Back up saves, preserve your own ROM and keep the oot-rgds-plus folder. Stable v1.0.0 remains unchanged."

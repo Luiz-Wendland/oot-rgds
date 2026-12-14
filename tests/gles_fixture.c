@@ -3375,6 +3375,8 @@ int run_p2_composition_fixture(RgdsGetProc get,int w,int h){
     struct Case {int w,h,x0,x1,top0,top1,bottom0,bottom1;};
     static const struct Case cases[]={
         {320,480,0,320,0,240,240,480},
+        {640,960,0,640,0,480,480,960},
+        {1024,1536,0,1024,0,768,768,1536},
         {304,456,0,304,0,228,228,456},
         {320,481,0,320,0,240,240,480},
         {319,480,0,319,0,239,240,479},

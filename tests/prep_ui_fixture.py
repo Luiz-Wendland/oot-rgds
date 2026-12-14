@@ -20,7 +20,8 @@ from audit_package import prep_closure
 
 def layouts():
     assert len(v.panel_rects(1024,1536,True))==2
-    for w,h,stack in ((1024,1536,True),(320,480,True),(319,481,True),(640,480,True),(800,480,False)):
+    assert len(v.panel_rects(640,960,True))==2
+    for w,h,stack in ((1024,1536,True),(640,960,True),(320,480,True),(319,481,True),(640,480,True),(800,480,False)):
         rects=v.panel_rects(w,h,stack)
         assert rects
         for x,y,rw,rh in rects:
@@ -47,7 +48,20 @@ def layouts():
     assert u.decode_action(raw,(640,480),(1280,960),(0,0,1280,960)) is None
     raw=bytearray(64);struct.pack_into("=I",raw,0,0x700);struct.pack_into("=ff",raw,24,0.75,0.8)
     assert u.decode_action(raw,(640,480),(640,480),(0,0,640,480))=="exit"
-    print("PASS: fitted dual/single layouts and exact SDL2 button/touch hitboxes")
+    def fake_readlink(path):
+        paths={"/proc/self/fd/7":"/dev/input/event8",
+               "/proc/self/fd/9":"/dev/input/event2",
+               "/proc/self/fd/11":"/dev/input/event4 (deleted)",
+               "/sys/class/input/event8":"../../devices/platform/fe5c0000.i2c/i2c-3/3-0014/input/input8/event8",
+               "/sys/class/input/event2":"../../devices/platform/fe5e0000.i2c/i2c-5/5-0014/input/input2/event2"}
+        if path not in paths:raise FileNotFoundError(path)
+        return paths[path]
+    assert u.is_upper_touch(7,fake_readlink)
+    assert not u.is_upper_touch(9,fake_readlink)
+    assert not u.is_upper_touch(11,fake_readlink)
+    assert not u.is_upper_touch(13,fake_readlink)
+    assert not u.is_upper_touch(-1,fake_readlink)
+    print("PASS: fitted dual/single layouts, exact SDL2 hitboxes and physical upper-touch rejection")
 
 
 def backlight():

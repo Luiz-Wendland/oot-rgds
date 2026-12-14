@@ -36,7 +36,7 @@ try:
         rc=lib.run_p2r_register_reference_fixture(cb)
     if rc==0:
         # Exact drawable sizes including bars and odd dimensions.
-        for w,h in ((320,480),(304,456),(320,481),(319,480),(318,480),(320,478)):
+        for w,h in ((320,480),(304,456),(320,481),(319,480),(318,480),(320,478),(640,960),(1024,1536)):
             other=require(pbuffer(d,cfg,attrs(0x3057,w,0x3056,h)))
             try:
                 require(current(d,other,other,ctx))

@@ -18,6 +18,7 @@
 #include <time.h>
 #include <math.h>
 #include <errno.h>
+#include <limits.h>
 #include <dirent.h>
 #include <fcntl.h>
 #include <unistd.h>
@@ -30,6 +31,7 @@ static SDL_GameController *pad;
 static struct RgdsPhysicalLatch physical_latch;
 static struct RgdsBananaHotkeys hotkeys;
 static int handheld_input,pad_builtin,input_suspended,input_trace;
+static int input_board;
 static struct RgdsPanel panel;
 static struct RgdsTouch touch;
 static struct RgdsSettingsPanel settings_panel;
@@ -58,10 +60,11 @@ static void scan_f2(void){
         int fd=open(path,O_RDONLY|O_NONBLOCK|O_CLOEXEC);if(fd<0)continue;
         unsigned long keys[(KEY_MAX+sizeof(long)*8)/(sizeof(long)*8)];
         memset(keys,0,sizeof keys);
-        if(ioctl(fd,EVIOCGNAME(sizeof name),name)<0||strstr(name,"adc-keys-back")==NULL||
+        if(ioctl(fd,EVIOCGNAME(sizeof name),name)<0||
            ioctl(fd,EVIOCGBIT(EV_KEY,sizeof keys),keys)<0||
-           !((keys[BTN_Z/(sizeof(long)*8)]>>(BTN_Z%(sizeof(long)*8)))&1)){close(fd);continue;}
+           !rgds_physical_is_f2_device(name,!!((keys[BTN_Z/(sizeof(long)*8)]>>(BTN_Z%(sizeof(long)*8)))&1))){close(fd);continue;}
         f2_fd=fd;f2_available=1;
+        fprintf(stderr,"[physical-input] F2/Home/Back device=%s path=%s\n",name,path);
         unsigned long state[(KEY_MAX+sizeof(long)*8)/(sizeof(long)*8)]={0};
         if(ioctl(fd,EVIOCGKEY(sizeof state),state)>=0)
             f2_down=!!((state[BTN_Z/(sizeof(long)*8)]>>(BTN_Z%(sizeof(long)*8)))&1);
@@ -189,7 +192,63 @@ int gPortInCutscene,gPortMenuInput;
 unsigned gPortPlaySerial;
 signed char gPortCamX,gPortCamY;
 static int reject(const char *why){fprintf(stderr,"[platform] %s: %s\n",why,SDL_GetError());platform_failed=quit=1;return 0;}
-static int version_ok(void){FILE *f=fopen("/etc/banana/version","r");char v[64]={0};if(!f)return 0;int ok=fgets(v,sizeof v,f)!=NULL;fclose(f);v[strcspn(v,"\r\n")]=0;if(!ok||(strcmp(v,"0.6.0")&&strncmp(v,"0.6.0.",6)))return 0;f=fopen("/etc/banana/board","r");if(!f)return 0;ok=fgets(v,sizeof v,f)!=NULL;fclose(f);v[strcspn(v,"\r\n")]=0;return ok&&(!strcmp(v,"rgds-plus")||!strcmp(v,"rgds"));}
+static int read_identity(const char *path,char *v,size_t size){
+    FILE *f=fopen(path,"rb");if(!f)return 0;
+    size_t n=fread(v,1,size-1,f);
+    int ok=!ferror(f);fclose(f);v[n]=0;v[strcspn(v,"\r\n")]=0;
+    return ok&&n>0;
+}
+static int detect_input_board(void){
+    char v[4096];int board;
+    if(read_identity("/etc/banana/board",v,sizeof v)&&
+       (board=rgds_board_from_token(v))!=RGDS_BOARD_UNKNOWN)return board;
+    if(read_identity("/proc/device-tree/model",v,sizeof v)&&
+       (board=rgds_board_from_model(v))!=RGDS_BOARD_UNKNOWN)return board;
+    if(read_identity("/sys/firmware/devicetree/base/model",v,sizeof v)&&
+       (board=rgds_board_from_model(v))!=RGDS_BOARD_UNKNOWN)return board;
+    if(read_identity("/proc/cmdline",v,sizeof v))return rgds_board_from_cmdline(v);
+    return RGDS_BOARD_UNKNOWN;
+}
+static int version_ok(void){
+    char v[64];
+    return read_identity("/etc/banana/version",v,sizeof v)&&
+        (!strcmp(v,"0.6.0")||!strncmp(v,"0.6.0.",6))&&input_board!=RGDS_BOARD_UNKNOWN;
+}
+/* SDL2 loads SDL_GAMECONTROLLERCONFIG at USER priority, above AddMapping
+ * at API priority. Append our built-in mappings before SDL_Init, so an
+ * inherited 0.6.0.1 one-stick mapping cannot mask the original's stick
+ * or Guide. Preserve external mappings; this is process-local. */
+static void install_builtin_mappings(void){
+    const char *old=getenv("SDL_GAMECONTROLLERCONFIG");
+    const char *a=rgds_physical_mapping(input_board,0),*b=rgds_physical_mapping(input_board,1);
+    size_t n=old?strlen(old):0,extra=strlen(a)+strlen(b)+3;
+    if(n>SIZE_MAX-extra)return;
+    char *config=malloc(n+extra);
+    if(!config)return;
+    snprintf(config,n+extra,"%s%s%s\n%s",old?old:"",n?"\n":"",a,b);
+    if(SDL_setenv("SDL_GAMECONTROLLERCONFIG",config,1)<0)
+        fprintf(stderr,"[physical-input] could not install user-priority built-in mapping\n");
+    free(config);
+}
+/* BananaOS maps both evdev touches onto the lower stacked rectangle.
+ * Reject only the proven upper I2C3 device; unknown/non-evdev IDs retain
+ * the existing SDL behavior rather than disabling the lower panel. */
+static int physical_touch_source(int64_t id){
+    if(id<0||id>INT_MAX)return RGDS_TOUCH_SOURCE_UNKNOWN;
+    char link[128],target[1024];
+    snprintf(link,sizeof link,"/proc/self/fd/%d",(int)id);
+    ssize_t n=readlink(link,target,sizeof target-1);
+    if(n<=0||(size_t)n>=sizeof target-1)return RGDS_TOUCH_SOURCE_UNKNOWN;
+    target[n]=0;
+    const char *name=rgds_physical_event_name(target);
+    if(!name)return RGDS_TOUCH_SOURCE_UNKNOWN;
+    int len=snprintf(link,sizeof link,"/sys/class/input/%s",name);
+    if(len<0||(size_t)len>=sizeof link)return RGDS_TOUCH_SOURCE_UNKNOWN;
+    n=readlink(link,target,sizeof target-1);
+    if(n<=0||(size_t)n>=sizeof target-1)return RGDS_TOUCH_SOURCE_UNKNOWN;
+    target[n]=0;
+    return rgds_physical_touch_source(target);
+}
 static int builtin_guid(SDL_JoystickGUID guid){
     char name[33];SDL_JoystickGetGUIDString(guid,name,sizeof name);
     return rgds_physical_is_builtin(name);
@@ -356,6 +415,7 @@ int rgds_platform_open(int desktop){
     lid_closed=system_suspended=system_resumed=0;sigcont_seen=0;platform_desktop=desktop;
     settings_touch_contact=-1;menu_needs_present=0;menu_input_armed=menu_release_pending=0;
     handheld_input=!desktop;input_suspended=0;input_trace=0;
+    input_board=desktop?RGDS_BOARD_UNKNOWN:detect_input_board();
     rgds_hotkeys_reset(&hotkeys);
     rgds_physical_latch_bind(&physical_latch,0,0);
     {
@@ -384,12 +444,15 @@ int rgds_platform_open(int desktop){
         if(getenv("EGL_PLATFORM")){fprintf(stderr,"[platform] clearing inherited EGL_PLATFORM\n");unsetenv("EGL_PLATFORM");}
         SDL_setenv("SDL_VIDEODRIVER","offscreen",1);SDL_setenv("SDL_BANANA_PANELS","stack",1);
         SDL_setenv("SDL_BANANA_TRACE","1",0);
+        fprintf(stderr,"[physical-input] board=%s right_axes=%s\n",rgds_board_name(input_board),
+            input_board==RGDS_BOARD_PLUS?"masked":"enabled (original or unknown board)");
+        install_builtin_mappings();
     }
     SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS,"0");SDL_SetHint(SDL_HINT_MOUSE_TOUCH_EVENTS,"0");
     if(SDL_Init(SDL_INIT_VIDEO|SDL_INIT_GAMECONTROLLER|SDL_INIT_EVENTS)<0)return reject("SDL_Init");
-    if(handheld_input&&SDL_GameControllerAddMapping(RGDS_BUILTIN_PAD_MAPPING)<0)
+    if(handheld_input&&SDL_GameControllerAddMapping(rgds_physical_mapping(input_board,0))<0)
         fprintf(stderr,"[physical-input] built-in mapping registration failed: %s\n",SDL_GetError());
-    if(handheld_input&&SDL_GameControllerAddMapping(RGDS_BUILTIN_PAD_CRC_MAPPING)<0)
+    if(handheld_input&&SDL_GameControllerAddMapping(rgds_physical_mapping(input_board,1))<0)
         fprintf(stderr,"[physical-input] built-in CRC mapping registration failed: %s\n",SDL_GetError());
     int w=640,h=960;SDL_DisplayMode mode;
     if(!desktop){if(SDL_GetCurrentDisplayMode(0,&mode)<0||!dobra_stacked_4_3(mode.w,mode.h)){reject("expected two vertically stacked 4:3 panels");goto error;}w=mode.w;h=mode.h;}
@@ -626,6 +689,13 @@ static void poll_events(void){
             }
         }
         else if(e.type==SDL_FINGERDOWN||e.type==SDL_FINGERMOTION||e.type==SDL_FINGERUP){
+            if(handheld_input){
+                int source=physical_touch_source(e.tfinger.touchId);
+                if(input_trace&&e.type==SDL_FINGERDOWN)
+                    fprintf(stderr,"[physical-touch] id=%lld source=%s\n",(long long)e.tfinger.touchId,
+                        source==RGDS_TOUCH_SOURCE_UPPER?"upper ignored":source==RGDS_TOUCH_SOURCE_LOWER?"lower":"unknown SDL fallback");
+                if(source==RGDS_TOUCH_SOURCE_UPPER)continue;
+            }
             int w,h,x,y,accepted=0;
             SDL_GL_GetDrawableSize(window,&w,&h);
             if(settings_touch_contact==e.tfinger.fingerId){
@@ -692,7 +762,7 @@ void rgds_platform_logic_input(void){
         else {if(pressed(SDL_CONTROLLER_BUTTON_DPAD_UP))buttons|=0x0008;if(pressed(SDL_CONTROLLER_BUTTON_DPAD_DOWN))buttons|=0x0004;if(pressed(SDL_CONTROLLER_BUTTON_DPAD_LEFT))buttons|=0x0002;if(pressed(SDL_CONTROLLER_BUTTON_DPAD_RIGHT))buttons|=0x0001;}
         gPortCamX=axis(SDL_GameControllerGetAxis(pad,SDL_CONTROLLER_AXIS_RIGHTX),127);gPortCamY=axis(-SDL_GameControllerGetAxis(pad,SDL_CONTROLLER_AXIS_RIGHTY),127);
     }
-    rgds_physical_filter_camera(pad_builtin,&gPortCamX,&gPortCamY);
+    rgds_physical_filter_camera(rgds_physical_suppress_camera(pad_builtin,input_board),&gPortCamX,&gPortCamY);
     buttons=rgds_physical_latch_commit(&physical_latch,buttons);
     unsigned actions=rgds_hotkeys_take(&hotkeys);
     int hotkey_owned=hotkeys.f1||hotkeys.f2||actions!=0;

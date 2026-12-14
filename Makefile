@@ -29,6 +29,9 @@ build/banana_backlight_fixture: port/banana_backlight.h tests/banana_backlight_f
 build/desktop_input_fixture: port/desktop_input.h tests/desktop_input_fixture.c | build
 	$(CC) $(CFLAGS) $(WARN) -Iport tests/desktop_input_fixture.c -o $@
 
+build/banana_physical_input_fixture: port/banana_physical_input.h tests/banana_physical_input_fixture.c | build
+	$(CC) $(CFLAGS) $(WARN) -Iport tests/banana_physical_input_fixture.c -o $@
+
 build/banana_hotkeys_fixture: port/banana_hotkeys.h tests/banana_hotkeys_fixture.c | build
 	$(CC) $(CFLAGS) $(WARN) -Iport tests/banana_hotkeys_fixture.c -o $@
 
@@ -56,7 +59,7 @@ build/sram_store_fixture: port/rgds_autosave.c port/rgds_autosave.h tests/sram_s
 build/miyoo_fixes_fixture: port/rgds_surface_blend.h port/rgds_fix_rules.h port/rgds_settings.c port/rgds_settings.h port/rgds_menu_font.h tests/miyoo_fixes_fixture.c | build
 	$(CC) $(CFLAGS) $(WARN) -Iport port/rgds_settings.c tests/miyoo_fixes_fixture.c -o $@
 
-test: build/miyoo_fixes_fixture build/sram_store_fixture build/autosave_policy_fixture build/agent5_gpu_fixture build/rgds_settings_fixture build/banana_hotkeys_fixture build/gles_fixture.so build/panel_fixture build/clock_fixture build/audio_pump_clock_fixture build/sdl_fixture build/banana_backlight_fixture build/desktop_input_fixture build/phase3_fixture build/phase4_fixture build/phase5_saves_fixture
+test: build/miyoo_fixes_fixture build/sram_store_fixture build/autosave_policy_fixture build/agent5_gpu_fixture build/rgds_settings_fixture build/banana_hotkeys_fixture build/banana_physical_input_fixture build/gles_fixture.so build/panel_fixture build/clock_fixture build/audio_pump_clock_fixture build/sdl_fixture build/banana_backlight_fixture build/desktop_input_fixture build/phase3_fixture build/phase4_fixture build/phase5_saves_fixture
 	python3 tests/run_gles.py "$(CURDIR)/build/gles_fixture.so"
 	./build/panel_fixture
 	./build/clock_fixture
@@ -64,6 +67,7 @@ test: build/miyoo_fixes_fixture build/sram_store_fixture build/autosave_policy_f
 	./build/desktop_input_fixture build/desktop-input-test.txt
 	./build/banana_backlight_fixture
 	./build/banana_hotkeys_fixture
+	./build/banana_physical_input_fixture
 	./build/rgds_settings_fixture
 	./build/agent5_gpu_fixture
 	./build/phase5_saves_fixture

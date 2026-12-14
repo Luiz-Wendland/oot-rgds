@@ -33,6 +33,18 @@ int main(void){
     assert(!dobra_stacked_4_3(640,961));
     assert(!dobra_stacked_4_3(0,0));
     assert(!dobra_stacked_4_3(-640,-960));
+    for(int model=0;model<2;model++){
+        int w=model?1024:640,h=model?1536:960;
+        struct RgdsTouch check;rgds_touch_reset(&check);
+        assert(!rgds_touch_stacked(&check,RGDS_TOUCH_DOWN,1,0,h/2-1,w,h));
+        assert(rgds_touch_stacked(&check,RGDS_TOUCH_DOWN,1,0,h/2,w,h));
+        assert(check.x==0&&check.y==0);
+        assert(rgds_touch_stacked(&check,RGDS_TOUCH_UP,1,0,h/2,w,h));
+        rgds_touch_reset(&check);
+        assert(rgds_touch_stacked(&check,RGDS_TOUCH_DOWN,2,w-1,h-1,w,h));
+        assert(check.x==319&&check.y==239);
+        assert(rgds_touch_stacked(&check,RGDS_TOUCH_UP,2,w-1,h-1,w,h));
+    }
     struct RgdsTouch t;rgds_touch_reset(&t);rgds_panel_init(&panel);
     assert(rgds_panel_poll(&panel,&t,0x8000)==0x8000);assert(!panel.active);assert(rgds_panel_draw(&panel));
     uint8_t idle_pixel[4];memcpy(idle_pixel,at(160,100),sizeof idle_pixel);

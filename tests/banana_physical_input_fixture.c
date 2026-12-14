@@ -2,6 +2,41 @@
 #include <assert.h>
 #include <stdio.h>
 int main(void){
+    assert(rgds_board_from_token("rgds")==RGDS_BOARD_ORIGINAL);
+    assert(rgds_board_from_token("rgds-plus")==RGDS_BOARD_PLUS);
+    assert(rgds_board_from_token("universal")==RGDS_BOARD_UNKNOWN);
+    assert(rgds_board_from_token(NULL)==RGDS_BOARD_UNKNOWN);
+    assert(rgds_board_from_model("Anbernic RG DS")==RGDS_BOARD_ORIGINAL);
+    assert(rgds_board_from_model("Anbernic RG DS Plus")==RGDS_BOARD_PLUS);
+    assert(rgds_board_from_model("Other RG DS")==RGDS_BOARD_UNKNOWN);
+    assert(rgds_board_from_cmdline("foo banana.board=rgds root=/dev/a")==RGDS_BOARD_ORIGINAL);
+    assert(rgds_board_from_cmdline("banana.board=rgds-plus\n")==RGDS_BOARD_PLUS);
+    assert(rgds_board_from_cmdline("foo=banana.board=rgds banana.board=rgds-plus-foo")==RGDS_BOARD_UNKNOWN);
+    assert(rgds_board_from_cmdline(" \n")==RGDS_BOARD_UNKNOWN);
+    for(int board=RGDS_BOARD_UNKNOWN;board<=RGDS_BOARD_PLUS;board++)for(int crc=0;crc<2;crc++){
+        const char *m=rgds_physical_mapping(board,crc);
+        assert(!strncmp(m,crc?RGDS_BUILTIN_PAD_CRC_GUID:RGDS_BUILTIN_PAD_GUID,32));
+        assert(strstr(m,",a:b1,b:b0,")&&strstr(m,",guide:b10,")&&strstr(m,",leftx:a0,lefty:a1,"));
+        assert(!!strstr(m,",rightx:a2,righty:a3,")== (board!=RGDS_BOARD_PLUS));
+        signed char x=88,y=-99;rgds_physical_filter_camera(rgds_physical_suppress_camera(1,board),&x,&y);
+        assert(board==RGDS_BOARD_PLUS?x==0&&y==0:x==88&&y==-99);
+        assert(!rgds_physical_suppress_camera(0,board));
+    }
+    assert(rgds_physical_is_f2_device("adc-keys-home",1));
+    assert(rgds_physical_is_f2_device("adc-keys-back",1));
+    assert(!rgds_physical_is_f2_device("adc-keys-home",0));
+    assert(!rgds_physical_is_f2_device("retrogame_joypad",1));
+    assert(!rgds_physical_is_f2_device(NULL,1));
+    assert(!strcmp(rgds_physical_event_name("/dev/input/event12"),"event12"));
+    assert(!rgds_physical_event_name("/dev/input/event"));
+    assert(!rgds_physical_event_name("/dev/input/event3 (deleted)"));
+    assert(!rgds_physical_event_name("/dev/input/event3/../event4"));
+    assert(!rgds_physical_event_name("/dev/tty0"));
+    assert(rgds_physical_touch_source("../../devices/platform/fe5c0000.i2c/i2c-3/3-0014/input/input5/event5")==RGDS_TOUCH_SOURCE_UPPER);
+    assert(rgds_physical_touch_source("../../devices/platform/fe5e0000.i2c/i2c-5/5-0014/input/input6/event6")==RGDS_TOUCH_SOURCE_LOWER);
+    assert(rgds_physical_touch_source("/devices/virtual/input/event0")==RGDS_TOUCH_SOURCE_UNKNOWN);
+    assert(rgds_physical_touch_source(NULL)==RGDS_TOUCH_SOURCE_UNKNOWN);
+    puts("PASS: board-aware mappings, F2/Home/Back and touchscreen source classification");
     const char *guid[]={"190000004b4800000111000000010000",
                         "19009b4d4b4800000111000000010000"};
     const char *mapping[]={RGDS_BUILTIN_PAD_MAPPING,RGDS_BUILTIN_PAD_CRC_MAPPING};
