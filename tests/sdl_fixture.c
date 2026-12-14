@@ -6,6 +6,7 @@
 #include "dobra_frame.h"
 #include "banana_platform.h"
 #include "platform_display.h"
+#include "platform_ui.h"
 #include "gfx_rgds_gles.h"
 #include "port_minimap.h"
 #include <SDL.h>
@@ -92,7 +93,39 @@ static void preview_all_menus(void){
     rgds_settings_set_capabilities(&normal);
     puts("PASS: actual settings painter, all categories and end pages, opaque pixels, no idle redraw");
 }
+static void test_ui_owner(void){
+    static struct RgdsPlatformUi u;
+    rgds_ui_begin(&u);rgds_ui_init_panels(&u);
+    assert(!rgds_ui_is_open(&u));
+    struct RgdsUiTouchResult r=rgds_ui_finger(&u,RGDS_TOUCH_DOWN,101,.03,.03,640,960,1);
+    assert(!r.opened&&!r.accepted);
+    r=rgds_ui_finger(&u,RGDS_TOUCH_DOWN,102,.03,.51,640,960,0);
+    assert(!r.opened&&r.accepted);
+    (void)rgds_ui_finger(&u,RGDS_TOUCH_UP,102,.03,.51,640,960,0);
+    rgds_ui_cancel_touch(&u);
+    r=rgds_ui_finger(&u,RGDS_TOUCH_DOWN,103,.03,.51,640,960,1);
+    assert(r.opened&&r.swallowed&&rgds_ui_is_open(&u));
+    assert(u.settings_contact==103&&!u.touch.queued);
+    r=rgds_ui_finger(&u,RGDS_TOUCH_UP,103,.03,.51,640,960,1);
+    assert(r.swallowed&&u.settings_contact==-1&&!u.touch.queued);
+    struct RgdsUiNavigation *n=&u.menu_input;
+    assert(n->release_pending&&!n->armed);
+    assert(!rgds_ui_menu_edges(n,256,256,1,10)&&!n->armed);
+    assert(!rgds_ui_menu_edges(n,0,0,0,11)&&n->armed);
+    assert(rgds_ui_menu_edges(n,2,0,0,12)==2);
+    assert(!rgds_ui_menu_edges(n,2,0,0,350000011));
+    assert(rgds_ui_menu_edges(n,2,0,0,350000012)==2);
+    assert(!rgds_ui_menu_edges(n,2,0,0,440000011));
+    assert(rgds_ui_menu_edges(n,2,0,0,440000012)==2);
+    assert(!rgds_ui_menu_edges(n,0,0,0,440000013)&&!n->repeat_at);
+    rgds_ui_release_gate(n,256,0);assert(n->release_pending);
+    rgds_ui_release_gate(n,0,1);assert(n->release_pending);
+    rgds_ui_release_gate(n,0,0);assert(!n->release_pending);
+    rgds_ui_reset_input(&u);assert(!n->armed&&!u.touch.held);
+    puts("PASS: UI owner, touch isolation and deterministic menu repeat/release");
+}
 int main(void){
+    test_ui_owner();
     rgds_settings_capabilities(RGDS_CAP(RGDS_FAST_TEXT)|RGDS_CAP(RGDS_SKIP_CS));
     struct RgdsDisplayGeometry original_geometry=rgds_display_classify_geometry(640,960);
     struct RgdsDisplayGeometry plus=rgds_display_classify_geometry(1024,1536);

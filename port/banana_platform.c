@@ -15,6 +15,7 @@
 #include "platform_lifecycle.h"
 #include "platform_display.h"
 #include "platform_settings.h"
+#include "platform_ui.h"
 #include "banana_input_remap.h"
 #include <SDL.h>
 #include <stdio.h>
@@ -26,23 +27,16 @@ static struct RgdsDisplay display;
 static struct RgdsController controller;
 static int handheld_input,input_suspended,input_trace;
 static int input_board;
-static struct RgdsPanel panel;
-static struct RgdsTouch touch;
-static struct RgdsSettingsPanel settings_panel;
+static struct RgdsPlatformUi ui;
 static uint16_t buttons;
 static signed char sx,sy;
 static int quit,platform_failed,probe_active;
 static struct RgdsF2Device f2={.fd=-1};
 static struct RgdsLifecycle lifecycle={.lid_fd=-1};
 static int platform_desktop;
-static int64_t settings_touch_contact=-1;
-static int settings_button_drawn;
-static int menu_needs_present;
-static unsigned prev_menu_btns;
-static int menu_input_armed,menu_release_pending;
-static uint64_t menu_repeat_at;
+static int fallback_settings(void){return !f2.available||!handheld_input;}
 static void open_settings(void){
-    if(!settings_panel.menu.open){rgds_settings_menu_open(&settings_panel.menu);menu_input_armed=0;menu_release_pending=1;prev_menu_btns=0;menu_repeat_at=0;rgds_controller_clear_latch(&controller);settings_panel.swallow_contact=touch.held;touch.queued=0;menu_needs_present=1;fprintf(stderr,"[settings-menu] opened\n");}
+    if(rgds_ui_open(&ui))rgds_controller_clear_latch(&controller);
 }
 static struct RgdsPanelStats panel_stats;
 static void poll_events(void);
@@ -60,33 +54,13 @@ signed char gPortCamX,gPortCamY;
 static int reject(const char *why){fprintf(stderr,"[platform] %s: %s\n",why,SDL_GetError());platform_failed=quit=1;return 0;}
 int PortRgds_AutosavePlatformBlocked(void){
     return !rgds_display_is_open(&display)||rgds_lifecycle_suspended(&lifecycle)||input_suspended||
-        settings_panel.menu.open||platform_failed||probe_active;
+        rgds_ui_is_open(&ui)||platform_failed||probe_active;
 }
-static void settings_button_pixels(uint8_t *rgba){
-    static const unsigned char font[6][7]={
-        {14,17,16,14,1,17,14},{31,16,16,30,16,16,31},{31,4,4,4,4,4,4},
-        {14,4,4,4,4,4,14},{17,25,21,19,17,17,17},{14,17,16,23,17,17,14}
-    };
-    for(int y=0;y<20;y++)for(int x=0;x<82;x++){
-        uint8_t *p=rgba+((size_t)y*320+x)*4;p[0]=32;p[1]=50;p[2]=61;p[3]=255;
-    }
-    const char *label="SETTINGS";
-    for(int c=0;label[c];c++){
-        int glyph=label[c]=='S'?0:label[c]=='E'?1:label[c]=='T'?2:
-            label[c]=='I'?3:label[c]=='N'?4:5;
-        for(int y=0;y<7;y++)for(int x=0;x<5;x++)if(font[glyph][y]&(1u<<(4-x))){
-            uint8_t *p=rgba+((size_t)(6+y)*320+7+c*8+x)*4;p[0]=242;p[1]=237;p[2]=216;p[3]=255;
-        }
-    }
-}
-static int settings_button_hit(int x,int y){return x>=0&&x<82&&y>=0&&y<20;}
-static int settings_button_visible(void){return !settings_panel.menu.open&&(!f2.available||!handheld_input);}
 int rgds_platform_open(int desktop){
     if(rgds_display_is_open(&display))return 0;
     platform_failed=quit=0;rgds_display_reset(&display);probe_active=0;scripted=0;
-    rgds_f2_reset(&f2);settings_button_drawn=0;
+    rgds_f2_reset(&f2);rgds_ui_begin(&ui);
     platform_desktop=desktop;
-    settings_touch_contact=-1;menu_needs_present=0;menu_input_armed=menu_release_pending=0;
     handheld_input=!desktop;input_suspended=0;input_trace=0;
     input_board=desktop?RGDS_BOARD_UNKNOWN:rgds_platform_identity_detect();
     rgds_controller_clear_hotkeys(&controller);
@@ -116,12 +90,10 @@ int rgds_platform_open(int desktop){
     const char *display_error=rgds_display_open(&display,desktop);
     if(display_error){reject(display_error);goto error;}
     int dw,dh;rgds_display_drawable(&display,&dw,&dh);
-    if(!rgds_platform_register_settings(&panel)){reject("graphics settings registration");goto error;}
+    if(!rgds_platform_register_settings(&ui.panel)){reject("graphics settings registration");goto error;}
     if(!desktop&&!rgds_banana_enable_panels("/run/banana/panel-off","/sys/class/backlight")){platform_failed=quit=1;goto error;}
     if(!desktop&&!rgds_display_set_vsync())fprintf(stderr,"[platform] swap interval unavailable; native pacing must be measured\n");
-    rgds_panel_init(&panel);rgds_touch_reset(&touch);rgds_settings_panel_reset(&settings_panel);
-    panel.show_enemy_hp=rgds_settings_get(RGDS_ENEMY_HP);
-    panel.map_zoom=rgds_settings_get(RGDS_MAP_ZOOM);
+    rgds_ui_init_panels(&ui);
     rgds_controller_scan(&controller,handheld_input,f2.down);if(handheld_input){rgds_f2_scan(&f2);rgds_lifecycle_scan(&lifecycle,handheld_input);}
     fprintf(stderr,"[platform] stacked drawable %dx%d renderer=%s\n",dw,dh,rgds_gles_renderer());return 1;
 error:rgds_platform_close();return 0;
@@ -153,13 +125,12 @@ void rgds_platform_test_f2_chord(void){
 }
 #endif
 int rgds_platform_presentation_blocked(void){
-    return !rgds_display_is_open(&display)||quit||rgds_lifecycle_blocked(&lifecycle)||settings_panel.menu.open;
+    return !rgds_display_is_open(&display)||quit||rgds_lifecycle_blocked(&lifecycle)||rgds_ui_is_open(&ui);
 }
 void rgds_platform_on_suspend(void){
     rgds_display_discard(&display); /* a pre-suspend backbuffer must never be presented later */
     buttons=0;sx=sy=gPortCamX=gPortCamY=0;
-    rgds_touch_reset(&touch);rgds_settings_panel_cancel_touch(&settings_panel);settings_touch_contact=-1;
-    menu_input_armed=0;prev_menu_btns=0;menu_repeat_at=0;
+    rgds_ui_reset_input(&ui);
     rgds_controller_clear_latch(&controller);
     rgds_controller_clear_hotkeys(&controller);
     rgds_audio_set_paused(1);
@@ -176,35 +147,31 @@ int rgds_platform_restore_after_resume(int present_now){
     rgds_display_discard(&display); /* resume owns a fresh complete composition */
     (void)rgds_lifecycle_take_resumed(&lifecycle);
     buttons=0;sx=sy=gPortCamX=gPortCamY=0;
-    rgds_touch_reset(&touch);rgds_settings_panel_cancel_touch(&settings_panel);settings_touch_contact=-1;
-    menu_input_armed=0;prev_menu_btns=0;menu_repeat_at=0;
+    rgds_ui_reset_input(&ui);
     rgds_controller_clear_latch(&controller);
     rgds_controller_clear_hotkeys(&controller);
     if(f2.down)rgds_controller_f2_event(&controller,1,0);
     rgds_f2_sync_chord(&f2,&controller);
     rgds_audio_resync();
-    rgds_audio_set_paused(settings_panel.menu.open);
+    rgds_audio_set_paused(rgds_ui_is_open(&ui));
     if(!rgds_display_restore_context(&display))
         return reject("GLES state invalid after resume");
     if(!platform_desktop&&!rgds_banana_enable_panels("/run/banana/panel-off","/sys/class/backlight"))
         return reject("panel restore failed after resume");
     int w,h;rgds_display_drawable(&display,&w,&h);
-    (void)rgds_panel_draw(&panel);
-    (void)rgds_settings_panel_draw(&settings_panel,panel.rgba,1);
-    settings_button_drawn=settings_button_visible();
-    if(settings_button_drawn)settings_button_pixels(settings_panel.rgba);
-    if(!rgds_gles_bottom(settings_panel.rgba))return reject("bottom restore failed after resume");
+    rgds_ui_draw_restore(&ui,fallback_settings());
+    if(!rgds_gles_bottom(rgds_ui_pixels(&ui)))return reject("bottom restore failed after resume");
     if(present_now){
         if(rgds_gles_compose(w,h)){rgds_display_swap(&display);}
         else return reject("compose failed after resume");
-    }else if(settings_panel.menu.open)menu_needs_present=1;
+    }else if(rgds_ui_is_open(&ui))ui.needs_present=1;
     rgds_lifecycle_rebase(&lifecycle);
     fprintf(stderr,"[platform] resumed: audio resynced, GLES verified, dual-screen restored; direct_swap=%d\n",!!present_now);
     return 1;
 }
 int rgds_platform_on_resume(void){return rgds_platform_restore_after_resume(1);}
 int rgds_platform_menu_open(void){
-    return rgds_display_is_open(&display)&&!quit&&settings_panel.menu.open;
+    return rgds_display_is_open(&display)&&!quit&&rgds_ui_is_open(&ui);
 }
 void rgds_platform_menu_tick(void){
     if(!rgds_display_is_open(&display)||quit)return;
@@ -215,57 +182,30 @@ void rgds_platform_menu_tick(void){
     unsigned actions=rgds_controller_take_actions(&controller);
     if(actions&RGDS_HOTKEY_QUIT){rgds_gles_set_menu_visible(0);quit=1;return;}
     if(actions&RGDS_HOTKEY_SETTINGS)open_settings();
-    if(settings_panel.menu.open&&rgds_controller_present(&controller)&&!input_suspended){
+    if(rgds_ui_is_open(&ui)&&rgds_controller_present(&controller)&&!input_suspended){
         unsigned now_btns=rgds_controller_menu_buttons(&controller,0);
         uint64_t now=mono_ns();
-        unsigned edge=0;
-        /* Opening chord includes START: require neutral before accepting actions. */
-        if(!menu_input_armed){
-            if(!rgds_controller_menu_buttons(&controller,1)&&!rgds_controller_hotkey_held(&controller)){menu_input_armed=1;prev_menu_btns=0;}
-        }else{
-            edge=now_btns&~prev_menu_btns;
-            unsigned repeat=now_btns&63u;
-            if(edge&63u)menu_repeat_at=now+UINT64_C(350000000);
-            else if(repeat&&menu_repeat_at&&now>=menu_repeat_at){
-                edge|=repeat;menu_repeat_at=now+UINT64_C(90000000);
-            }
-            if(!repeat)menu_repeat_at=0;
-            prev_menu_btns=now_btns;
-        }
-        if(edge){
-            /* Physical input wins arbitration: never release a stale touch on
-             * a newly selected tab or a newly staged preset. */
-            if(touch.held||touch.queued||settings_panel.gesture_active){
-                rgds_settings_panel_cancel_touch(&settings_panel);
-                settings_panel.swallow_contact=touch.held;
-                touch.queued=0;
-            }
-            int cat_d=(edge&32u)?1:(edge&16u)?-1:0;
-            int row_d=(edge&2u)?1:(edge&1u)?-1:0;
-            int val_d=(edge&8u)?1:(edge&4u)?-1:0;
-            int act=(edge&256u)?1:(edge&128u)?2:(edge&64u)?5:0;
-            rgds_settings_menu_nav(&settings_panel.menu,cat_d,row_d,val_d,act,rgds_settings_default_path(),rgds_settings_validate_candidate,NULL);
-        }
+        unsigned raw=ui.menu_input.armed?0:rgds_controller_menu_buttons(&controller,1);
+        int held=ui.menu_input.armed?0:rgds_controller_hotkey_held(&controller);
+        unsigned edge=rgds_ui_menu_edges(&ui.menu_input,now_btns,raw,held,now);
+        if(edge)rgds_ui_menu_navigate(&ui,edge);
     }
-    if(!rgds_controller_present(&controller)||input_suspended){menu_input_armed=0;prev_menu_btns=0;menu_repeat_at=0;}
+    if(!rgds_controller_present(&controller)||input_suspended)rgds_ui_clear_navigation(&ui.menu_input);
     rgds_controller_clear_latch(&controller);
-    if(input_suspended){rgds_touch_reset(&touch);rgds_settings_panel_cancel_touch(&settings_panel);}
-    int owned=rgds_settings_panel_input(&settings_panel,&touch,rgds_settings_default_path());
-    int game_changed=rgds_panel_draw(&panel);
-    int changed=rgds_settings_panel_draw(&settings_panel,panel.rgba,game_changed);
-    if(settings_button_visible()!=settings_button_drawn){changed=1;settings_button_drawn=settings_button_visible();}
-    if(settings_button_drawn)settings_button_pixels(settings_panel.rgba);
-    if(changed&&!rgds_gles_bottom(settings_panel.rgba)){reject("menu bottom upload failed");return;}
-    if(changed||menu_needs_present){
+    if(input_suspended)rgds_ui_cancel_touch(&ui);
+    (void)rgds_ui_owns_tick(&ui,0);
+    int changed=rgds_ui_draw(&ui,fallback_settings());
+    if(changed&&!rgds_gles_bottom(rgds_ui_pixels(&ui))){reject("menu bottom upload failed");return;}
+    if(changed||ui.needs_present){
         /* Direct menu composition consumes the backbuffer; never leave
          * a prior native-pose token available for a second swap. */
         rgds_display_discard(&display);
         int w,h;rgds_display_drawable(&display,&w,&h);
-        rgds_gles_set_menu_visible(settings_panel.menu.open);
-        if(rgds_gles_compose(w,h)){rgds_display_swap(&display);menu_needs_present=0;}
+        rgds_gles_set_menu_visible(rgds_ui_is_open(&ui));
+        if(rgds_gles_compose(w,h)){rgds_display_swap(&display);ui.needs_present=0;}
         else reject("menu presentation failed");
     }
-    (void)owned;touch.queued=0;
+    ui.touch.queued=0;
 }
 void rgds_platform_discard_pose(void){rgds_display_discard(&display);}
 uint64_t rgds_platform_swap_requests(void){return display.swaps;}
@@ -274,7 +214,7 @@ static void poll_events(void){
     while(SDL_PollEvent(&e)){
         if(e.type==SDL_QUIT){fprintf(stderr,"[platform] SDL_QUIT received\n");quit=1;}
         else if(e.type==SDL_WINDOWEVENT&&e.window.event==SDL_WINDOWEVENT_FOCUS_LOST){
-            fprintf(stderr,"[platform] focus lost; clearing input\n");rgds_touch_reset(&touch);rgds_settings_panel_cancel_touch(&settings_panel);settings_touch_contact=-1;menu_input_armed=0;prev_menu_btns=0;menu_repeat_at=0;buttons=0;sx=sy=0;
+            fprintf(stderr,"[platform] focus lost; clearing input\n");rgds_ui_reset_input(&ui);buttons=0;sx=sy=0;
             input_suspended=1;rgds_controller_clear_latch(&controller);rgds_controller_clear_hotkeys(&controller);
             if(f2.down)rgds_controller_f2_event(&controller,1,0);
         }else if(e.type==SDL_WINDOWEVENT&&e.window.event==SDL_WINDOWEVENT_FOCUS_GAINED){
@@ -283,18 +223,10 @@ static void poll_events(void){
             rgds_f2_sync_chord(&f2,&controller);
         }else if(e.type==SDL_CONTROLLERDEVICEADDED||e.type==SDL_CONTROLLERDEVICEREMOVED)rgds_controller_scan(&controller,handheld_input,f2.down);
         else if(e.type==SDL_MOUSEBUTTONDOWN&&e.button.button==SDL_BUTTON_LEFT&&e.button.which!=(Uint32)-1){
-            int w,h,ww,wh,lx,ly;
+            int w,h,ww,wh;
             rgds_display_drawable(&display,&w,&h);rgds_display_window_size(&display,&ww,&wh);
-            DobraLayout layout;const DobraLayer layer={1,320,240,0};
-            if(ww>0&&wh>0&&e.button.x>=0&&e.button.x<ww&&e.button.y>=0&&e.button.y<wh&&
-               dobra_layout(w,h,w,h/2,&layer,&layer,&layout)&&
-               dobra_touch_map(layout.lower,e.button.x*w/ww,e.button.y*h/wh,320,240,0,&lx,&ly)){
-                if(settings_button_visible()&&settings_button_hit(lx,ly))open_settings();
-                else if(settings_panel.menu.open){
-                    rgds_touch_bottom(&touch,RGDS_TOUCH_DOWN,-2,lx,ly);
-                    rgds_touch_bottom(&touch,RGDS_TOUCH_UP,-2,lx,ly);
-                }
-            }
+            if(rgds_ui_mouse(&ui,e.button.x,e.button.y,ww,wh,w,h,fallback_settings()))
+                rgds_controller_clear_latch(&controller);
         }
         else if((e.type==SDL_JOYBUTTONDOWN||e.type==SDL_JOYBUTTONUP)&&input_trace){
             fprintf(stderr,"[physical-raw] instance=%d button=%u down=%d\n",(int)e.jbutton.which,
@@ -303,7 +235,7 @@ static void poll_events(void){
         else if((e.type==SDL_CONTROLLERBUTTONDOWN||e.type==SDL_CONTROLLERBUTTONUP)&&
                 !input_suspended&&!probe_active&&!scripted){
             rgds_controller_button_event(&controller,e.cbutton.which,e.cbutton.button,
-                e.type==SDL_CONTROLLERBUTTONDOWN,!settings_panel.menu.open&&!menu_release_pending,input_trace);
+                e.type==SDL_CONTROLLERBUTTONDOWN,!rgds_ui_is_open(&ui)&&!ui.menu_input.release_pending,input_trace);
         }
         else if(e.type==SDL_FINGERDOWN||e.type==SDL_FINGERMOTION||e.type==SDL_FINGERUP){
             if(handheld_input){
@@ -313,22 +245,15 @@ static void poll_events(void){
                         source==RGDS_TOUCH_SOURCE_UPPER?"upper ignored":source==RGDS_TOUCH_SOURCE_LOWER?"lower":"unknown SDL fallback");
                 if(source==RGDS_TOUCH_SOURCE_UPPER)continue;
             }
-            int w,h,x,y,accepted=0;
+            int w,h;
             rgds_display_drawable(&display,&w,&h);
-            if(settings_touch_contact==e.tfinger.fingerId){
-                if(e.type==SDL_FINGERUP)settings_touch_contact=-1;
-                continue;
-            }
-            if(dobra_touch_pixel((DobraRect){0,0,w,h},e.tfinger.x,e.tfinger.y,&x,&y)){
-                accepted=rgds_touch_stacked(&touch,e.type==SDL_FINGERDOWN?RGDS_TOUCH_DOWN:e.type==SDL_FINGERUP?RGDS_TOUCH_UP:RGDS_TOUCH_MOVE,e.tfinger.fingerId,x,y,w,h);
-                if(accepted&&e.type==SDL_FINGERDOWN&&settings_button_visible()&&settings_button_hit(touch.tap_x,touch.tap_y)){
-                    open_settings();settings_touch_contact=e.tfinger.fingerId;
-                    rgds_touch_reset(&touch);rgds_settings_panel_cancel_touch(&settings_panel);continue;
-                }
-            }else if(e.type==SDL_FINGERUP)accepted=rgds_touch_bottom(&touch,RGDS_TOUCH_UP,e.tfinger.fingerId,-1,-1);
-            else if(e.type==SDL_FINGERMOTION)accepted=rgds_touch_bottom(&touch,RGDS_TOUCH_MOVE,e.tfinger.fingerId,-1,-1);
+            struct RgdsUiTouchResult result=rgds_ui_finger(&ui,
+                e.type==SDL_FINGERDOWN?RGDS_TOUCH_DOWN:e.type==SDL_FINGERUP?RGDS_TOUCH_UP:RGDS_TOUCH_MOVE,
+                e.tfinger.fingerId,e.tfinger.x,e.tfinger.y,w,h,fallback_settings());
+            if(result.opened)rgds_controller_clear_latch(&controller);
+            if(result.swallowed)continue;
             if(probe_active&&e.type!=SDL_FINGERMOTION)
-                fprintf(stderr,"[panel-probe] touch type=%u raw=%.5f,%.5f accepted=%d logical=%d,%d\n",(unsigned)e.type,e.tfinger.x,e.tfinger.y,accepted,touch.x,touch.y);
+                fprintf(stderr,"[panel-probe] touch type=%u raw=%.5f,%.5f accepted=%d logical=%d,%d\n",(unsigned)e.type,e.tfinger.x,e.tfinger.y,result.accepted,ui.touch.x,ui.touch.y);
         }
     }
 }
@@ -337,8 +262,8 @@ int rgds_platform_probe_frame(void){
     probe_active=1;poll_events();
     if(quit)return 0;
     int w,h;rgds_display_drawable(&display,&w,&h);
-    rgds_panel_probe(&panel,&touch);touch.queued=0;
-    if(!rgds_gles_probe_top()||!rgds_gles_bottom(panel.rgba)||!rgds_gles_compose(w,h))return reject("panel probe rendering");
+    rgds_ui_probe(&ui);
+    if(!rgds_gles_probe_top()||!rgds_gles_bottom(ui.panel.rgba)||!rgds_gles_compose(w,h))return reject("panel probe rendering");
     rgds_display_swap(&display);
     return 1;
 }
@@ -350,10 +275,8 @@ void rgds_platform_logic_input(void){
      * loop calls pause_for_suspend immediately after this function. */
     if(quit||rgds_lifecycle_blocked(&lifecycle)){
         rgds_controller_clear_latch(&controller);
-        rgds_touch_reset(&touch);rgds_settings_panel_cancel_touch(&settings_panel);
-        settings_touch_contact=-1;
-        gPortTouchOcarina=gPortTouchBoots=0;gPortTouchPage=-1;gPortFloorReq=-1;
-        gPortTouchAssignC=-1;gPortTouchAssignSlot=-1;gPortTouchEquip=-1;
+        rgds_ui_cancel_touch(&ui);ui.settings_contact=-1;
+        rgds_ui_clear_game_requests();
         return;
     }
     struct RgdsPadState state=rgds_controller_sample(&controller,input_suspended,input_board,gPortMenuInput>0);
@@ -362,9 +285,9 @@ void rgds_platform_logic_input(void){
     int hotkey_owned=rgds_controller_hotkey_held(&controller)||actions!=0;
     if(actions&RGDS_HOTKEY_QUIT){quit=1;buttons=0;}
     if(actions&RGDS_HOTKEY_SETTINGS)open_settings();
-    if(menu_release_pending&&!settings_panel.menu.open){
+    if(ui.menu_input.release_pending&&!rgds_ui_is_open(&ui)){
         hotkey_owned=1;rgds_controller_clear_latch(&controller);
-        if(!rgds_controller_menu_buttons(&controller,1)&&!rgds_controller_hotkey_held(&controller))menu_release_pending=0;
+        rgds_ui_release_gate(&ui.menu_input,rgds_controller_menu_buttons(&controller,1),rgds_controller_hotkey_held(&controller));
     }
     if(hotkey_owned){buttons=0;sx=sy=gPortCamX=gPortCamY=0;}
     if(input_trace&&!scripted){
@@ -379,44 +302,26 @@ void rgds_platform_logic_input(void){
         struct RgdsInputEvent e=rgds_input_next(&desktop_script);
         buttons=e.buttons;sx=(signed char)e.x;sy=(signed char)e.y;
         gPortCamX=gPortCamY=0;
-        rgds_touch_reset(&touch);
-        if(e.tap_x>=0){
-            rgds_touch_bottom(&touch,RGDS_TOUCH_DOWN,1,e.tap_x,e.tap_y);
-            rgds_touch_bottom(&touch,RGDS_TOUCH_UP,1,e.tap_x,e.tap_y);
-        }
+        rgds_ui_script_tap(&ui,e.tap_x,e.tap_y);
         if(e.first&&e.first==desktop_script.tick)
             fprintf(stderr,"[desktop-input] tick=%u mask=%04x stick=%d,%d tap=%d,%d\n",
                 desktop_script.tick,(unsigned)buttons,e.x,e.y,e.tap_x,e.tap_y);
     }
     if(gPortMenuInput>0)gPortMenuInput--;
     uint64_t start=mono_ns();
-    unsigned redraws=panel.hud_redraws;
-    int owned=hotkey_owned;
-    if(owned)rgds_touch_reset(&touch);
-    else owned=rgds_settings_panel_input(&settings_panel,&touch,rgds_settings_default_path());
-    if(owned){
-        struct RgdsTouch neutral;rgds_touch_reset(&neutral);
-        buttons=0;sx=sy=gPortCamX=gPortCamY=0;
-        (void)rgds_panel_poll(&panel,&neutral,0);
-        gPortTouchOcarina=gPortTouchBoots=0;gPortTouchPage=-1;gPortFloorReq=-1;
-        gPortTouchAssignC=-1;gPortTouchAssignSlot=-1;gPortTouchEquip=-1;
-    }else buttons=rgds_panel_poll(&panel,&touch,buttons);
-    if(panel.map_zoom_dirty){
-        panel.map_zoom_dirty=0;
-        rgds_settings_set(RGDS_MAP_ZOOM,panel.map_zoom);
-        (void)rgds_settings_save(rgds_settings_default_path());
-    }
-    int game_changed=rgds_panel_draw(&panel);
-    int changed=rgds_settings_panel_draw(&settings_panel,panel.rgba,game_changed);
-    if(settings_button_visible()!=settings_button_drawn){changed=1;settings_button_drawn=settings_button_visible();}
-    if(settings_button_drawn)settings_button_pixels(settings_panel.rgba);
+    unsigned redraws=ui.panel.hud_redraws;
+    int owned=rgds_ui_owns_tick(&ui,hotkey_owned);
+    if(owned)buttons=0,sx=sy=gPortCamX=gPortCamY=0;
+    buttons=rgds_ui_poll_game(&ui,buttons,owned);
+    rgds_ui_persist_map_zoom(&ui);
+    int changed=rgds_ui_draw(&ui,fallback_settings());
     uint64_t drawn=mono_ns();
     panel_stats.updates++;
-    panel_stats.hud_redraws+=panel.hud_redraws-redraws;
+    panel_stats.hud_redraws+=ui.panel.hud_redraws-redraws;
     if(start&&drawn>=start)panel_stats.cpu_ns+=drawn-start;
     if(changed){
         uint64_t uploads=rgds_gles_stats().bottom_uploads;
-        if(!rgds_gles_bottom(settings_panel.rgba))reject("bottom upload failed");
+        if(!rgds_gles_bottom(rgds_ui_pixels(&ui)))reject("bottom upload failed");
         else panel_stats.uploads+=rgds_gles_stats().bottom_uploads-uploads;
         uint64_t end=mono_ns();
         if(drawn&&end>=drawn)panel_stats.upload_ns+=end-drawn;
@@ -424,18 +329,8 @@ void rgds_platform_logic_input(void){
 }
 /* Clear borrowed game pointers before the owning gamestate is destroyed. */
 void PortRgds_ResetGameUI(void){
-    gPortMinimap.tex=NULL;gPortHudIconSeg=NULL;gPortInCutscene=0;gPortMenuInput=0;
-    gPortTouchOcarina=gPortTouchBoots=0;gPortTouchPage=-1;
-    gPortTouchAssignC=-1;gPortTouchAssignSlot=-1;gPortTouchEquip=-1;
-    gPortFloorReq=-1;gPortFloorMap.numFloors=0;gPortFloorMap.mapSlot=-1;gPortFloorMap.tex=NULL;
-    rgds_panel_init(&panel);rgds_touch_reset(&touch);
-    rgds_settings_panel_reset(&settings_panel);
-    int game_changed=rgds_panel_draw(&panel);
-    if(rgds_settings_panel_draw(&settings_panel,panel.rgba,game_changed)){
-        settings_button_drawn=settings_button_visible();
-        if(settings_button_drawn)settings_button_pixels(settings_panel.rgba);
-        if(!rgds_gles_bottom(settings_panel.rgba))reject("bottom upload failed");
-    }
+    if(rgds_ui_reset_scene(&ui,fallback_settings())&&!rgds_gles_bottom(rgds_ui_pixels(&ui)))
+        reject("bottom upload failed");
 }
 unsigned short PortInput_GetPad(signed char *x,signed char *y){if(x)*x=sx;if(y)*y=sy;return buttons;}
 static void wm_init(void){if(!rgds_display_is_open(&display)&&!rgds_platform_open(0))quit=1;}

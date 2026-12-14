@@ -138,3 +138,16 @@ process lifetime and uses the existing context-free callback ABI.
 The existing save fault injection and all prior fixtures are preserved.
 A new fixture exercises storage in isolation and confirms that a save or
 load of a snapshot does not change live settings.
+
+## P2b: lower-screen and menu ownership
+
+platform_ui.c owns the CPU panel, settings painter, contact state, fallback
+settings plate, input ownership and menu repeat/release gates. It has no
+SDL, EGL or GLES dependency and does not perform swaps. The platform feeds
+normalized input and geometry, clears the controller latch when the menu
+opens, neutralizes axes when UI owns a tick, and uploads borrowed pixels
+only when the UI asks. Scene retirement keeps the original donor ABI
+entry point and clears the same game pointers/requests. Existing touch,
+menu, resume and visual integration fixtures remain; a new deterministic
+test covers rejected top-screen touch, fallback ownership and exact
+350/90 ms navigation timing. No changes to panel painter algorithms.
