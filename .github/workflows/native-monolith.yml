@@ -99,6 +99,8 @@ jobs:
           echo "PASS: P6 isolated pack kernel exact composed RGBA and canonical RGBA/D24"
           aarch64-linux-gnu-gcc -std=c11 -O2 -Wall -Wextra -Werror -static -march=armv8-a -Icontracts -Iport tests/alpha_proof_fixture.c -o build/p6-vertex-pack/alpha-proof-arm64
           qemu-aarch64 build/p6-vertex-pack/alpha-proof-arm64
+          aarch64-linux-gnu-gcc -std=c11 -O2 -Wall -Wextra -Werror -static -march=armv8-a -Icontracts -Iport port/rgds_shader_source.c tests/material_key_fixture.c -o build/p6-vertex-pack/material-key-arm64
+          qemu-aarch64 build/p6-vertex-pack/material-key-arm64
       - name: Materialize editable source and verify legacy tree parity
         run: |
           set -euo pipefail
@@ -114,6 +116,7 @@ jobs:
           mkdir -p build/p2-shaders/donor
           RGDS_P6_CENSUS_COMPARE=1 RGDS_P6_PACK_COMPARE=1 RGDS_P2_VARIANT_COMPARE=1 RGDS_P2_TMEM_COMPARE=1 RGDS_P2_SHADER_COMPARE=1 RGDS_P2_SHADER_DUMP_DIR="$PWD/build/p2-shaders/donor" bash tools/test-donor-renderer.sh donor
           python3 tools/p2_shader_audit.py build/p2-shaders/donor --reference build/p2-shaders/reference --output build/p2-shaders/report.json
+          python3 tools/p6_material_audit.py build/p2-shaders/donor --probe build/material_key_fixture --output build/p2-shaders/material-identity.json
           python3 tests/p110_mote_alpha_probe.py
           python3 tests/p110_clip_depth_probe.py
           python3 tools/p110_visual_report.py --self-test
@@ -127,6 +130,7 @@ jobs:
             build/donor-p0/visual/*.rgba
             build/donor-p0/visual/*.d24
             build/p2-shaders/report.json
+            build/p2-shaders/material-identity.json
             build/p2-evidence/p6-workload.json
             build/p6-vertex-pack/host.csv
             build/p6-vertex-pack/host.txt

@@ -1,6 +1,6 @@
 #ifndef RGDS_ALPHA_PROOF_H
 #define RGDS_ALPHA_PROOF_H
-#include "rgds_shader_source.h"
+#include "rgds_cc9_analysis.h"
 
 /* CPU-only proofs for the precise subset already used by P2/R.5.
  * No texture, vertex or GL state is inspected or modified. Unknown is
@@ -11,13 +11,12 @@
  * Known raw D values are [0,256], already in ABD's [-128,383];
  * clamping to the threshold byte domain changes only ONE (256). */
 static inline int rgds_constant_alpha_lane(uint64_t key,int cycle,int prev,const struct GfxCombineConsts *cc){
-    unsigned a=CC_SRC(key,cycle,1,0),b=CC_SRC(key,cycle,1,1);
-    unsigned c=CC_SRC(key,cycle,1,2),d=CC_SRC(key,cycle,1,3);
+    unsigned d=CC_SRC(key,cycle,1,3);
     /* A runtime-zero C from cycle 0 does not prove the generator
      * eliminated an unknown product (e.g. nonfinite interpolant).
      * Accept only the initial COMBINED=0 collapse, never infer that
      * multiplying an unknown runtime expression by zero is safe. */
-    if(a!=b&&c!=CCS_0&&!(cycle==0&&rgds_shader_cc9_combined(c)))return -1;
+    if(!rgds_cc9_syntactic_direct_d(key,cycle,1))return -1;
     switch(d){
     case CCS_0:return 0;
     case CCS_1:return 256;

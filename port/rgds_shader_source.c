@@ -1,4 +1,5 @@
 #include "rgds_shader_source.h"
+#include "rgds_cc9_analysis.h"
 #include <stdio.h>
 #include <stdarg.h>
 
@@ -101,37 +102,6 @@ static const char *cc9_math=
 "vec4 cc9_abd(vec4 v){return v-512.0*floor((v+128.0)/512.0);}\n"
 "vec4 cc9_c(vec4 v){return v-512.0*floor((v+256.0)/512.0);}\n"
 "vec4 cc9_eq(vec4 a,vec4 b,vec4 c,vec4 d){return floor((cc9_abd(a)-cc9_abd(b))*cc9_c(c)/256.0+0.5)+cc9_abd(d);}\n";
-/* Ordinary operands are exact bytes, not arbitrary signed nine-bit
- * intermediates. Conservative channel ranges let us eliminate provably
- * redundant extension of sign, without clamping between cycles. */
-struct Cc9Range {int lo,hi;};
-static unsigned cc9_channel(unsigned src,int ch){return ch||src==CCS_COMBA?1u:0u;}
-static int cc9_inside(struct Cc9Range r,int mul){
-    return r.lo>=(mul?-256:-128)&&r.hi<=(mul?255:383);
-}
-static struct Cc9Range cc9_range(unsigned src,int ch,int mul,const struct Cc9Range prev[2]){
-    if(src==CCS_0)return (struct Cc9Range){0,0};
-    if(src==CCS_1)return mul?(struct Cc9Range){-256,-256}:(struct Cc9Range){256,256};
-    if(!rgds_shader_cc9_combined(src))return (struct Cc9Range){0,255};
-    struct Cc9Range r=prev[cc9_channel(src,ch)];
-    if(cc9_inside(r,mul))return r;
-    return mul?(struct Cc9Range){-256,255}:(struct Cc9Range){-128,383};
-}
-static int cc9_floor_product(int n){
-    n+=128;return n>=0?n/256:-((-n+255)/256);
-}
-static struct Cc9Range cc9_cycle_range(uint64_t key,int cycle,int ch,const struct Cc9Range prev[2]){
-    unsigned a=CC_SRC(key,cycle,ch,0),b=CC_SRC(key,cycle,ch,1);
-    unsigned c=CC_SRC(key,cycle,ch,2),d=CC_SRC(key,cycle,ch,3);
-    struct Cc9Range ar=cc9_range(a,ch,0,prev),br=cc9_range(b,ch,0,prev);
-    struct Cc9Range cr=cc9_range(c,ch,1,prev),dr=cc9_range(d,ch,0,prev);
-    if(a==b||(cr.lo==0&&cr.hi==0))return dr;
-    int x=ar.lo-br.hi,y=ar.hi-br.lo;
-    int p[4]={x*cr.lo,x*cr.hi,y*cr.lo,y*cr.hi};
-    int lo=p[0],hi=p[0];
-    for(unsigned i=1;i<4;i++){if(p[i]<lo)lo=p[i];if(p[i]>hi)hi=p[i];}
-    return (struct Cc9Range){cc9_floor_product(lo)+dr.lo,cc9_floor_product(hi)+dr.hi};
-}
 static const char *cc9_fast_operand(unsigned src,int ch,int mul,const struct Cc9Range prev[2]){
     if(mul&&src==CCS_1)return ch?"-256.0":"vec3(-256.0)";
     if(!rgds_shader_cc9_combined(src))return cc9_src(src,ch);
@@ -148,7 +118,7 @@ static int cc9_fast_expr(char *buf,size_t cap,uint64_t key,int cycle,int ch,cons
     const char *as=cc9_fast_operand(a,ch,0,prev),*bs=cc9_fast_operand(b,ch,0,prev);
     const char *cs=cc9_fast_operand(c,ch,1,prev),*ds=cc9_fast_operand(d,ch,0,prev);
     struct Cc9Range cr=cc9_range(c,ch,1,prev);size_t n=0;
-    if(a==b||(cr.lo==0&&cr.hi==0))return append(buf,cap,&n,"%s",ds);
+    if(cc9_product_elided(a,b,cr))return append(buf,cap,&n,"%s",ds);
     /* C=ONE is -256, so the rounded product is exactly B-A. */
     if(c==CCS_1)return append(buf,cap,&n,"((%s-%s)+%s)",bs,as,ds);
     return append(buf,cap,&n,"(floor((%s-%s)*%s*(1.0/256.0)+0.5)+%s)",as,bs,cs,ds);
@@ -160,18 +130,6 @@ static int early_cycle0(uint32_t flags){
     const uint32_t need=RGDS_SHADER_OPT_CC9|RGDS_SHADER_OPT_ALPHA_CYCLE0|RGDS_SHADER_OPT_ALPHA_THRESHOLD;
     return RGDS_P2_EARLY_CYCLE0&&RGDS_P2_CC9_SPECIALIZE&&RGDS_P2_EXPLICIT_LOD&&
         (flags&need)==need&&!(flags&RGDS_SHADER_OPT_ALPHA_PATTERN);
-}
-/* Match the actual CC9 expression emitter, not merely raw mux
- * fields: A==B or zero C emits D only, including initial COMBINED=0.
- * Conservative for aliases/ranges that the compiler may simplify.
- * The same signed ranges are used by cc9_fast_expr. */
-static unsigned cc9_lane_sources(uint64_t key,int cycle,int ch,const struct Cc9Range prev[2]){
-    unsigned a=CC_SRC(key,cycle,ch,0),b=CC_SRC(key,cycle,ch,1);
-    unsigned c=CC_SRC(key,cycle,ch,2),d=CC_SRC(key,cycle,ch,3);
-    struct Cc9Range cr=cc9_range(c,ch,1,prev);
-    unsigned used=1u<<d;
-    if(a!=b&&(cr.lo!=0||cr.hi!=0))used|=(1u<<a)|(1u<<b)|(1u<<c);
-    return used;
 }
 static unsigned cc9_tex_sources(unsigned mask){
     return ((mask&((1u<<CCS_TEX0)|(1u<<CCS_TEX0A)))?1u:0u)|

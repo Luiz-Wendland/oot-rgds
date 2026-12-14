@@ -487,3 +487,35 @@ remain unmeasured. Do not install a live variant until physical
 opportunity evidence and bounded optional program-cache admission
 justify it; never change preview/canonical/diagnostic policy to obtain
 a faster benchmark. No change to defaults, no FPS claim.
+
+## P6c.2: pure CC9 analysis and material source identity
+
+rgds_cc9_analysis.h owns the existing signed-nine-bit ranges, product
+collapse and live-source analysis. The specialized GLSL emitter uses
+the same rules and the alpha proof retains its narrower, syntactic
+subset. The default emitted source and existing late texture masks
+must remain byte-identical to the frozen pre-extraction baseline.
+No new per-draw analysis or runtime cache behavior is introduced.
+
+The laboratory rgds_material_key_lab.h identifies redundant A/B/C
+operands in lanes where the actual emitter emits only D. Normalize
+only those operand nibbles, keeping D, all flags, the original lane
+ranges, both cycles and late texture masks. The candidate is not
+installed as a donor or renderer key. Reference/legacy paths are
+identity mappings. The source-pair fixture exhausts all 4,096 A/B/C
+triples in each of four lanes with varied D, other lanes and flags,
+plus 8,192 deterministic whole keys and focused cycle-range cases.
+Both optimized/reference builds use UBSan; ARMv8-A QEMU checks the
+same optimized fixture. Exact source and mask equality and idempotence
+are mandatory, rather than assuming algebraic simplification is safe.
+
+tools/p6_material_audit.py compares the probe's emitted source bytes
+to the actual Mesa donor dump, then groups only identical flags and
+normalized keys. It rejects source or linked sampler/uniform
+mismatches and reports the number of potentially redundant programs,
+plus the broader exact-source/same-flags upper bound. No shaders
+are removed from the live pool. A zero-opportunity result is valid.
+This tests source identity and fixture prevalence only, not Mali
+instruction counts, shader creation cost, scene coverage or FPS.
+Consider any future cache aliasing only after real workload evidence,
+separate bounded-capacity and donor identity design, and full A/B.
