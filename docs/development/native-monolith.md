@@ -353,3 +353,46 @@ portable-auth, overlay and package integration fixtures. The existing
 ARM64 boot/diagnostic fixtures link the split modules; historical overlay
 diagnostics retain compatibility with a monolithic runtime source tree.
 No physical test or performance claim.
+
+## P6a: evidence before changing data layout
+
+The modularization is not itself a speedup. P6 begins with an independent
+workload report over actual telemetry, rather than promoting a CPU/GPU
+optimization on the basis of line counts. tools/p6_workload_report.py
+reuses the validated session windows and checks target/material partitions,
+texture upload totals and nested dual-sampler census. Missing families
+remain null, no resolution is inferred from the end-of-window rate, and
+owner/mixed windows are separate. CI retains its JSON alongside existing
+visual evidence. The pinned real issue-5 log
+(evidence/oot-p2-7db4f8c-prep-hotfix-049977d-rgds-plus.log) gives 34 complete
+windows / 3,400 updates on source 7db4f8c:
+
+| Workload counter | Total |
+| --- | ---: |
+| Geometry draws | 935,255 |
+| Submitted triangles | 12,640,920 |
+| Blended draws | 362,161 |
+| Shader-discard draws | 324,416 |
+| Donor texture uploads / bytes | 3,538 / 7,068,480 |
+| Dual-sampler input batches | 34,580 |
+| Equal generation and effective sampler batches | 3,443 |
+| Also equal UV bits | 0 |
+
+The historical log predates the alpha-pass census and lacks explicit mode
+resolution markers. It cannot establish the alpha-pass opportunity or
+support a per-resolution matched comparison. Same-sample elimination is
+not a good first candidate in this trace. Previous physical evidence
+shows resolution-dependent fragment pressure; draw counts are not fragment
+invocations or GPU time. No default renderer change is made until a
+candidate has a bounded equivalence test and suitable evidence. Priorities:
+first retain exact replay/texture work accounting and verify P5; next
+measure redundant data movement and phase-specific costs using isolated
+CPU/GLES fixtures, then select at most one reversible optimization and
+compare against the reference. Do not change 20 Hz logic, target cadence,
+canonical obligations, GL precision, asset ABI, or public release policy.
+
+CI repair: the newly enabled overlay host fixture requires the materialized
+donor argument and must run after the workspace parity step. The packaging
+fixture needs the cross compiler, now explicitly installed in the host job.
+SHA-256 and portable-auth tests passed in run 49368685663 before its
+overlay argument failure. This repair retains all gates.
