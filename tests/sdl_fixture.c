@@ -94,10 +94,10 @@ static void preview_all_menus(void){
 }
 int main(void){
     rgds_settings_capabilities(RGDS_CAP(RGDS_FAST_TEXT)|RGDS_CAP(RGDS_SKIP_CS));
-    struct RgdsDisplayGeometry original=rgds_display_classify_geometry(640,960);
+    struct RgdsDisplayGeometry original_geometry=rgds_display_classify_geometry(640,960);
     struct RgdsDisplayGeometry plus=rgds_display_classify_geometry(1024,1536);
     struct RgdsDisplayGeometry invalid=rgds_display_classify_geometry(640,480);
-    assert(original.stacked_4_3&&original.panel_width==640&&original.panel_height==480);
+    assert(original_geometry.stacked_4_3&&original_geometry.panel_width==640&&original_geometry.panel_height==480);
     assert(plus.stacked_4_3&&plus.panel_width==1024&&plus.panel_height==768);
     assert(!invalid.stacked_4_3&&!invalid.panel_width&&!invalid.panel_height);
     assert(!rgds_platform_display_geometry().stacked_4_3);
