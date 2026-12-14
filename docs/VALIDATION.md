@@ -147,6 +147,26 @@ suspend, alter DRM layout or modify firmware. A ROM-free regression checks
 the marker contract in an isolated directory. Physical lower-panel light,
 scanout and touch remain to be verified; the fixture does not prove them.
 
+### BananaOS 0.7.0 records the dark panel's connector on a second marker line
+
+The newer [run-port](https://github.com/Bananalinux/BananaLinux/blob/5aa0e8de76a5afe277c18066c4ad91fe4052bee5/system/rootfs/usr/libexec/banana/run-port)
+launches every port with [one_panel_dark top follow](https://github.com/Bananalinux/BananaLinux/blob/5aa0e8de76a5afe277c18066c4ad91fe4052bee5/system/rootfs/usr/libexec/banana/one-panel),
+so panel-off gains a second line: the dark panel's DRM connector (DSI-1),
+read by [bananad's panel_follow](https://github.com/Bananalinux/BananaLinux/blob/5aa0e8de76a5afe277c18066c4ad91fe4052bee5/system/bananad/bananad.c)
+to light the panel once a port draws on it. The strict single-line parser
+rejected that file as invalid, and banana_platform.c fails startup when the
+launcher could not release the marker first (BANANA_SECOND=0, or a
+missing/failed firmware helper, which the launcher only logs before
+continuing). The C parser and prep_ui.py now accept the optional connector
+line: one bounded [A-Za-z0-9._-]+ token, newline-terminated, with nothing
+after it. The released backlight still comes from the first line alone,
+which keeps its full traversal-avoidance validation; empty, unterminated,
+overlong, separator-bearing and third lines remain invalid. bananad only
+reads the marker and never writes it, so the released marker keeps the
+same wake behavior as on 0.6.0. No physical RG DS run on the newer
+firmware has confirmed the release yet; the fixtures check the contract
+in isolated directories.
+
 ### Console-logo I8 and source-stride cache regression
 The original ConsoleLogo_Draw uses 16 I8 strips (192x2), a second TMEM tile,
 shifted texture coordinates and two-cycle blending. The new fixture exercises
@@ -418,8 +438,8 @@ The partial-link layout comparison alone did not inspect the final ELF's
 VROM map. The native build now audits grouped sections, every planned
 member offset/size, start/end linker symbols, map pointers/counts and
 retired range table bytes after static Gfx fixups. A ROM-free test links
-real AArch64 grouped objects into an ET_EXEC and checks that corrupting
-an actual map pointer or member offset is rejected. The private full-game
+real AArch64 grouped objects into an ET_EXEC and checks that corrupting an
+actual map pointer or member offset is rejected. The private full-game
 ELF has not been audited in this session; that check runs on its next link.
 
 ### Native raw ROM initialization checks
@@ -544,8 +564,8 @@ that the missing 3D model is fixed: a physical run must confirm it.
   acts as N64 A. On the handheld, the launch log shows `builtin=0` and
   SDL's fallback `a:b0,b:b1` for GUID `19009b4d4b4800000111000000010000`.
   Compare the actual GUID and button captures with the built-in mapping;
-  verify both physical buttons after correcting it. Cutscene skipping is
-  a separate Agent 4 feature, specified for Start.
+  verify both physical buttons after correcting it. Cutscene skipping is a
+  separate Agent 4 feature, specified for Start.
 - **Agent 3 audio:** Luiz confirms audio was already working on the RG DS
   Plus in this build, before the A/B mapping fix (`9e90ae0`). The earlier
   report of silent audio applies to the older build.
@@ -673,7 +693,7 @@ overhead with it enabled and disabled.
 
 See [INTEGRATION-CANDIDATE.md](INTEGRATION-CANDIDATE.md) for the exact
 source/merge provenance, pending CI, private incremental build and local full-game
-QEMU acceptance gates. Previous physical test observations remain scoped to
-the separate ELF SHAs; menu/dialogue/skip failures are OPEN, GUID A/B retest
+QEMU acceptance gates. Previous physical test observations remain scoped to the
+separate ELF SHAs; menu/dialogue/skip failures are OPEN, GUID A/B retest
 is pending, and global GPU busy/physical panel FPS remain N/D. No current
 candidate full-game QEMU or physical RG DS Plus result is available.
