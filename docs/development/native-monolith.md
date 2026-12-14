@@ -237,3 +237,20 @@ scissor, reuse of allocated buffers, one-time VAO setup and seal/close.
 Full optimized/reference and real donor visual regressions still apply.
 The actual per-pass GLES replay remains in the backend for the next
 extraction; this is not a complete replay-execution rewrite.
+
+## P4c.2: ordered replay state
+
+rgds_replay_state.c owns actual per-batch uniform and GL-state updates,
+including the per-pass cache indexed by stable program slots, actual
+texture unit bindings, viewport/scissor edge scaling and depth/blend
+transitions. rgds_draw_state.h shares the exact immediate/replay scalar,
+decal, blend and uniform rules. The backend still selects probe variants
+and targets, performs audit and submits the geometry in the existing
+order. The replay context borrows existing owners; no copied record,
+texture array, GL dispatch or dynamic allocation. Existing scope reset
+boundaries and state-call accounting are unchanged. A mock dispatch
+checks A/B/A program revisits, inactive sampler continuity, wrap-only
+updates, scaling, dither and explicit cache invalidation at a new pass.
+Optimized/reference image and real-donor regressions plus ARM64 remain
+mandatory. Multi-pass canonical/preview execution remains with the
+backend until target ownership is separated.

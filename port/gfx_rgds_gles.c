@@ -7,6 +7,7 @@
 #include "rgds_shader_source.h"
 #include "rgds_texture_resources.h"
 #include "rgds_replay_record.h"
+#include "rgds_replay_state.h"
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
@@ -15,7 +16,6 @@
 #include <math.h>
 #include <time.h>
 #define SHADER_LIMIT RGDS_SHADER_INDEX_LIMIT
-enum GpuProbe { GPU_PROBE_EXACT, GPU_PROBE_FLAT_RGB, GPU_PROBE_DEC_ALIAS, GPU_PROBE_DEC_MAIN };
 static struct rgds_gl_dispatch gl;
 #ifdef RGDS_HOST_SHADER_AUDIT
 static const char *audit_dir;
@@ -28,7 +28,6 @@ static struct HostShaderAudit audit[SHADER_LIMIT];
 #define PREVIEW_W 64
 #define PREVIEW_H 112
 static struct {GLuint fbo,color,depth;void *dst;int complete;} preview;
-struct UpperTarget {GLuint fbo,color,depth;int width,height;};
 static struct UpperTarget upper_targets[3],*upper_selected;
 static GLuint present_top;
 static struct {
@@ -145,7 +144,6 @@ static void audit_filter(const struct ShaderProgram *p,int a,int b){
     if(a<0||a>3||b<0||b>3)abort();
     audit[slot].filter[0]=(unsigned)a;audit[slot].filter[1]=(unsigned)b;
 }
-static int scaled_edge(int64_t edge,int source,int target);
 /* Host-only per-submission bound. A full target per triangle is the
  * fallback when scissor inputs are extreme. This never estimates
  * projected geometry, clip-W behavior or occlusion. */
@@ -153,9 +151,9 @@ static uint64_t audit_scissor_area(const int *r,int width,int height){
     if(!r)return (uint64_t)width*height;
     if(r[0]<-32768||r[0]>32768||r[1]<-32768||r[1]>32768||
        r[2]<0||r[2]>32768||r[3]<0||r[3]>32768)return (uint64_t)width*height;
-    int x0=scaled_edge(r[0],RGDS_W,width),y0=scaled_edge(r[1],RGDS_H,height);
-    int x1=scaled_edge((int64_t)r[0]+r[2],RGDS_W,width);
-    int y1=scaled_edge((int64_t)r[1]+r[3],RGDS_H,height);
+    int x0=rgds_scaled_edge(r[0],RGDS_W,width),y0=rgds_scaled_edge(r[1],RGDS_H,height);
+    int x1=rgds_scaled_edge((int64_t)r[0]+r[2],RGDS_W,width);
+    int y1=rgds_scaled_edge((int64_t)r[1]+r[3],RGDS_H,height);
     if(x0<0)x0=0;
     if(y0<0)y0=0;
     if(x1>width)x1=width;
@@ -390,26 +388,6 @@ static inline void bind_sampler(unsigned unit,unsigned cms,unsigned cmt){
     rgds_texture_bind_sampler(&textures,&gl,unit,cms,cmt);
 }
 static void enable(GLenum e,int v){if(v)gl.Enable(e);else gl.Disable(e);}
-/* Miyoo gfx_tri.c uses 2 * resolution_scale * (abs(dz/dx)+abs(dz/dy)).
- * GLES polygon offset uses the implementation's maximum depth slope and a
- * constant depth-buffer unit term. Use a conservative 2-pixel slope at
- * canonical 320x240, scaled for the actual render target. Do not import
- * the RDP's compressed Z18 constant into D24 or widen depth-writing draws.
- * This is an opt-in approximation, not RDP DZ/coverage emulation. */
-static float decal_factor(int enabled,int test,int write,int decal_mode,int is_preview,
-                          const struct UpperTarget *upper){
-    if(!enabled||!test||write||!decal_mode||is_preview)return -1.0f;
-    float scale=upper?(float)upper->width/RGDS_W:1.0f;
-    return -2.0f*(scale>1.0f?scale:1.0f);
-}
-/* RDP DEC tolerance affects the comparison, not the stored Z. GLES
- * polygon offset changes both. Restrict it to the normal read-only decal
- * modes (all SDK DEC modes use Z_CMP without Z_UPD). For a custom
- * depth-writing DEC mode, use the unbiased, strict GLES comparison;
- * exact DEC comparison plus unbiased writes needs a different backend. */
-static int decal_offset_active(int test,int write,int mode){
-    return test&&!write&&mode;
-}
 /* Only an actually enabled KEEP blend is depth-only. The same
  * logical program with blending off still writes normal color. Keep
  * donor shader identity and record texture generations unchanged. */
@@ -440,7 +418,7 @@ static struct ShaderProgram *resolve_draw_variant(struct ShaderProgram *p,uint32
 #endif
 static struct ShaderProgram *draw_program(struct ShaderProgram *p,int test,int write,int mode,int blending){
     uint32_t flags=p->flags;
-    if(RGDS_P195_DECAL_COMPARE_ENABLED&&decal_offset_active(test,write,mode))
+    if(RGDS_P195_DECAL_COMPARE_ENABLED&&rgds_decal_offset_active(test,write,mode))
         flags|=RGDS_SHADER_OPT_DECAL_COMPARE;
 #if RGDS_P2_DRAW_VARIANTS
     if(depth_only_draw(flags,blending)){
@@ -610,39 +588,17 @@ static void apply_depth(void){
     enable(GL_DEPTH_TEST,s.depthtest||s.depthmask);
     gl.DepthFunc(s.depthtest?GL_LEQUAL:GL_ALWAYS);
     gl.DepthMask(s.depthmask);
-    enable(GL_POLYGON_OFFSET_FILL,!RGDS_P195_DECAL_COMPARE_ENABLED&&decal_offset_active(s.depthtest,s.depthmask,s.decal));
-    gl.PolygonOffset(decal_factor(s.vanishing_paths,s.depthtest,s.depthmask,s.decal,0,NULL),-1.0f);
+    enable(GL_POLYGON_OFFSET_FILL,!RGDS_P195_DECAL_COMPARE_ENABLED&&rgds_decal_offset_active(s.depthtest,s.depthmask,s.decal));
+    gl.PolygonOffset(rgds_decal_factor(s.vanishing_paths,s.depthtest,s.depthmask,s.decal,0,NULL),-1.0f);
 }
 static void depth_test(bool v){s.depthtest=v;apply_depth();}
 static void depth_mask(bool v){s.depthmask=v;apply_depth();}
 static void decal(bool v){s.decal=v;apply_depth();}
-static void blend_factors(uint32_t flags){
-    if(flags&RGDS_SHADER_OPT_KEEP_COLOR)gl.BlendFunc(GL_ZERO,GL_ONE);
-    else gl.BlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
-}
-static void blend(bool v){s.blend=v;if(defer_record(2))return;enable(GL_BLEND,v);blend_factors(s.current?s.current->flags:0);}
+static void blend(bool v){s.blend=v;if(defer_record(2))return;enable(GL_BLEND,v);rgds_blend_factors(&gl,s.current?s.current->flags:0);}
 static void viewport(int x,int y,int w,int h){if(w<0||h<0){fail("invalid viewport");return;}s.vp[0]=x;s.vp[1]=y;s.vp[2]=w;s.vp[3]=h;if(!defer_record(1))gl.Viewport(x,y,w,h);}
 static void scissor(int x,int y,int w,int h){if(w<0||h<0){fail("invalid scissor");return;}s.sc[0]=x;s.sc[1]=y;s.sc[2]=w;s.sc[3]=h;s.sc_on=1;if(!defer_record(2)){gl.Enable(GL_SCISSOR_TEST);gl.Scissor(x,y,w,h);}}
 static bool z01(void){return false;}
 static void layout(GLuint vao,GLuint vbo){gl.BindVertexArray(vao);gl.BindBuffer(GL_ARRAY_BUFFER,vbo);for(unsigned i=0;i<3;i++){gl.EnableVertexAttribArray(i);gl.VertexAttribPointer(i,4,GL_FLOAT,GL_FALSE,13*sizeof(float),(void*)(uintptr_t)(i*4*sizeof(float)));}}
-static void uniform_color(GLint loc,const uint8_t *c){gl.Uniform4f(loc,c[0]/255.f,c[1]/255.f,c[2]/255.f,c[3]/255.f);}
-static void uniform_cc_color(const struct ShaderProgram *p,GLint loc,const uint8_t *c){
-    if(RGDS_P2_CC9_SPECIALIZE&&(p->flags&RGDS_SHADER_OPT_CC9))gl.Uniform4f(loc,c[0],c[1],c[2],c[3]);
-    else uniform_color(loc,c);
-}
-/* Byte RGB and CPU prequantized primitive-fog weight are independent.
- * The final blend_weight uniform is still computed from the raw register. */
-static void uniform_fog_color(const struct ShaderProgram *p,const uint8_t *c){
-    float a=rgds_shader_fog_register_weight(p->flags)?(float)(c[3]>>3):c[3]/255.f;
-    if(rgds_shader_cc9_byte_color(p->flags)&&(p->flags&SHADER_OPT_FOG))
-        gl.Uniform4f(p->fog,c[0],c[1],c[2],a);
-    else if(rgds_shader_fog_register_weight(p->flags))
-        gl.Uniform4f(p->fog,c[0]/255.f,c[1]/255.f,c[2]/255.f,a);
-    else uniform_color(p->fog,c);
-}
-static void uniform_cc_scalar(const struct ShaderProgram *p,GLint loc,uint8_t v){
-    gl.Uniform1f(loc,RGDS_P2_CC9_SPECIALIZE&&(p->flags&RGDS_SHADER_OPT_CC9)?(float)v:v/255.f);
-}
 static int draw_textures(void) {
     if (!s.frame || !s.current || s.error[0])
         return fail("draw outside active frame/program");
@@ -673,18 +629,6 @@ void rgds_gles_set_presentation_filter(int mode,int intensity_pct){
     s.filter_intensity=(float)intensity_pct/100.0f;
 }
 void rgds_gles_set_menu_visible(int visible){s.menu_visible=visible!=0;}
-static GLint dither_uniform(unsigned mode){
-    /* The same noise epoch for all three poses of a recorded update. */
-    return (GLint)((s.dither_epoch<<2)|(s.dither_disabled?3u:mode));
-}
-static float alpha_cutoff(uint32_t flags,uint8_t ref){
-    ref=rgds_effective_alpha_ref(flags,ref);
-    return rgds_shader_cc9_byte_alpha(flags)?(float)ref:((float)ref-0.5f)/255.0f;
-}
-static float blend_weight(uint32_t flags,uint8_t fog_alpha){
-    return (flags&RGDS_SHADER_OPT_BLEND_FOG_ADD)?
-        (float)fog_alpha/(255.f+fog_alpha):fog_alpha/255.f;
-}
 /* CC9's byte texture path rounds RGBA8 nearest fetches into the
  * same exact byte domain as its 3/4-tap filter. With a 1x1 image all
  * taps are the same texel, under every supported wrap mode. This is
@@ -707,13 +651,13 @@ static int immediate_filter(const struct ShaderProgram *p,unsigned unit){
     return id<textures.nt?effective_filter(p,unit,&textures.tex[id],textures.tile_sampler[unit].filter):0;
 }
 static void common_uniforms(const struct ShaderProgram *p) {
-    uniform_cc_color(p,p->prim,s.cc.prim);
-    uniform_cc_color(p,p->env,s.cc.env);
-    uniform_fog_color(p,s.cc.fog);
-    uniform_cc_scalar(p,p->lod,s.cc.lod_frac);
-    uniform_cc_scalar(p,p->plod,s.cc.prim_lod_frac);
-    if(p->alpha_ref>=0)gl.Uniform1f(p->alpha_ref,alpha_cutoff(p->flags,s.cc.alpha_ref));
-    if(p->blend_weight>=0)gl.Uniform1f(p->blend_weight,blend_weight(p->flags,s.cc.fog[3]));
+    rgds_uniform_cc_color(&gl,p,p->prim,s.cc.prim);
+    rgds_uniform_cc_color(&gl,p,p->env,s.cc.env);
+    rgds_uniform_fog_color(&gl,p,s.cc.fog);
+    rgds_uniform_cc_scalar(&gl,p,p->lod,s.cc.lod_frac);
+    rgds_uniform_cc_scalar(&gl,p,p->plod,s.cc.prim_lod_frac);
+    if(p->alpha_ref>=0)gl.Uniform1f(p->alpha_ref,rgds_alpha_cutoff(p->flags,s.cc.alpha_ref));
+    if(p->blend_weight>=0)gl.Uniform1f(p->blend_weight,rgds_blend_weight(p->flags,s.cc.fog[3]));
     int f0=immediate_filter(p,0),f1=immediate_filter(p,1);
     gl.Uniform1i(p->filter0,f0);
     gl.Uniform1i(p->filter1,f1);
@@ -721,7 +665,7 @@ static void common_uniforms(const struct ShaderProgram *p) {
     audit_filter(p,f0,f1);
 #endif
     gl.Uniform1i(p->blend,s.blend);
-    if(p->dither>=0)gl.Uniform1i(p->dither,dither_uniform(s.dither_mode));
+    if(p->dither>=0)gl.Uniform1i(p->dither,rgds_dither_uniform(s.dither_mode,s.dither_epoch,s.dither_disabled));
     if(p->dither_width>=0)gl.Uniform1i(p->dither_width,0);
 }
 static int prep_draw(const struct ShaderProgram **actual) {
@@ -731,8 +675,8 @@ static int prep_draw(const struct ShaderProgram **actual) {
     if(!p||!select_decal_target(p->flags,NULL,0))return 0;
     gl.UseProgram(p->id);
     common_uniforms(p);
-    if(p->decal_slope>=0)gl.Uniform1f(p->decal_slope,-decal_factor(s.vanishing_paths,s.depthtest,s.depthmask,s.decal,0,NULL));
-    blend_factors(p->flags);
+    if(p->decal_slope>=0)gl.Uniform1f(p->decal_slope,-rgds_decal_factor(s.vanishing_paths,s.depthtest,s.depthmask,s.decal,0,NULL));
+    rgds_blend_factors(&gl,p->flags);
     gl.Uniform1i(p->pose,0);
     *actual=p;return 1;
 }
@@ -870,44 +814,6 @@ int rgds_gles_record_seal(void){
     rgds_record_publish_sealed(&rec,&s.stats);
     return 1;
 }
-static void replay_tex(unsigned unit,const struct Tex *t){
-    bind(unit,t->id);
-    bind_sampler(unit,t->cms,t->cmt);
-}
-/* Replay is ordered, never sort draws by state. The first batch of
- * every pose/target transition installs full state; subsequent batches
- * only issue changes. No assumptions about external GL state survive
- * a pose, a preview clear, composition, or readback. */
-static int replay_same_wrap(const struct Tex *a,const struct Tex *b){
-    return a->id==b->id&&rgds_texture_wrap(a->cms)==rgds_texture_wrap(b->cms)&&rgds_texture_wrap(a->cmt)==rgds_texture_wrap(b->cmt);
-}
-/* A replay scope spans one actual target pass only. All batches and
- * textures are immutable for this interval; DEC aliases use unit 2
- * exclusively. No draw changes other program uniforms, nor units 0/1.
- * Reset before preview/upper target changes, on every pose and lazy
- * canonical reconstruction. Never persist a cached binding across
- * composition, resource updates, readbacks, or resume. */
-struct ReplayScope {
-    const struct ReplayBatch *by_program[SHADER_LIMIT];
-    const struct Tex *tex[2];
-};
-#define REPLAY_GL(expr) do{expr;s.stats.replay_batch_state_calls++;}while(0)
-static int scaled_edge(int64_t edge,int source,int target){
-    int64_t scaled=edge*target;
-    return (int)((scaled+(scaled<0?-source/2:source/2))/source);
-}
-static void replay_rect(const int r[4],const struct UpperTarget *upper,int scissor_test){
-    int x=r[0],y=r[1],w=r[2],h=r[3];
-    if(upper){
-        /* Scale edges together so adjacent rectangles share a boundary. */
-        w=scaled_edge((int64_t)x+w,RGDS_W,upper->width);
-        h=scaled_edge((int64_t)y+h,RGDS_H,upper->height);
-        x=scaled_edge(x,RGDS_W,upper->width);
-        y=scaled_edge(y,RGDS_H,upper->height);
-        w-=x;h-=y;
-    }
-    if(scissor_test)gl.Scissor(x,y,w,h);else gl.Viewport(x,y,w,h);
-}
 /* A probe never changes the immutable record, pinning, merge/elision
  * decisions or canonical/preview passes. Only high-resolution gameplay
  * presentation may select a different linked program. */
@@ -931,107 +837,6 @@ static const struct ShaderProgram *probe_program(struct ShaderProgram *p,enum Gp
     }
     return p->probe_variant;
 }
-static int replay_depth_test(const struct ReplayBatch *b,enum GpuProbe mode){
-    /* The alias has no depth attachment. The no-alias control must also
-     * accept every DEC fragment before the unchanged material alpha
-     * tests. DEC is only derived for test && !write; no depth is changed. */
-    return b->depthtest&&!(mode==GPU_PROBE_DEC_MAIN&&
-                          (b->program->flags&RGDS_SHADER_OPT_DECAL_COMPARE));
-}
-static void replay_state(const struct ReplayBatch *b,const struct ReplayBatch *prev,unsigned pose,
-                         const struct UpperTarget *upper,struct ReplayScope *scope,
-                         const struct ShaderProgram *p,enum GpuProbe mode){
-    /* The mapping from recorded program to probe program is one-to-one
-     * for the entire pass. Scoped caches index the actual linked program. */
-    int program_changed=!prev||prev->program!=b->program;
-    const struct ReplayBatch *uniform_prev=program_changed?NULL:prev;
-#ifdef RGDS_HOST_SHADER_AUDIT
-    audit_filter(p,b->tex[0].filter,b->tex[1].filter);
-#endif
-    if(RGDS_P2_SCOPED_REPLAY){
-        unsigned slot=(unsigned)(p-s.prog);
-        uniform_prev=scope->by_program[slot];
-        if(program_changed&&uniform_prev)s.stats.replay_uniform_revisits++;
-        scope->by_program[slot]=b;
-    }
-    if(program_changed)REPLAY_GL(gl.UseProgram(p->id));
-    if(!uniform_prev){
-        REPLAY_GL(gl.Uniform1i(p->pose,pose==3?0:(int)pose));
-        if(p->dither_width>=0)REPLAY_GL(gl.Uniform1i(p->dither_width,upper?upper->width:0));
-    }
-    if(p->decal_slope>=0){
-        float slope=-decal_factor(rec.vanishing_paths,b->depthtest,b->depthmask,b->decal,b->preview,upper);
-        if(!uniform_prev||(RGDS_P2_SCOPED_REPLAY&&
-            slope!=-decal_factor(rec.vanishing_paths,uniform_prev->depthtest,uniform_prev->depthmask,
-                                 uniform_prev->decal,uniform_prev->preview,upper)))
-            REPLAY_GL(gl.Uniform1f(p->decal_slope,slope));
-    }
-    if((!RGDS_P2_EFFECTIVE_STATE||p->prim>=0)&&(!uniform_prev||memcmp(b->cc.prim,uniform_prev->cc.prim,4)))REPLAY_GL(uniform_cc_color(p,p->prim,b->cc.prim));
-    if((!RGDS_P2_EFFECTIVE_STATE||p->env>=0)&&(!uniform_prev||memcmp(b->cc.env,uniform_prev->cc.env,4)))REPLAY_GL(uniform_cc_color(p,p->env,b->cc.env));
-    if(!RGDS_P2_EFFECTIVE_STATE||p->fog>=0){
-        if(!uniform_prev||!rgds_effective_fog_equal(p,b->cc.fog,uniform_prev->cc.fog,s.raw_registers))
-            REPLAY_GL(uniform_fog_color(p,b->cc.fog));
-        else if(p->fog>=0&&memcmp(b->cc.fog,uniform_prev->cc.fog,4))
-            s.stats.work.quantized_fog_uniform_skips++;
-    }
-    if((!RGDS_P2_EFFECTIVE_STATE||p->lod>=0)&&(!uniform_prev||b->cc.lod_frac!=uniform_prev->cc.lod_frac))REPLAY_GL(uniform_cc_scalar(p,p->lod,b->cc.lod_frac));
-    if((!RGDS_P2_EFFECTIVE_STATE||p->plod>=0)&&(!uniform_prev||b->cc.prim_lod_frac!=uniform_prev->cc.prim_lod_frac))REPLAY_GL(uniform_cc_scalar(p,p->plod,b->cc.prim_lod_frac));
-    if(p->alpha_ref>=0){
-        if(!uniform_prev||!rgds_effective_ref_equal(p,b->cc.alpha_ref,uniform_prev->cc.alpha_ref,s.raw_registers))
-            REPLAY_GL(gl.Uniform1f(p->alpha_ref,alpha_cutoff(p->flags,b->cc.alpha_ref)));
-        else if(b->cc.alpha_ref!=uniform_prev->cc.alpha_ref)
-            s.stats.work.quantized_alpha_uniform_skips++;
-    }
-    if(p->blend_weight>=0&&(!uniform_prev||b->cc.fog[3]!=uniform_prev->cc.fog[3]))
-        REPLAY_GL(gl.Uniform1f(p->blend_weight,blend_weight(p->flags,b->cc.fog[3])));
-    if((!RGDS_P2_EFFECTIVE_STATE||p->filter0>=0)&&(!uniform_prev||b->tex[0].filter!=uniform_prev->tex[0].filter))REPLAY_GL(gl.Uniform1i(p->filter0,b->tex[0].filter));
-    if((!RGDS_P2_EFFECTIVE_STATE||p->filter1>=0)&&(!uniform_prev||b->tex[1].filter!=uniform_prev->tex[1].filter))REPLAY_GL(gl.Uniform1i(p->filter1,b->tex[1].filter));
-    if((!RGDS_P2_EFFECTIVE_STATE||p->blend>=0)&&(!uniform_prev||b->blend!=uniform_prev->blend))REPLAY_GL(gl.Uniform1i(p->blend,b->blend));
-    if(p->dither>=0&&(!uniform_prev||b->dither_mode!=uniform_prev->dither_mode))
-        REPLAY_GL(gl.Uniform1i(p->dither,dither_uniform(b->dither_mode)));
-    /* Compare actual per-unit bindings instead of the last shader's
-     * logical descriptors. A sampler that is inactive for one batch
-     * leaves the binding intact. Texture names and sampler objects can
-     * change independently. Keep first use of each unit fully explicit. */
-    for(unsigned u=0;u<2;u++)if(b->tex[u].id){
-        const struct Tex *now=&b->tex[u];
-        int old_need=!prev||!replay_same_wrap(now,&prev->tex[u]);
-        if(!RGDS_P2_SCOPED_REPLAY){
-            if(old_need){replay_tex(u,now);s.stats.replay_batch_state_calls+=3;}
-        }else{
-            const struct Tex *last=scope->tex[u];
-            if(!last||now->id!=last->id){
-                bind(u,now->id);s.stats.replay_batch_state_calls+=2;
-            }else if(old_need)s.stats.replay_texture_bind_skips++;
-            if(!last||rgds_texture_wrap(now->cms)!=rgds_texture_wrap(last->cms)||rgds_texture_wrap(now->cmt)!=rgds_texture_wrap(last->cmt)){
-                REPLAY_GL(bind_sampler(u,now->cms,now->cmt));
-            }else if(old_need)s.stats.replay_sampler_bind_skips++;
-            scope->tex[u]=now;
-        }
-    }
-    if(!prev||memcmp(b->vp,prev->vp,sizeof b->vp))REPLAY_GL(replay_rect(b->vp,upper,0));
-    if(!prev||b->sc_on!=prev->sc_on)REPLAY_GL(enable(GL_SCISSOR_TEST,b->sc_on));
-    if(b->sc_on&&(!prev||!prev->sc_on||memcmp(b->sc,prev->sc,sizeof b->sc)))REPLAY_GL(replay_rect(b->sc,upper,1));
-    int test=replay_depth_test(b,mode),prev_test=prev?replay_depth_test(prev,mode):0;
-    if(!prev||(test||b->depthmask)!=(prev_test||prev->depthmask))REPLAY_GL(enable(GL_DEPTH_TEST,test||b->depthmask));
-    if(!prev||test!=prev_test)REPLAY_GL(gl.DepthFunc(test?GL_LEQUAL:GL_ALWAYS));
-    if(!prev||b->depthmask!=prev->depthmask)REPLAY_GL(gl.DepthMask(b->depthmask));
-    int offset=!RGDS_P195_DECAL_COMPARE_ENABLED&&decal_offset_active(b->depthtest,b->depthmask,b->decal);
-    if(!prev||offset!=(!RGDS_P195_DECAL_COMPARE_ENABLED&&decal_offset_active(prev->depthtest,prev->depthmask,prev->decal)))
-        REPLAY_GL(enable(GL_POLYGON_OFFSET_FILL,offset));
-    /* The selected option is immutable across the three poses. Restore
-     * the old factor on a non-decal/depth-writing draw or preview target.
-     * Disabled replay has exactly the original state-call count. */
-    if(!prev||rec.vanishing_paths){
-        float factor=decal_factor(rec.vanishing_paths,b->depthtest,b->depthmask,b->decal,b->preview,upper);
-        if(!prev||factor!=decal_factor(rec.vanishing_paths,prev->depthtest,prev->depthmask,
-                                      prev->decal,prev->preview,upper))
-            REPLAY_GL(gl.PolygonOffset(factor,-1.0f));
-    }
-    if(!prev||b->blend!=prev->blend)REPLAY_GL(enable(GL_BLEND,b->blend));
-    if(!prev||((p->flags^prev->program->flags)&RGDS_SHADER_OPT_KEEP_COLOR))REPLAY_GL(blend_factors(p->flags));
-}
-#undef REPLAY_GL
 static int submit_replay_batch(const struct ReplayBatch *b,const struct ReplayBatch *prev,
                                unsigned pose,const struct UpperTarget *upper,struct ReplayScope *scope,
                                enum GpuProbe mode){
@@ -1040,7 +845,14 @@ static int submit_replay_batch(const struct ReplayBatch *b,const struct ReplayBa
     uint32_t target_flags=b->program->flags;
     if(mode==GPU_PROBE_DEC_MAIN)target_flags&=~RGDS_SHADER_OPT_DECAL_COMPARE;
     if(!select_decal_target(target_flags,upper,b->preview))return 0;
-    replay_state(b,prev,pose,upper,scope,p,mode);
+#ifdef RGDS_HOST_SHADER_AUDIT
+    audit_filter(p,b->tex[0].filter,b->tex[1].filter);
+#endif
+    const struct RgdsReplayContext context={
+        &gl,&textures,s.prog,&s.stats,s.dither_epoch,
+        s.dither_disabled,rec.vanishing_paths,s.raw_registers
+    };
+    rgds_replay_apply(&context,b,prev,pose,upper,scope,p,mode);
     /* Attribute material counts to the original record, not linked-out
      * samplers in a diagnostic shader. Geometry and ordering stay fixed. */
     draw_geometry(b->program,b->blend,b->preview?RGDS_WORK_PREVIEW:
