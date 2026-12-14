@@ -87,3 +87,15 @@ fixtures. It does not publish releases or upload a player ZIP. Preserve
 previous regression coverage; never weaken tests merely to pass a refactor.
 Device-specific SDL/GLES/firmware behavior still needs physical acceptance.
 No new performance claim. Build flags and asset contracts remain pinned.
+
+## P1a: controller ownership
+
+The controller module owns SDL selection, built-in preference and mapping,
+latch state, hotkey detection, and pad snapshots. All calls remain on the
+original owner thread. It consumes settings through the existing read-only
+getter. The platform still owns event timing, F2 evdev and lid lifecycle,
+menu arbitration, touch and the game ABI globals. The new fixture exercises
+instance isolation, quick taps, remapping, hotkey precedence and reset.
+No SDL handle or raw axis sampling remains in banana_platform.c.
+The initial P0 host and full ARM64 CI passed at 931b592d8932b2e0554fc2edfbc83caf3ae2a5c0
+(run 49358004776); P1a requires a new run and device acceptance.
