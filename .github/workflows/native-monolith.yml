@@ -58,7 +58,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p build/p2-compose/optimized build/p2-compose/reference build/release-menu
-          RGDS_MENU_PREVIEW_DIR="$PWD/build/release-menu" RGDS_P2_GPU_PROBE_GATE=1 RGDS_P2R_TRANSITION_GATE=1 RGDS_P2_ELISION_DUMP="$PWD/build/p2-compose/elision-optimized.raw" RGDS_P2_COMPOSE_DUMP_DIR="$PWD/build/p2-compose/optimized" make test
+          RGDS_MENU_PREVIEW_DIR="$PWD/build/release-menu" RGDS_P6_ALPHA_PASS_GATE=1 RGDS_P2_GPU_PROBE_GATE=1 RGDS_P2R_TRANSITION_GATE=1 RGDS_P2_ELISION_DUMP="$PWD/build/p2-compose/elision-optimized.raw" RGDS_P2_COMPOSE_DUMP_DIR="$PWD/build/p2-compose/optimized" make test
           python3 tests/menu_preview_png.py build/release-menu
           make build/gles_fixture_cc9_reference.so
           RGDS_P2_ELISION_DUMP="$PWD/build/p2-compose/elision-reference.raw" RGDS_P2_COMPOSE_DUMP_DIR="$PWD/build/p2-compose/reference" python3 tests/run_gles.py "$PWD/build/gles_fixture_cc9_reference.so"
@@ -97,6 +97,8 @@ jobs:
           test "$(find build/p6-vertex-pack/visual -name '*.rgba' | wc -l)" -eq 48
           diff -r build/p2-compose/optimized build/p6-vertex-pack/visual
           echo "PASS: P6 isolated pack kernel exact composed RGBA and canonical RGBA/D24"
+          aarch64-linux-gnu-gcc -std=c11 -O2 -Wall -Wextra -Werror -static -march=armv8-a -Icontracts -Iport tests/alpha_proof_fixture.c -o build/p6-vertex-pack/alpha-proof-arm64
+          qemu-aarch64 build/p6-vertex-pack/alpha-proof-arm64
       - name: Materialize editable source and verify legacy tree parity
         run: |
           set -euo pipefail

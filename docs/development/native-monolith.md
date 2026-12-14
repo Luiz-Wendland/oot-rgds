@@ -455,3 +455,35 @@ Use the diagnostic only for measurement: its extra descriptor walk
 and counters add CPU work, so do not treat a diagnostic run as a
 default-mode benchmark. Program runs are not cache misses or driver
 calls, and payload bytes are not memory bus traffic.
+
+## P6c.1: exact alpha-threshold proof and isolated shader lab
+
+rgds_alpha_proof.h owns the existing conservative CC9 constant-lane
+analysis, reject proof and three-state pass proof. The record owner
+uses the same R.5 examined/pass counters and the same safe-elision
+policy. Unknown expressions remain unknown; preview, ordered alpha,
+COPY, DEC, depth-only, KEEP and legacy edge tests retain their existing
+restrictions. The shader emitter and runtime program selection are
+unchanged. No proof is cached across changing constants or frames.
+
+The separate rgds_alpha_pass_lab.h is consumed only by tests: for a
+proven pass with explicit LOD, derive flags with ALPHA_THRESHOLD,
+ALPHA_CYCLE0 and COVERAGE32 removed. Preserve the combiner key and
+every other flag, including alpha replacement, blender, fog and
+texture/filter state. Do not generalize a proof to a different batch.
+An independent byte oracle checks 262,144 threshold/coverage cases
+and 3,328 direct-source cases under UBSan and ARMv8-A QEMU. An
+isolated Mesa GLES fixture renders ten proven cases under the original
+and experimental flags, two resolutions, all three poses, and later
+state-sensitive geometry. It requires actual discard/uniform removal
+from the generated source, 60 byte-identical stacked RGBA pairs and
+20 canonical RGBA/D24 pairs. Frozen default shader source parity and
+all existing donor gates remain mandatory.
+
+This is a lab qualification step, not a new in-game optimization.
+The historical issue-5 capture predates the alpha-pass counters,
+so frequency, Mali early-depth benefit and shader creation/cache costs
+remain unmeasured. Do not install a live variant until physical
+opportunity evidence and bounded optional program-cache admission
+justify it; never change preview/canonical/diagnostic policy to obtain
+a faster benchmark. No change to defaults, no FPS claim.

@@ -1,4 +1,5 @@
 #include "rgds_replay_record.h"
+#include "rgds_alpha_proof.h"
 #include <stdio.h>
 #include <stdlib.h>
 
@@ -50,86 +51,22 @@ static int empty_record_scissor(const struct ReplayBatch *b){
     return !r[2]||!r[3]||r[0]>=RGDS_W||r[1]>=RGDS_H||
         (int64_t)r[0]+r[2]<=0||(int64_t)r[1]+r[3]<=0;
 }
-/* Conservative exact constant subset of the optimized CC9 alpha
- * emitter. Only direct D (A=B, zero C, or initial zero COMBINED).
- * Do not infer texture/shade values, or reassociate signed products.
- * Known raw D values are [0,256], already in ABD's [-128,383];
- * clamping to the threshold byte domain changes only ONE (256). */
-static int constant_alpha_lane(uint64_t key,int cycle,int prev,const struct GfxCombineConsts *cc){
-    unsigned a=CC_SRC(key,cycle,1,0),b=CC_SRC(key,cycle,1,1);
-    unsigned c=CC_SRC(key,cycle,1,2),d=CC_SRC(key,cycle,1,3);
-    /* A runtime-zero C from cycle 0 does not prove the generator
-     * eliminated an unknown product (e.g. nonfinite interpolant).
-     * Accept only the initial COMBINED=0 collapse, never infer that
-     * multiplying an unknown runtime expression by zero is safe. */
-    if(a!=b&&c!=CCS_0&&!(cycle==0&&rgds_shader_cc9_combined(c)))return -1;
-    switch(d){
-    case CCS_0:return 0;
-    case CCS_1:return 256;
-    case CCS_PRIM:case CCS_PRIMA:return cc->prim[3];
-    case CCS_ENV:case CCS_ENVA:return cc->env[3];
-    case CCS_LODF:return cc->lod_frac;
-    case CCS_PRIMLODF:return cc->prim_lod_frac;
-    case CCS_COMB:case CCS_COMBA:return prev;
-    default:return -1;
-    }
-}
-static int alpha_below(int raw,unsigned ref){
-    return raw>=0&&(unsigned)(raw>255?255:raw)<ref;
-}
-static int constant_alpha_reject(const struct ReplayBatch *b){
-    uint32_t f=b->program->flags;
-    const uint32_t need=RGDS_SHADER_OPT_CC9|RGDS_SHADER_OPT_ALPHA_THRESHOLD;
-    /* Threshold tests occur before coverage replacement or blend
-     * weights. An integer byte is below either ref or (ref-.5)/255
-     * iff it is strictly below ref. Ordered alpha pattern can rescue
-     * an otherwise rejected fragment; exclude it and COPY entirely. */
-    if(!RGDS_P2_CC9_SPECIALIZE||(f&need)!=need||
-       (f&(RGDS_SHADER_OPT_ALPHA_PATTERN|RGDS_SHADER_OPT_COPY_ALPHA)))return 0;
-    int first=constant_alpha_lane(b->program->key,0,0,&b->cc);
-    unsigned ref=b->cc.alpha_ref;
-    if(f&RGDS_SHADER_OPT_ALPHA_CYCLE0){
-        if(alpha_below(first,ref))return 1;
-        if(!(f&RGDS_SHADER_OPT_COVERAGE32))return 0;
-        return alpha_below(constant_alpha_lane(b->program->key,1,first,&b->cc),32);
-    }
-    if((f&RGDS_SHADER_OPT_COVERAGE32)&&ref<32)ref=32;
-    return alpha_below(constant_alpha_lane(b->program->key,1,first,&b->cc),ref);
-}
-/* R.5 diagnostic: prove redundant threshold tests per immutable input
- * batch. Do not remove flags, create variants or change raster state
- * until this opportunity is shown on the Mali. Other discard causes
- * remain excluded, and the final coverage test must also pass. */
+/* Existing R.5 counters retain the same eligibility and proof. Only
+ * the pure decision moved; no shader variant is installed here. */
 static void census_alpha_pass(const struct ReplayBatch *b,struct RgdsRenderStats *stats){
-    uint32_t f=b->program->flags;
-    const uint32_t need=RGDS_SHADER_OPT_CC9|RGDS_SHADER_OPT_ALPHA_THRESHOLD;
-    const uint32_t exclude=SHADER_OPT_TEXTURE_EDGE|RGDS_SHADER_OPT_ALPHA_DITHER|
-        RGDS_SHADER_OPT_ALPHA_PATTERN|RGDS_SHADER_OPT_COPY_ALPHA|RGDS_SHADER_OPT_DECAL_COMPARE|
-        RGDS_SHADER_OPT_DEPTH_ONLY|RGDS_SHADER_OPT_KEEP_COLOR;
-    if(!RGDS_P2_CC9_SPECIALIZE||!b->depthtest||b->preview||
-       (f&need)!=need||(f&exclude))return;
+    enum RgdsAlphaPassProof proof=rgds_alpha_pass_proof(b->program->key,b->program->flags,
+        &b->cc,b->depthtest,b->preview);
+    if(proof==RGDS_ALPHA_PASS_EXCLUDED)return;
     struct RgdsWorkStats *w=&stats->work;
     w->alpha_pass_examined++;
-    int first=constant_alpha_lane(b->program->key,0,0,&b->cc);
-    unsigned ref=b->cc.alpha_ref;
-    if(f&RGDS_SHADER_OPT_ALPHA_CYCLE0){
-        if(first<0||alpha_below(first,ref))return;
-        if(f&RGDS_SHADER_OPT_COVERAGE32){
-            int final=constant_alpha_lane(b->program->key,1,first,&b->cc);
-            if(final<0||alpha_below(final,32))return;
-        }
-    }else{
-        if((f&RGDS_SHADER_OPT_COVERAGE32)&&ref<32)ref=32;
-        int final=constant_alpha_lane(b->program->key,1,first,&b->cc);
-        if(final<0||alpha_below(final,ref))return;
-    }
+    if(proof!=RGDS_ALPHA_PASS_PROVEN)return;
     w->alpha_pass_candidates++;
     w->alpha_pass_candidate_triangles+=b->count/3u;
 }
 static unsigned batch_skip_reason(const struct ReplayBatch *b){
     if(b->preview)return 0;
     if(RGDS_P2_ELIDE_EMPTY_SCISSOR&&empty_record_scissor(b))return SKIP_EMPTY_SCISSOR;
-    if(RGDS_P2_ELIDE_CONST_ALPHA&&constant_alpha_reject(b))return SKIP_CONST_ALPHA;
+    if(RGDS_P2_ELIDE_CONST_ALPHA&&rgds_alpha_proven_reject(b->program->key,b->program->flags,&b->cc))return SKIP_CONST_ALPHA;
     return 0;
 }
 static int batch_equal(const struct ReplayBatch *a,const struct ReplayBatch *b,int raw_registers){

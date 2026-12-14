@@ -26,6 +26,10 @@ lib=c.CDLL(sys.argv[1]);GET=c.CFUNCTYPE(P,c.c_char_p);cb=GET(proc);lib.run_fixtu
 lib.run_p2_composition_fixture.argtypes=[GET,I,I];lib.run_p2_composition_fixture.restype=I
 try:
     rc=lib.run_fixture(cb)
+    if rc==0 and os.environ.get("RGDS_P6_ALPHA_PASS_GATE")=="1":
+        lib.run_p6_alpha_pass_fixture.argtypes=[GET]
+        lib.run_p6_alpha_pass_fixture.restype=I
+        rc=lib.run_p6_alpha_pass_fixture(cb)
     if rc==0 and os.environ.get("RGDS_P2_GPU_PROBE_GATE")=="1":
         lib.run_p2_gpu_probe_fixture.argtypes=[GET]
         lib.run_p2_gpu_probe_fixture.restype=I

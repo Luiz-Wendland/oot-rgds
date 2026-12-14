@@ -4,6 +4,7 @@
 #include "perf_overlay.h"
 #include "gl_dispatch.h"
 #include "rgds_shader_index.h"
+#include "rgds_alpha_pass_lab.h"
 #include <assert.h>
 #include <math.h>
 #include <stdio.h>
@@ -3241,6 +3242,101 @@ static void test_p2_safe_elisions(RgdsGetProc get){
     }
     rgds_gles_select_resolution(0);api->set_depth_test(false);api->set_depth_mask(false);api->set_use_alpha(false);
     puts("PASS: P2.4 exact scissor/constant-alpha elisions, 21 cases, all poses, 320/640, eager/lazy D24/RGBA, first draw and logo preserved");
+}
+
+/* Laboratory: render separately with original and proven-pass flags.
+ * No production selector, no altered shader emitter, no runtime
+ * cache policy. All three real poses, two upper presets, full pixels
+ * and canonical D24 must agree. */
+int run_p6_alpha_pass_fixture(RgdsGetProc get){
+    real_get=get;
+    assert(rgds_gles_open(counted_get));api->init();
+    assert(rgds_gles_prepare_resolution(2,640,480));
+    rgds_gles_set_dither_enabled(0);
+    uint8_t tex[2][16]={
+        {20,80,150,16, 90,30,210,64, 180,200,40,128, 230,20,80,255},
+        {220,30,60,255, 10,240,140,31, 80,120,160,127, 200,170,50,32}
+    };
+    unsigned ids[2]={api->new_texture(),api->new_texture()};
+    for(unsigned u=0;u<2;u++){
+        api->select_texture(u,ids[u]);api->upload_texture(tex[u],2,2);
+        api->set_sampler_parameters(u,true,u,2);
+    }
+    static uint8_t lower[320*240*4],stack[3][320*480*4],actual[320*480*4];
+    static uint8_t color[320*240*4],now[320*240*4];
+    static uint32_t depth[320*240];
+    for(size_t i=0;i<sizeof lower;i+=4){lower[i]=19;lower[i+1]=83;lower[i+2]=157;lower[i+3]=255;}
+    assert(rgds_gles_bottom(lower));
+    unsigned comparisons=0;
+    for(unsigned k=0;k<10;k++){
+        uint64_t key=direct(CCS_PRIM,CCS_PRIMA);
+        uint32_t flags=RGDS_SHADER_OPT_CC9|SHADER_OPT_ALPHA|RGDS_SHADER_OPT_ALPHA_THRESHOLD;
+        struct GfxCombineConsts cc={.prim={219,66,135,128},.env={51,177,220,32},.fog={31,209,77,80},
+            .alpha_ref=128,.lod_frac=127,.prim_lod_frac=92};
+        int blend=0,write=1;
+        switch(k){
+        case 0:break; /* inclusive final threshold */
+        case 1:flags|=RGDS_SHADER_OPT_COVERAGE32;cc.alpha_ref=0;cc.prim[3]=32;break;
+        case 2:flags|=RGDS_SHADER_OPT_ALPHA_CYCLE0|RGDS_SHADER_OPT_COVERAGE32;
+            key=source(0,0,3,CCS_PRIM)|source(0,1,3,CCS_PRIMA)|source(1,0,3,CCS_COMB)|source(1,1,3,CCS_ENVA);break;
+        case 3: /* First alpha constant; later texture alpha remains live. */
+            flags|=RGDS_SHADER_OPT_ALPHA_CYCLE0|SHADER_OPT_TEX0|SHADER_OPT_TEX1|RGDS_SHADER_OPT_MID_TEXEL|RGDS_SHADER_OPT_AFFINE_UV;
+            key=source(0,0,3,CCS_TEX0)|source(0,1,3,CCS_PRIMA)|source(1,0,0,CCS_TEX1)|
+                source(1,0,1,CCS_COMB)|source(1,0,2,CCS_PRIMLODF)|source(1,0,3,CCS_COMB)|source(1,1,3,CCS_TEX1A);
+            blend=1;write=0;break;
+        case 4:cc.alpha_ref=cc.prim[3]=0;blend=1;break; /* zero alpha still writes depth */
+        case 5:key=direct(CCS_PRIM,CCS_1);cc.alpha_ref=255;blend=1;flags|=RGDS_SHADER_OPT_BLEND_RDP5;break;
+        case 6:flags|=SHADER_OPT_FOG|RGDS_SHADER_OPT_FOG_RDP5|RGDS_SHADER_OPT_FOG_PRIM|RGDS_SHADER_OPT_RGB555;
+            key|=source(0,1,0,CCS_SHADEA)|source(0,1,2,CCS_COMBA);break;
+        case 7:key=direct(CCS_PRIM,CCS_LODF);cc.alpha_ref=cc.lod_frac;flags|=RGDS_SHADER_OPT_ALPHA_CVG_ONE;break;
+        case 8:key=direct(CCS_PRIM,CCS_PRIMLODF);cc.alpha_ref=cc.prim_lod_frac;
+            key|=source(0,1,0,CCS_SHADEA)|source(0,1,1,CCS_SHADEA)|source(0,1,2,CCS_ENVA);break;
+        case 9:cc.prim[3]=31;cc.alpha_ref=31;blend=1;flags|=RGDS_SHADER_OPT_BLEND_RDP5;break;
+        }
+        uint32_t variant=0;
+        assert(rgds_alpha_pass_lab_flags(key,flags,&cc,1,0,&variant)&&flags!=variant);
+        char source_before[8192],source_after[8192];
+        assert(rgds_shader_fragment_source(source_before,sizeof source_before,key,flags));
+        assert(rgds_shader_fragment_source(source_after,sizeof source_after,key,variant));
+        assert(strstr(source_before,"discard;")&&strstr(source_before,"uniform float alpha_ref;"));
+        assert(!strstr(source_after,"discard;")&&!strstr(source_after,"uniform float alpha_ref;"));
+        for(unsigned upper=0;upper<2;upper++)for(unsigned candidate=0;candidate<2;candidate++){
+            rgds_gles_record_abort();rgds_gles_select_resolution(upper?2:0);
+            assert(rgds_gles_record_begin());api->start_frame();
+            api->set_depth_test(true);api->set_depth_mask(true);api->set_use_alpha(false);
+            api->set_zmode_decal(false);api->set_scissor(0,0,320,240);
+            float v[39];
+            use(direct(CCS_SHADE,CCS_1),0);
+            vertices(v,1,0,.5f,0,0,0,0,1,1);
+            v[0]=-1;v[1]=-1;v[13]=3;v[14]=-1;v[26]=-1;v[27]=3;
+            p244_emit(v,1,0);
+            api->set_depth_mask(write!=0);api->set_use_alpha(blend!=0);
+            api->set_combine_consts(&cc);
+            use(key,candidate?variant:flags);
+            vertices(v,.8f,0,0,.375f,.625f,1,1,1,.75f);
+            p244_emit(v,1,1);
+            /* Later overlapping geometry observes depth, color and state. */
+            api->set_depth_mask(true);api->set_use_alpha(false);
+            use(direct(CCS_SHADE,CCS_1),0);
+            vertices(v,.3f,.25f,.2f,0,0,0,1,0,1);p244_emit(v,1,0);
+            assert(rgds_gles_record_seal());
+            for(unsigned pose=1;pose<=3;pose++){
+                assert(rgds_gles_draw_recorded(pose)&&rgds_gles_finish_top()&&rgds_gles_compose(320,480));
+                assert(rgds_gles_debug_capture_stacked(320,480,actual,sizeof actual));
+                if(!candidate)memcpy(stack[pose-1],actual,sizeof actual);
+                else{assert(!memcmp(stack[pose-1],actual,sizeof actual));comparisons++;}
+            }
+            assert(rgds_gles_debug_capture_top(now,sizeof now));
+            Port3ds_RequestDepth();const uint32_t *z=Port3ds_GetDepth(NULL,NULL);assert(z);
+            if(!candidate){memcpy(color,now,sizeof now);memcpy(depth,z,sizeof depth);}
+            else{assert(!memcmp(color,now,sizeof now)&&!memcmp(depth,z,sizeof depth));}
+        }
+    }
+    assert(comparisons==60);
+    rgds_gles_record_abort();rgds_gles_close();
+    assert(texture_names==0&&framebuffer_names==0);
+    puts("PASS: alpha-pass lab, 60 full stacked RGBA pairs and 20 canonical RGBA/D24 pairs, original discard removed only under proof");
+    return 0;
 }
 
 int run_fixture(RgdsGetProc get){
