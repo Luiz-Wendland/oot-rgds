@@ -372,11 +372,11 @@ static void poll_events(void){
     SDL_Event e;
     while(SDL_PollEvent(&e)){
         if(e.type==SDL_QUIT){fprintf(stderr,"[platform] SDL_QUIT received\n");quit=1;}
-        else if(e.type==SDL_WINDOWEVENT&&e.rgds_display_is_open(&display).event==SDL_WINDOWEVENT_FOCUS_LOST){
+        else if(e.type==SDL_WINDOWEVENT&&e.window.event==SDL_WINDOWEVENT_FOCUS_LOST){
             fprintf(stderr,"[platform] focus lost; clearing input\n");rgds_touch_reset(&touch);rgds_settings_panel_cancel_touch(&settings_panel);settings_touch_contact=-1;menu_input_armed=0;prev_menu_btns=0;menu_repeat_at=0;buttons=0;sx=sy=0;
             input_suspended=1;rgds_controller_clear_latch(&controller);rgds_controller_clear_hotkeys(&controller);
             if(f2.down)rgds_controller_f2_event(&controller,1,0);
-        }else if(e.type==SDL_WINDOWEVENT&&e.rgds_display_is_open(&display).event==SDL_WINDOWEVENT_FOCUS_GAINED){
+        }else if(e.type==SDL_WINDOWEVENT&&e.window.event==SDL_WINDOWEVENT_FOCUS_GAINED){
             input_suspended=0;rgds_controller_clear_latch(&controller);rgds_controller_clear_hotkeys(&controller);
             if(f2.down)rgds_controller_f2_event(&controller,1,0);
             rgds_f2_sync_chord(&f2,&controller);
