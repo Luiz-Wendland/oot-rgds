@@ -160,6 +160,6 @@ with tempfile.TemporaryDirectory(prefix="rgds-mixer-actions-") as tmp:
     exe=pathlib.Path(tmp)/"fixture"
     c.write_text(src)
     subprocess.run(["cc","-std=c11","-Wall","-Wextra","-Werror","-O2",
-                    "-I",str(root/"port"),str(c),str(root/"port/rgds_settings.c"),
+                    "-I",str(root/"port"),str(c),str(root/"port/rgds_settings.c"),str(root/"port/rgds_settings_store.c"),
                     "-lm","-o",str(exe)],check=True)
     subprocess.run([str(exe)],check=True)

@@ -1,36 +1,13 @@
 #define _POSIX_C_SOURCE 200809L
 #include "rgds_settings.h"
+#include "rgds_settings_internal.h"
 #include "rgds_menu_font.h"
 #include "banana_input_remap.h"
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
-#include <errno.h>
-#include <unistd.h>
-#include <fcntl.h>
-#include <sys/stat.h>
 
-static const char *const keys[RGDS_OPTION_COUNT]={
-    "resolution","dithering","fast_text","skip_cutscenes","overlay","top_hud","fps",
-    "enemy_hp","map_zoom",
-    "vol_master","vol_music","vol_sfx",
-    "deadzone","sensitivity","invert_aim_y","bow_reticle","hookshot_range",
-    "low_health_alarm","crit_health_shake",
-    "remap_a","remap_b","remap_x","remap_y","remap_l","remap_r","remap_back","remap_rt","remap_lt",
-    "text_speed","fast_ocarina","better_owl","fast_save",
-    "fast_chests","fast_pause","fast_rupee","instant_putaway",
-    "fast_bottle","fast_climb","fast_block_push","fast_crawl",
-    "fast_king_zora","instant_scarecrow","fast_farore",
-    "autosave","autosave_interval_seconds","autosave_on_exit",
-    "filter_mode","filter_intensity",
-    "fix_zora_hint","fix_water_spawns","fix_pause_lr","fix_entrance_icons","fix_gerudo_clothes","fix_two_handed_idle",
-    "fix_deku_nut_upgrade","fix_floor_switches","fix_darunia_dance","fix_eyes_open_sleeping",
-    "fix_camera_drift","fix_camera_swing","fix_ledge_swing_rate","fix_vine_fall",
-    "fix_camera_surface_hop",
-    "fix_gravedigging_tour",
-    "fix_vanishing_paths"
-};
 static const char *const sizes[]={"320x240","480x360","640x480","1024x768"};
 static const int widths[]={320,480,640,1024},heights[]={240,360,480,768};
 
@@ -72,48 +49,47 @@ static struct RgdsCapabilities available;
 static RgdsSettingsValidateOption validators[RGDS_OPTION_COUNT];
 static RgdsSettingsCommitOption consumers[RGDS_OPTION_COUNT];
 
-static int valid(int k,int v){return k>=0&&k<RGDS_OPTION_COUNT&&v>=min_value(k)&&v<=max_value(k);}
+int rgds_settings_value_valid(int k,int v){return k>=0&&k<RGDS_OPTION_COUNT&&v>=min_value(k)&&v<=max_value(k);}
 
 /* Stable on-disk option IDs are retained. Only these four fields belong to
  * an image profile; all other preferences are independent. */
-static const int image_keys[RGDS_IMAGE_FIELDS]={RGDS_RESOLUTION,RGDS_FPS,RGDS_FILTER_MODE,RGDS_DITHER};
-static const char *const custom_keys[RGDS_IMAGE_FIELDS]={"custom_resolution","custom_fps","custom_filter_mode","custom_dithering"};
+const int rgds_settings_image_keys[RGDS_IMAGE_FIELDS]={RGDS_RESOLUTION,RGDS_FPS,RGDS_FILTER_MODE,RGDS_DITHER};
 static const int original_image[RGDS_IMAGE_FIELDS]={0,0,0,1};
 static const int recommended_image[RGDS_IMAGE_FIELDS]={0,2,0,1};
 static const char *const preset_names[RGDS_PRESET_COUNT]={"Original","Recommended","My setup"};
 static int image_field(int k){
-    for(int i=0;i<RGDS_IMAGE_FIELDS;i++)if(image_keys[i]==k)return i;
+    for(int i=0;i<RGDS_IMAGE_FIELDS;i++)if(rgds_settings_image_keys[i]==k)return i;
     return -1;
 }
 static const int *preset_image(const struct RgdsSettings *s,int preset){
     return preset==RGDS_PRESET_ORIGINAL?original_image:
            preset==RGDS_PRESET_RECOMMENDED?recommended_image:s->custom_image;
 }
-static int image_matches(const struct RgdsSettings *s,int preset){
+int rgds_settings_image_matches(const struct RgdsSettings *s,int preset){
     const int *image=preset_image(s,preset);
-    for(int i=0;i<RGDS_IMAGE_FIELDS;i++)if(s->value[image_keys[i]]!=image[i])return 0;
+    for(int i=0;i<RGDS_IMAGE_FIELDS;i++)if(s->value[rgds_settings_image_keys[i]]!=image[i])return 0;
     return 1;
 }
-static void remember_image(struct RgdsSettings *s){
-    for(int i=0;i<RGDS_IMAGE_FIELDS;i++)s->custom_image[i]=s->value[image_keys[i]];
+void rgds_settings_remember_image(struct RgdsSettings *s){
+    for(int i=0;i<RGDS_IMAGE_FIELDS;i++)s->custom_image[i]=s->value[rgds_settings_image_keys[i]];
 }
-static int valid_image_state(const struct RgdsSettings *s){
+int rgds_settings_valid_image_state(const struct RgdsSettings *s){
     if(s->active_preset<0||s->active_preset>=RGDS_PRESET_COUNT)return 0;
-    for(int i=0;i<RGDS_IMAGE_FIELDS;i++)if(!valid(image_keys[i],s->custom_image[i]))return 0;
-    return image_matches(s,s->active_preset);
+    for(int i=0;i<RGDS_IMAGE_FIELDS;i++)if(!rgds_settings_value_valid(rgds_settings_image_keys[i],s->custom_image[i]))return 0;
+    return rgds_settings_image_matches(s,s->active_preset);
 }
 static void select_image(struct RgdsSettings *s,int preset){
     const int *image=preset_image(s,preset);
-    for(int i=0;i<RGDS_IMAGE_FIELDS;i++)s->value[image_keys[i]]=image[i];
+    for(int i=0;i<RGDS_IMAGE_FIELDS;i++)s->value[rgds_settings_image_keys[i]]=image[i];
     s->active_preset=preset;
 }
 static void edit_value(struct RgdsSettings *s,int k,int v){
     if(s->value[k]==v)return;
     s->value[k]=v;
     if(image_field(k)>=0){
-        if(image_matches(s,RGDS_PRESET_ORIGINAL))s->active_preset=RGDS_PRESET_ORIGINAL;
-        else if(image_matches(s,RGDS_PRESET_RECOMMENDED))s->active_preset=RGDS_PRESET_RECOMMENDED;
-        else{s->active_preset=RGDS_PRESET_CUSTOM;remember_image(s);}
+        if(rgds_settings_image_matches(s,RGDS_PRESET_ORIGINAL))s->active_preset=RGDS_PRESET_ORIGINAL;
+        else if(rgds_settings_image_matches(s,RGDS_PRESET_RECOMMENDED))s->active_preset=RGDS_PRESET_RECOMMENDED;
+        else{s->active_preset=RGDS_PRESET_CUSTOM;rgds_settings_remember_image(s);}
     }
 }
 
@@ -122,9 +98,9 @@ int rgds_settings_register(enum RgdsOption k,RgdsSettingsValidateOption validate
     validators[k]=validate;consumers[k]=commit;available.enabled[k]=1;commit(live.value[k]);return 1;
 }
 int rgds_settings_validate_candidate(const struct RgdsSettings *s,void *ctx){
-    (void)ctx;if(!s||!valid_image_state(s))return 0;
+    (void)ctx;if(!s||!rgds_settings_valid_image_state(s))return 0;
     for(int k=0;k<RGDS_OPTION_COUNT;k++){
-        if(!valid(k,s->value[k]))return 0;
+        if(!rgds_settings_value_valid(k,s->value[k]))return 0;
         if(s->value[k]!=live.value[k]&&(!rgds_settings_option_available(k)||
            (validators[k]&&!validators[k](s->value[k]))))return 0;
     }
@@ -134,13 +110,13 @@ void rgds_settings_defaults(struct RgdsSettings *s){*s=(struct RgdsSettings)DEFA
 void rgds_settings_vanilla(struct RgdsSettings *s){
     rgds_settings_defaults(s);select_image(s,RGDS_PRESET_ORIGINAL);
 }
-int rgds_settings_size(int p,int *w,int *h){if(!valid(RGDS_RESOLUTION,p)||!w||!h)return 0;*w=widths[p];*h=heights[p];return 1;}
+int rgds_settings_size(int p,int *w,int *h){if(!rgds_settings_value_valid(RGDS_RESOLUTION,p)||!w||!h)return 0;*w=widths[p];*h=heights[p];return 1;}
 unsigned rgds_settings_fps(int preset){
     static const unsigned rates[]={20,30,60};
-    return valid(RGDS_FPS,preset)?rates[preset]:60;
+    return rgds_settings_value_valid(RGDS_FPS,preset)?rates[preset]:60;
 }
 int rgds_settings_get(enum RgdsOption k){return (k>=0&&k<RGDS_OPTION_COUNT)?live.value[k]:0;}
-int rgds_settings_set(enum RgdsOption k,int v){if(!valid(k,v))return 0;edit_value(&live,k,v);return 1;}
+int rgds_settings_set(enum RgdsOption k,int v){if(!rgds_settings_value_valid(k,v))return 0;edit_value(&live,k,v);return 1;}
 void rgds_settings_set_capabilities(const struct RgdsCapabilities *caps){
     for(int k=0;k<RGDS_OPTION_COUNT;k++)available.enabled[k]=caps&&caps->enabled[k]?1:0;
 }
@@ -161,10 +137,6 @@ uint64_t rgds_settings_available(void){
 static int cap_on(enum RgdsOption k){return rgds_settings_option_available(k)&&live.value[k];}
 int PortRgds_FastTextEnabled(void){return cap_on(RGDS_FAST_TEXT);}
 int PortRgds_SkipCutsceneEnabled(void){return cap_on(RGDS_SKIP_CS);}
-const char *rgds_settings_default_path(void){
-    struct stat st;
-    return (stat("config",&st)==0&&S_ISDIR(st.st_mode))?"config/options.txt":"options.txt";
-}
 int PortRgds_InvertAimYEnabled(void){return cap_on(RGDS_INVERT_AIM_Y);}
 int PortRgds_BowReticleEnabled(void){return cap_on(RGDS_BOW_RETICLE);}
 int PortRgds_HookshotRangeEnabled(void){return cap_on(RGDS_HOOKSHOT_RANGE);}
@@ -212,101 +184,9 @@ int PortRgds_FixSurfaceHopEnabled(void){return cap_on(RGDS_FIX_SURFACE_HOP);}
 int PortRgds_FixGravediggingTourEnabled(void){return cap_on(RGDS_FIX_GRAVEDIGGING_TOUR);}
 int PortRgds_FixVanishingPathsEnabled(void){return cap_on(RGDS_FIX_VANISHING_PATHS);}
 int rgds_settings_load(const char *path){
-    struct RgdsSettings next;rgds_settings_defaults(&next);
-    if(!path)return 0;
-    FILE *f=fopen(path,"r");
-    if(!f){if(errno==ENOENT){live=next;return 1;}return 0;}
-    int saved_preset=-1,custom_mask=0,overlay_mode=-1,legacy_overlay=-1;
-    char line[128];
-    while(fgets(line,sizeof line,f)){
-        size_t n=strlen(line);
-        if(n&&line[n-1]!='\n'&&!feof(f)){int ch;while((ch=fgetc(f))!=EOF&&ch!='\n'){}continue;}
-        line[strcspn(line,"\r\n")]=0;
-        char *eq=strchr(line,'=');if(!eq)continue;*eq++=0;
-        if(eq[0]<'0'||eq[0]>'9')continue;
-        char *end=NULL;errno=0;
-        long v=strtol(eq,&end,10);
-        if(errno||!end||*end||v<0||v>3600)continue;
-        if(!strcmp(line,"preset")){if(v<RGDS_PRESET_COUNT)saved_preset=(int)v;continue;}
-        if(!strcmp(line,"overlay_mode")){if(v<=2)overlay_mode=(int)v;continue;}
-        if(!strcmp(line,"overlay")){if(v<=1)legacy_overlay=(int)v;continue;}
-        int image_key=0;
-        for(int i=0;i<RGDS_IMAGE_FIELDS;i++)if(!strcmp(line,custom_keys[i])){
-            image_key=1;
-            if(valid(image_keys[i],(int)v)){next.custom_image[i]=(int)v;custom_mask|=1<<i;}
-            else custom_mask&=~(1<<i);
-            break;
-        }
-        if(image_key)continue;
-        for(int k=0;k<RGDS_OPTION_COUNT;k++)if(!strcmp(line,keys[k])&&
-            v<=(k==RGDS_AUTOSAVE_INTERVAL?3600:1000)&&valid(k,(int)v))next.value[k]=(int)v;
-    }
-    int ok=!ferror(f);if(fclose(f))ok=0;
-#ifndef RGDS_PRIVATE_AUTOSAVE
-    /* Older builds exposed a placeholder toggle. Never let that stale value
-     * silently enable the experimental writer in a newer normal build. */
-    next.value[RGDS_AUTOSAVE]=0;
-    next.value[RGDS_AUTOSAVE_ON_EXIT]=0;
-#endif
-    /* Old boolean overlay=1 meant the full overlay. New explicit mode wins
-     * independent of line order; keep the legacy boolean on write. */
-    if(overlay_mode>=0)next.value[RGDS_OVERLAY]=overlay_mode;
-    else if(legacy_overlay>=0)next.value[RGDS_OVERLAY]=legacy_overlay?2:0;
-    int complete_custom=custom_mask==(1<<RGDS_IMAGE_FIELDS)-1;
-    if(!complete_custom)remember_image(&next);
-    if(image_matches(&next,RGDS_PRESET_ORIGINAL))next.active_preset=RGDS_PRESET_ORIGINAL;
-    else if(image_matches(&next,RGDS_PRESET_RECOMMENDED))next.active_preset=RGDS_PRESET_RECOMMENDED;
-    else if(complete_custom&&saved_preset==RGDS_PRESET_CUSTOM&&image_matches(&next,saved_preset))
-        next.active_preset=saved_preset;
-    else{next.active_preset=RGDS_PRESET_CUSTOM;remember_image(&next);}
-    if(ok)live=next;
-    return ok;
+    return rgds_settings_store_load(path,&live);
 }
-#ifdef RGDS_SETTINGS_TESTING
-static enum RgdsSettingsTestFault injected_fault;
-void rgds_settings_test_fault(enum RgdsSettingsTestFault fault){injected_fault=fault;}
-static int settings_fail(enum RgdsSettingsTestFault fault){return fault==injected_fault;}
-#else
-#define settings_fail(fault) 0
-#endif
-static int settings_sync_parent(const char *path){
-    char *parent=strdup(path);if(!parent)return 0;
-    char *slash=strrchr(parent,'/');
-    if(slash==parent)slash[1]=0;
-    else if(slash)*slash=0;
-    int fd=open(slash?parent:".",O_RDONLY|O_DIRECTORY|O_CLOEXEC);
-    free(parent);
-    if(fd<0)return 0;
-    int ok=!settings_fail(RGDS_SETTINGS_FAIL_DIR_SYNC)&&fsync(fd)==0;
-    if(close(fd))ok=0;
-    return ok;
-}
-static int save_candidate(const char *path,const struct RgdsSettings *candidate){
-    if(!path||!*path||!candidate||!valid_image_state(candidate))return 0;
-    size_t n=strlen(path);if(n>4096)return 0;
-    char *tmp=malloc(n+12);if(!tmp)return 0;
-    snprintf(tmp,n+12,"%s.tmp.XXXXXX",path);
-    int fd=settings_fail(RGDS_SETTINGS_FAIL_CREATE)?-1:mkstemp(tmp);
-    if(fd<0){free(tmp);return 0;}
-    FILE *f=fdopen(fd,"w");int ok=f!=NULL;
-    if(f){
-        for(int k=0;k<RGDS_OPTION_COUNT&&ok;k++){
-            if((k==RGDS_OPTION_COUNT/2&&settings_fail(RGDS_SETTINGS_FAIL_WRITE))||
-               fprintf(f,"%s=%d\n",keys[k],k==RGDS_OVERLAY?!!candidate->value[k]:candidate->value[k])<0)ok=0;
-        }
-        if(ok&&fprintf(f,"overlay_mode=%d\npreset=%d\n",candidate->value[RGDS_OVERLAY],candidate->active_preset)<0)ok=0;
-        for(int i=0;i<RGDS_IMAGE_FIELDS&&ok;i++)
-            if(fprintf(f,"%s=%d\n",custom_keys[i],candidate->custom_image[i])<0)ok=0;
-        if(ok&&(fflush(f)||settings_fail(RGDS_SETTINGS_FAIL_FILE_SYNC)||fsync(fd)))ok=0;
-        if(fclose(f))ok=0;
-    }else close(fd);
-    if(ok&&(settings_fail(RGDS_SETTINGS_FAIL_RENAME)||rename(tmp,path)))ok=0;
-    if(!ok)unlink(tmp);
-    else if(!settings_sync_parent(path))
-        fprintf(stderr,"[settings] published options; parent directory sync unconfirmed\n");
-    free(tmp);return ok;
-}
-int rgds_settings_save(const char *path){return save_candidate(path,&live);}
+int rgds_settings_save(const char *path){return rgds_settings_store_save(path,&live);}
 static const char *const labels[RGDS_OPTION_COUNT]={
     "Resolution","RDP dithering","A reveals text","Skip cutscenes",
     "Performance overlay","Upper HUD","Frame rate target",
@@ -466,7 +346,7 @@ static int action_page(int k){
 }
 static int preset_action(int k){return k>=RGDS_ROW_ORIGINAL&&k<=RGDS_ROW_CUSTOM;}
 static int image_available(void){
-    for(int i=0;i<RGDS_IMAGE_FIELDS;i++)if(!rgds_settings_option_available(image_keys[i]))return 0;
+    for(int i=0;i<RGDS_IMAGE_FIELDS;i++)if(!rgds_settings_option_available(rgds_settings_image_keys[i]))return 0;
     return 1;
 }
 static int remap_option(int k){return k>=RGDS_REMAP_A&&k<=RGDS_REMAP_LT;}
@@ -631,7 +511,7 @@ static void confirm_mapping(struct RgdsSettingsMenu *m){
 static int apply_menu(struct RgdsSettingsMenu *m,const char *path,RgdsSettingsApply apply,void *ctx){
     if(!m->dirty){m->open=0;m->error=0;return 1;}
     if(!apply||!apply(&m->draft,ctx)){m->error=1;return 1;}
-    if(!save_candidate(path,&m->draft)){m->error=2;fprintf(stderr,"[settings-menu] save failed; live unchanged\n");return 1;}
+    if(!rgds_settings_store_save(path,&m->draft)){m->error=2;fprintf(stderr,"[settings-menu] save failed; live unchanged\n");return 1;}
     struct RgdsSettings previous=live;
     live=m->draft;m->dirty=0;
     for(int k=0;k<RGDS_OPTION_COUNT;k++)if(consumers[k]&&previous.value[k]!=live.value[k])consumers[k](live.value[k]);

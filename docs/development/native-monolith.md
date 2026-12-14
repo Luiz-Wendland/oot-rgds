@@ -123,3 +123,18 @@ canonical effects and draw order are unchanged. The existing SDL and
 real-donor visual fixtures exercise this path; additional tests check
 actual desktop geometry and token cancellation/consumption. Keep context
 destruction before controller close and window destruction after it.
+
+## P2a: settings persistence and platform bindings
+
+rgds_settings_store.c owns the stable options file schema, legacy parsing,
+preset reconstruction, temporary-file writes, rename and directory sync.
+It accepts explicit settings snapshots: no direct access to live state or
+render/game callbacks. rgds_settings.c retains model validation, live
+state, consumer ordering, menu behavior and the original donor C ABI.
+The private model/store contract shares validation and image rules rather
+than duplicating them. platform_settings.c owns the platform-specific
+consumer registrations and resolution fallback; its panel binding has
+process lifetime and uses the existing context-free callback ABI.
+The existing save fault injection and all prior fixtures are preserved.
+A new fixture exercises storage in isolation and confirms that a save or
+load of a snapshot does not change live settings.

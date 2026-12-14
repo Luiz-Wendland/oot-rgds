@@ -63,7 +63,7 @@ jobs:
           ./build/identity-ubsan
           cc -std=c11 -O2 -g -Wall -Wextra -Werror -fsanitize=undefined -fno-sanitize-recover=undefined -Iport tests/audio_pump_clock_fixture.c -o build/p2-audio-clock-ubsan
           ./build/p2-audio-clock-ubsan
-          cc -std=c11 -O2 -g -Wall -Wextra -Werror -fsanitize=undefined -fno-sanitize-recover=undefined -DRGDS_SETTINGS_TESTING -Iport port/rgds_settings.c tests/rgds_settings_fixture.c -o build/p2-settings-ubsan
+          cc -std=c11 -O2 -g -Wall -Wextra -Werror -fsanitize=undefined -fno-sanitize-recover=undefined -DRGDS_SETTINGS_TESTING -Iport port/rgds_settings.c port/rgds_settings_store.c tests/rgds_settings_fixture.c -o build/p2-settings-ubsan
           ./build/p2-settings-ubsan
           cc -std=c11 -O2 -g -Wall -Wextra -Werror -fsanitize=undefined -fno-sanitize-recover=undefined -Icontracts -Iport tests/agent5_gpu_fixture.c -o build/p2-overlay-ubsan
           ./build/p2-overlay-ubsan

@@ -14,6 +14,7 @@
 #include "platform_evdev.h"
 #include "platform_lifecycle.h"
 #include "platform_display.h"
+#include "platform_settings.h"
 #include "banana_input_remap.h"
 #include <SDL.h>
 #include <stdio.h>
@@ -57,37 +58,10 @@ int gPortInCutscene,gPortMenuInput;
 unsigned gPortPlaySerial;
 signed char gPortCamX,gPortCamY;
 static int reject(const char *why){fprintf(stderr,"[platform] %s: %s\n",why,SDL_GetError());platform_failed=quit=1;return 0;}
-#ifdef RGDS_PRIVATE_AUTOSAVE
-static int validate_autosave_interval(int seconds){return seconds>=30&&seconds<=3600;}
-#endif
 int PortRgds_AutosavePlatformBlocked(void){
     return !rgds_display_is_open(&display)||rgds_lifecycle_suspended(&lifecycle)||input_suspended||
         settings_panel.menu.open||platform_failed||probe_active;
 }
-static int validate_toggle(int enabled){return enabled==0||enabled==1;}
-static int validate_top_hud(int mode){return mode>=0&&mode<=2;}
-static int validate_fps(int preset){return preset>=0&&preset<=2;}
-static int validate_pct100(int v){return v>=0&&v<=100;}
-static int validate_deadzone(int v){return v>=0&&v<=40;}
-static int validate_sens(int v){return v>=50&&v<=150;}
-static int validate_remap(int v){return v>=0&&v<RGDS_ACT_COUNT;}
-static int validate_speed(int preset){return preset>=0&&preset<=2;}
-static void set_noop(int v){(void)v;}
-static void set_fps(int preset){(void)preset;}
-static void set_top_hud(int mode){gPortHudTop=mode;}
-static void set_enemy_hp(int enabled){panel.show_enemy_hp=enabled;}
-static void set_map_zoom(int zoom){panel.map_zoom=zoom;panel.map_dirty=1;}
-static int validate_resolution(int preset){
-    int w,h;
-    return rgds_settings_size(preset,&w,&h)&&rgds_gles_prepare_resolution(preset,w,h);
-}
-static void set_resolution(int preset){rgds_gles_select_resolution(preset);}
-static void set_dither(int enabled){rgds_gles_set_dither_enabled(enabled);}
-static int validate_filter_mode(int mode){return mode>=0&&mode<=2;}
-static int validate_filter_intensity(int level){return level>=0&&level<=4;}
-static void apply_filter(void){rgds_gles_set_presentation_filter(rgds_settings_get(RGDS_FILTER_MODE),rgds_settings_get(RGDS_FILTER_INTENSITY)*25);}
-static void set_filter_mode(int mode){(void)mode;apply_filter();}
-static void set_filter_intensity(int level){(void)level;apply_filter();}
 static void settings_button_pixels(uint8_t *rgba){
     static const unsigned char font[6][7]={
         {14,17,16,14,1,17,14},{31,16,16,30,16,16,31},{31,4,4,4,4,4,4},
@@ -107,79 +81,6 @@ static void settings_button_pixels(uint8_t *rgba){
 }
 static int settings_button_hit(int x,int y){return x>=0&&x<82&&y>=0&&y<20;}
 static int settings_button_visible(void){return !settings_panel.menu.open&&(!f2.available||!handheld_input);}
-static int register_settings(void){
-    if(!rgds_settings_register(RGDS_RESOLUTION,validate_resolution,set_resolution)){
-        fprintf(stderr,"[settings] selected render size unavailable; falling back to 320X240\n");
-        rgds_settings_set(RGDS_RESOLUTION,0);
-        if(!rgds_settings_save(rgds_settings_default_path()))
-            fprintf(stderr,"[settings] could not persist 320X240 fallback\n");
-        if(!rgds_settings_register(RGDS_RESOLUTION,validate_resolution,set_resolution))return 0;
-    }
-#ifdef RGDS_PRIVATE_AUTOSAVE
-    if(!rgds_settings_register(RGDS_AUTOSAVE,validate_toggle,set_noop)||
-       !rgds_settings_register(RGDS_AUTOSAVE_INTERVAL,validate_autosave_interval,set_noop)||
-       !rgds_settings_register(RGDS_AUTOSAVE_ON_EXIT,validate_toggle,set_noop))return 0;
-#endif
-    return rgds_settings_register(RGDS_DITHER,validate_toggle,set_dither)&&
-        rgds_settings_register(RGDS_OVERLAY,validate_speed,rgds_perf_overlay_set_mode)&&
-        rgds_settings_register(RGDS_TOP_HUD,validate_top_hud,set_top_hud)&&
-        rgds_settings_register(RGDS_FPS,validate_fps,set_fps)&&
-        rgds_settings_register(RGDS_ENEMY_HP,validate_toggle,set_enemy_hp)&&
-        rgds_settings_register(RGDS_MAP_ZOOM,validate_toggle,set_map_zoom)&&
-        rgds_settings_register(RGDS_VOL_MASTER,validate_pct100,set_noop)&&
-        rgds_settings_register(RGDS_VOL_MUSIC,validate_pct100,set_noop)&&
-        rgds_settings_register(RGDS_VOL_SFX,validate_pct100,set_noop)&&
-        rgds_settings_register(RGDS_DEADZONE,validate_deadzone,set_noop)&&
-        rgds_settings_register(RGDS_SENSITIVITY,validate_sens,set_noop)&&
-        rgds_settings_register(RGDS_INVERT_AIM_Y,validate_toggle,set_noop)&&
-        rgds_settings_register(RGDS_BOW_RETICLE,validate_toggle,set_noop)&&
-        rgds_settings_register(RGDS_HOOKSHOT_RANGE,validate_toggle,set_noop)&&
-        rgds_settings_register(RGDS_LOW_HEALTH_ALARM,validate_toggle,set_noop)&&
-        rgds_settings_register(RGDS_CRIT_HEALTH_SHAKE,validate_toggle,set_noop)&&
-        rgds_settings_register(RGDS_REMAP_A,validate_remap,set_noop)&&
-        rgds_settings_register(RGDS_REMAP_B,validate_remap,set_noop)&&
-        rgds_settings_register(RGDS_REMAP_X,validate_remap,set_noop)&&
-        rgds_settings_register(RGDS_REMAP_Y,validate_remap,set_noop)&&
-        rgds_settings_register(RGDS_REMAP_L,validate_remap,set_noop)&&
-        rgds_settings_register(RGDS_REMAP_R,validate_remap,set_noop)&&
-        rgds_settings_register(RGDS_REMAP_BACK,validate_remap,set_noop)&&
-        rgds_settings_register(RGDS_REMAP_RT,validate_remap,set_noop)&&
-        rgds_settings_register(RGDS_REMAP_LT,validate_remap,set_noop)&&
-        rgds_settings_register(RGDS_TEXT_SPEED,validate_speed,set_noop)&&
-        rgds_settings_register(RGDS_FAST_OCARINA,validate_toggle,set_noop)&&
-        rgds_settings_register(RGDS_BETTER_OWL,validate_toggle,set_noop)&&
-        rgds_settings_register(RGDS_FAST_SAVE,validate_toggle,set_noop)&&
-        rgds_settings_register(RGDS_FAST_CHESTS,validate_toggle,set_noop)&&
-        rgds_settings_register(RGDS_FAST_PAUSE,validate_toggle,set_noop)&&
-        rgds_settings_register(RGDS_FAST_RUPEE,validate_toggle,set_noop)&&
-        rgds_settings_register(RGDS_INSTANT_PUTAWAY,validate_toggle,set_noop)&&
-        rgds_settings_register(RGDS_FAST_BOTTLE,validate_toggle,set_noop)&&
-        rgds_settings_register(RGDS_FAST_CLIMB,validate_toggle,set_noop)&&
-        rgds_settings_register(RGDS_FAST_BLOCK_PUSH,validate_toggle,set_noop)&&
-        rgds_settings_register(RGDS_FAST_CRAWL,validate_toggle,set_noop)&&
-        rgds_settings_register(RGDS_FAST_KING_ZORA,validate_toggle,set_noop)&&
-        rgds_settings_register(RGDS_INSTANT_SCARECROW,validate_toggle,set_noop)&&
-        rgds_settings_register(RGDS_FAST_FARORE,validate_toggle,set_noop)&&
-        rgds_settings_register(RGDS_FILTER_MODE,validate_filter_mode,set_filter_mode)&&
-        rgds_settings_register(RGDS_FILTER_INTENSITY,validate_filter_intensity,set_filter_intensity)&&
-        rgds_settings_register(RGDS_FIX_ZORA_HINT,validate_toggle,set_noop)&&
-        rgds_settings_register(RGDS_FIX_WATER_SPAWNS,validate_toggle,set_noop)&&
-        rgds_settings_register(RGDS_FIX_PAUSE_LR,validate_toggle,set_noop)&&
-        rgds_settings_register(RGDS_FIX_ENTRANCE_ICONS,validate_toggle,set_noop)&&
-        rgds_settings_register(RGDS_FIX_GERUDO_CLOTHES,validate_toggle,set_noop)&&
-        rgds_settings_register(RGDS_FIX_TWO_HANDED_IDLE,validate_toggle,set_noop)&&
-        rgds_settings_register(RGDS_FIX_DEKU_NUT_UPGRADE,validate_toggle,set_noop)&&
-        rgds_settings_register(RGDS_FIX_FLOOR_SWITCHES,validate_toggle,set_noop)&&
-        rgds_settings_register(RGDS_FIX_DARUNIA_DANCE,validate_toggle,set_noop)&&
-        rgds_settings_register(RGDS_FIX_SLEEPING_EYES,validate_toggle,set_noop)&&
-        rgds_settings_register(RGDS_FIX_CAMERA_DRIFT,validate_toggle,set_noop)&&
-        rgds_settings_register(RGDS_FIX_CAMERA_SWING,validate_toggle,set_noop)&&
-        rgds_settings_register(RGDS_FIX_LEDGE_SWING,validate_toggle,set_noop)&&
-        rgds_settings_register(RGDS_FIX_VINE_FALL,validate_toggle,set_noop)&&
-        rgds_settings_register(RGDS_FIX_SURFACE_HOP,validate_toggle,set_noop)&&
-        rgds_settings_register(RGDS_FIX_GRAVEDIGGING_TOUR,validate_toggle,set_noop)&&
-        rgds_settings_register(RGDS_FIX_VANISHING_PATHS,validate_toggle,rgds_gles_set_vanishing_paths);
-}
 int rgds_platform_open(int desktop){
     if(rgds_display_is_open(&display))return 0;
     platform_failed=quit=0;rgds_display_reset(&display);probe_active=0;scripted=0;
@@ -215,7 +116,7 @@ int rgds_platform_open(int desktop){
     const char *display_error=rgds_display_open(&display,desktop);
     if(display_error){reject(display_error);goto error;}
     int dw,dh;rgds_display_drawable(&display,&dw,&dh);
-    if(!register_settings()){reject("graphics settings registration");goto error;}
+    if(!rgds_platform_register_settings(&panel)){reject("graphics settings registration");goto error;}
     if(!desktop&&!rgds_banana_enable_panels("/run/banana/panel-off","/sys/class/backlight")){platform_failed=quit=1;goto error;}
     if(!desktop&&!rgds_display_set_vsync())fprintf(stderr,"[platform] swap interval unavailable; native pacing must be measured\n");
     rgds_panel_init(&panel);rgds_touch_reset(&touch);rgds_settings_panel_reset(&settings_panel);

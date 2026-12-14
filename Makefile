@@ -7,7 +7,7 @@ HOST_INC = -Icontracts -Iport
 SDL_TEST_INC = -Icontracts/sdl2
 SDL_TEST_LIBS ?= -l:libSDL2-2.0.so.0
 SDL_TEST_GL_DRIVER ?= libGL.so.1
-MODULES = gfx_rgds_gles rgds_panel banana_platform platform_identity platform_controller platform_evdev platform_lifecycle platform_display banana_audio frame_clock dobra_frame rgds_settings rgds_settings_panel perf_overlay rgds_autosave rgds_savestate
+MODULES = gfx_rgds_gles rgds_panel banana_platform platform_identity platform_controller platform_evdev platform_lifecycle platform_display platform_settings banana_audio frame_clock dobra_frame rgds_settings rgds_settings_store rgds_settings_panel perf_overlay rgds_autosave rgds_savestate
 .PHONY: all test clean target-modules
 all: test
 build:
@@ -23,7 +23,7 @@ build/clock_fixture: port/frame_clock.c port/frame_clock.h tests/clock_fixture.c
 build/audio_pump_clock_fixture: port/audio_pump_clock.h tests/audio_pump_clock_fixture.c | build
 	$(CC) $(CFLAGS) $(WARN) -Iport tests/audio_pump_clock_fixture.c -o $@
 build/sdl_fixture: $(addprefix port/,$(addsuffix .c,$(MODULES))) $(wildcard port/*.h) tests/sdl_fixture.c | build
-	$(CC) $(CFLAGS) $(WARN) -DRGDS_PLATFORM_TESTING $(HOST_INC) $(SDL_TEST_INC) port/dobra_frame.c port/gfx_rgds_gles.c port/rgds_panel.c port/banana_platform.c port/platform_identity.c port/platform_controller.c port/platform_evdev.c port/platform_lifecycle.c port/platform_display.c port/banana_audio.c port/rgds_settings.c port/rgds_settings_panel.c port/perf_overlay.c tests/sdl_fixture.c $(SDL_TEST_LIBS) -lm -o $@
+	$(CC) $(CFLAGS) $(WARN) -DRGDS_PLATFORM_TESTING $(HOST_INC) $(SDL_TEST_INC) port/dobra_frame.c port/gfx_rgds_gles.c port/rgds_panel.c port/banana_platform.c port/platform_identity.c port/platform_controller.c port/platform_evdev.c port/platform_lifecycle.c port/platform_display.c port/platform_settings.c port/banana_audio.c port/rgds_settings.c port/rgds_settings_store.c port/rgds_settings_panel.c port/perf_overlay.c tests/sdl_fixture.c $(SDL_TEST_LIBS) -lm -o $@
 build/banana_backlight_fixture: port/banana_backlight.h tests/banana_backlight_fixture.c | build
 	$(CC) $(CFLAGS) $(WARN) -Iport tests/banana_backlight_fixture.c -o $@
 build/desktop_input_fixture: port/desktop_input.h tests/desktop_input_fixture.c | build
@@ -44,20 +44,23 @@ build/banana_physical_input_fixture: port/banana_physical_input.h tests/banana_p
 build/banana_hotkeys_fixture: port/banana_hotkeys.h tests/banana_hotkeys_fixture.c | build
 	$(CC) $(CFLAGS) $(WARN) -Iport tests/banana_hotkeys_fixture.c -o $@
 
-build/rgds_settings_fixture: port/rgds_settings.c port/rgds_settings.h port/rgds_menu_font.h tests/rgds_settings_fixture.c | build
-	$(CC) $(CFLAGS) $(WARN) -DRGDS_SETTINGS_TESTING -Iport port/rgds_settings.c tests/rgds_settings_fixture.c -o $@
+build/rgds_settings_store_fixture: port/rgds_settings.c port/rgds_settings_store.c port/rgds_settings_internal.h port/rgds_settings.h port/rgds_menu_font.h tests/rgds_settings_store_fixture.c | build
+	$(CC) $(CFLAGS) $(WARN) -DRGDS_SETTINGS_TESTING -Iport port/rgds_settings.c port/rgds_settings_store.c tests/rgds_settings_store_fixture.c -o $@
+
+build/rgds_settings_fixture: port/rgds_settings.c port/rgds_settings_store.c port/rgds_settings_internal.h port/rgds_settings.h port/rgds_menu_font.h tests/rgds_settings_fixture.c | build
+	$(CC) $(CFLAGS) $(WARN) -DRGDS_SETTINGS_TESTING -Iport port/rgds_settings.c port/rgds_settings_store.c tests/rgds_settings_fixture.c -o $@
 
 build/agent5_gpu_fixture: tests/agent5_gpu_fixture.c port/perf_overlay.c port/perf_overlay.h port/gl_dispatch.h port/frame_clock.h port/p2r_stall.h | build
 	$(CC) $(CFLAGS) $(WARN) -Iport tests/agent5_gpu_fixture.c -o $@
 
 build/phase3_fixture: $(addprefix port/,$(addsuffix .c,$(MODULES))) $(wildcard port/*.h) tests/phase3_suspend_input_audio_fixture.c | build
-	$(CC) $(CFLAGS) $(WARN) $(HOST_INC) $(SDL_TEST_INC) port/dobra_frame.c port/gfx_rgds_gles.c port/rgds_panel.c port/banana_platform.c port/platform_identity.c port/platform_controller.c port/platform_evdev.c port/platform_lifecycle.c port/platform_display.c port/banana_audio.c port/rgds_settings.c port/rgds_settings_panel.c port/perf_overlay.c port/frame_clock.c tests/phase3_suspend_input_audio_fixture.c $(SDL_TEST_LIBS) -lm -o $@
+	$(CC) $(CFLAGS) $(WARN) $(HOST_INC) $(SDL_TEST_INC) port/dobra_frame.c port/gfx_rgds_gles.c port/rgds_panel.c port/banana_platform.c port/platform_identity.c port/platform_controller.c port/platform_evdev.c port/platform_lifecycle.c port/platform_display.c port/platform_settings.c port/banana_audio.c port/rgds_settings.c port/rgds_settings_store.c port/rgds_settings_panel.c port/perf_overlay.c port/frame_clock.c tests/phase3_suspend_input_audio_fixture.c $(SDL_TEST_LIBS) -lm -o $@
 
-build/phase4_fixture: port/rgds_settings.c port/rgds_settings.h port/rgds_menu_font.h tests/phase4_enhancements_fixture.c | build
-	$(CC) $(CFLAGS) $(WARN) -Iport port/rgds_settings.c tests/phase4_enhancements_fixture.c -o $@
+build/phase4_fixture: port/rgds_settings.c port/rgds_settings_store.c port/rgds_settings_internal.h port/rgds_settings.h port/rgds_menu_font.h tests/phase4_enhancements_fixture.c | build
+	$(CC) $(CFLAGS) $(WARN) -Iport port/rgds_settings.c port/rgds_settings_store.c tests/phase4_enhancements_fixture.c -o $@
 
-build/phase5_saves_fixture: port/rgds_autosave.c port/rgds_autosave.h port/rgds_savestate.c port/rgds_savestate.h port/rgds_settings.c port/rgds_settings.h port/rgds_menu_font.h tests/phase5_saves_fixture.c | build
-	$(CC) $(CFLAGS) $(WARN) -DRGDS_AUTOSAVE_TESTING -Iport port/rgds_autosave.c port/rgds_savestate.c port/rgds_settings.c tests/phase5_saves_fixture.c -o $@
+build/phase5_saves_fixture: port/rgds_autosave.c port/rgds_autosave.h port/rgds_savestate.c port/rgds_savestate.h port/rgds_settings.c port/rgds_settings_store.c port/rgds_settings_internal.h port/rgds_settings.h port/rgds_menu_font.h tests/phase5_saves_fixture.c | build
+	$(CC) $(CFLAGS) $(WARN) -DRGDS_AUTOSAVE_TESTING -Iport port/rgds_autosave.c port/rgds_savestate.c port/rgds_settings.c port/rgds_settings_store.c tests/phase5_saves_fixture.c -o $@
 
 build/autosave_policy_fixture: port/rgds_autosave.c port/rgds_autosave.h tests/autosave_policy_fixture.c | build
 	$(CC) $(CFLAGS) $(WARN) -Iport port/rgds_autosave.c tests/autosave_policy_fixture.c -o $@
@@ -65,10 +68,10 @@ build/autosave_policy_fixture: port/rgds_autosave.c port/rgds_autosave.h tests/a
 build/sram_store_fixture: port/rgds_autosave.c port/rgds_autosave.h tests/sram_store_fixture.c | build
 	$(CC) $(CFLAGS) $(WARN) -DRGDS_AUTOSAVE_TESTING -Iport port/rgds_autosave.c tests/sram_store_fixture.c -o $@
 
-build/miyoo_fixes_fixture: port/rgds_surface_blend.h port/rgds_fix_rules.h port/rgds_settings.c port/rgds_settings.h port/rgds_menu_font.h tests/miyoo_fixes_fixture.c | build
-	$(CC) $(CFLAGS) $(WARN) -Iport port/rgds_settings.c tests/miyoo_fixes_fixture.c -o $@
+build/miyoo_fixes_fixture: port/rgds_surface_blend.h port/rgds_fix_rules.h port/rgds_settings.c port/rgds_settings_store.c port/rgds_settings_internal.h port/rgds_settings.h port/rgds_menu_font.h tests/miyoo_fixes_fixture.c | build
+	$(CC) $(CFLAGS) $(WARN) -Iport port/rgds_settings.c port/rgds_settings_store.c tests/miyoo_fixes_fixture.c -o $@
 
-test: build/platform_evdev_fixture build/platform_controller_fixture build/platform_identity_fixture build/miyoo_fixes_fixture build/sram_store_fixture build/autosave_policy_fixture build/agent5_gpu_fixture build/rgds_settings_fixture build/banana_hotkeys_fixture build/banana_physical_input_fixture build/gles_fixture.so build/panel_fixture build/clock_fixture build/audio_pump_clock_fixture build/sdl_fixture build/banana_backlight_fixture build/desktop_input_fixture build/phase3_fixture build/phase4_fixture build/phase5_saves_fixture
+test: build/rgds_settings_store_fixture build/platform_evdev_fixture build/platform_controller_fixture build/platform_identity_fixture build/miyoo_fixes_fixture build/sram_store_fixture build/autosave_policy_fixture build/agent5_gpu_fixture build/rgds_settings_fixture build/banana_hotkeys_fixture build/banana_physical_input_fixture build/gles_fixture.so build/panel_fixture build/clock_fixture build/audio_pump_clock_fixture build/sdl_fixture build/banana_backlight_fixture build/desktop_input_fixture build/phase3_fixture build/phase4_fixture build/phase5_saves_fixture
 	python3 tests/run_gles.py "$(CURDIR)/build/gles_fixture.so"
 	./build/panel_fixture
 	./build/clock_fixture
@@ -81,6 +84,7 @@ test: build/platform_evdev_fixture build/platform_controller_fixture build/platf
 	./build/platform_controller_fixture
 	./build/platform_evdev_fixture
 	./build/rgds_settings_fixture
+	./build/rgds_settings_store_fixture
 	./build/agent5_gpu_fixture
 	./build/phase5_saves_fixture
 	SDL_VIDEODRIVER=offscreen SDL_AUDIODRIVER=dummy SDL_VIDEO_GL_DRIVER=$(SDL_TEST_GL_DRIVER) EGL_PLATFORM=surfaceless LIBGL_ALWAYS_SOFTWARE=1 ./build/sdl_fixture
