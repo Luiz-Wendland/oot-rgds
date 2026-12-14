@@ -112,13 +112,23 @@ echo 'PASS: actual donor raw cartridge vs repacked VROM DMA, LP64 request layout
 python3 - "$donor/src/code/z_demo.c" "$tmp/normalizer.c" <<'PY'
 import sys
 from pathlib import Path
-s=Path(sys.argv[1]).read_text()
+lines=Path(sys.argv[1]).read_text().splitlines(keepends=True)
 marker='/* --- PORT: cutscene packed-field byte-order normalization'
-a=s.rfind('#if',0,s.index(marker))
-b=s.index('void Cutscene_ProcessScript(',a)
-Path(sys.argv[2]).write_text('#include "cutscene.h"\n#include "memory_utils.h"\n'+s[a:b])
+starts=[i for i,line in enumerate(lines) if line.startswith(marker)]
+if len(starts)!=1 or starts[0]==0:
+    raise SystemExit('expected one guarded cutscene normalizer')
+a=starts[0]-1
+if lines[a].strip()!='#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)':
+    raise SystemExit('unexpected cutscene normalizer guard')
+# End at the normalizer's own closing guard, not at ProcessScript:
+# later donor patches insert unrelated gameplay helpers before that function.
+ends=[i for i in range(a+2,len(lines)) if lines[i].startswith('/* --- END PORT ')]
+if not ends or ends[0]+1>=len(lines) or lines[ends[0]+1].strip()!='#endif':
+    raise SystemExit('missing cutscene normalizer closing guard')
+b=ends[0]+2
+Path(sys.argv[2]).write_text('#include "cutscene.h"\n#include "memory_utils.h"\n'+''.join(lines[a:b]))
 PY
-"$cc" "${flags[@]}" -c "$tmp/normalizer.c" -o "$tmp/normalizer.o"
+"$cc" "${flags[@]}" -Werror=implicit-function-declaration -c "$tmp/normalizer.c" -o "$tmp/normalizer.o"
 "$cc" "${flags[@]}" -c "$donor/src/code/code_n64dd_800AD410.c" -o "$tmp/retail-dd.o"
 "$cc" "${flags[@]}" -c "$repo/tests/native-cutscene.c" -o "$tmp/cutscene-test.o"
 "$cc" -static -no-pie -Wl,-Ttext-segment=0x20000000 "$tmp/cutscene-test.o" "$tmp/normalizer.o" "$tmp/retail-dd.o" -o "$tmp/cutscene-test"
