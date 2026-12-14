@@ -206,7 +206,7 @@ jobs:
         run: bash tools/test-consolidation.sh donor
 
   p2-arm64-candidate:
-    needs: real-donor-visual
+    needs: [real-donor-visual, native-donor-abi]
     if: github.repository == 'Luiz-Wendland/oot-rgds' && github.ref == 'refs/heads/experimental/native-monolith' && github.event.repository.private == false
     runs-on: ubuntu-24.04
     timeout-minutes: 55
@@ -274,6 +274,31 @@ jobs:
             donor/build/rgds-romfree/player/p2-candidate-manifest.json
           if-no-files-found: error
           retention-days: 7
+      - name: Stage only the sealed physical-test ZIP and its exact checksum
+        if: success()
+        shell: bash
+        run: |
+          set -euo pipefail
+          player=donor/build/rgds-romfree/player
+          out=build/physical-test-download
+          mkdir -p "$out"
+          cp "$player/oot-rgds-plus-p2-candidate.zip" "$out/"
+          cp "$player/p2-candidate-manifest.json" "$out/"
+          expected="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["candidate_zip_sha256"])' "$out/p2-candidate-manifest.json")"
+          printf '%s  %s\n' "$expected" oot-rgds-plus-p2-candidate.zip > "$out/SHA256SUMS"
+          (cd "$out" && sha256sum -c SHA256SUMS)
+      - name: Retain audited experimental installation ZIP
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: oot-rgds-native-monolith-${{ github.sha }}
+          path: |
+            build/physical-test-download/oot-rgds-plus-p2-candidate.zip
+            build/physical-test-download/SHA256SUMS
+            build/physical-test-download/p2-candidate-manifest.json
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
       - name: Clean all unsealed ELF and build objects
         if: always()
         run: |

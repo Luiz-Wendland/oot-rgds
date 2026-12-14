@@ -102,11 +102,18 @@ successful, not merely a green compilation. The donor ABI job runs the
 existing ARM64 game/audio and synthetic consolidation suites; it does
 not execute a complete retail game or require a ROM. Check donor tree parity, architecture boundaries,
 actual donor ABI, fixture/source/pixel/D24 parity, all native objects
-and the sealed ROM-free archive gate. The workflow retains structural
-JSON and visual/text evidence only. The candidate manifest binds
-source, ZIP, sealed ELF, recipe and link identities. The archive and
-unsealed objects are not uploaded by this workflow. Rebuilding is a
-separate operation; do not assume a later archive has the same hash.
+and the sealed ROM-free archive gate. Once both prerequisite jobs and
+all ARM64 package checks pass, the workflow retains structural and
+visual evidence plus the audited installation ZIP, SHA256SUMS and
+candidate manifest in the `oot-rgds-native-monolith-<commit>` Actions
+artifact (14 days, subject to repository retention policy). The outer
+Actions archive is not the installation ZIP: extract it first, verify
+`sha256sum -c SHA256SUMS`, and install the inner ZIP according to the
+installation guide. The manifest binds the source, ZIP, sealed ELF,
+recipe and link identities. No unsealed objects, ROM, local cache or
+saves are uploaded. The artifact is an experimental device-test
+candidate, not a stable release or physical validation. Rebuilding may
+produce a different archive hash.
 
 Physical acceptance is deliberately short and separate. After explicit
 authorization to build a test package, back up the game folder and
