@@ -8,8 +8,11 @@ SDL_TEST_INC = -Icontracts/sdl2
 SDL_TEST_LIBS ?= -l:libSDL2-2.0.so.0
 SDL_TEST_GL_DRIVER ?= libGL.so.1
 MODULES = gfx_rgds_gles rgds_shader_source rgds_texture_resources rgds_replay_record rgds_replay_state rgds_compositor rgds_render_targets rgds_panel banana_platform platform_identity platform_controller platform_evdev platform_lifecycle platform_display platform_settings platform_ui banana_audio frame_clock dobra_frame rgds_settings rgds_settings_store rgds_settings_panel perf_overlay rgds_autosave rgds_savestate
-.PHONY: all test clean target-modules
+.PHONY: all test clean target-modules host-module-census
 all: test
+# Inventory only: no compilation, assets or donor needed.
+host-module-census:
+	@printf 'port/%s.c\n' $(MODULES)
 build:
 	mkdir -p $@
 build/native_vrom_lookup_fixture: port/native_vrom_lookup.c port/native_vrom_lookup.h tests/native_vrom_lookup_fixture.c | build

@@ -117,6 +117,23 @@ jobs:
           test "$(git -C donor rev-parse HEAD)" = 2e5f586466b95fd64eb82914a1fc5e83e3de3f94
           python3 tools/native_workspace.py prepare --compare-legacy
           python3 tools/native_workspace.py verify
+      - name: Verify actual donor interface ABI and Make source inventory
+        run: |
+          set -euo pipefail
+          mkdir -p build/architecture
+          python3 tests/native_build_contract_fixture.py
+          python3 tools/native_build_contract.py --donor donor --output build/architecture/build-inventory.json
+          for headers in fixture donor; do
+            if [[ "$headers" == fixture ]]; then
+              inc=(-Icontracts)
+            else
+              inc=(-Idonor/port/src/gfx -Idonor/port/include)
+            fi
+            aarch64-linux-gnu-gcc -std=gnu11 -O2 -Wall -Wextra -Werror -static "${inc[@]}" tests/native_interface_abi.c -o "build/architecture/abi-$headers"
+            qemu-aarch64 "build/architecture/abi-$headers" > "build/architecture/abi-$headers.txt"
+          done
+          cmp build/architecture/abi-fixture.txt build/architecture/abi-donor.txt
+          echo "PASS: actual ARM64 donor callback types, shared structure layouts, constants and mux fields agree with fixture declarations"
       - name: Verify restored overlay data with the real patched donor
         run: python3 tests/native-overlay-host-fixture.py donor
       - name: Run actual GBI interpreter and GLES pixel regressions
@@ -142,6 +159,9 @@ jobs:
             build/p2-shaders/material-identity.json
             build/p2-evidence/p6-workload.json
             build/architecture/dependencies.json
+            build/architecture/build-inventory.json
+            build/architecture/abi-fixture.txt
+            build/architecture/abi-donor.txt
             build/p6-vertex-pack/host.csv
             build/p6-vertex-pack/host.txt
             build/p6-batch-census/fixture-row.txt
@@ -195,6 +215,8 @@ jobs:
             CC="$BANANA_CC" OBJCOPY="$BANANA_OBJCOPY" \
             SDL_CFLAGS="$BANANA_SDL_CFLAGS" SDL_LIBS="$BANANA_SDL_LIBS" native-romfree-player
           cat donor/build/rgds-romfree/player/link-report.json | tee -a "$GITHUB_STEP_SUMMARY"
+          python3 tools/native_build_contract.py --donor donor --cc "$BANANA_CC" --plan "$plan" --compiled --output build/architecture/arm64-build.json
+          cat build/architecture/arm64-build.json | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Seal and archive-audit ROM-free physical-test candidate (no ROM)
         if: success()
         shell: bash
@@ -210,6 +232,14 @@ jobs:
           python3 tests/p19_archive_gate.py "$player/oot-rgds-plus-p2-candidate.zip" "$player/package-report.json" "$player/link-report.json"
           test -s "$player/oot-rgds-plus-p2-candidate.zip"
           python3 tools/p2_candidate_gate.py --candidate "$player/oot-rgds-plus-p2-candidate.zip" "$player/package-report.json" "$player/link-report.json" "$player/p2-candidate-manifest.json"
+      - name: Retain structural ARM64 build evidence only
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: native-arm64-build-contract
+          path: build/architecture/arm64-build.json
+          if-no-files-found: error
+          retention-days: 7
       - name: Clean all unsealed ELF and build objects
         if: always()
         run: |

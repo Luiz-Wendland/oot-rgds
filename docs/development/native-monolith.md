@@ -574,3 +574,33 @@ P7 follow-up: inventory public donor ABI and explicit build consumers;
 retain all existing parity/ROM-free gates and physical acceptance as a
 separate requirement. No merge, new release, default optimization or
 performance claim.
+
+## P7b: build inventory and actual donor ABI witness
+
+The source inventory is checked through Make's actual host/native
+manifest targets rather than regex-matching variable assignments.
+All 44 port C translation units are accounted for: 25 in the host
+module archive, 40 in the base native build and four additional
+repacked-asset units. The source-only and planned native lists must
+agree. Explicitly account for native-only adapters; reject missing,
+duplicate, unexpected or overlapping source/object entries.
+An ARM64 witness compiles separately with the fixture declarations
+and actual patched donor headers, checks every renderer/window
+callback type and compares sizes, alignments, member offsets and
+widths of six shared structures, mux constants and all nibble
+positions. QEMU executes both witnesses; this does not replace the
+existing Gfx/Acmd, pointer relocation or game ABI fixtures.
+
+After the actual BananaOS SDK source-only build, the build contract
+checks the compiled manifest, all 44 port objects' ELF machine/type
+and dependency records, the generated version dependency, actual
+donor API headers (never fixture headers), and the selected linked
+donor bridge. The callback tables must retain their 160/64-byte
+LP64 extents; bridge functions and build-identity objects must be
+defined with expected symbol kinds. The report contains structural
+counts and symbol names only, no addresses, binary, payload or local
+paths. CI uploads only JSON and text witnesses, not a player or any
+assets. Mutation fixtures exercise inventory, dependency and linked
+symbol failures. This is a selected interface/build audit, not a
+complete ABI signature or hardware equivalence proof. No change to
+compiler flags, donor tree, runtime algorithms or release policy.
