@@ -47,7 +47,7 @@ def load_manifest():
         "RGDS_P2R_AUDIO_FIRST":("1","0",loop,'audio_first=!audio_env||strcmp(audio_env,"0")!=0;'),
         "RGDS_P2R_BUDGET":("0","1",loop,'budget_admission=budget_env&&strcmp(budget_env,"1")==0;'),
         "RGDS_P2R_PRIME_MS":("32",None,audio,'#define START_FRAMES 1024u'),
-        "RGDS_P2R_COMPOSE_CLEAR":("0","1",renderer,'s.force_compose_clear=clear&&strcmp(clear,"1")==0;'),
+        "RGDS_P2R_COMPOSE_CLEAR":("0","1",renderer,'compositor.force_compose_clear=clear&&strcmp(clear,"1")==0;'),
         "RGDS_P2R_KEEP_UPPER_DEPTH":("0","1",renderer,'s.keep_upper_depth=keep&&strcmp(keep,"1")==0;'),
         "RGDS_P2R_RAW_REGISTERS":("0","1",renderer,'s.raw_registers=raw&&strcmp(raw,"1")==0;'),
     }

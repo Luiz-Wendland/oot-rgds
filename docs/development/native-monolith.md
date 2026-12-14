@@ -254,3 +254,22 @@ updates, scaling, dither and explicit cache invalidation at a new pass.
 Optimized/reference image and real-donor regressions plus ARM64 remain
 mandatory. Multi-pass canonical/preview execution remains with the
 backend until target ownership is separated.
+
+## P4d.1: stacked compositor and lower image publication
+
+rgds_compositor.c owns lower RGBA storage, its successful-upload CPU
+shadow, row-range dirty detection, fullscreen programs/VAO, filter/dim
+selection and stacked layout submission. The renderer borrows the
+fullscreen VAO for depth conversion and supplies the upper texture;
+depth program and canonical/preview/upper targets remain with the
+backend. Shader source strings, compile/link order, init and teardown
+ordering, color-mask checks, overlay placement, state accounting and
+the caller's final restore/check remain unchanged. The compositor never
+swaps, requests readbacks or owns the canonical frame. No new GPU
+allocation or extra CPU image copy; existing shadow storage moves
+intact. The mock fixture tests dirty row span, unchanged fast path,
+failed-upload recovery, resume invalidation, 640x960 and 1024x1536
+layout, effects/plain/overlay paths and mandatory clear for letterbox
+or partial channel mask. The ARM64 policy gate still checks the exact
+opt-in override, now against the relocated compositor field. Existing
+real GLES/GBI regression and ROM-free gates remain mandatory.

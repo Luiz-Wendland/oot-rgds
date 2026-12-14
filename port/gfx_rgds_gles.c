@@ -8,6 +8,7 @@
 #include "rgds_texture_resources.h"
 #include "rgds_replay_record.h"
 #include "rgds_replay_state.h"
+#include "rgds_compositor.h"
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
@@ -36,14 +37,7 @@ static struct {
     struct RgdsShaderIndex shader_index;
 #endif
     unsigned np;
-    GLuint vs,fbo,depth,top,bottom,stream,vao,compose,cvao;
-    GLint compose_flip,compose_dim,compose_filter_mode,compose_filter_intensity;
-    GLuint compose_plain;
-    GLint compose_plain_flip;
-    int bottom_shadow_valid;
-    /* CPU-owned snapshot of the last successful panel publication.
-     * No readback, separate texture or change of panel update cadence. */
-    uint8_t bottom_shadow[RGDS_W*RGDS_H*4];
+    GLuint vs,fbo,depth,top,stream,vao;
     GLuint depth_fbo,depth_rgba,depth_program;
     GLuint decal_fbo,decal_color,decal_original;
     /* One color-only alias for canonical, preview and each upper preset.
@@ -56,14 +50,13 @@ static struct {
     uint32_t depth_cpu[RGDS_W*RGDS_H];
     struct GfxCombineConsts cc;
     unsigned dither_mode,dither_epoch;
-    int dither_disabled, menu_visible, filter_mode, vanishing_paths;
-    float filter_intensity;
+    int dither_disabled,vanishing_paths;
     struct RgdsRenderStats stats;
     struct RgdsStallSpan shader_stall;
     int material_trace;
     /* Diagnostic, fixed for a context lifetime. These disable only
      * GLES invalidate hints, never shader equations or target sizes. */
-    int force_compose_clear,keep_upper_depth,raw_registers;
+    int keep_upper_depth,raw_registers;
     enum GpuProbe gpu_probe;
     unsigned material_trace_lines;
     uint32_t material_trace_seen[SHADER_LIMIT];
@@ -72,6 +65,7 @@ static struct {
     char error[1024];
 } s;
 static struct RgdsReplayRecord rec;
+static struct RgdsCompositor compositor;
 static struct RgdsTextureResources textures;
 static const struct RgdsTextureServices texture_services;
 /* A deferred target is valid only while this exact sealed record owns
@@ -118,6 +112,7 @@ struct RgdsStallSpan rgds_gles_take_shader_stall_window(void){
     return out;
 }
 static int check(const char *where){GLenum e=gl.GetError();return e==GL_NO_ERROR&&!s.error[0]?1:fail("%s: GLES error 0x%x",where,e);}
+static const struct RgdsComposeServices compose_services={&gl,&s.stats,fail,check};
 static GLuint shader(GLenum kind,const char *src){GLuint sh=gl.CreateShader(kind);GLint ok=0;if(!sh){fail("CreateShader");return 0;}gl.ShaderSource(sh,1,&src,NULL);gl.CompileShader(sh);gl.GetShaderiv(sh,GL_COMPILE_STATUS,&ok);if(!ok){char log[768]={0};gl.GetShaderInfoLog(sh,sizeof log,NULL,log);fail("shader compile: %s",log);gl.DeleteShader(sh);return 0;}return sh;}
 static GLuint link_program(GLuint vs,GLuint fs){if(!vs||!fs)return 0;GLuint p=gl.CreateProgram();GLint ok=0;if(!p){fail("CreateProgram");return 0;}gl.AttachShader(p,vs);gl.AttachShader(p,fs);gl.LinkProgram(p);gl.GetProgramiv(p,GL_LINK_STATUS,&ok);if(!ok){char log[768]={0};gl.GetProgramInfoLog(p,sizeof log,NULL,log);fail("shader link: %s",log);gl.DeleteProgram(p);return 0;}return p;}
 #ifdef RGDS_HOST_SHADER_AUDIT
@@ -621,14 +616,8 @@ void rgds_gles_set_rdp_dither(unsigned mode){
 }
 void rgds_gles_set_dither_enabled(int enabled){s.dither_disabled=!enabled;}
 void rgds_gles_set_vanishing_paths(int enabled){s.vanishing_paths=!!enabled;}
-void rgds_gles_set_presentation_filter(int mode,int intensity_pct){
-    if(mode<0||mode>2)mode=0;
-    if(intensity_pct<0)intensity_pct=0;
-    if(intensity_pct>100)intensity_pct=100;
-    s.filter_mode=mode;
-    s.filter_intensity=(float)intensity_pct/100.0f;
-}
-void rgds_gles_set_menu_visible(int visible){s.menu_visible=visible!=0;}
+void rgds_gles_set_presentation_filter(int mode,int intensity_pct){rgds_compositor_set_filter(&compositor,mode,intensity_pct);}
+void rgds_gles_set_menu_visible(int visible){rgds_compositor_set_menu(&compositor,visible);}
 /* CC9's byte texture path rounds RGBA8 nearest fetches into the
  * same exact byte domain as its 3/4-tap filter. With a 1x1 image all
  * taps are the same texel, under every supported wrap mode. This is
@@ -1158,7 +1147,7 @@ static int capture_depth(void){
     work_bind_fbo(GL_FRAMEBUFFER,s.depth_fbo);
     gl.Viewport(0,0,RGDS_W,RGDS_H);
     gl.UseProgram(s.depth_program);
-    gl.BindVertexArray(s.cvao);
+    gl.BindVertexArray(compositor.cvao);
     gl.BindTexture(GL_TEXTURE_2D,s.depth);
     gl.DrawArrays(GL_TRIANGLES,0,3);
     work_read(0,0,RGDS_W,RGDS_H,GL_RGBA,GL_UNSIGNED_BYTE,s.depth_cpu);
@@ -1192,124 +1181,12 @@ const uint32_t *Port3ds_GetDepth(int *width,int *height){
 }
 int rgds_gles_bottom(const uint8_t rgba[RGDS_W*RGDS_H*4]){
     if(!s.ready||!rgba||s.error[0])return 0;
-    const size_t stride=RGDS_W*4u;
-    int first=0,end=RGDS_H;
-    if(RGDS_P2_PANEL_DIRTY&&s.bottom_shadow_valid){
-        /* Find the smallest contiguous row span containing all changes.
-         * Whole rows keep the old unpack stride, no PixelStore changes,
-         * staging allocations or per-pixel scans. Far-apart changes
-         * naturally fall back to a larger span/full upload. */
-        while(first<end&&!memcmp(rgba+(size_t)first*stride,
-            s.bottom_shadow+(size_t)first*stride,stride))first++;
-        if(first==end){
-            if(!check("bottom unchanged"))return 0;
-            s.stats.bottom_unchanged++;return 1;
-        }
-        while(end>first+1&&!memcmp(rgba+(size_t)(end-1)*stride,
-            s.bottom_shadow+(size_t)(end-1)*stride,stride))end--;
-    }
-    bind(0,s.bottom);
-    gl.TexSubImage2D(GL_TEXTURE_2D,0,0,first,RGDS_W,end-first,
-        GL_RGBA,GL_UNSIGNED_BYTE,rgba+(size_t)first*stride);
-    if(!check("bottom upload")){s.bottom_shadow_valid=0;return 0;}
-    size_t bytes=(size_t)(end-first)*stride;
-    if(RGDS_P2_PANEL_DIRTY){
-        memcpy(s.bottom_shadow+(size_t)first*stride,rgba+(size_t)first*stride,bytes);
-        s.bottom_shadow_valid=1;
-    }
-    s.stats.bottom_uploads++;s.stats.bottom_upload_bytes+=bytes;
-    if(first||end!=RGDS_H)s.stats.bottom_partial_uploads++;
-    return 1;
-}
-/* Dobra coordinates are top-left, GLES viewports bottom-left. The
- * framebuffer texture has its top at v=1; CPU rows have top at v=0. */
-/* All composition calls below are within one renderer-owned scope.
- * No cached global GL bindings or uniforms across external draws. */
-static void compose_use(GLuint program){
-    gl.UseProgram(program);s.stats.compose_program_binds++;
-}
-static void compose_i(GLint loc,int value){
-    if(loc>=0){gl.Uniform1i(loc,value);s.stats.compose_uniform_calls++;}
-}
-static void compose_f(GLint loc,float value){
-    if(loc>=0){gl.Uniform1f(loc,value);s.stats.compose_uniform_calls++;}
-}
-static void compose_layer(int h,DobraRect r,GLuint tex,int top_at_v0,GLint flip,int plain){
-    gl.Viewport(r.x,h-r.y-r.h,r.w,r.h);bind(0,tex);
-    if(flip>=0)compose_i(flip,top_at_v0);
-    else s.stats.compose_flip_skips++;
-    gl.DrawArrays(GL_TRIANGLES,0,3);
-    if(plain)s.stats.compose_plain_layers++;
-    else s.stats.compose_effect_layers++;
-}
-/* Full-height adjacent rectangles, no bars or uncovered pixels.
- * Drawable dimensions come from SDL_GL_GetDrawableSize in production.
- * All compose draws overwrite RGBA (blend/depth/scissor disabled);
- * cull, stencil and sample state are owned by this GLES renderer.
- * A partial write mask must retain the previous framebuffer channels.
- *
- * A tile renderer may implement glClear as a cheap load-op, so merely
- * dropping the clear can force a load of the previous image. Discard
- * its old contents instead when every channel will be overwritten.
- * This is an optional core GLES3 hint, not a measured Mali speedup. */
-static int compose_full_overwrite(const DobraLayout *l,int w,int h){
-    if(!RGDS_P2_COMPOSE_DISCARD||s.force_compose_clear||!l->has_lower||
-       l->upper.x!=0||l->lower.x!=0||l->upper.w!=w||l->lower.w!=w||
-       l->upper.y!=0||l->upper.h<=0||l->upper.h>=h||
-       l->lower.y!=l->upper.h||l->lower.h!=h-l->upper.h)return 0;
-    GLint mask[4];
-    gl.GetIntegerv(GL_COLOR_WRITEMASK,mask);
-    return mask[0]&&mask[1]&&mask[2]&&mask[3];
+    return rgds_compositor_bottom(&compositor,&compose_services,rgba);
 }
 int rgds_gles_compose(int w,int h){
-    DobraLayout l;
-    DobraLayer upper={present_top?present_top:s.top,RGDS_W,RGDS_H,0},lower={s.bottom,RGDS_W,RGDS_H,0};
-    /* Do not invalidate the default framebuffer after an earlier
-     * renderer failure. A failed frame must not become a swap candidate. */
-    if(!s.ready||s.frame||s.error[0]||w<4||h<8||!dobra_layout(w,h,w,h/2,&upper,&lower,&l))
-        return fail("invalid composition");
-    work_bind_fbo(GL_FRAMEBUFFER,0);gl.Disable(GL_DEPTH_TEST);gl.Disable(GL_SCISSOR_TEST);
-    gl.Disable(GL_BLEND);gl.Disable(GL_POLYGON_OFFSET_FILL);
-    /* Clear/invalidate ignores the viewport with scissor disabled.
-     * Both layers and the overlay install their own viewports. */
-    if(!RGDS_P2_COMPOSE_STATE)gl.Viewport(0,0,w,h);
-    else s.stats.compose_viewport_skips++;
-    gl.ClearColor(0,0,0,1);
-    if(compose_full_overwrite(&l,w,h)){
-        /* Default FBO uses GL_COLOR, not GL_COLOR_ATTACHMENT0. */
-        const GLenum old=GL_COLOR;
-        gl.InvalidateFramebuffer(GL_FRAMEBUFFER,1,&old);
-        s.stats.compose_full_overwrites++;
-    }else{
-        gl.Clear(GL_COLOR_BUFFER_BIT);
-        s.stats.compose_clears++;
-    }
-    const int plain=RGDS_P2_COMPOSE_PLAIN&&s.compose_plain!=0;
-    const int upper_plain=plain&&!s.filter_mode&&!s.menu_visible;
-    compose_use(upper_plain?s.compose_plain:s.compose);
-    gl.BindVertexArray(s.cvao);gl.BindSampler(0,0);
-    if(!upper_plain){
-        /* A filtered/dim upper remains the original shader. With a
-         * distinct plain program there is no need to reset its state
-         * for the following layers; explicitly install every live value
-         * when using the effects shader again. */
-        if(plain||s.menu_visible)compose_i(s.compose_dim,s.menu_visible);
-        compose_i(s.compose_filter_mode,s.filter_mode);
-        compose_f(s.compose_filter_intensity,s.filter_intensity);
-    }
-    compose_layer(h,l.upper,upper.image,0,upper_plain?s.compose_plain_flip:s.compose_flip,upper_plain);
-    GLint flip=plain?s.compose_plain_flip:s.compose_flip;
-    if(plain){
-        if(!upper_plain)compose_use(s.compose_plain);
-    }else{
-        compose_i(s.compose_filter_mode,0);
-        if(s.menu_visible)compose_i(s.compose_dim,0);
-    }
-    /* The opaque overlay uses the unfiltered compositor and sets flip=1
-     * if it draws. It never changes the program/VAO/sampler or FBO. */
-    int overlay=rgds_perf_overlay_compose(&gl,h,l.upper.x,l.upper.y,l.upper.w,l.upper.h,flip);
-    if(overlay)s.stats.compose_uniform_calls++;
-    compose_layer(h,l.lower,s.bottom,1,(RGDS_P2_COMPOSE_STATE&&overlay)?-1:flip,plain);
+    /* A failed frame must never become a swap candidate. */
+    if(!s.ready||s.frame||s.error[0])return fail("invalid composition");
+    if(!rgds_compositor_draw(&compositor,&compose_services,present_top?present_top:s.top,w,h))return 0;
     if(s.current)gl.UseProgram(s.current->id);
     apply_depth();blend(s.blend);
     if(!check("compose"))return 0;
@@ -1322,7 +1199,7 @@ int rgds_gles_verify_state(void){
     if(!version||strncmp(version,"OpenGL ES 3",11))return fail("GLES 3 context lost on resume");
     rgds_textures_reset_selection(&textures);
     /* Force a complete lower-panel restore even when CPU pixels match. */
-    s.bottom_shadow_valid=0;
+    rgds_compositor_invalidate_bottom(&compositor);
     rgds_textures_drain_pool(&textures,&texture_services);
     work_bind_fbo(GL_FRAMEBUFFER,0);
     gl.ActiveTexture(GL_TEXTURE0);
@@ -1342,7 +1219,7 @@ int rgds_gles_probe_top(void){
     present_top=s.top;
     return check("display probe");
 }
-int rgds_gles_open(RgdsGetProc get){if(s.ready||!get)return 0;memset(&s,0,sizeof s);memset(&textures,0,sizeof textures);rgds_textures_reset_selection(&textures);s.dither_mode=3;
+int rgds_gles_open(RgdsGetProc get){if(s.ready||!get)return 0;memset(&s,0,sizeof s);memset(&compositor,0,sizeof compositor);memset(&textures,0,sizeof textures);rgds_textures_reset_selection(&textures);s.dither_mode=3;
 #define LOAD(ret,name,args) do{void *p=get("gl" #name);if(!p)return fail("missing GLES function gl%s",#name);_Static_assert(sizeof p==sizeof gl.name,"proc pointer ABI");memcpy(&gl.name,&p,sizeof p);}while(0);
 RGDS_GL_FUNCTIONS(LOAD)
 #undef LOAD
@@ -1362,64 +1239,23 @@ RGDS_GL_FUNCTIONS(LOAD)
     const char *trace=getenv("RGDS_P2_MATERIAL_TRACE");
     s.material_trace=trace&&strcmp(trace,"1")==0;
     const char *clear=getenv("RGDS_P2R_COMPOSE_CLEAR"),*keep=getenv("RGDS_P2R_KEEP_UPPER_DEPTH");
-    s.force_compose_clear=clear&&strcmp(clear,"1")==0;
+    compositor.force_compose_clear=clear&&strcmp(clear,"1")==0;
     s.keep_upper_depth=keep&&strcmp(keep,"1")==0;
     const char *raw=getenv("RGDS_P2R_RAW_REGISTERS");
     s.raw_registers=raw&&strcmp(raw,"1")==0;
     fprintf(stderr,"[p2r-register-policy] effective_quantized=%d\n",
             RGDS_P2_EFFECTIVE_STATE&&!s.raw_registers);
     fprintf(stderr,"[p2r-fbo-policy] compose_invalidate=%d upper_depth_invalidate=%d\n",
-            RGDS_P2_COMPOSE_DISCARD&&!s.force_compose_clear,
+            RGDS_P2_COMPOSE_DISCARD&&!compositor.force_compose_clear,
             RGDS_P2_DISCARD_UPPER_DEPTH&&!s.keep_upper_depth);
     const char *pool=getenv("RGDS_P2_EXPERIMENTAL_RETIRED_POOL");
     textures.pool_enabled=pool&&strcmp(pool,"1")==0;
     const char *version=(const char*)gl.GetString(GL_VERSION);if(!version||strncmp(version,"OpenGL ES 3",11))return fail("GLES 3 context required");
     if(!rgds_textures_open_samplers(&textures,&texture_services))goto error;
     s.vs=shader(GL_VERTEX_SHADER,rgds_shader_vertex_source);if(!s.vs)goto error;
-    GLuint cv=shader(GL_VERTEX_SHADER,"#version 300 es\nout vec2 uv;void main(){vec2 p=vec2(float((gl_VertexID<<1)&2),float(gl_VertexID&2));uv=p;gl_Position=vec4(p*2.0-1.0,0,1);}");
-    GLuint cf=shader(GL_FRAGMENT_SHADER,
-        "#version 300 es\nprecision highp float;in vec2 uv;uniform sampler2D tex;"
-        "uniform bool flip_y,dim;uniform int filter_mode;uniform float filter_intensity;out vec4 c;"
-        "void main(){c=texture(tex,vec2(uv.x,flip_y?1.0-uv.y:uv.y));"
-        "if(filter_mode==1){float sl=0.5-0.5*cos(uv.y*1507.96447);c.rgb*=1.0-filter_intensity*0.45*sl;}"
-        "else if(filter_mode==2){float sl=0.5-0.5*cos(uv.y*1507.96447);float gr=0.5-0.5*cos(uv.x*2010.61930);"
-        "vec2 e=uv*2.0-1.0;float vig=clamp(1.0-0.18*dot(e,e),0.75,1.0);"
-        "c.rgb*=(1.0-filter_intensity*(0.38*sl+0.12*gr))*mix(1.0,vig,filter_intensity);}"
-        "if(dim)c.rgb*=0.55;}");
-    GLuint df=shader(GL_FRAGMENT_SHADER,
-        "#version 300 es\nprecision highp float;precision highp int;\n"
-        "uniform highp sampler2D depth_tex;out vec4 c;\n"
-        "void main(){float z=texelFetch(depth_tex,ivec2(gl_FragCoord.xy),0).r;"
-        "uint d=min(uint(roundEven(clamp(z,0.0,1.0)*16777215.0)),16777215u);"
-        "c=vec4(vec3(uvec3(d&255u,(d>>8u)&255u,(d>>16u)&255u))/255.0,1.0);}");
-    s.compose=link_program(cv,cf);s.depth_program=link_program(cv,df);
-    /* One extra program, sharing the existing vertex shader. Same
-     * texture sampling, precision, coordinates and RGBA as effects
-     * mode zero. No dynamic filter/dim branch in plain composition. */
-    if(RGDS_P2_COMPOSE_PLAIN){
-        GLuint pf=shader(GL_FRAGMENT_SHADER,
-            "#version 300 es\nprecision highp float;in vec2 uv;uniform sampler2D tex;"
-            "uniform bool flip_y;out vec4 c;"
-            "void main(){c=texture(tex,vec2(uv.x,flip_y?1.0-uv.y:uv.y));}");
-        s.compose_plain=link_program(cv,pf);
-        if(pf)gl.DeleteShader(pf);
-    }
-    if(cv)gl.DeleteShader(cv);
-    if(cf)gl.DeleteShader(cf);
-    if(df)gl.DeleteShader(df);
-    if(!s.compose||!s.depth_program||(RGDS_P2_COMPOSE_PLAIN&&!s.compose_plain))goto error;
-    gl.UseProgram(s.depth_program);gl.Uniform1i(gl.GetUniformLocation(s.depth_program,"depth_tex"),0);
-    gl.UseProgram(s.compose);gl.Uniform1i(gl.GetUniformLocation(s.compose,"tex"),0);gl.GenVertexArrays(1,&s.cvao);
-    s.compose_flip=gl.GetUniformLocation(s.compose,"flip_y");
-    s.compose_dim=gl.GetUniformLocation(s.compose,"dim");
-    s.compose_filter_mode=gl.GetUniformLocation(s.compose,"filter_mode");
-    s.compose_filter_intensity=gl.GetUniformLocation(s.compose,"filter_intensity");
-    if(s.compose_plain){
-        gl.UseProgram(s.compose_plain);
-        gl.Uniform1i(gl.GetUniformLocation(s.compose_plain,"tex"),0);
-        s.compose_plain_flip=gl.GetUniformLocation(s.compose_plain,"flip_y");
-    }
-    gl.GenTextures(1,&s.top);init_tex(s.top,RGDS_W,RGDS_H,NULL);gl.GenTextures(1,&s.bottom);uint8_t *zero=calloc(RGDS_W*RGDS_H,4);if(!zero){fail("bottom allocation");goto error;}init_tex(s.bottom,RGDS_W,RGDS_H,zero);free(zero);
+    if(!rgds_compositor_open_programs(&compositor,&compose_services,&s.depth_program,shader,link_program))goto error;
+    gl.GenTextures(1,&s.top);init_tex(s.top,RGDS_W,RGDS_H,NULL);
+    if(!rgds_compositor_open_bottom(&compositor,&compose_services,init_tex))goto error;
     gl.GenTextures(1,&s.depth);bind(0,s.depth);
     gl.TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_NEAREST);
     gl.TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_NEAREST);
@@ -1462,23 +1298,21 @@ void rgds_gles_close(void){
     for(unsigned i=0;i<s.np;i++)gl.DeleteProgram(s.prog[i].id);
     rgds_textures_close_slots(&textures,&texture_services);
     if(s.vs)gl.DeleteShader(s.vs);
-    if(s.compose)gl.DeleteProgram(s.compose);
-    if(s.compose_plain)gl.DeleteProgram(s.compose_plain);
-    s.compose_plain=0;s.bottom_shadow_valid=0;
+    rgds_compositor_close_programs(&compositor,&gl);
     if(s.stream)gl.DeleteBuffers(1,&s.stream);
     if(s.vao)gl.DeleteVertexArrays(1,&s.vao);
-    if(s.cvao)gl.DeleteVertexArrays(1,&s.cvao);
+    rgds_compositor_close_vao(&compositor,&gl);
     if(s.depth_program)gl.DeleteProgram(s.depth_program);
     if(s.depth)gl.DeleteTextures(1,&s.depth);
     if(s.depth_rgba)gl.DeleteTextures(1,&s.depth_rgba);
     if(s.depth_fbo)gl.DeleteFramebuffers(1,&s.depth_fbo);
     if(s.fbo)gl.DeleteFramebuffers(1,&s.fbo);
     if(s.top)gl.DeleteTextures(1,&s.top);
-    if(s.bottom)gl.DeleteTextures(1,&s.bottom);
+    rgds_compositor_close_bottom(&compositor,&gl);
     s.ready=0;s.np=0;
 #if RGDS_P2_SHADER_INDEX
     memset(&s.shader_index,0,sizeof s.shader_index);
 #endif
-    s.vs=s.compose=s.stream=s.vao=s.cvao=s.depth=s.fbo=s.top=s.bottom=s.depth_program=s.depth_rgba=s.depth_fbo=0;
+    s.vs=s.stream=s.vao=s.depth=s.fbo=s.top=s.depth_program=s.depth_rgba=s.depth_fbo=0;
     s.current=NULL;s.frame=s.depth_ready=s.depth_cached=s.depth_requested=0;
 }
