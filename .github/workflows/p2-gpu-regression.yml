@@ -27,6 +27,10 @@ on:
       - '.github/workflows/p2-gpu-regression.yml'
   workflow_dispatch:
     inputs:
+      publish_101:
+        description: 'Build, audit and publish v1.0.1 from main'
+        type: boolean
+        default: false
       build_arm64:
         description: 'Build one audited ARM64 P2 test candidate after host gates'
         type: boolean
@@ -132,7 +136,7 @@ jobs:
 
   p2-arm64-candidate:
     needs: real-donor-visual
-    if: github.repository == 'Luiz-Wendland/oot-rgds' && github.ref == 'refs/heads/main' && github.event.repository.private == false && (inputs.build_arm64 == true || contains(github.event.head_commit.message, '[p2-candidate]'))
+    if: github.repository == 'Luiz-Wendland/oot-rgds' && github.ref == 'refs/heads/main' && github.event.repository.private == false && (inputs.publish_101 == true || inputs.build_arm64 == true || contains(github.event.head_commit.message, '[p2-candidate]'))
     runs-on: ubuntu-24.04
     timeout-minutes: 55
     steps:
@@ -215,7 +219,7 @@ jobs:
 
   publish-101:
     needs: p2-arm64-candidate
-    if: github.event_name == 'push' && contains(github.event.head_commit.message, '[release-v1.0.1]')
+    if: inputs.publish_101 == true || (github.event_name == 'push' && contains(github.event.head_commit.message, '[release-v1.0.1]'))
     runs-on: ubuntu-24.04
     permissions:
       contents: write
