@@ -20,6 +20,9 @@ build/panel_fixture: port/dobra_frame.c port/dobra_frame.h port/dobra.h port/rgd
 	$(CC) $(CFLAGS) $(WARN) $(HOST_INC) port/dobra_frame.c port/rgds_panel.c tests/panel_fixture.c -lm -o $@
 build/clock_fixture: port/frame_clock.c port/frame_clock.h tests/clock_fixture.c port/p2r_stall.h port/audio_pump_clock.h | build
 	$(CC) $(CFLAGS) $(WARN) -Iport port/frame_clock.c tests/clock_fixture.c -o $@
+build/runtime_audio_fixture: port/runtime_audio.c port/runtime_audio.h port/audio_pump_clock.h port/p2r_stall.h port/banana_platform.h port/native_diag.h tests/runtime_audio_fixture.c | build
+	$(CC) $(CFLAGS) $(WARN) $(HOST_INC) port/runtime_audio.c tests/runtime_audio_fixture.c -o $@
+
 build/runtime_capture_fixture: port/runtime_capture.c port/runtime_capture.h port/gfx_rgds_gles.h port/banana_platform.h port/native_texture_order.h tests/runtime_capture_fixture.c $(wildcard port/*.h) | build
 	$(CC) $(CFLAGS) $(WARN) $(HOST_INC) port/runtime_capture.c tests/runtime_capture_fixture.c -o $@
 
@@ -74,12 +77,13 @@ build/sram_store_fixture: port/rgds_autosave.c port/rgds_autosave.h tests/sram_s
 build/miyoo_fixes_fixture: port/rgds_surface_blend.h port/rgds_fix_rules.h port/rgds_settings.c port/rgds_settings_store.c port/rgds_settings_internal.h port/rgds_settings.h port/rgds_menu_font.h tests/miyoo_fixes_fixture.c | build
 	$(CC) $(CFLAGS) $(WARN) -Iport port/rgds_settings.c port/rgds_settings_store.c tests/miyoo_fixes_fixture.c -o $@
 
-test: build/runtime_capture_fixture build/rgds_settings_store_fixture build/platform_evdev_fixture build/platform_controller_fixture build/platform_identity_fixture build/miyoo_fixes_fixture build/sram_store_fixture build/autosave_policy_fixture build/agent5_gpu_fixture build/rgds_settings_fixture build/banana_hotkeys_fixture build/banana_physical_input_fixture build/gles_fixture.so build/panel_fixture build/clock_fixture build/audio_pump_clock_fixture build/sdl_fixture build/banana_backlight_fixture build/desktop_input_fixture build/phase3_fixture build/phase4_fixture build/phase5_saves_fixture
+test: build/runtime_audio_fixture build/runtime_capture_fixture build/rgds_settings_store_fixture build/platform_evdev_fixture build/platform_controller_fixture build/platform_identity_fixture build/miyoo_fixes_fixture build/sram_store_fixture build/autosave_policy_fixture build/agent5_gpu_fixture build/rgds_settings_fixture build/banana_hotkeys_fixture build/banana_physical_input_fixture build/gles_fixture.so build/panel_fixture build/clock_fixture build/audio_pump_clock_fixture build/sdl_fixture build/banana_backlight_fixture build/desktop_input_fixture build/phase3_fixture build/phase4_fixture build/phase5_saves_fixture
 	python3 tests/run_gles.py "$(CURDIR)/build/gles_fixture.so"
 	./build/panel_fixture
 	./build/clock_fixture
 	./build/audio_pump_clock_fixture
 	./build/runtime_capture_fixture
+	./build/runtime_audio_fixture
 	./build/desktop_input_fixture build/desktop-input-test.txt
 	./build/banana_backlight_fixture
 	./build/banana_hotkeys_fixture

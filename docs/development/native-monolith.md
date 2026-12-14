@@ -164,3 +164,20 @@ The original texture invalidation sequence is preserved. A host fixture
 checks rejection outside update assembly, alignment, duplicate requests,
 one-time consumption, failure ordering, preview completion and queue
 boundaries. No changes to the frame clock, renderer, or scheduling policy.
+
+## P3b/c: mixer service and telemetry
+
+runtime_audio.c owns the synchronous pump schedule and counters. The loop
+retains update exclusion, ownership checks, clock wait and error policy.
+Resume rebases only due time and the last-pump anchor; reporting counters
+are retained. A deterministic fixture verifies queue observation, mixer
+and diagnostic ordering, the exact existing schedule functions, stalls and
+resume behavior. No new threads, reads or changes to audio timing policy.
+
+runtime_telemetry.c owns the report-window baselines, sensor deduplication,
+100-update report emission and the existing reporting-only resets. It
+receives clock and audio state by pointer, with no frame-clock copies.
+All legacy log tags, fields, denominators and cadence are retained.
+The scheduler still owns mode changes, the 20 Hz update boundary and
+canonical presentation. CI must verify the full ARM64 link and regression
+suite. Physical equivalence and timing changes are not yet established.
