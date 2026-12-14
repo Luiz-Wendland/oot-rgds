@@ -151,3 +151,16 @@ entry point and clears the same game pointers/requests. Existing touch,
 menu, resume and visual integration fixtures remain; a new deterministic
 test covers rejected top-screen touch, fallback ownership and exact
 350/90 ms navigation timing. No changes to panel painter algorithms.
+
+## P3a: canonical capture ownership
+
+runtime_capture.c owns the game frame capture request and ordered private
+desktop capture queue. The renderer still owns preview resources. The game
+loop retains the donor ABI and update/record phase, forwards validated
+requests, and performs the same synchronous canonical completion before
+presentation. Game-owned RAM captures suppress intermediate poses; desktop
+captures require a visible canonical without suppressing intermediates.
+The original texture invalidation sequence is preserved. A host fixture
+checks rejection outside update assembly, alignment, duplicate requests,
+one-time consumption, failure ordering, preview completion and queue
+boundaries. No changes to the frame clock, renderer, or scheduling policy.

@@ -16,7 +16,7 @@
 #include "rgds_settings.h"
 #include "rgds_autosave.h"
 #include "native_diag.h"
-#include "native_texture_order.h"
+#include "runtime_capture.h"
 
 /* Actual donor scheduler/Graph_Update boundary. No emulator, no 3DS
  * opaque OSTask copies. All game/mixer submissions are on this thread. */
@@ -152,61 +152,15 @@ static void report_sensor(void){
         v[0],v[1],v[2],v[3],v[4],v[5],v[6],v[7],v[8],v[9],v[10]);
 }
 
-static void *capture_dst;
-static unsigned desktop_capture_ticks[64],desktop_capture_count,desktop_capture_next;
+static struct RgdsCaptureState captures;
 static struct RgdsPanelStats report_panel;
-int PortRgds_AddDesktopCapture(unsigned tick){
-    if(!tick||desktop_capture_count==64||
-       (desktop_capture_count&&tick<=desktop_capture_ticks[desktop_capture_count-1]))return 0;
-    desktop_capture_ticks[desktop_capture_count++]=tick;return 1;
-}
-/* Explicit desktop only, in the private data directory; never overwrite. */
-static int write_ppm(const char *path,const uint8_t *rgba,int w,int h){
-    uint8_t *row=malloc((size_t)w*3);
-    if(!row)return 0;
-    FILE *out=fopen(path,"wbx");
-    if(!out){free(row);return 0;}
-    int ok=fprintf(out,"P6\n%d %d\n255\n",w,h)>0;
-    for(int y=0;ok&&y<h;y++){
-        const uint8_t *src=rgba+(size_t)(h-1-y)*w*4u;
-        for(int x=0;x<w;x++){
-            row[x*3]=src[x*4];row[x*3+1]=src[x*4+1];row[x*3+2]=src[x*4+2];
-        }
-        ok=fwrite(row,1,(size_t)w*3,out)==(size_t)w*3;
-    }
-    if(fclose(out))ok=0;
-    free(row);
-    if(!ok)remove(path); /* only this newly-created incomplete output */
-    return ok;
-}
-static int desktop_capture(unsigned tick){
-    const size_t bytes=RGDS_W*RGDS_H*4u;
-    uint8_t *top=malloc(bytes);
-    int w=0,h=0;
-    uint8_t *stack=rgds_platform_debug_capture_stack(&w,&h);
-    int ok=top&&stack&&rgds_gles_debug_capture_top(top,bytes);
-    char top_path[64],stack_path[64];
-    snprintf(top_path,sizeof top_path,"desktop-top-%u.ppm",tick);
-    snprintf(stack_path,sizeof stack_path,"desktop-stack-%u.ppm",tick);
-    if(ok)ok=write_ppm(top_path,top,RGDS_W,RGDS_H)&&write_ppm(stack_path,stack,w,h);
-    free(top);free(stack);
-    if(ok)fprintf(stderr,"[desktop] private canonical capture tick=%u files=%s,%s\n",tick,top_path,stack_path);
-    return ok;
-}
+int PortRgds_AddDesktopCapture(unsigned tick){return rgds_capture_add_tick(&captures,tick);}
 void PortRgds_RequestPreview(void *dst,unsigned w,unsigned h){
-    if(!in_update||recorded||!rgds_gles_request_preview(dst,w,h)){
-        fprintf(stderr,"[native-game] invalid equipment preview request\n");failed=1;
-    }
+    if(!rgds_capture_request_preview(&captures,in_update,recorded,dst,w,h))failed=1;
 }
-extern void gfx_texture_cache_invalidate_range(const void*,uint32_t);
-/* The game requests a capture while assembling a logic frame, before
- * PortGfx_RunTask. Only the corresponding canonical draw may fulfil it. */
+/* Donor ABI remains stable. Only this update's canonical may fulfill it. */
 void PortRgds_RequestFrame5551(void *dst){
-    if(!in_update||recorded||capture_dst||!dst||((uintptr_t)dst&7u)){
-        fprintf(stderr,"[native-game] invalid pause/transition capture request\n");
-        failed=1;return;
-    }
-    capture_dst=dst;
+    if(!rgds_capture_request_frame(&captures,in_update,recorded,dst))failed=1;
 }
 struct Tick {void (*update)(void*);void *data;};
 
@@ -415,7 +369,7 @@ static int pause_for_settings(void){
 }
 static int logic_record(void *data){
     struct Tick *t=data;task_count=recorded=0;
-    if(capture_dst||rgds_gles_preview_pending()){fprintf(stderr,"[native-game] unfulfilled canonical capture\n");failed=1;return 0;}
+    if(rgds_capture_pending(&captures)){fprintf(stderr,"[native-game] unfulfilled canonical capture\n");failed=1;return 0;}
     rgds_diag_tick((unsigned)clock_state.logic_updates+1);rgds_diag_stage(DIAG_INPUT);
     rgds_platform_logic_input();
     if(PortRgds_ShouldQuit()||!pause_for_suspend(1)||!pause_for_settings())return 0;
@@ -444,7 +398,7 @@ static int logic_record(void *data){
     if(!recorded||task_count!=1){fprintf(stderr,"[native-game] missing completed graphics record\n");failed=1;return 0;}
     return !PortRgds_ShouldQuit();
 }
-static int canonical_only(void *ctx){(void)ctx;return capture_dst!=NULL||rgds_gles_preview_pending();}
+static int canonical_only(void *ctx){(void)ctx;return rgds_capture_pending(&captures);}
 static int prepare_canonical(void *ctx){
     (void)poll_presentation_owner(ctx);
     /* A sealed record remains owned by this tick. If the lid closed
@@ -461,32 +415,11 @@ static int draw_pose(void *ctx,unsigned n,unsigned d){
      * count duplicate frames or expose incomplete offscreen RAM effects. */
     /* Defense against an unexpected request outside the declared policy. */
     if(canonical_only(ctx)&&n<3)return 0;
-    if(n==3&&(canonical_only(ctx)||(desktop_capture_next<desktop_capture_count&&
-       clock_state.logic_updates==desktop_capture_ticks[desktop_capture_next])))
+    if(n==3&&rgds_capture_needs_visible(&captures,clock_state.logic_updates))
         rgds_gles_require_canonical();
     int ok=d==3&&rgds_platform_draw_pose(n);
-    if(ok&&n==3&&capture_dst){
-        const size_t bytes=RGDS_W*RGDS_H*2u;
-        ok=rgds_gles_capture_top5551(capture_dst,bytes);
-        if(ok){
-            PortRgds_ForgetTextureRange(capture_dst,bytes);
-            gfx_texture_cache_invalidate_range(capture_dst,(uint32_t)bytes);
-        }
-        capture_dst=NULL;
-        if(!ok){fprintf(stderr,"[native-game] canonical pause/transition capture failed\n");failed=1;}
-    }
-    if(ok&&n==3&&rgds_gles_preview_pending()){
-        size_t bytes=0;void *dst=rgds_gles_take_preview(&bytes);
-        if(!dst||!bytes){fprintf(stderr,"[native-game] equipment preview missing canonical completion\n");failed=1;ok=0;}
-        else{PortRgds_ForgetTextureRange(dst,bytes);gfx_texture_cache_invalidate_range(dst,(uint32_t)bytes);}
-    }
-    if(ok&&n==3&&desktop_capture_next<desktop_capture_count&&
-       clock_state.logic_updates==desktop_capture_ticks[desktop_capture_next]){
-        if(!desktop_capture(desktop_capture_ticks[desktop_capture_next])){
-            fprintf(stderr,"[desktop] requested canonical capture failed (use a fresh private data directory)\n");
-            failed=1;ok=0;
-        }
-        desktop_capture_next++;
+    if(ok&&n==3&&!rgds_capture_complete(&captures,clock_state.logic_updates)){
+        failed=1;ok=0;
     }
     if(!ok)fprintf(stderr,"[native-game] pose %u failed: %s\n",n,rgds_gles_error());
     return ok;
@@ -494,9 +427,7 @@ static int draw_pose(void *ctx,unsigned n,unsigned d){
 static int draw_hidden_canonical(void *ctx){
     /* Explicit diagnostic captures need the actual composed stack.
      * Capture/preview force the established visible canonical path. */
-    if(!RGDS_P2_HIDDEN_CANONICAL||canonical_only(ctx)||
-       (desktop_capture_next<desktop_capture_count&&
-        clock_state.logic_updates==desktop_capture_ticks[desktop_capture_next]))
+    if(!RGDS_P2_HIDDEN_CANONICAL||rgds_capture_needs_visible(&captures,clock_state.logic_updates))
         return draw_pose(ctx,3,3);
     rgds_diag_stage(DIAG_DRAW);
     int ok=rgds_platform_draw_hidden_canonical();
