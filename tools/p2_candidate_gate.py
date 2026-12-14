@@ -39,7 +39,7 @@ def load_manifest():
     opt=re.search(r"^OPT := (.*)$",build,re.M)
     require(opt and "-O2" in opt[1].split() and not any(x in opt[1] for x in ("-O3","-flto","-ffast-math","-Ofast","-march=native")),"unsafe optimization profile")
     renderer=(ROOT/"port/gfx_rgds_gles.c").read_text()
-    require('getenv("RGDS_P2_EXPERIMENTAL_RETIRED_POOL")' in renderer and 'rec.pool_enabled=pool&&strcmp(pool,"1")==0;' in renderer,"retired pool no longer explicit opt-in")
+    require('getenv("RGDS_P2_EXPERIMENTAL_RETIRED_POOL")' in renderer and 'textures.pool_enabled=pool&&strcmp(pool,"1")==0;' in renderer,"retired pool no longer explicit opt-in")
     loop=(ROOT/"port/banana_game_loop.c").read_text()
     audio=(ROOT/"port/banana_audio.c").read_text()
     settings=(ROOT/"port/rgds_settings.c").read_text()

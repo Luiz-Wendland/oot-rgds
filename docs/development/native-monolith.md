@@ -198,3 +198,22 @@ cases and 512 short-buffer cases in both candidate and reference modes
 under UBSan. Existing 48 stacked image comparisons and real donor
 GBI/GL regressions are still mandatory. This is a source extraction,
 not a new shader algorithm or a performance claim.
+
+## P4b: texture resource ownership
+
+rgds_texture_resources.c owns the context's cache slots, physical
+samplers, effective per-tile selection, pinned generations, retired
+objects and bounded opt-in pool. The GLES backend retains record phase,
+shader liveness, draw ordering, target state and sticky error policy.
+Batch snapshots retain the original GLuint and sampler attributes;
+replacement uploads publish only after the existing GLES check.
+No GL dispatch copies or extra allocations are introduced. Inline
+sampler binding and wrap classification remain in the hot replay path.
+The experimental pool remains off by default. Resume still drains
+retired storage, abort/close release outstanding generations, and close
+preserves sampler/record/slot deletion ordering. The immutable policy
+gate follows the relocated pool owner without changing its default.
+A mocked GLES fixture exercises allocation, upload/subimage,
+generation pinning, failure cleanup, default retirement, exact-size
+reuse, capacity rejection and balanced teardown. Existing real GLES
+and donor visual tests remain unchanged. No new performance claim.

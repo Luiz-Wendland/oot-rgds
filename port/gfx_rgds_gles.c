@@ -5,6 +5,7 @@
 #include "gl_dispatch.h"
 #include "rgds_shader_index.h"
 #include "rgds_shader_source.h"
+#include "rgds_texture_resources.h"
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
@@ -12,7 +13,6 @@
 #include <limits.h>
 #include <math.h>
 #include <time.h>
-#define TEX_LIMIT 4096
 #define SHADER_LIMIT RGDS_SHADER_INDEX_LIMIT
 enum GpuProbe { GPU_PROBE_EXACT, GPU_PROBE_FLAT_RGB, GPU_PROBE_DEC_ALIAS, GPU_PROBE_DEC_MAIN };
 struct ShaderProgram {uint64_t key;uint32_t flags;GLuint id;GLint prim,env,fog,lod,plod,filter0,filter1,blend,pose,dither,dither_width,alpha_ref,blend_weight,decal_slope,sampler_loc[2];
@@ -21,8 +21,6 @@ struct ShaderProgram {uint64_t key;uint32_t flags;GLuint id;GLint prim,env,fog,l
     struct ShaderProgram *draw_variant[3];
     struct ShaderProgram *probe_variant;
 };
-struct Tex { GLuint id; int w,h,filter,cms,cmt; };
-struct TileSampler { int filter,cms,cmt; };
 static struct rgds_gl_dispatch gl;
 #ifdef RGDS_HOST_SHADER_AUDIT
 static const char *audit_dir;
@@ -43,10 +41,7 @@ static struct {
 #if RGDS_P2_SHADER_INDEX
     struct RgdsShaderIndex shader_index;
 #endif
-    struct Tex tex[TEX_LIMIT];
-    struct TileSampler tile_sampler[2];
-    GLuint samplers[9];
-    unsigned nt,np,selected[2];
+    unsigned np;
     GLuint vs,fbo,depth,top,bottom,stream,vao,compose,cvao;
     GLint compose_flip,compose_dim,compose_filter_mode,compose_filter_intensity;
     GLuint compose_plain;
@@ -87,13 +82,6 @@ static struct {
  * precise texture generation when a cache slot is uploaded again. */
 #define REC_VERTEX_LIMIT 262144u
 #define REC_BATCH_LIMIT 8192u
-#define REC_RETIRED_LIMIT 4096u
-/* Experimental: completed record generations, exact RGBA8 dimensions,
- * bounded payload. Disabled unless explicitly requested. Ordered GLES
- * commands preserve old submitted draws; reuse may nevertheless stall. */
-#define RETIRED_POOL_LIMIT 16u
-#define RETIRED_POOL_BYTES (256u*1024u)
-struct RetiredStorage { GLuint id; uint16_t w,h; };
 /* The donor's thirteenth float is its stereo flag. Native GLES consumes
  * only position, two UVs and shade; retain all 12 floats and both poses
  * bit-for-bit, without uploading the unused 3DS stereo attribute. */
@@ -113,16 +101,13 @@ static struct {
     struct ReplayVertex *vertices;
     struct ReplayBatch *batches;
     size_t nv,nb,cv,cb;
-    GLuint vao,vbo,pinned[TEX_LIMIT],retired[REC_RETIRED_LIMIT];
-    uint16_t retired_w[REC_RETIRED_LIMIT],retired_h[REC_RETIRED_LIMIT];
-    struct RetiredStorage pool[RETIRED_POOL_LIMIT];
-    unsigned nr,pool_count;
-    size_t pool_bytes;
-    int pool_enabled;
+    GLuint vao,vbo;
     int recording,sealed,target,preview_batches,vanishing_paths;
     int logo_open,logo_done;
     size_t logo_first,logo_end;
 } rec;
+static struct RgdsTextureResources textures;
+static const struct RgdsTextureServices texture_services;
 /* A deferred target is valid only while this exact sealed record owns
  * its VBO and pinned texture generations. Retirement is a hard boundary;
  * never return stale color/depth as if the missing pass had happened. */
@@ -132,51 +117,13 @@ static void forget_pending_canonical(void){
         s.stats.canonical_unneeded++;
     }
 }
-static size_t storage_bytes(unsigned w,unsigned h){
-    return (size_t)w*h*4u;
-}
-static void drain_retired_pool(void){
-    for(unsigned i=0;i<rec.pool_count;i++)gl.DeleteTextures(1,&rec.pool[i].id);
-    rec.pool_count=0;rec.pool_bytes=0;
-}
-static void release_record_textures(int retain){
-    if(!retain||!rec.pool_enabled){
-        if(rec.nr)gl.DeleteTextures((GLsizei)rec.nr,rec.retired);
-        drain_retired_pool();
-        return;
-    }
-    unsigned drop=0;
-    for(unsigned i=0;i<rec.nr;i++){
-        unsigned w=rec.retired_w[i],h=rec.retired_h[i];
-        size_t bytes=storage_bytes(w,h);
-        if(w&&h&&rec.pool_count<RETIRED_POOL_LIMIT&&bytes<=RETIRED_POOL_BYTES-rec.pool_bytes){
-            rec.pool[rec.pool_count++]=(struct RetiredStorage){rec.retired[i],(uint16_t)w,(uint16_t)h};
-            rec.pool_bytes+=bytes;
-            s.stats.work.texture_pool_retained++;
-        }else rec.retired[drop++]=rec.retired[i];
-    }
-    if(drop)gl.DeleteTextures((GLsizei)drop,rec.retired);
-}
-static GLuint take_retired_storage(int w,int h){
-    if(!rec.pool_enabled)return 0;
-    for(unsigned i=0;i<rec.pool_count;i++){
-        if(rec.pool[i].w==w&&rec.pool[i].h==h){
-            GLuint id=rec.pool[i].id;
-            rec.pool_bytes-=storage_bytes((unsigned)w,(unsigned)h);
-            rec.pool[i]=rec.pool[--rec.pool_count];
-            return id;
-        }
-    }
-    return 0;
-}
 static void replay_reset(int retain) {
     forget_pending_canonical();s.canonical_force=0;
     /* Only record_begin may retain retired images. Abort/close drain
      * everything. No batch from this record can be replayed. */
-    release_record_textures(retain);
-    rec.nr=0;rec.nv=rec.nb=0;rec.recording=rec.sealed=rec.target=rec.preview_batches=0;
+    rgds_textures_retire_record(&textures,&texture_services,retain);
+    rec.nv=rec.nb=0;rec.recording=rec.sealed=rec.target=rec.preview_batches=0;
     rec.logo_open=rec.logo_done=0;rec.logo_first=rec.logo_end=0;
-    memset(rec.pinned,0,sizeof rec.pinned);
 }
 static int fail(const char *fmt,...){if(!s.error[0]){va_list a;va_start(a,fmt);vsnprintf(s.error,sizeof s.error,fmt,a);va_end(a);fprintf(stderr,"[rgds-gles] %s\n",s.error);}return 0;}
 const char *rgds_gles_error(void){return s.error;}
@@ -454,90 +401,27 @@ void rgds_gles_select_resolution(int preset){
     }
     upper_selected=preset?&upper_targets[preset-1]:NULL;
 }
-static GLuint allocate_texture_name(void){
-    GLuint id=0;gl.GenTextures(1,&id);
-    int ok=check("generate texture name");
-    if(!id||!ok){
-        if(id)gl.DeleteTextures(1,&id);
-        fail("texture name allocation");return 0;
-    }
-    return id;
-}
+/* The donor ABI retains its context-free callbacks. Resource operations
+ * use the explicit context owner; draw policy stays in this backend. */
+static const struct RgdsTextureServices texture_services={&gl,&s.stats,fail,check};
 static uint32_t new_texture(void){
     if(!s.ready||s.error[0])return UINT32_MAX;
-    if(s.nt>=TEX_LIMIT){fail("texture capacity");return UINT32_MAX;}
-    GLuint id=allocate_texture_name();if(!id)return UINT32_MAX;
-    unsigned i=s.nt++;
-    s.tex[i]=(struct Tex){.id=id};
-    return i;
+    return rgds_textures_new(&textures,&texture_services);
 }
-static void select_tex(int tile,uint32_t id){if(tile<0||tile>1||id>=s.nt){fail("invalid texture selection");return;}s.selected[tile]=id;struct Tex *t=&s.tex[id];s.tile_sampler[tile]=(struct TileSampler){t->filter,t->cms,t->cmt};if(!defer_record(2))bind((unsigned)tile,t->id);}
-static int last_tile=0;
-static void select_tile(int tile,uint32_t id){if(s.error[0])return;select_tex(tile,id);if(tile==0||tile==1)last_tile=tile;}
+static void select_tile(int tile,uint32_t id){
+    if(s.error[0])return;
+    rgds_textures_select(&textures,&texture_services,tile,id,rec.recording);
+}
 static void upload(uint8_t *rgba,int w,int h){
     if(s.error[0])return;
-    if(!rgba||w<=0||h<=0||w>4096||h>4096||s.selected[last_tile]>=s.nt){
-        fail("invalid texture upload");return;
-    }
-    unsigned slot=s.selected[last_tile];
-    struct Tex *t=&s.tex[slot];
-    /* A sealed record remains immutable until the next record or abort.
-     * Allocate and populate a new generation before publishing it. */
-    int pinned=(rec.recording||rec.sealed)&&rec.pinned[slot]==t->id;
-    if(pinned&&rec.nr>=REC_RETIRED_LIMIT){fail("replay texture version capacity");return;}
-    GLuint reused=pinned?take_retired_storage(w,h):0;
-    GLuint id=pinned?(reused?reused:allocate_texture_name()):t->id;
-    if(!id){fail("missing texture object");return;}
-    bind(last_tile,id);
-    if(pinned){
-        gl.TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_NEAREST);
-        gl.TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_NEAREST);
-        gl.TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,(t->cms&2)?GL_CLAMP_TO_EDGE:(t->cms&1)?GL_MIRRORED_REPEAT:GL_REPEAT);
-        gl.TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,(t->cmt&2)?GL_CLAMP_TO_EDGE:(t->cmt&1)?GL_MIRRORED_REPEAT:GL_REPEAT);
-    }
-    gl.PixelStorei(GL_UNPACK_ALIGNMENT,1);
-    const int subimage=reused||(!pinned&&t->w==w&&t->h==h);
-    if(subimage)gl.TexSubImage2D(GL_TEXTURE_2D,0,0,0,w,h,GL_RGBA,GL_UNSIGNED_BYTE,rgba);
-    else gl.TexImage2D(GL_TEXTURE_2D,0,GL_RGBA8,w,h,0,GL_RGBA,GL_UNSIGNED_BYTE,rgba);
-    if(!check("texture upload")){
-        if(pinned)gl.DeleteTextures(1,&id);
-        return;
-    }
-    if(pinned){
-        rec.retired[rec.nr]=t->id;
-        if(rec.pool_enabled){
-            rec.retired_w[rec.nr]=(uint16_t)t->w;
-            rec.retired_h[rec.nr]=(uint16_t)t->h;
-        }
-        rec.nr++;
-        if(t->w==w&&t->h==h)s.stats.work.texture_same_size_renames++;
-        t->id=id;
-    }
-    t->w=w;t->h=h;
-    uint64_t bytes=(uint64_t)w*(uint64_t)h*4u;
-    s.stats.work.texture_uploads++;
-    s.stats.work.texture_bytes+=bytes;
-    if(w<=32&&h<=32){s.stats.work.texture_small_uploads++;s.stats.work.texture_small_bytes+=bytes;}
-    if((w&(w-1))||(h&(h-1))){s.stats.work.texture_npot_uploads++;s.stats.work.texture_npot_bytes+=bytes;}
-    if(reused){s.stats.work.texture_pool_reuses++;s.stats.work.texture_pool_reuse_bytes+=bytes;}
-    if(subimage)s.stats.work.texture_subimages++;
-    else s.stats.work.texture_images++;
-    if(pinned)s.stats.work.texture_renames++;
-}
-static GLint wrap(unsigned x){return (x&2)?GL_CLAMP_TO_EDGE:(x&1)?GL_MIRRORED_REPEAT:GL_REPEAT;}
-/* GLES texture storage and sampling are separate. Preserve API
- * reselect defaults per slot, but snapshot the effective sampler per tile.
- * All physical samplers use NEAREST; the shader implements RDP 3-point. */
-static unsigned wrap_index(unsigned x){return (x&2)?2u:(x&1)?1u:0u;}
-static void bind_sampler(unsigned unit,unsigned cms,unsigned cmt){
-    gl.BindSampler(unit,s.samplers[wrap_index(cms)*3+wrap_index(cmt)]);
+    rgds_textures_upload(&textures,&texture_services,rgba,w,h,rec.recording||rec.sealed);
 }
 static void sampler(int unit,bool linear,uint32_t cms,uint32_t cmt){
     if(s.error[0])return;
-    if(unit<0||unit>1||s.selected[unit]>=s.nt){fail("invalid sampler selection");return;}
-    struct Tex *t=&s.tex[s.selected[unit]];
-    t->filter=linear;t->cms=cms;t->cmt=cmt;
-    s.tile_sampler[unit]=(struct TileSampler){linear,cms,cmt};
+    rgds_textures_sampler(&textures,&texture_services,unit,linear,cms,cmt);
+}
+static inline void bind_sampler(unsigned unit,unsigned cms,unsigned cmt){
+    rgds_texture_bind_sampler(&textures,&gl,unit,cms,cmt);
 }
 static void enable(GLenum e,int v){if(v)gl.Enable(e);else gl.Disable(e);}
 /* Miyoo gfx_tri.c uses 2 * resolution_scale * (abs(dz/dx)+abs(dz/dy)).
@@ -750,7 +634,7 @@ static int select_decal_target(uint32_t flags,const struct UpperTarget *upper,in
     }
     /* Upper D24 storage has no mip chain; use an existing complete
      * nearest/clamp sampler independently of the texture defaults. */
-    bind(2,depth);gl.BindSampler(2,s.samplers[8]);gl.ActiveTexture(GL_TEXTURE0);
+    bind(2,depth);gl.BindSampler(2,textures.samplers[8]);gl.ActiveTexture(GL_TEXTURE0);
     s.decal_original=original;s.decal_active=1;s.stats.decal_target_entries++;
     return check("decal color-only target");
 }
@@ -798,13 +682,13 @@ static int draw_textures(void) {
         return fail("draw outside active frame/program");
     for (unsigned i=0; i<2; ++i) {
         if (!(s.current->flags & (SHADER_OPT_TEX0<<i))) continue;
-        if (s.selected[i]>=s.nt || !s.tex[s.selected[i]].id || s.tex[s.selected[i]].w<=0 || s.tex[s.selected[i]].h<=0)
+        if (textures.selected[i]>=textures.nt || !textures.tex[textures.selected[i]].id || textures.tex[textures.selected[i]].w<=0 || textures.tex[textures.selected[i]].h<=0)
             return fail("missing texture data");
         /* Preserve the donor's validation even for an unused flagged
          * sampler. The linked program alone determines actual liveness. */
         if(!defer_record(3)&&(!RGDS_P2_LIVE_SAMPLERS||s.current->sampler_loc[i]>=0)){
-            bind(i,s.tex[s.selected[i]].id);
-            bind_sampler(i,s.tile_sampler[i].cms,s.tile_sampler[i].cmt);
+            bind(i,textures.tex[textures.selected[i]].id);
+            bind_sampler(i,textures.tile_sampler[i].cms,textures.tile_sampler[i].cmt);
         }
     }
     return 1;
@@ -860,8 +744,8 @@ static int effective_filter(const struct ShaderProgram *p,unsigned unit,const st
     return filter;
 }
 static int immediate_filter(const struct ShaderProgram *p,unsigned unit){
-    unsigned id=s.selected[unit];
-    return id<s.nt?effective_filter(p,unit,&s.tex[id],s.tile_sampler[unit].filter):0;
+    unsigned id=textures.selected[unit];
+    return id<textures.nt?effective_filter(p,unit,&textures.tex[id],textures.tile_sampler[unit].filter):0;
 }
 static void common_uniforms(const struct ShaderProgram *p) {
     uniform_cc_color(p,p->prim,s.cc.prim);
@@ -1167,9 +1051,9 @@ int rgds_gles_record_batch(const float *v,const float *alt,size_t n){
         if(RGDS_P2_LIVE_SAMPLERS&&b->program->sampler_loc[i]<0){
             s.stats.dead_sampler_batches++;continue;
         }
-        unsigned id=s.selected[i];b->tex[i]=s.tex[id];b->tex_slot[i]=id;rec.pinned[id]=s.tex[id].id;
-        b->tex[i].filter=effective_filter(b->program,i,&b->tex[i],s.tile_sampler[i].filter);
-        b->tex[i].cms=s.tile_sampler[i].cms;b->tex[i].cmt=s.tile_sampler[i].cmt;
+        unsigned id=textures.selected[i];b->tex[i]=rgds_textures_pin(&textures,id);b->tex_slot[i]=id;
+        b->tex[i].filter=effective_filter(b->program,i,&b->tex[i],textures.tile_sampler[i].filter);
+        b->tex[i].cms=textures.tile_sampler[i].cms;b->tex[i].cmt=textures.tile_sampler[i].cmt;
     }
     memcpy(b->vp,s.vp,sizeof b->vp);memcpy(b->sc,s.sc,sizeof b->sc);
     b->sc_on=s.sc_on;b->blend=s.blend;b->depthtest=s.depthtest;b->depthmask=s.depthmask;b->decal=s.decal;
@@ -1201,7 +1085,7 @@ int rgds_gles_record_batch(const float *v,const float *alt,size_t n){
     int dual=b->program->sampler_loc[0]>=0&&b->program->sampler_loc[1]>=0;
     int generation=dual&&b->tex[0].id&&b->tex[0].id==b->tex[1].id;
     int sampler=generation&&b->tex[0].filter==b->tex[1].filter&&
-        wrap(b->tex[0].cms)==wrap(b->tex[1].cms)&&wrap(b->tex[0].cmt)==wrap(b->tex[1].cmt);
+        rgds_texture_wrap(b->tex[0].cms)==rgds_texture_wrap(b->tex[1].cms)&&rgds_texture_wrap(b->tex[0].cmt)==rgds_texture_wrap(b->tex[1].cmt);
     int same_uv=sampler;
     for(size_t i=0;i<n;i++){
         struct ReplayVertex *d=&rec.vertices[rec.nv+i];
@@ -1248,7 +1132,7 @@ static void replay_tex(unsigned unit,const struct Tex *t){
  * only issue changes. No assumptions about external GL state survive
  * a pose, a preview clear, composition, or readback. */
 static int replay_same_wrap(const struct Tex *a,const struct Tex *b){
-    return a->id==b->id&&wrap(a->cms)==wrap(b->cms)&&wrap(a->cmt)==wrap(b->cmt);
+    return a->id==b->id&&rgds_texture_wrap(a->cms)==rgds_texture_wrap(b->cms)&&rgds_texture_wrap(a->cmt)==rgds_texture_wrap(b->cmt);
 }
 /* A replay scope spans one actual target pass only. All batches and
  * textures are immutable for this interval; DEC aliases use unit 2
@@ -1372,7 +1256,7 @@ static void replay_state(const struct ReplayBatch *b,const struct ReplayBatch *p
             if(!last||now->id!=last->id){
                 bind(u,now->id);s.stats.replay_batch_state_calls+=2;
             }else if(old_need)s.stats.replay_texture_bind_skips++;
-            if(!last||wrap(now->cms)!=wrap(last->cms)||wrap(now->cmt)!=wrap(last->cmt)){
+            if(!last||rgds_texture_wrap(now->cms)!=rgds_texture_wrap(last->cms)||rgds_texture_wrap(now->cmt)!=rgds_texture_wrap(last->cmt)){
                 REPLAY_GL(bind_sampler(u,now->cms,now->cmt));
             }else if(old_need)s.stats.replay_sampler_bind_skips++;
             scope->tex[u]=now;
@@ -1877,11 +1761,10 @@ int rgds_gles_verify_state(void){
     while(gl.GetError()!=GL_NO_ERROR){}
     const char *version=(const char*)gl.GetString(GL_VERSION);
     if(!version||strncmp(version,"OpenGL ES 3",11))return fail("GLES 3 context lost on resume");
-    s.selected[0]=s.selected[1]=UINT32_MAX;
-    last_tile=0;
+    rgds_textures_reset_selection(&textures);
     /* Force a complete lower-panel restore even when CPU pixels match. */
     s.bottom_shadow_valid=0;
-    drain_retired_pool();
+    rgds_textures_drain_pool(&textures,&texture_services);
     work_bind_fbo(GL_FRAMEBUFFER,0);
     gl.ActiveTexture(GL_TEXTURE0);
     return check("resume verify");
@@ -1900,7 +1783,7 @@ int rgds_gles_probe_top(void){
     present_top=s.top;
     return check("display probe");
 }
-int rgds_gles_open(RgdsGetProc get){if(s.ready||!get)return 0;memset(&s,0,sizeof s);last_tile=0;s.selected[0]=s.selected[1]=UINT32_MAX;s.dither_mode=3;
+int rgds_gles_open(RgdsGetProc get){if(s.ready||!get)return 0;memset(&s,0,sizeof s);memset(&textures,0,sizeof textures);rgds_textures_reset_selection(&textures);s.dither_mode=3;
 #define LOAD(ret,name,args) do{void *p=get("gl" #name);if(!p)return fail("missing GLES function gl%s",#name);_Static_assert(sizeof p==sizeof gl.name,"proc pointer ABI");memcpy(&gl.name,&p,sizeof p);}while(0);
 RGDS_GL_FUNCTIONS(LOAD)
 #undef LOAD
@@ -1930,17 +1813,9 @@ RGDS_GL_FUNCTIONS(LOAD)
             RGDS_P2_COMPOSE_DISCARD&&!s.force_compose_clear,
             RGDS_P2_DISCARD_UPPER_DEPTH&&!s.keep_upper_depth);
     const char *pool=getenv("RGDS_P2_EXPERIMENTAL_RETIRED_POOL");
-    rec.pool_enabled=pool&&strcmp(pool,"1")==0;
+    textures.pool_enabled=pool&&strcmp(pool,"1")==0;
     const char *version=(const char*)gl.GetString(GL_VERSION);if(!version||strncmp(version,"OpenGL ES 3",11))return fail("GLES 3 context required");
-    gl.GenSamplers(9,s.samplers);
-    for(unsigned i=0;i<3;i++)for(unsigned j=0;j<3;j++){
-        GLuint obj=s.samplers[i*3+j];
-        gl.SamplerParameteri(obj,GL_TEXTURE_MIN_FILTER,GL_NEAREST);
-        gl.SamplerParameteri(obj,GL_TEXTURE_MAG_FILTER,GL_NEAREST);
-        gl.SamplerParameteri(obj,GL_TEXTURE_WRAP_S,wrap(i));
-        gl.SamplerParameteri(obj,GL_TEXTURE_WRAP_T,wrap(j));
-    }
-    if(!check("tile samplers"))goto error;
+    if(!rgds_textures_open_samplers(&textures,&texture_services))goto error;
     s.vs=shader(GL_VERTEX_SHADER,rgds_shader_vertex_source);if(!s.vs)goto error;
     GLuint cv=shader(GL_VERTEX_SHADER,"#version 300 es\nout vec2 uv;void main(){vec2 p=vec2(float((gl_VertexID<<1)&2),float(gl_VertexID&2));uv=p;gl_Position=vec4(p*2.0-1.0,0,1);}");
     GLuint cf=shader(GL_FRAGMENT_SHADER,
@@ -2018,8 +1893,7 @@ void rgds_gles_close(void){
     upper_selected=NULL;
     present_top=0;
     rgds_perf_overlay_gl_close(&gl);
-    if(gl.DeleteSamplers)gl.DeleteSamplers(9,s.samplers);
-    memset(s.samplers,0,sizeof s.samplers);
+    rgds_textures_close_samplers(&textures,&texture_services);
     if(preview.fbo)gl.DeleteFramebuffers(1,&preview.fbo);
     if(preview.color)gl.DeleteTextures(1,&preview.color);
     if(preview.depth)gl.DeleteTextures(1,&preview.depth);
@@ -2031,7 +1905,7 @@ void rgds_gles_close(void){
     free(rec.batches);
     memset(&rec,0,sizeof rec);
     for(unsigned i=0;i<s.np;i++)gl.DeleteProgram(s.prog[i].id);
-    for(unsigned i=0;i<s.nt;i++)gl.DeleteTextures(1,&s.tex[i].id);
+    rgds_textures_close_slots(&textures,&texture_services);
     if(s.vs)gl.DeleteShader(s.vs);
     if(s.compose)gl.DeleteProgram(s.compose);
     if(s.compose_plain)gl.DeleteProgram(s.compose_plain);
@@ -2046,7 +1920,7 @@ void rgds_gles_close(void){
     if(s.fbo)gl.DeleteFramebuffers(1,&s.fbo);
     if(s.top)gl.DeleteTextures(1,&s.top);
     if(s.bottom)gl.DeleteTextures(1,&s.bottom);
-    s.ready=0;s.np=s.nt=0;
+    s.ready=0;s.np=0;
 #if RGDS_P2_SHADER_INDEX
     memset(&s.shader_index,0,sizeof s.shader_index);
 #endif
