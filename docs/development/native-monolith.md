@@ -110,3 +110,16 @@ the platform still performs audio/GL restoration and menu arbitration.
 Tests use actual nonblocking pipes for event delivery and explicit clock
 values, not a claim of handheld validation. No new threads or device probes.
 P1a CI was still executing at the start of this extraction.
+
+## P1c: display and presentation ownership
+
+platform_display.c owns SDL window/context, drawable observation, pose
+composition, the pending backbuffer token, swap requests and host timing
+statistics. Its C interface reports observed stacked geometry (640x960
+and 1024x1536 both qualify); it does not infer input capabilities from
+resolution. The platform retains the policy for menu/resume/probe and
+blocks presentation when ownership changes. The renderer's algorithms,
+canonical effects and draw order are unchanged. The existing SDL and
+real-donor visual fixtures exercise this path; additional tests check
+actual desktop geometry and token cancellation/consumption. Keep context
+destruction before controller close and window destruction after it.

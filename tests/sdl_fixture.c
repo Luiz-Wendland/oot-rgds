@@ -5,6 +5,7 @@
 #include "perf_overlay.h"
 #include "dobra_frame.h"
 #include "banana_platform.h"
+#include "platform_display.h"
 #include "gfx_rgds_gles.h"
 #include "port_minimap.h"
 #include <SDL.h>
@@ -93,7 +94,25 @@ static void preview_all_menus(void){
 }
 int main(void){
     rgds_settings_capabilities(RGDS_CAP(RGDS_FAST_TEXT)|RGDS_CAP(RGDS_SKIP_CS));
+    struct RgdsDisplayGeometry original=rgds_display_classify_geometry(640,960);
+    struct RgdsDisplayGeometry plus=rgds_display_classify_geometry(1024,1536);
+    struct RgdsDisplayGeometry invalid=rgds_display_classify_geometry(640,480);
+    assert(original.stacked_4_3&&original.panel_width==640&&original.panel_height==480);
+    assert(plus.stacked_4_3&&plus.panel_width==1024&&plus.panel_height==768);
+    assert(!invalid.stacked_4_3&&!invalid.panel_width&&!invalid.panel_height);
+    assert(!rgds_platform_display_geometry().stacked_4_3);
     assert(rgds_platform_open(1));
+    struct RgdsDisplayGeometry actual=rgds_platform_display_geometry();
+    assert(actual.stacked_4_3&&actual.width==640&&actual.height==960);
+    struct RgdsDisplay token={.pending=1,.swaps=17};
+    rgds_display_consume(&token,0);
+    assert(!rgds_display_pending(&token)&&token.swaps==17);
+    rgds_display_consume(&token,0);
+    assert(token.swaps==17);
+    token.pending=1;
+    rgds_display_discard(&token);
+    assert(!rgds_display_pending(&token)&&token.swaps==17);
+
     assert((rgds_settings_available()&RGDS_CAP(RGDS_OVERLAY))&&!rgds_perf_overlay_enabled());
     assert((rgds_settings_available()&(RGDS_CAP(RGDS_RESOLUTION)|RGDS_CAP(RGDS_DITHER)))==
         (RGDS_CAP(RGDS_RESOLUTION)|RGDS_CAP(RGDS_DITHER)));

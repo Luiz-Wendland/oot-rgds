@@ -34,12 +34,9 @@ int rgds_platform_failed(void);
 uint64_t rgds_platform_swap_requests(void);
 int rgds_platform_draw_pose(unsigned pose);
 int rgds_platform_draw_hidden_canonical(void);
-/* Host wall intervals within successful draw callbacks. Not GPU timer
- * results; the outer frame-clock draw span includes these intervals. */
-struct RgdsPoseHostStats {
-    uint64_t composed,hidden,geometry_ns,finish_ns,compose_ns,timed,clock_invalid;
-};
+#include "platform_display_types.h"
 struct RgdsPoseHostStats rgds_platform_pose_host_stats(void);
+struct RgdsDisplayGeometry rgds_platform_display_geometry(void);
 int rgds_platform_present_pose(void);
 /* Private debug capture of actual pre-swap composed framebuffer; caller frees. */
 uint8_t *rgds_platform_debug_capture_stack(int *w,int *h);

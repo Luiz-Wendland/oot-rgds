@@ -13,6 +13,7 @@
 #include "platform_controller.h"
 #include "platform_evdev.h"
 #include "platform_lifecycle.h"
+#include "platform_display.h"
 #include "banana_input_remap.h"
 #include <SDL.h>
 #include <stdio.h>
@@ -20,8 +21,7 @@
 #include <stdlib.h>
 #include <time.h>
 #include <math.h>
-static SDL_Window *window;
-static SDL_GLContext ctx;
+static struct RgdsDisplay display;
 static struct RgdsController controller;
 static int handheld_input,input_suspended,input_trace;
 static int input_board;
@@ -30,7 +30,7 @@ static struct RgdsTouch touch;
 static struct RgdsSettingsPanel settings_panel;
 static uint16_t buttons;
 static signed char sx,sy;
-static int quit,swap_ready,platform_failed,probe_active;
+static int quit,platform_failed,probe_active;
 static struct RgdsF2Device f2={.fd=-1};
 static struct RgdsLifecycle lifecycle={.lid_fd=-1};
 static int platform_desktop;
@@ -43,13 +43,12 @@ static uint64_t menu_repeat_at;
 static void open_settings(void){
     if(!settings_panel.menu.open){rgds_settings_menu_open(&settings_panel.menu);menu_input_armed=0;menu_release_pending=1;prev_menu_btns=0;menu_repeat_at=0;rgds_controller_clear_latch(&controller);settings_panel.swallow_contact=touch.held;touch.queued=0;menu_needs_present=1;fprintf(stderr,"[settings-menu] opened\n");}
 }
-static uint64_t swaps;
 static struct RgdsPanelStats panel_stats;
-static struct RgdsPoseHostStats pose_host_stats;
 static void poll_events(void);
 static uint64_t mono_ns(void){struct timespec t;if(clock_gettime(CLOCK_MONOTONIC,&t))return 0;return (uint64_t)t.tv_sec*1000000000u+(uint64_t)t.tv_nsec;}
 struct RgdsPanelStats rgds_platform_panel_stats(void){return panel_stats;}
-struct RgdsPoseHostStats rgds_platform_pose_host_stats(void){return pose_host_stats;}
+struct RgdsPoseHostStats rgds_platform_pose_host_stats(void){return display.stats;}
+struct RgdsDisplayGeometry rgds_platform_display_geometry(void){return rgds_display_geometry(&display);}
 static struct RgdsInputScript desktop_script;
 static int scripted;
 /* These symbols used to live in 3ds_main.c. The donor game exports their
@@ -62,7 +61,7 @@ static int reject(const char *why){fprintf(stderr,"[platform] %s: %s\n",why,SDL_
 static int validate_autosave_interval(int seconds){return seconds>=30&&seconds<=3600;}
 #endif
 int PortRgds_AutosavePlatformBlocked(void){
-    return !window||rgds_lifecycle_suspended(&lifecycle)||input_suspended||
+    return !rgds_display_is_open(&display)||rgds_lifecycle_suspended(&lifecycle)||input_suspended||
         settings_panel.menu.open||platform_failed||probe_active;
 }
 static int validate_toggle(int enabled){return enabled==0||enabled==1;}
@@ -182,8 +181,8 @@ static int register_settings(void){
         rgds_settings_register(RGDS_FIX_VANISHING_PATHS,validate_toggle,rgds_gles_set_vanishing_paths);
 }
 int rgds_platform_open(int desktop){
-    if(window)return 0;
-    platform_failed=quit=0;swaps=0;swap_ready=0;probe_active=0;scripted=0;
+    if(rgds_display_is_open(&display))return 0;
+    platform_failed=quit=0;rgds_display_reset(&display);probe_active=0;scripted=0;
     rgds_f2_reset(&f2);settings_button_drawn=0;
     platform_desktop=desktop;
     settings_touch_contact=-1;menu_needs_present=0;menu_input_armed=menu_release_pending=0;
@@ -194,7 +193,6 @@ int rgds_platform_open(int desktop){
     rgds_lifecycle_init(&lifecycle);
     const char *trace=getenv("RGDS_INPUT_TRACE");input_trace=trace&&!strcmp(trace,"1");
     memset(&panel_stats,0,sizeof panel_stats);
-    memset(&pose_host_stats,0,sizeof pose_host_stats);
     const char *script=desktop?getenv("RGDS_DESKTOP_INPUT"):NULL;
     if(script){
         if(!rgds_input_load(&desktop_script,script))return reject("invalid private desktop input script");
@@ -214,17 +212,12 @@ int rgds_platform_open(int desktop){
     SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS,"0");SDL_SetHint(SDL_HINT_MOUSE_TOUCH_EVENTS,"0");
     if(SDL_Init(SDL_INIT_VIDEO|SDL_INIT_GAMECONTROLLER|SDL_INIT_EVENTS)<0)return reject("SDL_Init");
     if(handheld_input)rgds_controller_register_mappings(input_board);
-    int w=640,h=960;SDL_DisplayMode mode;
-    if(!desktop){if(SDL_GetCurrentDisplayMode(0,&mode)<0||!dobra_stacked_4_3(mode.w,mode.h)){reject("expected two vertically stacked 4:3 panels");goto error;}w=mode.w;h=mode.h;}
-    SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK,SDL_GL_CONTEXT_PROFILE_ES);SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION,3);SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION,0);SDL_GL_SetAttribute(SDL_GL_RED_SIZE,8);SDL_GL_SetAttribute(SDL_GL_GREEN_SIZE,8);SDL_GL_SetAttribute(SDL_GL_BLUE_SIZE,8);SDL_GL_SetAttribute(SDL_GL_ALPHA_SIZE,8);SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE,0);SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER,1);
-    window=SDL_CreateWindow("OoT RGDS native (development)",SDL_WINDOWPOS_UNDEFINED,SDL_WINDOWPOS_UNDEFINED,w,h,SDL_WINDOW_OPENGL|SDL_WINDOW_SHOWN|(desktop?0:SDL_WINDOW_FULLSCREEN));
-    if(!window){reject("SDL_CreateWindow");goto error;}
-    ctx=SDL_GL_CreateContext(window);if(!ctx){reject("SDL_GL_CreateContext");goto error;}
-    int dw,dh;SDL_GL_GetDrawableSize(window,&dw,&dh);if(!desktop&&(dw!=w||dh!=h)){reject("unexpected drawable geometry");goto error;}
-    if(!rgds_gles_open(SDL_GL_GetProcAddress)){reject(rgds_gles_error());goto error;}
+    const char *display_error=rgds_display_open(&display,desktop);
+    if(display_error){reject(display_error);goto error;}
+    int dw,dh;rgds_display_drawable(&display,&dw,&dh);
     if(!register_settings()){reject("graphics settings registration");goto error;}
     if(!desktop&&!rgds_banana_enable_panels("/run/banana/panel-off","/sys/class/backlight")){platform_failed=quit=1;goto error;}
-    if(!desktop&&SDL_GL_SetSwapInterval(1)<0)fprintf(stderr,"[platform] swap interval unavailable; native pacing must be measured\n");
+    if(!desktop&&!rgds_display_set_vsync())fprintf(stderr,"[platform] swap interval unavailable; native pacing must be measured\n");
     rgds_panel_init(&panel);rgds_touch_reset(&touch);rgds_settings_panel_reset(&settings_panel);
     panel.show_enemy_hp=rgds_settings_get(RGDS_ENEMY_HP);
     panel.map_zoom=rgds_settings_get(RGDS_MAP_ZOOM);
@@ -232,13 +225,13 @@ int rgds_platform_open(int desktop){
     fprintf(stderr,"[platform] stacked drawable %dx%d renderer=%s\n",dw,dh,rgds_gles_renderer());return 1;
 error:rgds_platform_close();return 0;
 }
-void rgds_platform_close(void){swap_ready=0;rgds_audio_close();rgds_gles_set_menu_visible(0);rgds_f2_close(&f2);rgds_lifecycle_close(&lifecycle);if(ctx){if(window)rgds_gles_close();SDL_GL_DeleteContext(ctx);ctx=NULL;}rgds_controller_close(&controller,f2.down);if(window){SDL_DestroyWindow(window);window=NULL;}SDL_Quit();}
+void rgds_platform_close(void){rgds_display_discard(&display);rgds_audio_close();rgds_gles_set_menu_visible(0);rgds_f2_close(&f2);rgds_lifecycle_close(&lifecycle);rgds_display_close_context(&display);rgds_controller_close(&controller,f2.down);rgds_display_close_window(&display);SDL_Quit();}
 int rgds_platform_should_quit(void){return quit;}
 int rgds_platform_failed(void){return platform_failed;}
-int rgds_platform_is_suspended(void){return window&&!quit&&(rgds_lifecycle_suspended(&lifecycle));}
+int rgds_platform_is_suspended(void){return rgds_display_is_open(&display)&&!quit&&(rgds_lifecycle_suspended(&lifecycle));}
 int rgds_platform_take_resumed(void){return rgds_lifecycle_take_resumed(&lifecycle);}
 void rgds_platform_poll_presentation_state(void){
-    if(!window||quit)return;
+    if(!rgds_display_is_open(&display)||quit)return;
     rgds_lifecycle_poll(&lifecycle);rgds_lifecycle_check_resume(&lifecycle);
     if(rgds_lifecycle_blocked(&lifecycle)||input_suspended||scripted||probe_active)return;
     /* F2 lives on a separate nonblocking evdev descriptor. SDL
@@ -259,10 +252,10 @@ void rgds_platform_test_f2_chord(void){
 }
 #endif
 int rgds_platform_presentation_blocked(void){
-    return !window||quit||rgds_lifecycle_blocked(&lifecycle)||settings_panel.menu.open;
+    return !rgds_display_is_open(&display)||quit||rgds_lifecycle_blocked(&lifecycle)||settings_panel.menu.open;
 }
 void rgds_platform_on_suspend(void){
-    swap_ready=0; /* a pre-suspend backbuffer must never be presented later */
+    rgds_display_discard(&display); /* a pre-suspend backbuffer must never be presented later */
     buttons=0;sx=sy=gPortCamX=gPortCamY=0;
     rgds_touch_reset(&touch);rgds_settings_panel_cancel_touch(&settings_panel);settings_touch_contact=-1;
     menu_input_armed=0;prev_menu_btns=0;menu_repeat_at=0;
@@ -273,13 +266,13 @@ void rgds_platform_on_suspend(void){
     fprintf(stderr,"[platform] suspended: input neutralized, audio paused, buffers flushed\n");
 }
 int rgds_platform_suspend_tick(void){
-    if(!window||quit)return 0;
+    if(!rgds_display_is_open(&display)||quit)return 0;
     poll_events();rgds_f2_poll(&f2,&controller,handheld_input,input_suspended);rgds_lifecycle_poll(&lifecycle);rgds_lifecycle_check_resume(&lifecycle);
     return !quit;
 }
 int rgds_platform_restore_after_resume(int present_now){
-    if(!window||quit)return 0;
-    swap_ready=0; /* resume owns a fresh complete composition */
+    if(!rgds_display_is_open(&display)||quit)return 0;
+    rgds_display_discard(&display); /* resume owns a fresh complete composition */
     (void)rgds_lifecycle_take_resumed(&lifecycle);
     buttons=0;sx=sy=gPortCamX=gPortCamY=0;
     rgds_touch_reset(&touch);rgds_settings_panel_cancel_touch(&settings_panel);settings_touch_contact=-1;
@@ -290,18 +283,18 @@ int rgds_platform_restore_after_resume(int present_now){
     rgds_f2_sync_chord(&f2,&controller);
     rgds_audio_resync();
     rgds_audio_set_paused(settings_panel.menu.open);
-    if(SDL_GL_MakeCurrent(window,ctx)!=0||!rgds_gles_verify_state())
+    if(!rgds_display_restore_context(&display))
         return reject("GLES state invalid after resume");
     if(!platform_desktop&&!rgds_banana_enable_panels("/run/banana/panel-off","/sys/class/backlight"))
         return reject("panel restore failed after resume");
-    int w,h;SDL_GL_GetDrawableSize(window,&w,&h);
+    int w,h;rgds_display_drawable(&display,&w,&h);
     (void)rgds_panel_draw(&panel);
     (void)rgds_settings_panel_draw(&settings_panel,panel.rgba,1);
     settings_button_drawn=settings_button_visible();
     if(settings_button_drawn)settings_button_pixels(settings_panel.rgba);
     if(!rgds_gles_bottom(settings_panel.rgba))return reject("bottom restore failed after resume");
     if(present_now){
-        if(rgds_gles_compose(w,h)){SDL_GL_SwapWindow(window);swaps++;}
+        if(rgds_gles_compose(w,h)){rgds_display_swap(&display);}
         else return reject("compose failed after resume");
     }else if(settings_panel.menu.open)menu_needs_present=1;
     rgds_lifecycle_rebase(&lifecycle);
@@ -310,10 +303,10 @@ int rgds_platform_restore_after_resume(int present_now){
 }
 int rgds_platform_on_resume(void){return rgds_platform_restore_after_resume(1);}
 int rgds_platform_menu_open(void){
-    return window&&!quit&&settings_panel.menu.open;
+    return rgds_display_is_open(&display)&&!quit&&settings_panel.menu.open;
 }
 void rgds_platform_menu_tick(void){
-    if(!window||quit)return;
+    if(!rgds_display_is_open(&display)||quit)return;
     poll_events();rgds_f2_poll(&f2,&controller,handheld_input,input_suspended);rgds_controller_scan(&controller,handheld_input,f2.down);rgds_lifecycle_poll(&lifecycle);rgds_lifecycle_check_resume(&lifecycle);
     if(quit){rgds_gles_set_menu_visible(0);return;}
     /* The owner loop handles resume before any more menu input or swaps. */
@@ -365,32 +358,32 @@ void rgds_platform_menu_tick(void){
     if(changed||menu_needs_present){
         /* Direct menu composition consumes the backbuffer; never leave
          * a prior native-pose token available for a second swap. */
-        swap_ready=0;
-        int w,h;SDL_GL_GetDrawableSize(window,&w,&h);
+        rgds_display_discard(&display);
+        int w,h;rgds_display_drawable(&display,&w,&h);
         rgds_gles_set_menu_visible(settings_panel.menu.open);
-        if(rgds_gles_compose(w,h)){SDL_GL_SwapWindow(window);swaps++;menu_needs_present=0;}
+        if(rgds_gles_compose(w,h)){rgds_display_swap(&display);menu_needs_present=0;}
         else reject("menu presentation failed");
     }
     (void)owned;touch.queued=0;
 }
-void rgds_platform_discard_pose(void){swap_ready=0;}
-uint64_t rgds_platform_swap_requests(void){return swaps;}
+void rgds_platform_discard_pose(void){rgds_display_discard(&display);}
+uint64_t rgds_platform_swap_requests(void){return display.swaps;}
 static void poll_events(void){
     SDL_Event e;
     while(SDL_PollEvent(&e)){
         if(e.type==SDL_QUIT){fprintf(stderr,"[platform] SDL_QUIT received\n");quit=1;}
-        else if(e.type==SDL_WINDOWEVENT&&e.window.event==SDL_WINDOWEVENT_FOCUS_LOST){
+        else if(e.type==SDL_WINDOWEVENT&&e.rgds_display_is_open(&display).event==SDL_WINDOWEVENT_FOCUS_LOST){
             fprintf(stderr,"[platform] focus lost; clearing input\n");rgds_touch_reset(&touch);rgds_settings_panel_cancel_touch(&settings_panel);settings_touch_contact=-1;menu_input_armed=0;prev_menu_btns=0;menu_repeat_at=0;buttons=0;sx=sy=0;
             input_suspended=1;rgds_controller_clear_latch(&controller);rgds_controller_clear_hotkeys(&controller);
             if(f2.down)rgds_controller_f2_event(&controller,1,0);
-        }else if(e.type==SDL_WINDOWEVENT&&e.window.event==SDL_WINDOWEVENT_FOCUS_GAINED){
+        }else if(e.type==SDL_WINDOWEVENT&&e.rgds_display_is_open(&display).event==SDL_WINDOWEVENT_FOCUS_GAINED){
             input_suspended=0;rgds_controller_clear_latch(&controller);rgds_controller_clear_hotkeys(&controller);
             if(f2.down)rgds_controller_f2_event(&controller,1,0);
             rgds_f2_sync_chord(&f2,&controller);
         }else if(e.type==SDL_CONTROLLERDEVICEADDED||e.type==SDL_CONTROLLERDEVICEREMOVED)rgds_controller_scan(&controller,handheld_input,f2.down);
         else if(e.type==SDL_MOUSEBUTTONDOWN&&e.button.button==SDL_BUTTON_LEFT&&e.button.which!=(Uint32)-1){
             int w,h,ww,wh,lx,ly;
-            SDL_GL_GetDrawableSize(window,&w,&h);SDL_GetWindowSize(window,&ww,&wh);
+            rgds_display_drawable(&display,&w,&h);rgds_display_window_size(&display,&ww,&wh);
             DobraLayout layout;const DobraLayer layer={1,320,240,0};
             if(ww>0&&wh>0&&e.button.x>=0&&e.button.x<ww&&e.button.y>=0&&e.button.y<wh&&
                dobra_layout(w,h,w,h/2,&layer,&layer,&layout)&&
@@ -420,7 +413,7 @@ static void poll_events(void){
                 if(source==RGDS_TOUCH_SOURCE_UPPER)continue;
             }
             int w,h,x,y,accepted=0;
-            SDL_GL_GetDrawableSize(window,&w,&h);
+            rgds_display_drawable(&display,&w,&h);
             if(settings_touch_contact==e.tfinger.fingerId){
                 if(e.type==SDL_FINGERUP)settings_touch_contact=-1;
                 continue;
@@ -439,13 +432,13 @@ static void poll_events(void){
     }
 }
 int rgds_platform_probe_frame(void){
-    if(!window||quit)return 0;
+    if(!rgds_display_is_open(&display)||quit)return 0;
     probe_active=1;poll_events();
     if(quit)return 0;
-    int w,h;SDL_GL_GetDrawableSize(window,&w,&h);
+    int w,h;rgds_display_drawable(&display,&w,&h);
     rgds_panel_probe(&panel,&touch);touch.queued=0;
     if(!rgds_gles_probe_top()||!rgds_gles_bottom(panel.rgba)||!rgds_gles_compose(w,h))return reject("panel probe rendering");
-    SDL_GL_SwapWindow(window);swaps++;
+    rgds_display_swap(&display);
     return 1;
 }
 void rgds_platform_logic_input(void){
@@ -544,71 +537,33 @@ void PortRgds_ResetGameUI(void){
     }
 }
 unsigned short PortInput_GetPad(signed char *x,signed char *y){if(x)*x=sx;if(y)*y=sy;return buttons;}
-static void wm_init(void){if(!window&&!rgds_platform_open(0))quit=1;}
+static void wm_init(void){if(!rgds_display_is_open(&display)&&!rgds_platform_open(0))quit=1;}
 static void wm_loop(void(*run)(void)){while(!quit)run();}
 static void wm_size(uint32_t *w,uint32_t *h){*w=320;*h=240;}
 static bool wm_start(void){return !quit;}
-static int finish_and_compose(int measured,uint64_t start,uint64_t drawn){
-    int w,h;SDL_GL_GetDrawableSize(window,&w,&h);
-    int ok=rgds_gles_finish_top();
-    uint64_t finished=measured?mono_ns():0;
-    swap_ready=ok&&rgds_gles_compose(w,h);
-    uint64_t composed=measured?mono_ns():0;
-    if(!swap_ready)reject("frame composition failed");
-    if(measured&&swap_ready&&!quit){
-        pose_host_stats.composed++;
-        if(start&&drawn>=start&&finished>=drawn&&composed>=finished){
-            pose_host_stats.geometry_ns+=drawn-start;
-            pose_host_stats.finish_ns+=finished-drawn;
-            pose_host_stats.compose_ns+=composed-finished;
-            pose_host_stats.timed++;
-        }else pose_host_stats.clock_invalid++;
-    }
-    return swap_ready&&!quit;
+static void wm_begin(void){
+    if(!rgds_display_finish_compose(&display,0,0,0))reject("frame composition failed");
 }
-static void wm_begin(void){(void)finish_and_compose(0,0,0);}
-static void wm_end(void){
-    if(!swap_ready)return;
-    swap_ready=0; /* consume exactly once, before requesting the swap */
-    if(window&&!quit){SDL_GL_SwapWindow(window);swaps++;}
-}
+static void wm_end(void){rgds_display_consume(&display,!quit);}
 /* The 20 Hz loop records once, then calls these at presentation deadlines. */
 int rgds_platform_draw_pose(unsigned pose){
-    if(quit||swap_ready)return 0;
-    uint64_t start=mono_ns();
-    if(!rgds_gles_draw_recorded(pose))return 0;
-    return finish_and_compose(1,start,mono_ns());
+    if(quit)return 0;
+    int result=rgds_display_draw_pose(&display,pose);
+    if(result<0)return reject("frame composition failed");
+    return result&&!quit;
 }
 int rgds_platform_draw_hidden_canonical(void){
-    if(quit||swap_ready)return 0;
-    uint64_t start=mono_ns();
-    if(!rgds_gles_draw_hidden_canonical())return 0;
-    uint64_t drawn=mono_ns();
-    if(!rgds_gles_finish_top()||quit)return 0;
-    uint64_t finished=mono_ns();
-    pose_host_stats.hidden++;
-    if(start&&drawn>=start&&finished>=drawn){
-        pose_host_stats.geometry_ns+=drawn-start;
-        pose_host_stats.finish_ns+=finished-drawn;pose_host_stats.timed++;
-    }else pose_host_stats.clock_invalid++;
-    /* No composition, no pending swap. Canonical game depth remains. */
-    return 1;
+    return !quit&&rgds_display_draw_hidden(&display)&&!quit;
 }
 int rgds_platform_present_pose(void){
-    if(!swap_ready)return 0;
+    if(!rgds_display_pending(&display))return 0;
     /* Final defense: the native clock checks ownership immediately
      * before this call. No polling or GL work is nested in this test. */
-    if(rgds_platform_presentation_blocked()){swap_ready=0;return 0;}
+    if(rgds_platform_presentation_blocked()){rgds_display_discard(&display);return 0;}
     wm_end();return !quit;
 }
 uint8_t *rgds_platform_debug_capture_stack(int *w,int *h){
-    if(!window||quit||!swap_ready||!w||!h)return NULL;
-    SDL_GL_GetDrawableSize(window,w,h);
-    if(*w<=0||*h<=0||*w>4096||*h>4096)return NULL;
-    size_t bytes=(size_t)*w**h*4u;
-    uint8_t *rgba=malloc(bytes);
-    if(rgba&&!rgds_gles_debug_capture_stacked(*w,*h,rgba,bytes)){free(rgba);return NULL;}
-    return rgba;
+    return quit?NULL:rgds_display_capture(&display,w,h);
 }
 static double wm_time(void){struct timespec t;if(clock_gettime(CLOCK_MONOTONIC,&t))return 0;return (double)t.tv_sec+t.tv_nsec/1e9;}
 struct GfxWindowManagerAPI gfx_rgds_window_api={wm_init,wm_loop,wm_size,poll_events,wm_start,wm_begin,wm_end,wm_time};
