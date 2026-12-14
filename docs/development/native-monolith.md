@@ -99,3 +99,14 @@ instance isolation, quick taps, remapping, hotkey precedence and reset.
 No SDL handle or raw axis sampling remains in banana_platform.c.
 The initial P0 host and full ARM64 CI passed at 931b592d8932b2e0554fc2edfbc83caf3ae2a5c0
 (run 49358004776); P1a requires a new run and device acceptance.
+
+## P1b: Linux device and lifecycle ownership
+
+F2 discovery, nonblocking evdev delivery, SYN_DROPPED recovery, disconnect
+and retry, and physical touchscreen-source resolution now live in
+platform_evdev.c. Lifecycle owns the lid descriptor, SIGCONT observation,
+BOOTTIME/MONOTONIC delta and pending resume state. It reports state only:
+the platform still performs audio/GL restoration and menu arbitration.
+Tests use actual nonblocking pipes for event delivery and explicit clock
+values, not a claim of handheld validation. No new threads or device probes.
+P1a CI was still executing at the start of this extraction.

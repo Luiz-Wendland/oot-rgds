@@ -11,6 +11,8 @@
 #include "banana_physical_input.h"
 #include "platform_identity.h"
 #include "platform_controller.h"
+#include "platform_evdev.h"
+#include "platform_lifecycle.h"
 #include "banana_input_remap.h"
 #include <SDL.h>
 #include <stdio.h>
@@ -18,14 +20,6 @@
 #include <stdlib.h>
 #include <time.h>
 #include <math.h>
-#include <errno.h>
-#include <limits.h>
-#include <dirent.h>
-#include <fcntl.h>
-#include <unistd.h>
-#include <signal.h>
-#include <sys/ioctl.h>
-#include <linux/input.h>
 static SDL_Window *window;
 static SDL_GLContext ctx;
 static struct RgdsController controller;
@@ -37,12 +31,9 @@ static struct RgdsSettingsPanel settings_panel;
 static uint16_t buttons;
 static signed char sx,sy;
 static int quit,swap_ready,platform_failed,probe_active;
-static int f2_fd=-1,f2_available,f2_down;
-static int f2_chord_seen;
-static uint64_t f2_rescan_after;
-static int lid_fd=-1,lid_closed,system_suspended,system_resumed,platform_desktop;
-static volatile sig_atomic_t sigcont_seen;
-static uint64_t boot_mono_delta_ns;
+static struct RgdsF2Device f2={.fd=-1};
+static struct RgdsLifecycle lifecycle={.lid_fd=-1};
+static int platform_desktop;
 static int64_t settings_touch_contact=-1;
 static int settings_button_drawn;
 static int menu_needs_present;
@@ -52,134 +43,11 @@ static uint64_t menu_repeat_at;
 static void open_settings(void){
     if(!settings_panel.menu.open){rgds_settings_menu_open(&settings_panel.menu);menu_input_armed=0;menu_release_pending=1;prev_menu_btns=0;menu_repeat_at=0;rgds_controller_clear_latch(&controller);settings_panel.swallow_contact=touch.held;touch.queued=0;menu_needs_present=1;fprintf(stderr,"[settings-menu] opened\n");}
 }
-static void scan_f2(void){
-    DIR *d=opendir("/dev/input");if(!d)return;struct dirent *de;
-    while((de=readdir(d))){if(strncmp(de->d_name,"event",5))continue;
-        char path[512],name[256]={0};snprintf(path,sizeof path,"/dev/input/%s",de->d_name);
-        int fd=open(path,O_RDONLY|O_NONBLOCK|O_CLOEXEC);if(fd<0)continue;
-        unsigned long keys[(KEY_MAX+sizeof(long)*8)/(sizeof(long)*8)];
-        memset(keys,0,sizeof keys);
-        if(ioctl(fd,EVIOCGNAME(sizeof name),name)<0||
-           ioctl(fd,EVIOCGBIT(EV_KEY,sizeof keys),keys)<0||
-           !rgds_physical_is_f2_device(name,!!((keys[BTN_Z/(sizeof(long)*8)]>>(BTN_Z%(sizeof(long)*8)))&1))){close(fd);continue;}
-        f2_fd=fd;f2_available=1;
-        fprintf(stderr,"[physical-input] F2/Home/Back device=%s path=%s\n",name,path);
-        unsigned long state[(KEY_MAX+sizeof(long)*8)/(sizeof(long)*8)]={0};
-        if(ioctl(fd,EVIOCGKEY(sizeof state),state)>=0)
-            f2_down=!!((state[BTN_Z/(sizeof(long)*8)]>>(BTN_Z%(sizeof(long)*8)))&1);
-        break;
-    }closedir(d);
-}
-static void poll_f2(void){
-    if(!handheld_input)return;
-    if(f2_fd<0){
-        struct timespec now;if(!clock_gettime(CLOCK_MONOTONIC,&now)){
-            uint64_t ns=(uint64_t)now.tv_sec*1000000000u+(uint64_t)now.tv_nsec;
-            if(ns>=f2_rescan_after){
-                f2_rescan_after=ns+1000000000u;scan_f2();
-                if(f2_fd>=0){
-                    rgds_controller_f2_event(&controller,f2_down,0);
-                    f2_chord_seen=f2_down&&rgds_controller_start_down(&controller);
-                }
-            }
-        }
-        if(f2_fd<0)return;
-    }
-    struct input_event e;ssize_t n;
-    while((n=read(f2_fd,&e,sizeof e))==(ssize_t)sizeof e)
-        if(e.type==EV_KEY&&e.code==BTN_Z&&e.value!=2){
-            f2_down=e.value!=0;
-            rgds_controller_f2_event(&controller,f2_down,
-                !input_suspended&&rgds_controller_start_down(&controller));
-        }else if(e.type==EV_SYN&&e.code==SYN_DROPPED){
-            unsigned long state[(KEY_MAX+sizeof(long)*8)/(sizeof(long)*8)]={0};
-            if(ioctl(f2_fd,EVIOCGKEY(sizeof state),state)>=0){
-                f2_down=!!((state[BTN_Z/(sizeof(long)*8)]>>(BTN_Z%(sizeof(long)*8)))&1);
-                rgds_controller_f2_event(&controller,f2_down,
-                    !input_suspended&&rgds_controller_start_down(&controller));
-            }
-        }
-    if(n==0||(n<0&&errno!=EAGAIN&&errno!=EWOULDBLOCK)){
-        close(f2_fd);f2_fd=-1;f2_available=0;f2_down=0;f2_chord_seen=0;f2_rescan_after=0;
-        rgds_controller_f2_event(&controller,0,0);
-        fprintf(stderr,"[input] F2 evdev unavailable; touch SETTINGS enabled\n");
-    }
-    int chord=!input_suspended&&f2_down&&rgds_controller_start_down(&controller);
-    if(chord&&!f2_chord_seen){
-        rgds_controller_f2_event(&controller,1,1);
-        rgds_controller_clear_latch(&controller);
-    }
-    f2_chord_seen=chord;
-}
 static uint64_t swaps;
 static struct RgdsPanelStats panel_stats;
 static struct RgdsPoseHostStats pose_host_stats;
 static void poll_events(void);
 static uint64_t mono_ns(void){struct timespec t;if(clock_gettime(CLOCK_MONOTONIC,&t))return 0;return (uint64_t)t.tv_sec*1000000000u+(uint64_t)t.tv_nsec;}
-static uint64_t boottime_ns(void){
-#ifdef CLOCK_BOOTTIME
-    struct timespec t;if(!clock_gettime(CLOCK_BOOTTIME,&t))return (uint64_t)t.tv_sec*1000000000u+(uint64_t)t.tv_nsec;
-#endif
-    return mono_ns();
-}
-static void on_sigcont(int sig){(void)sig;sigcont_seen=1;}
-static void scan_lid(void){
-    if(!handheld_input||lid_fd>=0)return;
-    DIR *d=opendir("/dev/input");if(!d)return;struct dirent *de;
-    while((de=readdir(d))){if(strncmp(de->d_name,"event",5))continue;
-        char path[512];snprintf(path,sizeof path,"/dev/input/%s",de->d_name);
-        int fd=open(path,O_RDONLY|O_NONBLOCK|O_CLOEXEC);if(fd<0)continue;
-        unsigned long sws[(SW_MAX+sizeof(long)*8)/(sizeof(long)*8)]={0};
-        if(ioctl(fd,EVIOCGBIT(EV_SW,sizeof sws),sws)<0||
-           !((sws[SW_LID/(sizeof(long)*8)]>>(SW_LID%(sizeof(long)*8)))&1)){close(fd);continue;}
-        lid_fd=fd;
-        unsigned long state[(SW_MAX+sizeof(long)*8)/(sizeof(long)*8)]={0};
-        if(ioctl(fd,EVIOCGSW(sizeof state),state)>=0)
-            lid_closed=!!((state[SW_LID/(sizeof(long)*8)]>>(SW_LID%(sizeof(long)*8)))&1);
-        system_suspended=lid_closed;
-        fprintf(stderr,"[platform] lid switch detected on %s (closed=%d)\n",path,lid_closed);
-        break;
-    }closedir(d);
-}
-static void poll_lid(void){
-    if(lid_fd<0)return;
-    struct input_event e;ssize_t n;
-    while((n=read(lid_fd,&e,sizeof e))==(ssize_t)sizeof e){
-        if(e.type==EV_SW&&e.code==SW_LID){
-            int closed=e.value!=0;
-            if(closed!=lid_closed){
-                lid_closed=closed;
-                if(closed){system_suspended=1;fprintf(stderr,"[platform] lid closed; suspending\n");}
-                else{system_suspended=0;system_resumed=1;fprintf(stderr,"[platform] lid opened; resuming\n");}
-            }
-        }else if(e.type==EV_SYN&&e.code==SYN_DROPPED){
-            unsigned long state[(SW_MAX+sizeof(long)*8)/(sizeof(long)*8)]={0};
-            if(ioctl(lid_fd,EVIOCGSW(sizeof state),state)>=0){
-                int closed=!!((state[SW_LID/(sizeof(long)*8)]>>(SW_LID%(sizeof(long)*8)))&1);
-                if(closed!=lid_closed){
-                    lid_closed=closed;
-                    if(closed)system_suspended=1;
-                    else{system_suspended=0;system_resumed=1;}
-                }
-            }
-        }
-    }
-    if(n==0||(n<0&&errno!=EAGAIN&&errno!=EWOULDBLOCK)){close(lid_fd);lid_fd=-1;}
-}
-static void check_system_resume(void){
-    uint64_t b=boottime_ns(),m=mono_ns();
-    uint64_t delta=b>=m?b-m:0;
-    int jumped=boot_mono_delta_ns&&delta>boot_mono_delta_ns+500000000ULL;
-    if(sigcont_seen||jumped){
-        sigcont_seen=0;
-        boot_mono_delta_ns=delta;
-        if(!lid_closed){
-            system_suspended=0;
-            system_resumed=1;
-            fprintf(stderr,"[platform] system resume detected (jumped=%d)\n",jumped);
-        }
-    }
-}
 struct RgdsPanelStats rgds_platform_panel_stats(void){return panel_stats;}
 struct RgdsPoseHostStats rgds_platform_pose_host_stats(void){return pose_host_stats;}
 static struct RgdsInputScript desktop_script;
@@ -190,30 +58,11 @@ int gPortInCutscene,gPortMenuInput;
 unsigned gPortPlaySerial;
 signed char gPortCamX,gPortCamY;
 static int reject(const char *why){fprintf(stderr,"[platform] %s: %s\n",why,SDL_GetError());platform_failed=quit=1;return 0;}
-/* BananaOS maps both evdev touches onto the lower stacked rectangle.
- * Reject only the proven upper I2C3 device; unknown/non-evdev IDs retain
- * the existing SDL behavior rather than disabling the lower panel. */
-static int physical_touch_source(int64_t id){
-    if(id<0||id>INT_MAX)return RGDS_TOUCH_SOURCE_UNKNOWN;
-    char link[128],target[1024];
-    snprintf(link,sizeof link,"/proc/self/fd/%d",(int)id);
-    ssize_t n=readlink(link,target,sizeof target-1);
-    if(n<=0||(size_t)n>=sizeof target-1)return RGDS_TOUCH_SOURCE_UNKNOWN;
-    target[n]=0;
-    const char *name=rgds_physical_event_name(target);
-    if(!name)return RGDS_TOUCH_SOURCE_UNKNOWN;
-    int len=snprintf(link,sizeof link,"/sys/class/input/%s",name);
-    if(len<0||(size_t)len>=sizeof link)return RGDS_TOUCH_SOURCE_UNKNOWN;
-    n=readlink(link,target,sizeof target-1);
-    if(n<=0||(size_t)n>=sizeof target-1)return RGDS_TOUCH_SOURCE_UNKNOWN;
-    target[n]=0;
-    return rgds_physical_touch_source(target);
-}
 #ifdef RGDS_PRIVATE_AUTOSAVE
 static int validate_autosave_interval(int seconds){return seconds>=30&&seconds<=3600;}
 #endif
 int PortRgds_AutosavePlatformBlocked(void){
-    return !window||lid_closed||system_suspended||input_suspended||
+    return !window||rgds_lifecycle_suspended(&lifecycle)||input_suspended||
         settings_panel.menu.open||platform_failed||probe_active;
 }
 static int validate_toggle(int enabled){return enabled==0||enabled==1;}
@@ -258,7 +107,7 @@ static void settings_button_pixels(uint8_t *rgba){
     }
 }
 static int settings_button_hit(int x,int y){return x>=0&&x<82&&y>=0&&y<20;}
-static int settings_button_visible(void){return !settings_panel.menu.open&&(!f2_available||!handheld_input);}
+static int settings_button_visible(void){return !settings_panel.menu.open&&(!f2.available||!handheld_input);}
 static int register_settings(void){
     if(!rgds_settings_register(RGDS_RESOLUTION,validate_resolution,set_resolution)){
         fprintf(stderr,"[settings] selected render size unavailable; falling back to 320X240\n");
@@ -335,24 +184,14 @@ static int register_settings(void){
 int rgds_platform_open(int desktop){
     if(window)return 0;
     platform_failed=quit=0;swaps=0;swap_ready=0;probe_active=0;scripted=0;
-    f2_available=f2_down=f2_chord_seen=0;settings_button_drawn=0;
-    lid_closed=system_suspended=system_resumed=0;sigcont_seen=0;platform_desktop=desktop;
+    rgds_f2_reset(&f2);settings_button_drawn=0;
+    platform_desktop=desktop;
     settings_touch_contact=-1;menu_needs_present=0;menu_input_armed=menu_release_pending=0;
     handheld_input=!desktop;input_suspended=0;input_trace=0;
     input_board=desktop?RGDS_BOARD_UNKNOWN:rgds_platform_identity_detect();
     rgds_controller_clear_hotkeys(&controller);
     rgds_controller_unbind(&controller);
-    {
-        struct sigaction sa={0};
-        sa.sa_handler=on_sigcont;
-        sa.sa_flags=SA_RESTART;
-        sigemptyset(&sa.sa_mask);
-        sigaction(SIGCONT,&sa,NULL);
-    }
-    {
-        uint64_t b=boottime_ns(),m=mono_ns();
-        boot_mono_delta_ns=b>=m?b-m:0;
-    }
+    rgds_lifecycle_init(&lifecycle);
     const char *trace=getenv("RGDS_INPUT_TRACE");input_trace=trace&&!strcmp(trace,"1");
     memset(&panel_stats,0,sizeof panel_stats);
     memset(&pose_host_stats,0,sizeof pose_host_stats);
@@ -389,29 +228,29 @@ int rgds_platform_open(int desktop){
     rgds_panel_init(&panel);rgds_touch_reset(&touch);rgds_settings_panel_reset(&settings_panel);
     panel.show_enemy_hp=rgds_settings_get(RGDS_ENEMY_HP);
     panel.map_zoom=rgds_settings_get(RGDS_MAP_ZOOM);
-    rgds_controller_scan(&controller,handheld_input,f2_down);if(handheld_input){scan_f2();scan_lid();}
+    rgds_controller_scan(&controller,handheld_input,f2.down);if(handheld_input){rgds_f2_scan(&f2);rgds_lifecycle_scan(&lifecycle,handheld_input);}
     fprintf(stderr,"[platform] stacked drawable %dx%d renderer=%s\n",dw,dh,rgds_gles_renderer());return 1;
 error:rgds_platform_close();return 0;
 }
-void rgds_platform_close(void){swap_ready=0;rgds_audio_close();rgds_gles_set_menu_visible(0);if(f2_fd>=0)close(f2_fd);f2_fd=-1;f2_available=f2_down=0;if(lid_fd>=0)close(lid_fd);lid_fd=-1;lid_closed=system_suspended=system_resumed=0;if(ctx){if(window)rgds_gles_close();SDL_GL_DeleteContext(ctx);ctx=NULL;}rgds_controller_close(&controller,f2_down);if(window){SDL_DestroyWindow(window);window=NULL;}SDL_Quit();}
+void rgds_platform_close(void){swap_ready=0;rgds_audio_close();rgds_gles_set_menu_visible(0);rgds_f2_close(&f2);rgds_lifecycle_close(&lifecycle);if(ctx){if(window)rgds_gles_close();SDL_GL_DeleteContext(ctx);ctx=NULL;}rgds_controller_close(&controller,f2.down);if(window){SDL_DestroyWindow(window);window=NULL;}SDL_Quit();}
 int rgds_platform_should_quit(void){return quit;}
 int rgds_platform_failed(void){return platform_failed;}
-int rgds_platform_is_suspended(void){return window&&!quit&&(lid_closed||system_suspended);}
-int rgds_platform_take_resumed(void){int r=system_resumed;system_resumed=0;return r;}
+int rgds_platform_is_suspended(void){return window&&!quit&&(rgds_lifecycle_suspended(&lifecycle));}
+int rgds_platform_take_resumed(void){return rgds_lifecycle_take_resumed(&lifecycle);}
 void rgds_platform_poll_presentation_state(void){
     if(!window||quit)return;
-    poll_lid();check_system_resume();
-    if(lid_closed||system_suspended||system_resumed||input_suspended||scripted||probe_active)return;
+    rgds_lifecycle_poll(&lifecycle);rgds_lifecycle_check_resume(&lifecycle);
+    if(rgds_lifecycle_blocked(&lifecycle)||input_suspended||scripted||probe_active)return;
     /* F2 lives on a separate nonblocking evdev descriptor. SDL
      * events alone cannot discover this chord during a pose wait.
      * Only open the menu owner here; no N64 input commit, settings
      * application, GL work or direct swap. The sealed record still
      * finishes its mandatory canonical in the clock. */
-    poll_f2();
+    rgds_f2_poll(&f2,&controller,handheld_input,input_suspended);
     if(rgds_controller_take_settings(&controller))open_settings();
 }
 #ifdef RGDS_PLATFORM_TESTING
-void rgds_platform_test_pending_resume(void){system_resumed=1;}
+void rgds_platform_test_pending_resume(void){rgds_lifecycle_mark_resumed(&lifecycle);}
 void rgds_platform_test_f2_chord(void){
     /* Inject the existing detector's output, not a different menu
      * path. Real evdev/SDL chord recognition still needs a device. */
@@ -420,7 +259,7 @@ void rgds_platform_test_f2_chord(void){
 }
 #endif
 int rgds_platform_presentation_blocked(void){
-    return !window||quit||lid_closed||system_suspended||system_resumed||settings_panel.menu.open;
+    return !window||quit||rgds_lifecycle_blocked(&lifecycle)||settings_panel.menu.open;
 }
 void rgds_platform_on_suspend(void){
     swap_ready=0; /* a pre-suspend backbuffer must never be presented later */
@@ -435,20 +274,20 @@ void rgds_platform_on_suspend(void){
 }
 int rgds_platform_suspend_tick(void){
     if(!window||quit)return 0;
-    poll_events();poll_f2();poll_lid();check_system_resume();
+    poll_events();rgds_f2_poll(&f2,&controller,handheld_input,input_suspended);rgds_lifecycle_poll(&lifecycle);rgds_lifecycle_check_resume(&lifecycle);
     return !quit;
 }
 int rgds_platform_restore_after_resume(int present_now){
     if(!window||quit)return 0;
     swap_ready=0; /* resume owns a fresh complete composition */
-    system_resumed=0;
+    (void)rgds_lifecycle_take_resumed(&lifecycle);
     buttons=0;sx=sy=gPortCamX=gPortCamY=0;
     rgds_touch_reset(&touch);rgds_settings_panel_cancel_touch(&settings_panel);settings_touch_contact=-1;
     menu_input_armed=0;prev_menu_btns=0;menu_repeat_at=0;
     rgds_controller_clear_latch(&controller);
     rgds_controller_clear_hotkeys(&controller);
-    if(f2_down)rgds_controller_f2_event(&controller,1,0);
-    f2_chord_seen=f2_down&&rgds_controller_start_down(&controller);
+    if(f2.down)rgds_controller_f2_event(&controller,1,0);
+    rgds_f2_sync_chord(&f2,&controller);
     rgds_audio_resync();
     rgds_audio_set_paused(settings_panel.menu.open);
     if(SDL_GL_MakeCurrent(window,ctx)!=0||!rgds_gles_verify_state())
@@ -465,8 +304,7 @@ int rgds_platform_restore_after_resume(int present_now){
         if(rgds_gles_compose(w,h)){SDL_GL_SwapWindow(window);swaps++;}
         else return reject("compose failed after resume");
     }else if(settings_panel.menu.open)menu_needs_present=1;
-    uint64_t b=boottime_ns(),m=mono_ns();
-    boot_mono_delta_ns=b>=m?b-m:0;
+    rgds_lifecycle_rebase(&lifecycle);
     fprintf(stderr,"[platform] resumed: audio resynced, GLES verified, dual-screen restored; direct_swap=%d\n",!!present_now);
     return 1;
 }
@@ -476,10 +314,10 @@ int rgds_platform_menu_open(void){
 }
 void rgds_platform_menu_tick(void){
     if(!window||quit)return;
-    poll_events();poll_f2();rgds_controller_scan(&controller,handheld_input,f2_down);poll_lid();check_system_resume();
+    poll_events();rgds_f2_poll(&f2,&controller,handheld_input,input_suspended);rgds_controller_scan(&controller,handheld_input,f2.down);rgds_lifecycle_poll(&lifecycle);rgds_lifecycle_check_resume(&lifecycle);
     if(quit){rgds_gles_set_menu_visible(0);return;}
     /* The owner loop handles resume before any more menu input or swaps. */
-    if(lid_closed||system_suspended||system_resumed)return;
+    if(rgds_lifecycle_blocked(&lifecycle))return;
     unsigned actions=rgds_controller_take_actions(&controller);
     if(actions&RGDS_HOTKEY_QUIT){rgds_gles_set_menu_visible(0);quit=1;return;}
     if(actions&RGDS_HOTKEY_SETTINGS)open_settings();
@@ -544,12 +382,12 @@ static void poll_events(void){
         else if(e.type==SDL_WINDOWEVENT&&e.window.event==SDL_WINDOWEVENT_FOCUS_LOST){
             fprintf(stderr,"[platform] focus lost; clearing input\n");rgds_touch_reset(&touch);rgds_settings_panel_cancel_touch(&settings_panel);settings_touch_contact=-1;menu_input_armed=0;prev_menu_btns=0;menu_repeat_at=0;buttons=0;sx=sy=0;
             input_suspended=1;rgds_controller_clear_latch(&controller);rgds_controller_clear_hotkeys(&controller);
-            if(f2_down)rgds_controller_f2_event(&controller,1,0);
+            if(f2.down)rgds_controller_f2_event(&controller,1,0);
         }else if(e.type==SDL_WINDOWEVENT&&e.window.event==SDL_WINDOWEVENT_FOCUS_GAINED){
             input_suspended=0;rgds_controller_clear_latch(&controller);rgds_controller_clear_hotkeys(&controller);
-            if(f2_down)rgds_controller_f2_event(&controller,1,0);
-            f2_chord_seen=f2_down&&rgds_controller_start_down(&controller);
-        }else if(e.type==SDL_CONTROLLERDEVICEADDED||e.type==SDL_CONTROLLERDEVICEREMOVED)rgds_controller_scan(&controller,handheld_input,f2_down);
+            if(f2.down)rgds_controller_f2_event(&controller,1,0);
+            rgds_f2_sync_chord(&f2,&controller);
+        }else if(e.type==SDL_CONTROLLERDEVICEADDED||e.type==SDL_CONTROLLERDEVICEREMOVED)rgds_controller_scan(&controller,handheld_input,f2.down);
         else if(e.type==SDL_MOUSEBUTTONDOWN&&e.button.button==SDL_BUTTON_LEFT&&e.button.which!=(Uint32)-1){
             int w,h,ww,wh,lx,ly;
             SDL_GL_GetDrawableSize(window,&w,&h);SDL_GetWindowSize(window,&ww,&wh);
@@ -575,7 +413,7 @@ static void poll_events(void){
         }
         else if(e.type==SDL_FINGERDOWN||e.type==SDL_FINGERMOTION||e.type==SDL_FINGERUP){
             if(handheld_input){
-                int source=physical_touch_source(e.tfinger.touchId);
+                int source=rgds_evdev_touch_source(e.tfinger.touchId);
                 if(input_trace&&e.type==SDL_FINGERDOWN)
                     fprintf(stderr,"[physical-touch] id=%lld source=%s\n",(long long)e.tfinger.touchId,
                         source==RGDS_TOUCH_SOURCE_UPPER?"upper ignored":source==RGDS_TOUCH_SOURCE_LOWER?"lower":"unknown SDL fallback");
@@ -611,12 +449,12 @@ int rgds_platform_probe_frame(void){
     return 1;
 }
 void rgds_platform_logic_input(void){
-    poll_events();rgds_controller_scan(&controller,handheld_input,f2_down);poll_f2();poll_lid();check_system_resume();buttons=0;sx=sy=gPortCamX=gPortCamY=0;
+    poll_events();rgds_controller_scan(&controller,handheld_input,f2.down);rgds_f2_poll(&f2,&controller,handheld_input,input_suspended);rgds_lifecycle_poll(&lifecycle);rgds_lifecycle_check_resume(&lifecycle);buttons=0;sx=sy=gPortCamX=gPortCamY=0;
     /* Logic entry can itself discover a new suspend/resume. In this
      * state the owner must restore the context before any HUD upload,
      * touch action, map setting write or game input commit. The native
      * loop calls pause_for_suspend immediately after this function. */
-    if(quit||lid_closed||system_suspended||system_resumed){
+    if(quit||rgds_lifecycle_blocked(&lifecycle)){
         rgds_controller_clear_latch(&controller);
         rgds_touch_reset(&touch);rgds_settings_panel_cancel_touch(&settings_panel);
         settings_touch_contact=-1;
