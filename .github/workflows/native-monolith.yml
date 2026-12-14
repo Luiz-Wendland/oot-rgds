@@ -101,6 +101,10 @@ jobs:
           qemu-aarch64 build/p6-vertex-pack/alpha-proof-arm64
           aarch64-linux-gnu-gcc -std=c11 -O2 -Wall -Wextra -Werror -static -march=armv8-a -Icontracts -Iport port/rgds_shader_source.c tests/material_key_fixture.c -o build/p6-vertex-pack/material-key-arm64
           qemu-aarch64 build/p6-vertex-pack/material-key-arm64
+          for index in 0 1; do
+            aarch64-linux-gnu-gcc -std=c11 -O2 -Wall -Wextra -Werror -static -march=armv8-a -Icontracts -Iport -DRGDS_P2_SHADER_INDEX="$index" tests/shader_pool_fixture.c -o "build/p6-vertex-pack/shader-pool-$index"
+            qemu-aarch64 "build/p6-vertex-pack/shader-pool-$index"
+          done
       - name: Materialize editable source and verify legacy tree parity
         run: |
           set -euo pipefail

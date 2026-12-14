@@ -526,3 +526,22 @@ refused the capture. Read the actual default framebuffer directly as
 in the existing P2.4 fixture and check GL error after each read;
 retain every full-image comparison and final canonical RGBA/D24 check.
 No runtime renderer, lazy canonical or test acceptance policy changes.
+
+## P6c.3: explicit shader pool ownership and bounded admission
+
+rgds_shader_pool.h owns the existing stable 1,024-program array, exact
+96-bit index, lookup accounting, mandatory admission, optional 75%
+watermark, positive derived-slot classification and linked-program
+retirement. The backend retains compile/link, uniform initialization,
+GL binding, sticky error, timing, audit, and the same caller-side
+variant fallback. No added search, GL call, allocation or source
+normalization on the normal lookup path. The full key is never replaced
+with a source-equivalent key: donor identity, replay uniform history and
+texture flags remain authoritative. No live aliasing or alpha-pass
+variant promotion; the laboratory audit is a prerequisite, not a
+production policy. The pure pool fixture exercises forced hash
+collision, distinct flag identities, stable addresses, optional reserve,
+all 1,024 slots, failed admission, exact retirement order and reuse
+after context close. Run under both index and linear-reference policies
+on UBSan host and ARMv8-A QEMU. Existing visual, source parity and ARM64
+package gates remain mandatory. No physical latency or FPS claim.

@@ -3,7 +3,7 @@
 #include "perf_overlay.h"
 #include "dobra_frame.h"
 #include "gl_dispatch.h"
-#include "rgds_shader_index.h"
+#include "rgds_shader_pool.h"
 #include "rgds_shader_source.h"
 #include "rgds_texture_resources.h"
 #include "rgds_replay_record.h"
@@ -25,11 +25,7 @@ struct HostShaderAudit {uint64_t draws,triangles,pixel_bound,scissor_bound,early
 static struct HostShaderAudit audit[SHADER_LIMIT];
 #endif
 static struct {
-    struct ShaderProgram prog[SHADER_LIMIT],*current;
-#if RGDS_P2_SHADER_INDEX
-    struct RgdsShaderIndex shader_index;
-#endif
-    unsigned np;
+    struct ShaderProgram *current;
     GLuint vs,stream,vao;
     int canonical,depth_ready,depth_cached,depth_requested;
     int canonical_pending,canonical_force,canonical_dither_disabled;
@@ -51,6 +47,7 @@ static struct {
     int blend,depthtest,depthmask,decal,ready,frame,frame_draws;
     char error[1024];
 } s;
+static struct RgdsShaderPool shaders;
 static struct RgdsReplayRecord rec;
 static struct RgdsCompositor compositor;
 static struct RgdsRenderTargets targets;
@@ -120,7 +117,7 @@ static FILE *audit_file(const char *name,const char *mode){
 }
 static void audit_link(const struct ShaderProgram *p,const char *src){
     if(!audit_dir)return;
-    unsigned slot=(unsigned)(p-s.prog);char name[80];
+    unsigned slot=(unsigned)(p-shaders.slots);char name[80];
     snprintf(name,sizeof name,"%016llx-%08x.frag",(unsigned long long)p->key,(unsigned)p->flags);
     FILE *fp=audit_file(name,"wb");size_t n=strlen(src);
     if(fwrite(src,1,n,fp)!=n||fclose(fp))abort();
@@ -128,7 +125,7 @@ static void audit_link(const struct ShaderProgram *p,const char *src){
 }
 static void audit_filter(const struct ShaderProgram *p,int a,int b){
     if(!audit_dir)return;
-    unsigned slot=(unsigned)(p-s.prog);
+    unsigned slot=(unsigned)(p-shaders.slots);
     if(a<0||a>3||b<0||b>3)abort();
     audit[slot].filter[0]=(unsigned)a;audit[slot].filter[1]=(unsigned)b;
 }
@@ -151,7 +148,7 @@ static uint64_t audit_scissor_area(const int *r,int width,int height){
 static void audit_draw(const struct ShaderProgram *p,enum RgdsWorkTarget target,uint64_t tris,
                        const int *scissor,int natural_depth,int depthmask,int blending){
     if(!audit_dir)return;
-    struct HostShaderAudit *a=&audit[p-s.prog];
+    struct HostShaderAudit *a=&audit[p-shaders.slots];
     unsigned f0=p->sampler_loc[0]>=0?a->filter[0]:0;
     unsigned f1=p->sampler_loc[1]>=0?a->filter[1]:0;
     a->draws++;a->triangles+=tris;a->filter_pairs|=1u<<(4u*f0+f1);
@@ -164,8 +161,8 @@ static void audit_draw(const struct ShaderProgram *p,enum RgdsWorkTarget target,
 static void audit_close(void){
     if(!audit_dir)return;
     FILE *fp=audit_file("census.jsonl","w");
-    for(unsigned i=0;i<s.np;i++){
-        const struct ShaderProgram *p=&s.prog[i];
+    for(unsigned i=0;i<shaders.count;i++){
+        const struct ShaderProgram *p=&shaders.slots[i];
         const struct HostShaderAudit *a=&audit[i];
         unsigned live=(p->sampler_loc[0]>=0?1u:0u)|(p->sampler_loc[1]>=0?2u:0u);
         unsigned uniforms=(p->prim>=0)+(p->env>=0)+(p->fog>=0)+(p->lod>=0)+(p->plod>=0)+
@@ -181,22 +178,7 @@ static void audit_close(void){
     audit_dir=NULL;
 }
 #endif
-static struct ShaderProgram *lookup(uint64_t k,uint32_t f){
-    unsigned probes=0,slot=0;
-    s.stats.shader_lookup_requests++;
-#if RGDS_P2_SHADER_INDEX
-    slot=rgds_shader_index_find(&s.shader_index,k,f,&probes);
-#else
-    for(unsigned i=0;i<s.np;i++){
-        probes++;
-        if(s.prog[i].key==k&&s.prog[i].flags==f){slot=i+1u;break;}
-    }
-#endif
-    s.stats.shader_lookup_probes+=probes;
-    if(!slot)return NULL;
-    s.stats.shader_lookup_hits++;
-    return &s.prog[slot-1u];
-}
+static inline struct ShaderProgram *lookup(uint64_t k,uint32_t f){return rgds_shader_pool_lookup(&shaders,&s.stats,k,f);}
 /* During the immutable recording walk, these setters update CPU-side
  * logical state only. Real resource operations (shader creation, upload,
  * sampler changes) still reach GLES. Each replay pose installs its state. */
@@ -211,13 +193,9 @@ static uint64_t shader_now_ns(void){
     if(clock_gettime(CLOCK_MONOTONIC,&t)||t.tv_sec<0)return 0;
     return (uint64_t)t.tv_sec*UINT64_C(1000000000)+(uint64_t)t.tv_nsec;
 }
-static struct ShaderProgram *new_shader(uint64_t k,uint32_t f){struct ShaderProgram *p=lookup(k,f);if(p){load(p);return p;}if(s.np>=SHADER_LIMIT||f&~(31u|RGDS_SHADER_OPT_KEEP_COLOR|RGDS_SHADER_OPT_FOG_PRIM|RGDS_SHADER_OPT_RGB555|RGDS_SHADER_OPT_CC8_REFERENCE|RGDS_SHADER_OPT_ALPHA_THRESHOLD|RGDS_SHADER_OPT_COVERAGE32|RGDS_SHADER_OPT_ALPHA_DITHER|RGDS_SHADER_OPT_ALPHA_CVG_ONE|RGDS_SHADER_OPT_BLEND_FOG_WEIGHT|RGDS_SHADER_OPT_BLEND_SHADE_ALPHA|RGDS_SHADER_OPT_DECAL_COMPARE|RGDS_SHADER_OPT_CC9|RGDS_SHADER_OPT_ALPHA_CYCLE0|RGDS_SHADER_OPT_AFFINE_UV|RGDS_SHADER_OPT_BLEND_RDP5|RGDS_SHADER_OPT_MID_TEXEL|RGDS_SHADER_OPT_ALPHA_PATTERN|RGDS_SHADER_OPT_ALPHA_INVERT|RGDS_SHADER_OPT_ALPHA_BAYER|RGDS_SHADER_OPT_FOG_RDP5|RGDS_SHADER_OPT_COPY_ALPHA|RGDS_SHADER_OPT_SHADE_PATTERN|RGDS_SHADER_OPT_DEPTH_ONLY|RGDS_SHADER_OPT_PROBE_FLAT_RGB|RGDS_SHADER_OPT_PROBE_DEC_UNCHECKED)){fail("shader key capacity or flags");return NULL;}uint64_t begin=shader_now_ns();char b[8192];if(!rgds_shader_fragment_source(b,sizeof b,k,f)){fail("fragment source overflow");return NULL;}GLuint fs=shader(GL_FRAGMENT_SHADER,b);GLuint id=link_program(s.vs,fs);if(fs)gl.DeleteShader(fs);if(!id)return NULL;
-#if RGDS_P2_SHADER_INDEX
-    if(!rgds_shader_index_add(&s.shader_index,k,f,s.np+1u)){
-        gl.DeleteProgram(id);fail("shader index insertion");return NULL;
-    }
-#endif
-    p=&s.prog[s.np++];*p=(struct ShaderProgram){.key=k,.flags=f,.id=id};
+static struct ShaderProgram *new_shader(uint64_t k,uint32_t f){struct ShaderProgram *p=lookup(k,f);if(p){load(p);return p;}if(!rgds_shader_pool_can_create(&shaders,f)){fail("shader key capacity or flags");return NULL;}uint64_t begin=shader_now_ns();char b[8192];if(!rgds_shader_fragment_source(b,sizeof b,k,f)){fail("fragment source overflow");return NULL;}GLuint fs=shader(GL_FRAGMENT_SHADER,b);GLuint id=link_program(s.vs,fs);if(fs)gl.DeleteShader(fs);if(!id)return NULL;
+    p=rgds_shader_pool_publish(&shaders,k,f,id);
+    if(!p){gl.DeleteProgram(id);fail("shader index insertion");return NULL;}
     s.stats.shader_program_creates++;
 #define LOC(field,name) p->field=gl.GetUniformLocation(id,name)
     LOC(prim,"prim");LOC(env,"env");LOC(fog,"fog");LOC(lod,"lod");LOC(plod,"plod");LOC(filter0,"filter0");LOC(filter1,"filter1");LOC(blend,"blending");LOC(pose,"replay_pose");LOC(dither,"rdp_dither");LOC(dither_width,"rdp_width");LOC(alpha_ref,"alpha_ref");LOC(blend_weight,"blend_weight");LOC(decal_slope,"decal_slope");
@@ -296,10 +274,8 @@ static int depth_only_draw(uint32_t flags,int blending){
  * No GL state or uniform values are cached here. */
 static struct ShaderProgram *resolve_draw_variant(struct ShaderProgram *p,uint32_t flags,int create){
     if(flags==p->flags)return p;
-    unsigned added=flags^p->flags;
-    unsigned slot=(!!(added&RGDS_SHADER_OPT_DECAL_COMPARE))|
-                  ((!!(added&RGDS_SHADER_OPT_DEPTH_ONLY))<<1);
-    if(!slot||(added&~(RGDS_SHADER_OPT_DECAL_COMPARE|RGDS_SHADER_OPT_DEPTH_ONLY))){
+    int slot=rgds_shader_variant_slot(p->flags,flags);
+    if(slot<=0){
         fail("invalid derived shader flags");return NULL;
     }
     s.stats.work.draw_variant_requests++;
@@ -318,14 +294,14 @@ static struct ShaderProgram *draw_program(struct ShaderProgram *p,int test,int w
 #if RGDS_P2_DRAW_VARIANTS
     if(depth_only_draw(flags,blending)){
         struct ShaderProgram *v=resolve_draw_variant(p,flags|RGDS_SHADER_OPT_DEPTH_ONLY,
-                                                    s.np<SHADER_LIMIT*3u/4u);
+                                                    rgds_shader_pool_optional(&shaders));
         if(v||s.error[0])return v;
     }
     return resolve_draw_variant(p,flags,1);
 #else
     /* Original indexed lookup path for isolated reference comparison. */
     if(depth_only_draw(flags,blending)&&
-       (lookup(p->key,flags|RGDS_SHADER_OPT_DEPTH_ONLY)||s.np<SHADER_LIMIT*3u/4u))
+       (lookup(p->key,flags|RGDS_SHADER_OPT_DEPTH_ONLY)||rgds_shader_pool_optional(&shaders)))
         flags|=RGDS_SHADER_OPT_DEPTH_ONLY;
     if(flags==p->flags)return p;
     struct ShaderProgram *variant=lookup(p->key,flags);
@@ -371,7 +347,7 @@ static void note_geometry(const struct ShaderProgram *p,int blending,
     /* Optional first-seen descriptors, not frequencies. No addresses,
      * asset bytes, extra draws, or unbounded trace. */
     if(s.material_trace){
-        unsigned slot=(unsigned)(p-s.prog);
+        unsigned slot=(unsigned)(p-shaders.slots);
         uint32_t bit=1u<<((unsigned)target*RGDS_WORK_CLASSES+(unsigned)cls);
         if(!(s.material_trace_seen[slot]&bit)){
             s.material_trace_seen[slot]|=bit;
@@ -639,7 +615,7 @@ static int submit_replay_batch(const struct ReplayBatch *b,const struct ReplayBa
     audit_filter(p,b->tex[0].filter,b->tex[1].filter);
 #endif
     const struct RgdsReplayContext context={
-        &gl,&textures,s.prog,&s.stats,s.dither_epoch,
+        &gl,&textures,shaders.slots,&s.stats,s.dither_epoch,
         s.dither_disabled,rec.vanishing_paths,s.raw_registers
     };
     rgds_replay_apply(&context,b,prev,pose,upper,scope,p,mode);
@@ -1020,7 +996,7 @@ int rgds_gles_probe_top(void){
     targets.present_top=targets.top;
     return check("display probe");
 }
-int rgds_gles_open(RgdsGetProc get){if(s.ready||!get)return 0;memset(&s,0,sizeof s);memset(&targets,0,sizeof targets);memset(&compositor,0,sizeof compositor);memset(&textures,0,sizeof textures);rgds_textures_reset_selection(&textures);s.dither_mode=3;
+int rgds_gles_open(RgdsGetProc get){if(s.ready||!get)return 0;memset(&s,0,sizeof s);memset(&shaders,0,sizeof shaders);memset(&targets,0,sizeof targets);memset(&compositor,0,sizeof compositor);memset(&textures,0,sizeof textures);rgds_textures_reset_selection(&textures);s.dither_mode=3;
 #define LOAD(ret,name,args) do{void *p=get("gl" #name);if(!p)return fail("missing GLES function gl%s",#name);_Static_assert(sizeof p==sizeof gl.name,"proc pointer ABI");memcpy(&gl.name,&p,sizeof p);}while(0);
 RGDS_GL_FUNCTIONS(LOAD)
 #undef LOAD
@@ -1074,7 +1050,7 @@ void rgds_gles_close(void){
     rgds_targets_close_preview(&targets,&target_services);
     replay_reset(0);
     rgds_record_destroy(&rec,&gl);
-    for(unsigned i=0;i<s.np;i++)gl.DeleteProgram(s.prog[i].id);
+    rgds_shader_pool_close(&shaders,&gl);
     rgds_textures_close_slots(&textures,&texture_services);
     if(s.vs)gl.DeleteShader(s.vs);
     rgds_compositor_close_programs(&compositor,&gl);
@@ -1083,10 +1059,7 @@ void rgds_gles_close(void){
     rgds_compositor_close_vao(&compositor,&gl);
     rgds_targets_close_canonical(&targets,&target_services);
     rgds_compositor_close_bottom(&compositor,&gl);
-    s.ready=0;s.np=0;
-#if RGDS_P2_SHADER_INDEX
-    memset(&s.shader_index,0,sizeof s.shader_index);
-#endif
+    s.ready=0;
     s.vs=s.stream=s.vao=0;
     s.current=NULL;s.frame=s.depth_ready=s.depth_cached=s.depth_requested=0;
 }
