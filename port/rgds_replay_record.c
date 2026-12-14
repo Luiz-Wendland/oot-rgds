@@ -192,12 +192,7 @@ int rgds_record_append(struct RgdsReplayRecord *r,struct ReplayBatch *b,
     int generation=dual&&b->tex[0].id&&b->tex[0].id==b->tex[1].id;
     int sampler=generation&&b->tex[0].filter==b->tex[1].filter&&
         rgds_texture_wrap(b->tex[0].cms)==rgds_texture_wrap(b->tex[1].cms)&&rgds_texture_wrap(b->tex[0].cmt)==rgds_texture_wrap(b->tex[1].cmt);
-    int same_uv=sampler;
-    for(size_t i=0;i<n;i++){
-        struct ReplayVertex *d=&r->vertices[r->nv+i];
-        memcpy(d->v,v+i*13,sizeof d->v);memcpy(d->alt,alt+i*8,sizeof d->alt);
-        if(same_uv&&memcmp(d->v+4,d->v+6,2*sizeof(float)))same_uv=0;
-    }
+    int same_uv=rgds_pack_vertices(r->vertices+r->nv,v,alt,n,sampler);
     if(dual){
         struct RgdsWorkStats *w=&stats->work;
         w->dual_record_batches++;w->dual_record_triangles+=n/3;

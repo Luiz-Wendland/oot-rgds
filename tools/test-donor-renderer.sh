@@ -93,3 +93,12 @@ if [[ "${RGDS_P2_VARIANT_COMPARE:-0}" == 1 ]]; then
     diff -r "$repo/build/donor-p0/visual" "$repo/build/donor-p0/visual-variant-reference"
     echo "PASS: isolated derived shader lookup switch, all donor visual artifacts identical"
 fi
+
+# Single variable: vertex pack kernel only. The donor, shader variants,
+# draw order and all other feature switches stay identical.
+if [[ "${RGDS_P6_PACK_COMPARE:-0}" == 1 ]]; then
+    compile_fixture "$repo/build/donor-p0/fixture-vertex-pack" -DRGDS_P6_VERTEX_PACK=1
+    run_fixture "$repo/build/donor-p0/fixture-vertex-pack" "$repo/build/donor-p0/visual-vertex-pack" ""
+    diff -r "$repo/build/donor-p0/visual" "$repo/build/donor-p0/visual-vertex-pack"
+    echo "PASS: isolated vertex pack switch, all donor visual artifacts identical"
+fi

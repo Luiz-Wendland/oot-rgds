@@ -3,6 +3,7 @@
 #include "rgds_texture_resources.h"
 #include "rgds_shader_source.h"
 #include "rgds_shader_program.h"
+#include "rgds_replay_vertices.h"
 #include <string.h>
 
 /* Immutable draw record. Canonical attributes and the two donor-derived
@@ -10,11 +11,6 @@
  * precise texture generation when a cache slot is uploaded again. */
 #define REC_VERTEX_LIMIT 262144u
 #define REC_BATCH_LIMIT 8192u
-/* The donor's thirteenth float is its stereo flag. Native GLES consumes
- * only position, two UVs and shade; retain all 12 floats and both poses
- * bit-for-bit, without uploading the unused 3DS stereo attribute. */
-struct ReplayVertex { float v[12],alt[2][4]; };
-_Static_assert(sizeof(struct ReplayVertex)==80,"native replay vertex layout");
 struct ReplayBatch {
     struct ShaderProgram *program;
     struct GfxCombineConsts cc;

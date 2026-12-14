@@ -34,7 +34,7 @@ jobs:
           python3 tests/p6_workload_report_fixture.py --physical build/p2-evidence/issue5.log
           python3 tools/p6_workload_report.py build/p2-evidence/issue5.log --output build/p2-evidence/p6-workload.json
       - name: Install desktop GLES fixture dependencies
-        run: sudo apt-get update && sudo apt-get install -y build-essential pkg-config python3-pil python3-numpy libsdl2-dev libegl1-mesa-dev libgles2-mesa-dev libgl1-mesa-dri gcc-aarch64-linux-gnu
+        run: sudo apt-get update && sudo apt-get install -y build-essential pkg-config python3-pil python3-numpy libsdl2-dev libegl1-mesa-dev libgles2-mesa-dev libgl1-mesa-dri gcc-aarch64-linux-gnu qemu-user
       - name: First-run preparation UI and cache-flow regression
         run: |
           set -euo pipefail
@@ -80,6 +80,23 @@ jobs:
           ./build/p2-settings-ubsan
           cc -std=c11 -O2 -g -Wall -Wextra -Werror -fsanitize=undefined -fno-sanitize-recover=undefined -Icontracts -Iport tests/agent5_gpu_fixture.c -o build/p2-overlay-ubsan
           ./build/p2-overlay-ubsan
+      - name: P6 vertex packing parity, CPU microbenchmark and ARM64 functional test
+        run: |
+          set -euo pipefail
+          mkdir -p build/p6-vertex-pack/visual
+          make build/replay_vertices_bench build/gles_fixture_vertex_pack.so
+          { uname -m; cc --version; } > build/p6-vertex-pack/host.txt
+          ./build/replay_vertices_bench --bench > build/p6-vertex-pack/host.csv
+          cat build/p6-vertex-pack/host.csv
+          for variant in 0 1; do
+            aarch64-linux-gnu-gcc -std=c11 -O2 -Wall -Wextra -Werror -static -march=armv8-a -Iport -DRGDS_P6_VERTEX_PACK="$variant" tests/replay_vertices_fixture.c -o "build/p6-vertex-pack/arm64-$variant"
+            qemu-aarch64 "build/p6-vertex-pack/arm64-$variant"
+          done
+          RGDS_P2_ELISION_DUMP="$PWD/build/p6-vertex-pack/elision.raw" RGDS_P2_COMPOSE_DUMP_DIR="$PWD/build/p6-vertex-pack/visual" python3 tests/run_gles.py "$PWD/build/gles_fixture_vertex_pack.so"
+          cmp build/p2-compose/elision-optimized.raw build/p6-vertex-pack/elision.raw
+          test "$(find build/p6-vertex-pack/visual -name '*.rgba' | wc -l)" -eq 48
+          diff -r build/p2-compose/optimized build/p6-vertex-pack/visual
+          echo "PASS: P6 isolated pack kernel exact composed RGBA and canonical RGBA/D24"
       - name: Materialize editable source and verify legacy tree parity
         run: |
           set -euo pipefail
@@ -93,7 +110,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p build/p2-shaders/donor
-          RGDS_P2_VARIANT_COMPARE=1 RGDS_P2_TMEM_COMPARE=1 RGDS_P2_SHADER_COMPARE=1 RGDS_P2_SHADER_DUMP_DIR="$PWD/build/p2-shaders/donor" bash tools/test-donor-renderer.sh donor
+          RGDS_P6_PACK_COMPARE=1 RGDS_P2_VARIANT_COMPARE=1 RGDS_P2_TMEM_COMPARE=1 RGDS_P2_SHADER_COMPARE=1 RGDS_P2_SHADER_DUMP_DIR="$PWD/build/p2-shaders/donor" bash tools/test-donor-renderer.sh donor
           python3 tools/p2_shader_audit.py build/p2-shaders/donor --reference build/p2-shaders/reference --output build/p2-shaders/report.json
           python3 tests/p110_mote_alpha_probe.py
           python3 tests/p110_clip_depth_probe.py
@@ -109,6 +126,8 @@ jobs:
             build/donor-p0/visual/*.d24
             build/p2-shaders/report.json
             build/p2-evidence/p6-workload.json
+            build/p6-vertex-pack/host.csv
+            build/p6-vertex-pack/host.txt
             build/prep-ui/*.png
             build/release-menu/*.png
             build/p2-shaders/donor/*.frag

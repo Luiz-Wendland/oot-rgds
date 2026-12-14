@@ -396,3 +396,31 @@ donor argument and must run after the workspace parity step. The packaging
 fixture needs the cross compiler, now explicitly installed in the host job.
 SHA-256 and portable-auth tests passed in run 49368685663 before its
 overlay argument failure. This repair retains all gates.
+
+## P6b.1: isolated vertex packing experiment (default unchanged)
+
+rgds_replay_vertices.h is the CPU-only owner of the 80-byte ReplayVertex
+layout and donor stride conversion. Reference retains the original
+copy-and-UV-census loop. RGDS_P6_VERTEX_PACK=1 selects a candidate that
+branches once for ineligible batches and switches to a straight copy
+tail after the first unequal UV pair. It copies exactly the same bytes,
+including arbitrary float bit patterns, with no arithmetic or changes to
+the upload, ordering, aliasing requirements, interpolation or census.
+The compile-time default remains 0. Both kernels are compared over
+1,392 deterministic raw-byte cases per selected configuration, including
+float-aligned inputs at varied offsets, 0..3072 vertices, early/middle/
+late mismatches, equal pairs and guard bytes. CI checks UBSan host,
+baseline ARMv8-A execution in QEMU (functional only), 48 complete
+stacked RGBA comparisons, canonical RGBA/D24 and real donor visual
+parity with only this switch changed. No test binary is distributed.
+
+A separate alternating-order seven-repeat median microbenchmark records
+28 size/eligibility combinations and compiler/host identity as CSV.
+Local x86-64 evaluation passed both UBSan builds. Timings were mixed:
+3-vertex ineligible candidate/reference ratio ~1.11, 6-vertex ~1.18;
+1023-vertex first-mismatch ~0.79. This is synthetic host evidence,
+not the target CPU, not a workload-weighted mean and not a reason to
+promote the candidate. No default optimization, ARM64 timing result or
+FPS gain is claimed. Further work should measure actual batch-size
+distribution and preserve the default until matching Cortex-A55 evidence
+justifies promotion.
