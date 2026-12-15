@@ -583,7 +583,7 @@ that the missing 3D model is fixed: a physical run must confirm it.
    game's RDP dithering. Check equivalent frames before adding resolution
    presets.
 3. **Lower-screen UI, controls and audio.** Treat the second screen itself as
-   part of the menu work: validate the look and touch actions for map items,
+   part of the menu work: validate the look and touch actions for map, items,
    equipment and HUD. Keep the HUD visible after file selection, including
    during cutscenes, while respecting touch restrictions. Verify physical
    buttons and audible music and effects on the handheld.
