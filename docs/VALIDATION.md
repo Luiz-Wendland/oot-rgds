@@ -438,8 +438,8 @@ The partial-link layout comparison alone did not inspect the final ELF's
 VROM map. The native build now audits grouped sections, every planned
 member offset/size, start/end linker symbols, map pointers/counts and
 retired range table bytes after static Gfx fixups. A ROM-free test links
-real AArch64 grouped objects into an ET_EXEC and checks that corrupting an
-actual map pointer or member offset is rejected. The private full-game
+real AArch64 grouped objects into an ET_EXEC and checks that corrupting
+an actual map pointer or member offset is rejected. The private full-game
 ELF has not been audited in this session; that check runs on its next link.
 
 ### Native raw ROM initialization checks
@@ -564,8 +564,8 @@ that the missing 3D model is fixed: a physical run must confirm it.
   acts as N64 A. On the handheld, the launch log shows `builtin=0` and
   SDL's fallback `a:b0,b:b1` for GUID `19009b4d4b4800000111000000010000`.
   Compare the actual GUID and button captures with the built-in mapping;
-  verify both physical buttons after correcting it. Cutscene skipping is a
-  separate Agent 4 feature, specified for Start.
+  verify both physical buttons after correcting it. Cutscene skipping is
+  a separate Agent 4 feature, specified for Start.
 - **Agent 3 audio:** Luiz confirms audio was already working on the RG DS
   Plus in this build, before the A/B mapping fix (`9e90ae0`). The earlier
   report of silent audio applies to the older build.
@@ -583,7 +583,7 @@ that the missing 3D model is fixed: a physical run must confirm it.
    game's RDP dithering. Check equivalent frames before adding resolution
    presets.
 3. **Lower-screen UI, controls and audio.** Treat the second screen itself as
-   part of the menu work: validate the look and touch actions for map, items,
+   part of the menu work: validate the look and touch actions for map items,
    equipment and HUD. Keep the HUD visible after file selection, including
    during cutscenes, while respecting touch restrictions. Verify physical
    buttons and audible music and effects on the handheld.
@@ -693,7 +693,7 @@ overhead with it enabled and disabled.
 
 See [INTEGRATION-CANDIDATE.md](INTEGRATION-CANDIDATE.md) for the exact
 source/merge provenance, pending CI, private incremental build and local full-game
-QEMU acceptance gates. Previous physical test observations remain scoped to the
-separate ELF SHAs; menu/dialogue/skip failures are OPEN, GUID A/B retest
+QEMU acceptance gates. Previous physical test observations remain scoped to
+the separate ELF SHAs; menu/dialogue/skip failures are OPEN, GUID A/B retest
 is pending, and global GPU busy/physical panel FPS remain N/D. No current
 candidate full-game QEMU or physical RG DS Plus result is available.
