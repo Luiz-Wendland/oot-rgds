@@ -9,6 +9,7 @@ typedef int (*RgdsIdentityRead)(void *context, const char *path,
                                 char *value, size_t capacity);
 
 int rgds_identity_detect(RgdsIdentityRead read, void *context);
+/* Known firmware family and board only; does not certify device support. */
 int rgds_identity_firmware_ok(RgdsIdentityRead read, void *context, int board);
 
 /* Production filesystem adapters. The renderer and gameplay never call these. */

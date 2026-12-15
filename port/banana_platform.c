@@ -78,6 +78,7 @@ int rgds_platform_open(int desktop){
         fprintf(stderr,"[platform] warning: unrecognized BananaOS version/board; continuing\n");
     if(!desktop){
         if(getenv("EGL_PLATFORM")){fprintf(stderr,"[platform] clearing inherited EGL_PLATFORM\n");unsetenv("EGL_PLATFORM");}
+        if(!rgds_display_protect_zero_copy())return reject("clear forced readback");
         SDL_setenv("SDL_VIDEODRIVER","offscreen",1);SDL_setenv("SDL_BANANA_PANELS","stack",1);
         SDL_setenv("SDL_BANANA_TRACE","1",0);
         fprintf(stderr,"[physical-input] board=%s right_axes=%s\n",rgds_board_name(input_board),

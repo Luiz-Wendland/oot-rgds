@@ -13,12 +13,20 @@
 
 /* SIGCONT is process-wide; its handler never touches instance state. */
 static volatile sig_atomic_t sigcont_seen;
-static uint64_t mono_ns(void){struct timespec t;if(clock_gettime(CLOCK_MONOTONIC,&t))return 0;return (uint64_t)t.tv_sec*1000000000u+(uint64_t)t.tv_nsec;}
-static uint64_t boottime_ns(void){
+/* Zero is a valid delta on a freshly booted system. Clock failure is
+ * distinct from a zero baseline; SIGCONT remains an independent signal. */
+static int sample_clock_delta(uint64_t *delta){
 #ifdef CLOCK_BOOTTIME
-    struct timespec t;if(!clock_gettime(CLOCK_BOOTTIME,&t))return (uint64_t)t.tv_sec*1000000000u+(uint64_t)t.tv_nsec;
+    struct timespec bt,mt;
+    if(clock_gettime(CLOCK_BOOTTIME,&bt)||clock_gettime(CLOCK_MONOTONIC,&mt))return 0;
+    uint64_t b=(uint64_t)bt.tv_sec*1000000000u+(uint64_t)bt.tv_nsec;
+    uint64_t m=(uint64_t)mt.tv_sec*1000000000u+(uint64_t)mt.tv_nsec;
+    *delta=b>=m?b-m:0;
+    return 1;
+#else
+    (void)delta;
+    return 0;
 #endif
-    return mono_ns();
 }
 static void on_sigcont(int sig){(void)sig;sigcont_seen=1;}
 
@@ -35,10 +43,11 @@ void rgds_lifecycle_init(struct RgdsLifecycle *s){
 void rgds_lifecycle_close(struct RgdsLifecycle *s){
     if(s->lid_fd>=0)close(s->lid_fd);
     s->lid_fd=-1;s->lid_closed=s->suspended=s->resumed=0;
+    s->boot_mono_valid=0;s->boot_mono_delta_ns=0;
 }
 void rgds_lifecycle_rebase(struct RgdsLifecycle *s){
-    uint64_t b=boottime_ns(),m=mono_ns();
-    s->boot_mono_delta_ns=b>=m?b-m:0;
+    s->boot_mono_valid=sample_clock_delta(&s->boot_mono_delta_ns);
+    if(!s->boot_mono_valid)s->boot_mono_delta_ns=0;
 }
 int rgds_lifecycle_suspended(const struct RgdsLifecycle *s){return s->lid_closed||s->suspended;}
 int rgds_lifecycle_blocked(const struct RgdsLifecycle *s){return rgds_lifecycle_suspended(s)||s->resumed;}
@@ -53,26 +62,32 @@ int rgds_lifecycle_lid_event(struct RgdsLifecycle *s,int closed){
     return 1;
 }
 static int clock_jumped(const struct RgdsLifecycle *s,uint64_t delta){
-    return s->boot_mono_delta_ns&&delta>s->boot_mono_delta_ns+500000000ULL;
+    return s->boot_mono_valid&&delta>s->boot_mono_delta_ns&&
+        delta-s->boot_mono_delta_ns>500000000ULL;
 }
-int rgds_lifecycle_resume_event(struct RgdsLifecycle *s,uint64_t delta,int signal_seen){
-    int jumped=clock_jumped(s,delta);
-    if(!signal_seen&&!jumped)return 0;
-    s->boot_mono_delta_ns=delta;
+static int mark_system_resume(struct RgdsLifecycle *s,int jumped){
     if(!s->lid_closed){
         s->suspended=0;s->resumed=1;
         fprintf(stderr,"[platform] system resume detected (jumped=%d)\n",jumped);
     }
     return 1;
 }
-void rgds_lifecycle_check_resume(struct RgdsLifecycle *s){
-    uint64_t b=boottime_ns(),m=mono_ns();
-    uint64_t delta=b>=m?b-m:0;
-    int seen=sigcont_seen;
-    if(seen||clock_jumped(s,delta)){
-        sigcont_seen=0;
-        (void)rgds_lifecycle_resume_event(s,delta,seen);
+int rgds_lifecycle_resume_event(struct RgdsLifecycle *s,uint64_t delta,int signal_seen){
+    int jumped=clock_jumped(s,delta);
+    if(!s->boot_mono_valid||signal_seen||jumped){
+        s->boot_mono_delta_ns=delta;s->boot_mono_valid=1;
     }
+    if(!signal_seen&&!jumped)return 0;
+    return mark_system_resume(s,jumped);
+}
+void rgds_lifecycle_check_resume(struct RgdsLifecycle *s){
+    uint64_t delta;
+    int seen=sigcont_seen;
+    if(seen)sigcont_seen=0;
+    if(sample_clock_delta(&delta))
+        (void)rgds_lifecycle_resume_event(s,delta,seen);
+    else if(seen)
+        (void)mark_system_resume(s,0);
 }
 void rgds_lifecycle_scan(struct RgdsLifecycle *s,int handheld){
     if(!handheld||s->lid_fd>=0)return;

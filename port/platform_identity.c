@@ -36,12 +36,31 @@ int rgds_identity_detect(RgdsIdentityRead read, void *context)
     return RGDS_BOARD_UNKNOWN;
 }
 
+/* Recognition is not a hardware acceptance claim. Accept the known
+ * numeric firmware families, not arbitrary suffixes or future majors. */
+static int recognized_version(const char *value)
+{
+    const char *p;
+    if(!strcmp(value,"0.6.0"))return 1;
+    if(!strncmp(value,"0.6.0.",6))p=value+6;
+    else if(!strncmp(value,"0.7.",4)||!strncmp(value,"0.8.",4))p=value+4;
+    else return 0;
+    size_t digits=strspn(p,"0123456789");
+    if(!digits)return 0;
+    p+=digits;
+    if(*p=='.'&&strncmp(value,"0.6.0.",6)){
+        ++p;
+        digits=strspn(p,"0123456789");
+        if(!digits)return 0;
+        p+=digits;
+    }
+    return *p==0;
+}
 int rgds_identity_firmware_ok(RgdsIdentityRead read, void *context, int board)
 {
     char value[64];
     return read && read(context, "/etc/banana/version", value, sizeof value) &&
-        (!strcmp(value, "0.6.0") || !strncmp(value, "0.6.0.", 6)) &&
-        board != RGDS_BOARD_UNKNOWN;
+        recognized_version(value) && board != RGDS_BOARD_UNKNOWN;
 }
 
 int rgds_platform_identity_detect(void)
