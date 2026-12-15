@@ -51,8 +51,17 @@ int main(void)
     assert(!rgds_identity_firmware_ok(fake_read, &f, RGDS_BOARD_UNKNOWN));
     f.values[4] = "0.6.0";
     assert(rgds_identity_firmware_ok(fake_read, &f, RGDS_BOARD_ORIGINAL));
-    f.values[4] = "0.7.0";
-    assert(!rgds_identity_firmware_ok(fake_read, &f, RGDS_BOARD_ORIGINAL));
+    static const char *const recognized[]={"0.7.0","0.7.1","0.7.0.1","0.8.0"};
+    for(unsigned i=0;i<sizeof recognized/sizeof *recognized;i++){
+        f.values[4]=recognized[i];
+        assert(rgds_identity_firmware_ok(fake_read,&f,RGDS_BOARD_ORIGINAL));
+        assert(!rgds_identity_firmware_ok(fake_read,&f,RGDS_BOARD_UNKNOWN));
+    }
+    static const char *const unknown[]={"0.7.","0.7.0garbage","0.7.0.","0.6.0.x","0.9.0","1.0.0"};
+    for(unsigned i=0;i<sizeof unknown/sizeof *unknown;i++){
+        f.values[4]=unknown[i];
+        assert(!rgds_identity_firmware_ok(fake_read,&f,RGDS_BOARD_PLUS));
+    }
     f.values[4] = NULL;
     assert(!rgds_identity_firmware_ok(fake_read, &f, RGDS_BOARD_PLUS));
     puts("PASS: platform identity precedence and firmware policy");

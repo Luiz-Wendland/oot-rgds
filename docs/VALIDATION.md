@@ -147,9 +147,9 @@ suspend, alter DRM layout or modify firmware. A ROM-free regression checks
 the marker contract in an isolated directory. Physical lower-panel light,
 scanout and touch remain to be verified; the fixture does not prove them.
 
-### BananaOS 0.7.0 records the dark panel's connector on a second marker line
+### BananaOS after v0.7.0 records the dark panel's connector on a second marker line
 
-The newer [run-port](https://github.com/Bananalinux/BananaLinux/blob/5aa0e8de76a5afe277c18066c4ad91fe4052bee5/system/rootfs/usr/libexec/banana/run-port)
+The released v0.7.0 still writes one line. [Commit dae0cb4a](https://github.com/Bananalinux/BananaLinux/commit/dae0cb4ae5a1471942c67f4e5d37a5c572876789) (after v0.7.0) introduced the newer [run-port](https://github.com/Bananalinux/BananaLinux/blob/5aa0e8de76a5afe277c18066c4ad91fe4052bee5/system/rootfs/usr/libexec/banana/run-port)
 launches every port with [one_panel_dark top follow](https://github.com/Bananalinux/BananaLinux/blob/5aa0e8de76a5afe277c18066c4ad91fe4052bee5/system/rootfs/usr/libexec/banana/one-panel),
 so panel-off gains a second line: the dark panel's DRM connector (DSI-1),
 read by [bananad's panel_follow](https://github.com/Bananalinux/BananaLinux/blob/5aa0e8de76a5afe277c18066c4ad91fe4052bee5/system/bananad/bananad.c)
@@ -158,14 +158,38 @@ rejected that file as invalid, and banana_platform.c fails startup when the
 launcher could not release the marker first (BANANA_SECOND=0, or a
 missing/failed firmware helper, which the launcher only logs before
 continuing). The C parser and prep_ui.py now accept the optional connector
-line: one bounded [A-Za-z0-9._-]+ token, newline-terminated, with nothing
-after it. The released backlight still comes from the first line alone,
+line: one 1–62 byte [A-Za-z0-9._-]+ token, newline-terminated, with nothing
+after it. Both parsers reject embedded NULs and input over 255 bytes. The released backlight still comes from the first line alone,
 which keeps its full traversal-avoidance validation; empty, unterminated,
 overlong, separator-bearing and third lines remain invalid. bananad only
 reads the marker and never writes it, so the released marker keeps the
 same wake behavior as on 0.6.0. No physical RG DS run on the newer
 firmware has confirmed the release yet; the fixtures check the contract
 in isolated directories.
+
+### Experimental monolith: newer firmware and zero-copy diagnostics
+
+Firmware recognition accepts numeric 0.6.0.x, 0.7.x and 0.8.x families
+(including 0.6.0); this is identification only, not hardware certification.
+The lifecycle distinguishes an unavailable boot/monotonic sample from a
+valid zero difference and uses an overflow-safe delta comparison. SIGCONT
+remains independent of the clock sample. Existing lid ownership is unchanged.
+
+The patched BananaOS SDL selects its costly readback path if
+`SDL_BANANA_READBACK` is present, including an empty value or "0".
+Both game startup and preparation UI clear inherited values on handhelds;
+`RGDS_DIAG_READBACK=1` is the explicit diagnostic override. This prevents an
+environment-forced fallback, not fallback caused by actual EGL/GBM failure.
+
+For an isolated diagnostic launch set `RGDS_EGL_PROBE=1`. The existing game
+log records `[egl-probe]` at context open and up to four subsequent swaps.
+The probe queries the current SDL EGL display and draw surface for buffer age,
+partial update and both swap-with-damage extensions, with age query status.
+It creates no additional context, makes no damage calls and changes no
+rendering or swap algorithm. Buffer-age queries may acquire a back buffer;
+do not use this diagnostic run as a performance baseline. A supported
+extension is not evidence of safe or profitable partial composition. The
+normal renderer continues to compose both panels.
 
 ### Console-logo I8 and source-stride cache regression
 The original ConsoleLogo_Draw uses 16 I8 strips (192x2), a second TMEM tile,
