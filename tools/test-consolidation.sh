@@ -23,7 +23,7 @@ mkdir -p build
     tests/native-lowmem.c port/native_lowmem.c port/native_arena.c -o build/native-lowmem-test
 "$QEMU_AARCH64" build/native-lowmem-test
 make -s -C "$donor" -f "$root/Makefile.native" ARCH= native-manifest > build/native-manifest.txt
-for required in native/native_camera.c native/native_save_session.c native/native_dialogue.c native/native_play_hud.c native/native_soundfont.c native/native_cutscene.c native/native_dma.c src/code/graph.c src/code/main.c port/src/gfx/gfx_pc.c port/src/audio_microcode.c native/banana_main.c native/banana_game_loop.c; do
+for required in native/native_room.c native/native_camera.c native/native_save_session.c native/native_dialogue.c native/native_play_hud.c native/native_soundfont.c native/native_cutscene.c native/native_dma.c src/code/graph.c src/code/main.c port/src/gfx/gfx_pc.c port/src/audio_microcode.c native/banana_main.c native/banana_game_loop.c; do
     grep -Fx "$required" build/native-manifest.txt
 done
 if grep -E '^(port/src/(3ds_main|audio_3ds|3ds_compat|rdram_shim)\.c|port/src/gfx3ds/)' build/native-manifest.txt; then

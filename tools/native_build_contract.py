@@ -14,7 +14,7 @@ from pathlib import Path
 from elfmini import Elf
 
 ROOT=Path(__file__).resolve().parents[1]
-GAME_LOCAL={"native_dma","native_cutscene","native_soundfont","native_play_hud","native_dialogue","native_save_session","native_camera"}
+GAME_LOCAL={"native_dma","native_cutscene","native_soundfont","native_play_hud","native_dialogue","native_save_session","native_camera","native_room"}
 PLAN_ONLY=set("native_vrom native_vrom_lookup native_texture_order native_messages".split())
 NATIVE_ONLY=set(("banana_game_loop runtime_capture runtime_audio runtime_telemetry banana_main "
     "native_cartridge native_sram native_lowmem native_arena font64 font64_cache native_printf native_diag native_external_boot "
@@ -43,6 +43,7 @@ REQUIRED_HEADERS={
     "native_dialogue":("include/message.h","include/message_data_static.h"),
     "native_save_session":("include/play_state.h","include/sram.h","include/save.h"),
     "native_camera":("include/play_state.h","include/camera.h","include/olib.h"),
+    "native_room":("include/play_state.h","include/room.h","include/object.h"),
     "native_dma":("include/dma.h","include/ultra64.h"),
     "gfx_rgds_gles":("port/src/gfx/gfx_rendering_api.h","port/src/gfx/gfx_cc.h"),
     "banana_platform":("port/src/gfx/gfx_window_manager_api.h",),

@@ -251,6 +251,7 @@ echo 'PASS: actual native object list shrink/empty/reuse, aligned slots and NDEB
 
 
 # Actual first-room reservation, ping-pong requests and queue completion.
+"$cc" "${flags[@]}" -DNDEBUG -I"$repo/port" -c "$repo/port/native_room.c" -o "$tmp/native-room-request.o"
 "$cc" "${flags[@]}" -DNDEBUG -I"$repo/port" \
     -E -P "$donor/src/code/z_room.c" -o "$tmp/native-room.i"
 python3 "$repo/tools/native_gfx_fixups.py" lower "$tmp/native-room.i" "$tmp/native-room.fixed.i"
@@ -259,8 +260,9 @@ python3 "$repo/tools/native_gfx_fixups.py" lower "$tmp/native-room.i" "$tmp/nati
 "$cc" "${flags[@]}" -I"$repo/port" -ffunction-sections -fdata-sections \
     -c "$repo/tests/native-room-transition.c" -o "$tmp/native-room-test.o"
 "$cc" -static -no-pie -Wl,--gc-sections,-Ttext-segment=0x20000000 \
-    "$tmp/native-room-test.o" "$tmp/native-room.o" -o "$tmp/native-room-test"
+    "$tmp/native-room-test.o" "$tmp/native-room.o" "$tmp/native-room-request.o" -o "$tmp/native-room-test"
 "$qemu" "$tmp/native-room-test"
+"$qemu" "$tmp/native-room-test" dma-rejected
 for bad in index overlap; do
     status=0
     "$qemu" "$tmp/native-room-test" "$bad" || status=$?
