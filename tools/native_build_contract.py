@@ -44,7 +44,7 @@ REQUIRED_HEADERS={
     "native_save_session":("include/play_state.h","include/sram.h","include/save.h"),
     "native_camera":("include/play_state.h","include/camera.h","include/olib.h"),
     "native_room":("include/play_state.h","include/room.h","include/object.h"),
-    "native_audio":("include/audio.h","port/font64_cache.h"),
+    "native_audio":("include/audio.h",),
     "native_dma":("include/dma.h","include/ultra64.h"),
     "gfx_rgds_gles":("port/src/gfx/gfx_rendering_api.h","port/src/gfx/gfx_cc.h"),
     "banana_platform":("port/src/gfx/gfx_window_manager_api.h",),
