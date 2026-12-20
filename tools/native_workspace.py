@@ -17,7 +17,7 @@ BASE = ROOT / "native-base.diff"
 HISTORY = "1580acbcffe0fd0976d8b9112d79ef7c5e7c9661"
 HISTORY_INPUTS = "abb21ca47779d47fa77f29028a405e7de8f9d61a"
 LEGACY_TREE = "f70158ddd392006db6b6318ad7d7b80d3040c27a"
-BASE_TREE = "96bc87cacf3d6b02926114842671727fb584dc30"
+BASE_TREE = "f359ecfa5df548c0df66843a4314d5f071cf7779"
 
 def git(path, *args, capture=False):
     cmd = ["git", "-C", str(path), *map(str, args)]

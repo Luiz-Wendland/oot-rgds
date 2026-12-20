@@ -142,6 +142,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p build/p2-shaders/donor
+          python3 tests/p1_fog_clip.py donor
           RGDS_P6_CENSUS_COMPARE=1 RGDS_P6_PACK_COMPARE=1 RGDS_P2_VARIANT_COMPARE=1 RGDS_P2_TMEM_COMPARE=1 RGDS_P2_SHADER_COMPARE=1 RGDS_P2_SHADER_DUMP_DIR="$PWD/build/p2-shaders/donor" bash tools/test-donor-renderer.sh donor
           python3 tools/p2_shader_audit.py build/p2-shaders/donor --reference build/p2-shaders/reference --output build/p2-shaders/report.json
           python3 tools/p6_material_audit.py build/p2-shaders/donor --probe build/material_key_fixture --output build/p2-shaders/material-identity.json
