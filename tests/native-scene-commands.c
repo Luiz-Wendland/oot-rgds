@@ -65,10 +65,12 @@ int main(int argc,char **argv){
     handlers[SCENE_CMD_ID_ECHO_SETTINGS]=record;
     if(argc>1){
         s32 layer=SCENE_LAYER_CHILD_NIGHT;
-        if(argv[1][0]=='t')live.root[0].altHeaders.data=(void*)((uintptr_t)&linked+sizeof linked);
+        /* One past linked can alias live on targets with tighter alignment.
+         * original is a distinct object outside both admitted spans. */
+        if(argv[1][0]=='t')live.root[0].altHeaders.data=(void*)original.alts;
         if(argv[1][0]=='c')linked.alts[0]=live.root;
         if(argv[1][0]=='l')layer=-1;
-        if(argv[1][0]=='p')linked.alts[0]=(SceneCmd*)((uintptr_t)&linked+sizeof linked);
+        if(argv[1][0]=='p')linked.alts[0]=original.root;
         NativeScene_Run(0,live.root,&span,layer,handlers);return 2;
     }
     for(s32 layer=0;layer<4;layer++){

@@ -309,7 +309,10 @@ echo 'PASS: actual native room bank alignment, alternating page DMA and completi
 for bad in table cycle layer pointer room negative missing vrom unknown; do
     status=0
     "$qemu" "$tmp/native-scene-commands" "$bad" || status=$?
-    test "$status" -eq 7
+    if [[ $status != 7 ]]; then
+        echo "scene $bad: expected SceneFault (7), got $status" >&2
+        exit 1
+    fi
 done
 echo 'PASS: native scene dispatcher, direct/segmented alternates, adult-night fallback, immutable commands and bounds/cycle rejection'
 
