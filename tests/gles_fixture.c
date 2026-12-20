@@ -684,7 +684,12 @@ static void counted_subimage(GLenum t,GLint l,GLint x,GLint y,GLsizei w,GLsizei 
     if(inject_subimage){inject_subimage=0;injected_error=0x0505;return;}
     real_subimage(t,l,x,y,w,h,fmt,type,data);
 }
-static GLenum counted_error(void){if(injected_error){GLenum e=injected_error;injected_error=0;return e;}return real_error();}
+static unsigned persistent_errors;
+static GLenum counted_error(void){
+    if(persistent_errors){--persistent_errors;return 0x0502;}
+    if(injected_error){GLenum e=injected_error;injected_error=0;return e;}
+    return real_error();
+}
 static void *counted_get(const char *name){
     void *p=real_get(name);
 #define WRAP(n,real,wrapper) if(!strcmp(name,n)){memcpy(&real,&p,sizeof p);__typeof__(&wrapper) fn=&wrapper;memcpy(&p,&fn,sizeof p);return p;}
@@ -3352,6 +3357,17 @@ int run_fixture(RgdsGetProc get){
     real_get=get;
     assert(unsetenv("RGDS_P2_EXPERIMENTAL_RETIRED_POOL")==0);
     assert(unsetenv("RGDS_P2R_COMPOSE_CLEAR")==0&&unsetenv("RGDS_P2R_KEEP_UPPER_DEPTH")==0);
+    assert(rgds_gles_open(counted_get));
+    injected_error=GL_CONTEXT_LOST;
+    assert(!rgds_gles_verify_state()&&!injected_error);
+    rgds_gles_close();
+    assert(rgds_gles_open(counted_get));
+    persistent_errors=32;
+    assert(!rgds_gles_verify_state()&&persistent_errors==16);
+    persistent_errors=0;
+    rgds_gles_close();
+    assert(!texture_names&&!framebuffer_names);
+    puts("PASS: context loss and persistent resume errors return control for shutdown");
     assert(rgds_gles_open(counted_get));printf("GLES renderer: %s\n",rgds_gles_renderer());
     api->init();assert(!api->z_is_from_0_to_1());
     float v[39];struct GfxCombineConsts cc={.prim={255,0,0,255},.env={0,255,0,255},.fog={0,0,255,255}};

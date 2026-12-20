@@ -971,9 +971,19 @@ int rgds_gles_compose(int w,int h){
 }
 int rgds_gles_verify_state(void){
     if(!s.ready||s.frame)return 0;
-    while(gl.GetError()!=GL_NO_ERROR){}
+    /* A reset may keep returning GL_CONTEXT_LOST. Never spin on the
+     * owner thread: it must still be able to flush SRAM and shut down. */
+    for(unsigned i=0;;i++){
+        GLenum error=gl.GetError();
+        if(error==GL_NO_ERROR)break;
+        if(error==GL_CONTEXT_LOST)return fail("GLES context lost on resume");
+        if(i>=15)return fail("persistent GLES errors on resume: 0x%x",error);
+    }
     const char *version=(const char*)gl.GetString(GL_VERSION);
     if(!version||strncmp(version,"OpenGL ES 3",11))return fail("GLES 3 context lost on resume");
+    if(!gl.IsFramebuffer(targets.fbo)||!gl.IsTexture(targets.top)||
+       !gl.IsTexture(compositor.bottom)||!gl.IsProgram(compositor.compose))
+        return fail("GLES panel resources missing on resume");
     rgds_textures_reset_selection(&textures);
     /* Force a complete lower-panel restore even when CPU pixels match. */
     rgds_compositor_invalidate_bottom(&compositor);
