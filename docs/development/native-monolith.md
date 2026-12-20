@@ -25,7 +25,7 @@ materialize the pinned source into an ignored local checkout:
     python3 tools/native_workspace.py verify
 
 Preparation applies `native-base.diff` once and checks its Git tree against
-`9e90effc12a2224ebc45ed42aee50e07e594f963`. The receipt records the base SHA-256. Use a fresh checkout
+`1f1dab60795391c591252d284c8a7d86f6f139fa`. The receipt records the base SHA-256. Use a fresh checkout
 and receipt when migrating from schema 1. Only `--compare-legacy` replays
 the historical series in a separate checkout. That checkout must reproduce
 `f70158ddd392006db6b6318ad7d7b80d3040c27a` (89 inputs at `1580acb`).
@@ -37,7 +37,9 @@ fetch that commit before adding `--compare-legacy` to the prepare command:
 
 The normal workspace, build, tests and package do not require this fetch.
 
-Seven paths may differ. `src/code/z_message.c` delegates bank fallback,
+Eight paths may differ. `src/code/z_sram.c` retains the game serializer;
+`port/native_save_session.c` checks the live session and coordinates rollback.
+ `src/code/z_message.c` delegates bank fallback,
 owl choices and text reveal to `port/native_dialogue.c`.
  `src/code/z_play.c` hands the current game state to
 `port/native_play_hud.c` for target health, touch eligibility and equipment.

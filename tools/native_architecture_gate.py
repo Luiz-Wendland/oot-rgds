@@ -102,6 +102,8 @@ STD = set("assert.h stddef.h stdint.h stdbool.h limits.h stdlib.h string.h stdar
 INPUT_OS = STD | set("dirent.h errno.h fcntl.h linux/input.h sys/ioctl.h time.h unistd.h".split())
 PAD = ports("banana_hotkeys.h banana_physical_input.h")
 POLICIES = [
+    ("save-session","native_save_session.c native_save_session.h",ports("native_sram.h"),
+     set("array_count.h play_state.h player.h save.h sram.h".split())),
     ("dialogue","native_dialogue.c native_dialogue.h",ports("native_messages.h rgds_settings.h"),
      STD|{"message.h","message_data_static.h"}),
     ("play-hud","native_play_hud.c native_play_hud.h",set(),

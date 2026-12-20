@@ -4947,7 +4947,7 @@ index 019f48768e312e9f8a68f249e3b5cf7760d96ed4..a2121acddabc08c2a9f455bffded1ed6
 +#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
      /* PORT: same fix as Matrix_MtxFToMtx (sys_matrix.c): pack with guMtxF2L, the layout the renderer
 diff --git a/src/code/z_sram.c b/src/code/z_sram.c
-index f35e23600c99d130520570f539a0feb6408d3530..54e0d3dd0b6809f988e12e3cbb13bb0df072ea3f 100644
+index f35e23600c99d130520570f539a0feb6408d3530..dc03c4bd202a0f82686295cc09424a1e7f03d636 100644
 --- a/src/code/z_sram.c
 +++ b/src/code/z_sram.c
 @@ -18,2 +18,4 @@
@@ -4955,11 +4955,10 @@ index f35e23600c99d130520570f539a0feb6408d3530..54e0d3dd0b6809f988e12e3cbb13bb0d
 +#include "play_state.h"
 +#include "player.h"
  
-@@ -21,2 +23,11 @@
+@@ -21,2 +23,10 @@
  #define CHECKSUM_SIZE (sizeof(Save) / 2)
 +#ifdef PORT_RGDS_NATIVE
-+static unsigned sAutoSession;
-+static int sAutoSlot = -1;
++#include "native_save_session.h"
 +/* Slot spacing includes reserved padding, not additional bytes belonging
 + * to gSaveContext. Preserve the disk layout without reading past it. */
 +#define SLOT_WRITE_SIZE sizeof(SaveContext)
@@ -4967,119 +4966,41 @@ index f35e23600c99d130520570f539a0feb6408d3530..54e0d3dd0b6809f988e12e3cbb13bb0d
 +#define SLOT_WRITE_SIZE SLOT_SIZE
 +#endif
  
-@@ -44,3 +55,3 @@ void Sram_ReadWriteIQue(s32 addr, void* dramAddr, size_t size, s32 direction) {
+@@ -44,3 +54,3 @@ void Sram_ReadWriteIQue(s32 addr, void* dramAddr, size_t size, s32 direction) {
  
 -    addr -= OS_K1_TO_PHYSICAL(0xA8000000);
 +    addr -= SRAM_DEVICE_ADDR;
      sramAddr = (void*)(__osBbSramAddress + addr);
-@@ -448,2 +459,6 @@ void Sram_OpenSave(SramContext* sramCtx) {
+@@ -448,2 +458,5 @@ void Sram_OpenSave(SramContext* sramCtx) {
      MemCpy(&gSaveContext, sramCtx->readBuff + i, sizeof(Save));
 +#ifdef PORT_RGDS_NATIVE
-+    sAutoSlot = gSaveContext.fileNum;
-+    if (++sAutoSession == 0) ++sAutoSession;
++    rgds_save_session_open(gSaveContext.fileNum);
 +#endif
  
-@@ -637,3 +652,3 @@ void Sram_WriteSave(SramContext* sramCtx) {
+@@ -637,3 +650,3 @@ void Sram_WriteSave(SramContext* sramCtx) {
      offset = gSramSlotOffsets[gSaveContext.fileNum];
 -    SRAM_WRITE(OS_K1_TO_PHYSICAL(0xA8000000) + offset, &gSaveContext, SLOT_SIZE);
 +    SRAM_WRITE(SRAM_DEVICE_ADDR + offset, &gSaveContext, SLOT_WRITE_SIZE);
  
-@@ -650,4 +665,83 @@ void Sram_WriteSave(SramContext* sramCtx) {
+@@ -650,5 +663,6 @@ void Sram_WriteSave(SramContext* sramCtx) {
      offset = gSramSlotOffsets[gSaveContext.fileNum + 3];
 -    SRAM_WRITE(OS_K1_TO_PHYSICAL(0xA8000000) + offset, &gSaveContext, SLOT_SIZE);
 +    SRAM_WRITE(SRAM_DEVICE_ADDR + offset, &gSaveContext, SLOT_WRITE_SIZE);
-+}
-+
-+#ifdef PORT_RGDS_NATIVE
-+/*
-+ * Called only after the port's current-state safe gate has passed. Reuse the
-+ * donor's serializer and active file number; never copy/serialize a cached
-+ * SaveContext or choose a neighboring slot.
-+ */
-+int PortRgds_AutosaveSerialize(PlayState* play, u8 expectedFileNum) {
-+    if (play == NULL || expectedFileNum >= 3 || gSaveContext.fileNum != expectedFileNum ||
-+        play->sceneId < 0 || play->sceneId >= ARRAY_COUNT(gSaveContext.save.info.sceneFlags)) {
-+        return 0;
-+    }
-+
-+    Play_SaveSceneFlags(play);
-+    gSaveContext.save.info.playerData.savedSceneId = play->sceneId;
-+    Sram_WriteSave(&play->sramCtx);
-+    return 1;
-+}
-+extern int PortRgds_AutosaveSchedule(unsigned,int,int,int,int,int,int,int,int);
-+extern void PortRgds_AutosaveComplete(int);
-+extern int PortSram_AutosaveBegin(unsigned,unsigned,unsigned);
-+extern int PortSram_AutosaveFinish(int);
-+
-+/* Only use the live PlayState on its owning game thread. Check the save
-+ * marker again, and never carry a permission from a previous frame. */
-+void PortRgds_AutosaveSessionClosed(void) { sAutoSlot = -1; }
-+void PortRgds_AutosaveAtSafePoint(PlayState* play, int exiting) {
-+    Player* player;
-+    int slot, scene, blocked, granted, result;
-+    u8 b;
-+    char* marker;
-+    SavedSceneFlags flags;
-+    s16 savedScene;
-+    u16 checksum;
-+    if (!play) return;
-+    player = GET_PLAYER(play);
-+    slot = gSaveContext.fileNum;
-+    scene = play->sceneId;
-+    marker = gSaveContext.save.info.playerData.newf;
-+    if (slot < 0 || slot >= 3 || slot != sAutoSlot ||
-+        marker[0] != 'Z' || marker[1] != 'E' || marker[2] != 'L' ||
-+        marker[3] != 'D' || marker[4] != 'A' || marker[5] != 'Z') return;
-+    if (scene < 0 || scene >= ARRAY_COUNT(gSaveContext.save.info.sceneFlags)) return;
-+    b = gSaveContext.save.info.equips.buttonItems[0];
-+    blocked = !player || !GameState_IsRunning(&play->state) || play->gameplayFrames < 60 ||
-+        play->csCtx.state != CS_STATE_IDLE || (player && Play_InCsMode(play)) ||
-+        IS_CUTSCENE_LAYER || gSaveContext.cutsceneTrigger ||
-+        IS_PAUSED(&play->pauseCtx) || play->msgCtx.msgMode != MSGMODE_NONE ||
-+        play->gameOverCtx.state != GAMEOVER_INACTIVE ||
-+        play->transitionTrigger != TRANS_TRIGGER_OFF || play->transitionMode != TRANS_MODE_OFF ||
-+        gTransitionTileState != TRANS_TILE_OFF || play->roomCtx.status != 0 ||
-+        play->roomCtx.curRoom.num < 0 || play->roomCtx.prevRoom.num >= 0 ||
-+        gSaveContext.respawnFlag || gSaveContext.minigameState ||
-+        gSaveContext.timerState != TIMER_STATE_OFF || gSaveContext.subTimerState != SUBTIMER_STATE_OFF ||
-+        (player && (player->stateFlags1 & (PLAYER_STATE1_DEAD | PLAYER_STATE1_TALKING | PLAYER_STATE1_CARRYING_ACTOR))) ||
-+        gSaveContext.buttonStatus[0] != BTN_ENABLED ||
-+        (b != ITEM_SWORD_KOKIRI && b != ITEM_SWORD_MASTER &&
-+         b != ITEM_SWORD_BIGGORON && b != ITEM_GIANTS_KNIFE) ||
-+        scene == SCENE_CHAMBER_OF_THE_SAGES || scene == SCENE_CUTSCENE_MAP ||
-+        (INV_CONTENT(ITEM_OCARINA_OF_TIME) == ITEM_OCARINA_OF_TIME && !CHECK_QUEST_ITEM(QUEST_SONG_TIME));
-+    granted = PortRgds_AutosaveSchedule(sAutoSession,slot,gSaveContext.gameMode,player!=NULL,
-+        gSaveContext.save.info.playerData.health,gSaveContext.save.entranceIndex,scene,blocked,exiting);
-+    if (!granted) return;
-+    if (!PortSram_AutosaveBegin(gSramSlotOffsets[slot],gSramSlotOffsets[slot+3],SLOT_WRITE_SIZE)) {
-+        PortRgds_AutosaveComplete(0);
-+        return;
-+    }
-+    flags = gSaveContext.save.info.sceneFlags[scene];
-+    savedScene = gSaveContext.save.info.playerData.savedSceneId;
-+    checksum = gSaveContext.save.info.checksum.value;
-+    result = PortSram_AutosaveFinish(PortRgds_AutosaveSerialize(play, (u8)slot));
-+    if (!result) {
-+        gSaveContext.save.info.sceneFlags[scene] = flags;
-+        gSaveContext.save.info.playerData.savedSceneId = savedScene;
-+        gSaveContext.save.info.checksum.value = checksum;
-+    }
-+    PortRgds_AutosaveComplete(result);
  }
-+#endif
  
-@@ -671,3 +765,3 @@ void Sram_VerifyAndLoadAllSaves(FileSelectState* fileSelect, SramContext* sramCt
++
+ /**
+@@ -671,3 +685,3 @@ void Sram_VerifyAndLoadAllSaves(FileSelectState* fileSelect, SramContext* sramCt
      bzero(sramCtx->readBuff, SRAM_SIZE);
 -    SRAM_READ(OS_K1_TO_PHYSICAL(0xA8000000), sramCtx->readBuff, SRAM_SIZE);
 +    SRAM_READ(SRAM_DEVICE_ADDR, sramCtx->readBuff, SRAM_SIZE);
  
-@@ -775,3 +869,3 @@ void Sram_VerifyAndLoadAllSaves(FileSelectState* fileSelect, SramContext* sramCt
+@@ -775,3 +789,3 @@ void Sram_VerifyAndLoadAllSaves(FileSelectState* fileSelect, SramContext* sramCt
                  i = gSramSlotOffsets[slotNum + 3];
 -                SRAM_WRITE(OS_K1_TO_PHYSICAL(0xA8000000) + i, &gSaveContext, SLOT_SIZE);
 +                SRAM_WRITE(SRAM_DEVICE_ADDR + i, &gSaveContext, SLOT_WRITE_SIZE);
  
-@@ -786,4 +880,9 @@ void Sram_VerifyAndLoadAllSaves(FileSelectState* fileSelect, SramContext* sramCt
+@@ -786,4 +800,9 @@ void Sram_VerifyAndLoadAllSaves(FileSelectState* fileSelect, SramContext* sramCt
  
 +#ifdef PORT_RGDS_NATIVE
 +            /* Verification temporarily zeros the checksum. A valid backup
@@ -5090,17 +5011,17 @@ index f35e23600c99d130520570f539a0feb6408d3530..54e0d3dd0b6809f988e12e3cbb13bb0d
 -            SRAM_WRITE(OS_K1_TO_PHYSICAL(0xA8000000) + i, &gSaveContext, SLOT_SIZE);
 +            SRAM_WRITE(SRAM_DEVICE_ADDR + i, &gSaveContext, SLOT_WRITE_SIZE);
  
-@@ -797,3 +896,3 @@ void Sram_VerifyAndLoadAllSaves(FileSelectState* fileSelect, SramContext* sramCt
+@@ -797,3 +816,3 @@ void Sram_VerifyAndLoadAllSaves(FileSelectState* fileSelect, SramContext* sramCt
      bzero(sramCtx->readBuff, SRAM_SIZE);
 -    SRAM_READ(OS_K1_TO_PHYSICAL(0xA8000000), sramCtx->readBuff, SRAM_SIZE);
 +    SRAM_READ(SRAM_DEVICE_ADDR, sramCtx->readBuff, SRAM_SIZE);
      gSaveContext.save.dayTime = dayTime;
-@@ -918,3 +1017,3 @@ void Sram_InitSave(FileSelectState* fileSelect, SramContext* sramCtx) {
+@@ -918,3 +937,3 @@ void Sram_InitSave(FileSelectState* fileSelect, SramContext* sramCtx) {
  
 -    SRAM_WRITE(OS_K1_TO_PHYSICAL(0xA8000000), sramCtx->readBuff, SRAM_SIZE);
 +    SRAM_WRITE(SRAM_DEVICE_ADDR, sramCtx->readBuff, SRAM_SIZE);
  
-@@ -951,2 +1050,15 @@ void Sram_EraseSave(FileSelectState* fileSelect, SramContext* sramCtx) {
+@@ -951,2 +970,15 @@ void Sram_EraseSave(FileSelectState* fileSelect, SramContext* sramCtx) {
      Sram_InitNewSave();
 +#ifdef PORT_RGDS_NATIVE
 +    /* Erased slots must have a valid checksum as well as an empty marker. */
@@ -5116,32 +5037,32 @@ index f35e23600c99d130520570f539a0feb6408d3530..54e0d3dd0b6809f988e12e3cbb13bb0d
 +    }
 +#endif
  
-@@ -954,3 +1066,3 @@ void Sram_EraseSave(FileSelectState* fileSelect, SramContext* sramCtx) {
+@@ -954,3 +986,3 @@ void Sram_EraseSave(FileSelectState* fileSelect, SramContext* sramCtx) {
      MemCpy(sramCtx->readBuff + offset, &gSaveContext, sizeof(Save));
 -    SRAM_WRITE(OS_K1_TO_PHYSICAL(0xA8000000) + offset, &gSaveContext, SLOT_SIZE);
 +    SRAM_WRITE(SRAM_DEVICE_ADDR + offset, &gSaveContext, SLOT_WRITE_SIZE);
  
-@@ -961,3 +1073,3 @@ void Sram_EraseSave(FileSelectState* fileSelect, SramContext* sramCtx) {
+@@ -961,3 +993,3 @@ void Sram_EraseSave(FileSelectState* fileSelect, SramContext* sramCtx) {
      MemCpy(sramCtx->readBuff + offset, &gSaveContext, sizeof(Save));
 -    SRAM_WRITE(OS_K1_TO_PHYSICAL(0xA8000000) + offset, &gSaveContext, SLOT_SIZE);
 +    SRAM_WRITE(SRAM_DEVICE_ADDR + offset, &gSaveContext, SLOT_WRITE_SIZE);
  
-@@ -982,3 +1094,3 @@ void Sram_CopySave(FileSelectState* fileSelect, SramContext* sramCtx) {
+@@ -982,3 +1014,3 @@ void Sram_CopySave(FileSelectState* fileSelect, SramContext* sramCtx) {
  
 -    SRAM_WRITE(OS_K1_TO_PHYSICAL(0xA8000000), sramCtx->readBuff, SRAM_SIZE);
 +    SRAM_WRITE(SRAM_DEVICE_ADDR, sramCtx->readBuff, SRAM_SIZE);
  
-@@ -1012,3 +1124,3 @@ void Sram_CopySave(FileSelectState* fileSelect, SramContext* sramCtx) {
+@@ -1012,3 +1044,3 @@ void Sram_CopySave(FileSelectState* fileSelect, SramContext* sramCtx) {
  void Sram_WriteSramHeader(SramContext* sramCtx) {
 -    SRAM_WRITE(OS_K1_TO_PHYSICAL(0xA8000000), sramCtx->readBuff, SRAM_HEADER_SIZE);
 +    SRAM_WRITE(SRAM_DEVICE_ADDR, sramCtx->readBuff, SRAM_HEADER_SIZE);
  }
-@@ -1019,3 +1131,3 @@ void Sram_InitSram(GameState* gameState, SramContext* sramCtx) {
+@@ -1019,3 +1051,3 @@ void Sram_InitSram(GameState* gameState, SramContext* sramCtx) {
      PRINTF("sram_initialize( Game *game, Sram *sram )\n");
 -    SRAM_READ(OS_K1_TO_PHYSICAL(0xA8000000), sramCtx->readBuff, SRAM_SIZE);
 +    SRAM_READ(SRAM_DEVICE_ADDR, sramCtx->readBuff, SRAM_SIZE);
  
-@@ -1055,3 +1167,3 @@ void Sram_InitSram(GameState* gameState, SramContext* sramCtx) {
+@@ -1055,3 +1087,3 @@ void Sram_InitSram(GameState* gameState, SramContext* sramCtx) {
          }
 -        SRAM_WRITE(OS_K1_TO_PHYSICAL(0xA8000000), sramCtx->readBuff, SRAM_SIZE);
 +        SRAM_WRITE(SRAM_DEVICE_ADDR, sramCtx->readBuff, SRAM_SIZE);

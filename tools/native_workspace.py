@@ -17,7 +17,7 @@ BASE = ROOT / "native-base.diff"
 HISTORY = "1580acbcffe0fd0976d8b9112d79ef7c5e7c9661"
 HISTORY_INPUTS = "abb21ca47779d47fa77f29028a405e7de8f9d61a"
 LEGACY_TREE = "f70158ddd392006db6b6318ad7d7b80d3040c27a"
-BASE_TREE = "9e90effc12a2224ebc45ed42aee50e07e594f963"
+BASE_TREE = "1f1dab60795391c591252d284c8a7d86f6f139fa"
 
 def git(path, *args, capture=False):
     cmd = ["git", "-C", str(path), *map(str, args)]
@@ -78,9 +78,9 @@ def verify_legacy(path, expected):
             if observed != LEGACY_TREE:
                 raise ValueError("historical tree changed: " + observed)
             changed = git(path, "diff", "--name-only", observed, expected, capture=True)
-            if changed.splitlines() != ["port/src/dma_shim.c", "port/src/gfx/gfx_pc.c", "src/audio/internal/load.c", "src/code/z_camera.c", "src/code/z_demo.c", "src/code/z_message.c", "src/code/z_play.c"]:
+            if changed.splitlines() != ["port/src/dma_shim.c", "port/src/gfx/gfx_pc.c", "src/audio/internal/load.c", "src/code/z_camera.c", "src/code/z_demo.c", "src/code/z_message.c", "src/code/z_play.c", "src/code/z_sram.c"]:
                 raise ValueError("unreviewed migration scope: " + changed)
-            print("PASS: historical tree reproduced; DMA, texture, soundfont, dialogue, HUD, cutscene and RC2 camera adapters checked")
+            print("PASS: historical tree reproduced; DMA, texture, soundfont, dialogue, autosave, HUD, cutscene and RC2 camera adapters checked")
         finally:
             git(path, "worktree", "remove", "--force", reference)
 

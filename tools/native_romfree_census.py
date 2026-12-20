@@ -230,11 +230,13 @@ def main():
             make += ["SDL_CFLAGS=-I"+str(sdl/"SDL2")+" -I"+str(sdl/"aarch64-linux-gnu")+" -I"+str(sdl)]
         sources = subprocess.check_output(make+["native-game-census"], text=True).splitlines()
         flags = subprocess.check_output(make+["native-game-flags"], text=True).splitlines()
+        from native_build_contract import GAME_LOCAL
+        local_sources = {"native/" + name + ".c" for name in GAME_LOCAL}
         sources = [s for s in sources if s]
         flags = [s for s in flags if s]
         if not sources or len(sources) != len(set(sources)) or not all(
                 s.endswith(".c") and not Path(s).is_absolute() and
-                (ROOT/"port"/Path(s).name if s in ("native/native_dma.c","native/native_cutscene.c","native/native_soundfont.c","native/native_play_hud.c","native/native_dialogue.c") else donor/s).is_file() for s in sources):
+                (ROOT/"port"/Path(s).name if s in local_sources else donor/s).is_file() for s in sources):
             raise SystemExit("invalid native game source census")
         if "-DPORT_RGDS_REPACKED_ASSETS" not in flags or "-DPORT_RGDS_NATIVE" not in flags:
             raise SystemExit("missing native second-pass flags")

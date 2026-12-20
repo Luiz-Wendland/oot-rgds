@@ -164,8 +164,11 @@ echo 'PASS: AArch64 crash record and signal exit status including SIGTRAP'
 # Link real z_sram, SsSram, PI dispatch and donor file-backed SRAM.
 for src in src/code/z_sram.c src/code/z_ss_sram.c port/src/ultra_shims.c port/src/ultra_shims2.c port/src/ultra_shims3.c; do
     "$cc" "${flags[@]}" -DPORT_RGDS_REPACKED_ASSETS -DNDEBUG -ffunction-sections -fdata-sections \
-        -c "$donor/$src" -o "$tmp/$(basename "$src" .c)-sram.o"
+        -I"$repo/port" -c "$donor/$src" -o "$tmp/$(basename "$src" .c)-sram.o"
 done
+"$cc" "${flags[@]}" -I"$repo/port" -ffunction-sections -fdata-sections -c "$repo/port/native_save_session.c" -o "$tmp/session-sram.o"
+"$cc" "${flags[@]}" -I"$repo/port" -static -no-pie "$repo/tests/native-save-session.c" "$tmp/session-sram.o" -o "$tmp/session-test"
+"$qemu" "$tmp/session-test"
 "$cc" "${flags[@]}" -ffunction-sections -fdata-sections -c "$repo/tests/native-sram.c" -o "$tmp/sram-test.o"
 "$cc" -static -no-pie -Wl,--gc-sections "$tmp/sram-test.o" "$tmp/"*-sram.o "${dma_objects[@]}" "$repo/port/rgds_autosave.c" "$repo/port/native_vrom.c" "$repo/port/native_vrom_lookup.c" "$repo/port/native_texture_order.c" -I"$donor/port/include" "$donor/port/src_gen/u32_asset_ranges.c" -o "$tmp/sram-test"
 mkdir "$tmp/private-sram"
