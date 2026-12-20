@@ -1065,7 +1065,7 @@ index e18d0761ff42299d0b63d2cf6c89afac478d613c..fe272bf0207000ed7b825d51d6cac8d8
 +    uint8_t alpha_ref; /* G_SETBLENDCOLOR alpha, native threshold test */
  };
 diff --git a/port/src/gfx/gfx_pc.c b/port/src/gfx/gfx_pc.c
-index 0032ed878251a90ea870b57e3c75884ea06e88de..f4e1ddf3b06ae395c5eb6277ffe8dc58018f8420 100644
+index 0032ed878251a90ea870b57e3c75884ea06e88de..5dafa89a2191d9249b2dc5c090f2c783673ccabd 100644
 --- a/port/src/gfx/gfx_pc.c
 +++ b/port/src/gfx/gfx_pc.c
 @@ -22,2 +22,5 @@
@@ -1134,21 +1134,22 @@ index 0032ed878251a90ea870b57e3c75884ea06e88de..f4e1ddf3b06ae395c5eb6277ffe8dc58
 +    uint32_t color_image_size, color_image_format;
 +#endif
      float vp_raw[4];          /* N64 viewport: x, y (bottom origin), width, height, in N64 pixels */
-@@ -201,2 +234,13 @@ static struct RDP {
+@@ -201,2 +234,14 @@ static struct RDP {
  
 +#ifdef PORT_RGDS_NATIVE
 +/* Physical word shadow for bounded LOADBLOCK and LOADTILE writes.
 + * Source-view imports remain the common fast path. Byte validity
 + * preserves partial LOADTILE writes without inventing padding. */
-+static uint64_t sTmemWords[512], sTmemOwner[512], sTmemSerial, sTmemCutoff;
-+static uint64_t sTmemSlotOwner[2], sTmemImportRevision;
-+static uint16_t sTmemSlotBase[2], sTmemSlotDxt[2];
-+static uint8_t sTmemSlotBanks[2];
-+static uint8_t sTmemViewKey[512], sTmemValid[512];
++#include "rgds_tmem.h"
++_Static_assert(G_IM_SIZ_8b == RGDS_TMEM_8 && G_IM_SIZ_16b == RGDS_TMEM_16 &&
++               G_IM_SIZ_32b == RGDS_TMEM_32 && G_TX_CLAMP == RGDS_TMEM_CLAMP &&
++               G_TX_MIRROR == RGDS_TMEM_MIRROR, "texture ABI changed");
++static struct RgdsTmem tmem_state;
++static uint8_t sTmemViewKey[512];
 +#endif
 +
  static struct RenderingState {
-@@ -221,2 +265,7 @@ static size_t buf_vbo_len;
+@@ -221,2 +266,7 @@ static size_t buf_vbo_len;
  static size_t buf_vbo_num_tris;
 +#ifdef PORT_RGDS_NATIVE
 +static int sNativeRecording;
@@ -1156,7 +1157,7 @@ index 0032ed878251a90ea870b57e3c75884ea06e88de..f4e1ddf3b06ae395c5eb6277ffe8dc58
 +extern int gPortReplayBroken;
 +#endif
  #ifdef __3DS__
-@@ -458,2 +507,9 @@ static void gfx_flush_impl(void) {
+@@ -458,2 +508,9 @@ static void gfx_flush_impl(void) {
          sBatchSub = sBatchBehind = 0;
 +#elif defined(PORT_RGDS_NATIVE)
 +        if (sNativeRecording) {
@@ -1166,12 +1167,12 @@ index 0032ed878251a90ea870b57e3c75884ea06e88de..f4e1ddf3b06ae395c5eb6277ffe8dc58
 +            gfx_rapi->draw_triangles(buf_vbo, buf_vbo_len, buf_vbo_num_tris);
 +        }
  #else
-@@ -516,3 +572,3 @@ static bool cc_refs(const uint8_t s[4], uint8_t a, uint8_t b) {
+@@ -516,3 +573,3 @@ static bool cc_refs(const uint8_t s[4], uint8_t a, uint8_t b) {
  
 -static uint64_t gfx_cc_key(bool two_cycle, bool use_alpha) {
 +static uint64_t gfx_cc_key(bool two_cycle, bool use_alpha, bool test_first_alpha) {
      uint32_t w0 = (uint32_t)(rdp.combine_mode >> 32), w1 = (uint32_t)rdp.combine_mode;
-@@ -529,5 +585,18 @@ static uint64_t gfx_cc_key(bool two_cycle, bool use_alpha) {
+@@ -529,5 +586,18 @@ static uint64_t gfx_cc_key(bool two_cycle, bool use_alpha) {
              for (int j = 0; j < 4; j++) {
 +#ifdef PORT_RGDS_NATIVE
 +                /* The RDP's 1-cycle combiner uses the second mux set
@@ -1190,12 +1191,12 @@ index 0032ed878251a90ea870b57e3c75884ea06e88de..f4e1ddf3b06ae395c5eb6277ffe8dc58
 +                    if (t[j] == CCS_COMB || t[j] == CCS_COMBA) t[j] = CCS_0;
 +#endif
                  } else if (c == 1) { /* the 2nd cycle sees the next tile: TEXEL0 <-> TEXEL1 */
-@@ -553,3 +622,3 @@ static uint64_t gfx_cc_key(bool two_cycle, bool use_alpha) {
+@@ -553,3 +623,3 @@ static uint64_t gfx_cc_key(bool two_cycle, bool use_alpha) {
          }
 -        if (!cc_refs(s[1][0], CCS_COMBA, CCS_COMBA) && !cc_refs(s[1][1], CCS_COMB, CCS_COMB)) { /* cycle-0 alpha */
 +        if (!test_first_alpha && !cc_refs(s[1][0], CCS_COMBA, CCS_COMBA) && !cc_refs(s[1][1], CCS_COMB, CCS_COMB)) { /* cycle-0 alpha */
              s[0][1][0] = s[0][1][1] = s[0][1][2] = s[0][1][3] = CCS_0;
-@@ -558,6 +627,17 @@ static uint64_t gfx_cc_key(bool two_cycle, bool use_alpha) {
+@@ -558,6 +628,17 @@ static uint64_t gfx_cc_key(bool two_cycle, bool use_alpha) {
      if (!use_alpha) { /* alpha unused (no blending, no alpha test): constant 1 */
 -        s[0][1][0] = s[0][1][1] = s[0][1][2] = CCS_0;
 -        s[0][1][3] = CCS_1;
@@ -1217,7 +1218,7 @@ index 0032ed878251a90ea870b57e3c75884ea06e88de..f4e1ddf3b06ae395c5eb6277ffe8dc58
 +            s[1][1][3] = CCS_COMB;
 +        }
      }
-@@ -639,11 +719,22 @@ void gfx_texture_cache_invalidate_range(const void* start, uint32_t size) {
+@@ -639,11 +720,22 @@ void gfx_texture_cache_invalidate_range(const void* start, uint32_t size) {
  #endif
 -    const uint8_t* s = (const uint8_t*)start;
 -    const uint8_t* e = s + size;
@@ -1245,7 +1246,7 @@ index 0032ed878251a90ea870b57e3c75884ea06e88de..f4e1ddf3b06ae395c5eb6277ffe8dc58
              n->texture_addr = (const uint8_t*)1;
 -        }
      }
-@@ -659,9 +750,25 @@ int gPortTexCacheFlush; /* set by the renderer when it had to free every texture
+@@ -659,9 +751,25 @@ int gPortTexCacheFlush; /* set by the renderer when it had to free every texture
  
 -static uint8_t tile_mirror_key(const struct TileDesc* t) {
 -    return (uint8_t)(((t->cms & (G_TX_MIRROR | G_TX_CLAMP)) == (G_TX_MIRROR | G_TX_CLAMP)) |
@@ -1277,7 +1278,7 @@ index 0032ed878251a90ea870b57e3c75884ea06e88de..f4e1ddf3b06ae395c5eb6277ffe8dc58
 +#endif
 +    uint32_t mirror_key = tile_mirror_key(sImpTile);
      size_t hash = (uintptr_t)orig_addr;
-@@ -677,3 +784,12 @@ static bool gfx_texture_cache_lookup(int tile, struct TextureHashmapNode **n, co
+@@ -677,3 +785,12 @@ static bool gfx_texture_cache_lookup(int tile, struct TextureHashmapNode **n, co
          if ((*node)->texture_addr == orig_addr && (*node)->fmt == fmt && (*node)->siz == siz && (*node)->size_bytes == size_bytes &&
 -            (*node)->pal_hash == pal_hash && (*node)->line_size_bytes == sImpTile->line_size_bytes &&
 +            (*node)->pal_hash == pal_hash && (*node)->tlut_ia == tlut_ia &&
@@ -1286,18 +1287,18 @@ index 0032ed878251a90ea870b57e3c75884ea06e88de..f4e1ddf3b06ae395c5eb6277ffe8dc58
 +#ifdef PORT_RGDS_NATIVE
 +            (*node)->load_tile_pitch == load_tile_pitch &&
 +            (*node)->wrap_masks == wrap_masks &&
-+            (*node)->tmem_revision == sTmemImportRevision &&
++            (*node)->tmem_revision == tmem_state.revision &&
 +            (!pal_count || memcmp((*node)->palette_snapshot, pal,
 +                                 pal_count * sizeof(*pal)) == 0) &&
 +#endif
              (*node)->mirror_key == mirror_key) {
-@@ -688,2 +804,5 @@ static bool gfx_texture_cache_lookup(int tile, struct TextureHashmapNode **n, co
+@@ -688,2 +805,5 @@ static bool gfx_texture_cache_lookup(int tile, struct TextureHashmapNode **n, co
          gfx_texture_cache.pool_pos = 0;
 +#ifdef PORT_RGDS_NATIVE
 +        memset(gfx_texture_cache.hashmap, 0, sizeof(gfx_texture_cache.hashmap));
 +#endif
  #ifdef __3DS__
-@@ -712,3 +831,13 @@ static bool gfx_texture_cache_lookup(int tile, struct TextureHashmapNode **n, co
+@@ -712,3 +832,13 @@ static bool gfx_texture_cache_lookup(int tile, struct TextureHashmapNode **n, co
      (*node)->pal_hash = pal_hash;
 +    (*node)->tlut_ia = tlut_ia;
      (*node)->line_size_bytes = sImpTile->line_size_bytes;
@@ -1306,12 +1307,12 @@ index 0032ed878251a90ea870b57e3c75884ea06e88de..f4e1ddf3b06ae395c5eb6277ffe8dc58
 +#ifdef PORT_RGDS_NATIVE
 +    (*node)->load_tile_pitch = load_tile_pitch;
 +    (*node)->wrap_masks = wrap_masks;
-+    (*node)->tmem_revision = sTmemImportRevision;
++    (*node)->tmem_revision = tmem_state.revision;
 +    if (pal_count)
 +        memcpy((*node)->palette_snapshot, pal, pal_count * sizeof(*pal));
 +#endif
      (*node)->mirror_key = mirror_key;
-@@ -814,3 +943,29 @@ static void gfx_upload_texture(uint8_t* buf, uint32_t width, uint32_t height) {
+@@ -814,3 +944,29 @@ static void gfx_upload_texture(uint8_t* buf, uint32_t width, uint32_t height) {
  #endif
 -#ifdef __3DS__
 +#ifdef PORT_RGDS_NATIVE
@@ -1342,7 +1343,7 @@ index 0032ed878251a90ea870b57e3c75884ea06e88de..f4e1ddf3b06ae395c5eb6277ffe8dc58
 +#endif
 +#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
      {
-@@ -824,5 +979,5 @@ static void gfx_upload_texture(uint8_t* buf, uint32_t width, uint32_t height) {
+@@ -824,5 +980,5 @@ static void gfx_upload_texture(uint8_t* buf, uint32_t width, uint32_t height) {
          int ms = t != NULL && (t->cms & (G_TX_MIRROR | G_TX_CLAMP)) == (G_TX_MIRROR | G_TX_CLAMP) &&
 -                 (uint32_t)((t->lrs - t->uls) / 4 + 1) > width;
 +                 t->lrs >= t->uls && (uint32_t)((t->lrs - t->uls) / 4 + 1) > width;
@@ -1350,7 +1351,7 @@ index 0032ed878251a90ea870b57e3c75884ea06e88de..f4e1ddf3b06ae395c5eb6277ffe8dc58
 -                 (uint32_t)((t->lrt - t->ult) / 4 + 1) > height;
 +                 t->lrt >= t->ult && (uint32_t)((t->lrt - t->ult) / 4 + 1) > height;
          if ((ms || mt) && (width << ms) * (height << mt) <= 128 * 128) {
-@@ -923,2 +1078,14 @@ static void import_texture_ia16(int tile) {
+@@ -923,2 +1079,14 @@ static void import_texture_ia16(int tile) {
  
 +static void decode_ci_color(uint8_t *rgba, uint16_t value) {
 +    if ((rdp.other_mode_h & (3u << G_MDSFT_TEXTLUT)) == G_TT_IA16) {
@@ -1365,7 +1366,7 @@ index 0032ed878251a90ea870b57e3c75884ea06e88de..f4e1ddf3b06ae395c5eb6277ffe8dc58
 +}
 +
  static void import_texture_ci4(int tile) {
-@@ -928,10 +1095,3 @@ static void import_texture_ci4(int tile) {
+@@ -928,10 +1096,3 @@ static void import_texture_ci4(int tile) {
          uint16_t col16 = rdp.tlut[((sImpTile->palette & 15) * 16 + idx) & 0xFF]; /* bank + index */
 -        uint8_t a = col16 & 1;
 -        uint8_t r = col16 >> 11;
@@ -1377,7 +1378,7 @@ index 0032ed878251a90ea870b57e3c75884ea06e88de..f4e1ddf3b06ae395c5eb6277ffe8dc58
 -        rgba32_buf[4*i + 3] = a ? 255 : 0;
 +        decode_ci_color(rgba32_buf + 4*i, col16);
      }
-@@ -948,10 +1108,3 @@ static void import_texture_ci8(int tile) {
+@@ -948,10 +1109,3 @@ static void import_texture_ci8(int tile) {
          uint16_t col16 = rdp.tlut[idx];
 -        uint8_t a = col16 & 1;
 -        uint8_t r = col16 >> 11;
@@ -1389,7 +1390,7 @@ index 0032ed878251a90ea870b57e3c75884ea06e88de..f4e1ddf3b06ae395c5eb6277ffe8dc58
 -        rgba32_buf[4*i + 3] = a ? 255 : 0;
 +        decode_ci_color(rgba32_buf + 4*i, col16);
      }
-@@ -1009,3 +1162,6 @@ static void import_texture_rgba32(int tile) {
+@@ -1009,3 +1163,6 @@ static void import_texture_rgba32(int tile) {
   * their palettes and texels (striped hair, camouflage skin). Table: port/src_gen/u32_asset_ranges.c. */
 -#ifdef __3DS__
 +#ifdef PORT_RGDS_NATIVE
@@ -1397,273 +1398,30 @@ index 0032ed878251a90ea870b57e3c75884ea06e88de..f4e1ddf3b06ae395c5eb6277ffe8dc58
 +#define gfx_src_swizzle(p) PortRgds_TextureSwizzle(p)
 +#elif defined(__3DS__)
  #include "port_u32_assets.h"
-@@ -1053,2 +1209,265 @@ static uintptr_t gfx_src_swizzle(const void* p) {
+@@ -1053,2 +1210,22 @@ static uintptr_t gfx_src_swizzle(const void* p) {
  static uint8_t sTexStage[65536] __attribute__((aligned(32)));
 +#ifdef PORT_RGDS_NATIVE
-+static uint64_t gfx_tmem_src_word(const uint8_t *p, uintptr_t sw) {
-+    uint64_t word;
-+    if (sw == 7u && ((uintptr_t)p & 7u) == 0) {
-+        memcpy(&word, p, 8);
-+        return __builtin_bswap64(word);
-+    }
-+    if (sw == 3u && ((uintptr_t)p & 3u) == 0) {
-+        uint32_t a,b;
-+        memcpy(&a,p,4); memcpy(&b,p+4,4);
-+        return (uint64_t)__builtin_bswap32(a) |
-+               ((uint64_t)__builtin_bswap32(b) << 32);
-+    }
-+    if (!sw) {
-+        memcpy(&word, p, 8);
-+        return word;
-+    }
-+    word = 0;
-+    for (unsigned k = 0; k < 8; k++)
-+        word |= (uint64_t)TEX_SRC_BYTE_X(p+k,sw) << (8*k);
-+    return word;
-+}
-+/* Miyoo cmd_loadtile writes only rowBytes, swapping 4-byte halves on
-+ * odd rows. Merge a partial word only where previous bytes are known.
-+ * A word owner is the newest write to any byte, sufficient for a
-+ * full-word view's monotonic revision. */
-+static void gfx_tmem_write_word(unsigned at, uint64_t word, unsigned bytes,
-+                                bool swap, uint64_t serial) {
-+    at &= 511u;
-+    if (bytes == 8u) {
-+        sTmemWords[at] = swap ? (word << 32) | (word >> 32) : word;
-+        sTmemValid[at] = 255u;
-+    } else {
-+        uint64_t mask = (UINT64_C(1) << (bytes * 8u)) - 1u;
-+        unsigned valid = (1u << bytes) - 1u;
-+        if (swap) {
-+            word = (word << 32) | (word >> 32);
-+            mask = (mask << 32) | (mask >> 32);
-+            valid = ((valid << 4) | (valid >> 4)) & 255u;
-+        }
-+        if (sTmemOwner[at] <= sTmemCutoff) sTmemValid[at] = 0;
-+        sTmemWords[at] = (sTmemWords[at] & ~mask) | (word & mask);
-+        sTmemValid[at] |= valid;
-+    }
-+    sTmemOwner[at] = serial;
-+    /* Miyoo tlut_px reads the first 16-bit lane of the same physical
-+     * upper TMEM word. Ordinary texture loads may overwrite it. */
-+    if (at >= 256u && (sTmemValid[at] & 3u) == 3u) {
-+        uint16_t entry = (uint16_t)(((sTmemWords[at] & 255u) << 8) |
-+                                    ((sTmemWords[at] >> 8) & 255u));
-+        if (rdp.tlut[at-256u] != entry) {
-+            rdp.tlut[at-256u] = entry;
-+            sTlutHashValid = 0;
-+        }
-+    }
-+}
-+static void gfx_tmem_shadow_block(unsigned slot, unsigned base, unsigned siz,
-+                                  unsigned uls, unsigned ult, unsigned dxt,
-+                                  const uint8_t *src, unsigned size) {
-+    uint64_t serial = ++sTmemSerial;
-+    sTmemSlotBase[slot] = base & 511u;
-+    sTmemSlotOwner[slot] = 0;
-+    /* Do not read unsupported or out-of-range sources in the shadow.
-+     * Discard previous proof conservatively when the layout is unknown. */
-+    if (!src || uls || ult ||
-+        (siz != G_IM_SIZ_8b && siz != G_IM_SIZ_16b && siz != G_IM_SIZ_32b) ||
-+        !size || size > 4096u || (siz == G_IM_SIZ_32b && (size & 3u))) {
-+        sTmemCutoff = serial;
-+        return;
-+    }
-+    uintptr_t sw = gfx_src_swizzle(src);
-+    if (siz == G_IM_SIZ_32b) {
-+        /* Miyoo cmd_loadblock computes DXT for each pair of RGBA32
-+         * texels. Each pair occupies one half-word in each bank.
-+         * Preserve the other half and handle even an odd texel count.
-+         * If DXT changes inside a word, writes can alias: keep order. */
-+        unsigned pairs = (size + 7u)/8u;
-+        for (unsigned i = 0; i < pairs; i++) {
-+            const uint8_t *q = src + i*8u;
-+            unsigned bytes = size-i*8u;
-+            uint64_t raw;
-+            if (bytes >= 8u) {
-+                raw = gfx_tmem_src_word(q,sw);
-+                bytes = 8u;
-+            } else {
-+                raw = 0;
-+                for (unsigned k = 0; k < bytes; k++)
-+                    raw |= (uint64_t)TEX_SRC_BYTE_X(q+k,sw) << (8*k);
-+            }
-+            uint64_t rg = (raw & 65535u) | ((raw >> 16) & UINT64_C(0xffff0000));
-+            uint64_t ba = ((raw >> 16) & 65535u) | ((raw >> 32) & UINT64_C(0xffff0000));
-+            bool high = ((i & 1u) ^ ((i*dxt)>>11 & 1u)) != 0;
-+            gfx_tmem_write_word(base+i/2u, rg, bytes/2u, high, serial);
-+            gfx_tmem_write_word(base+i/2u+256u, ba, bytes/2u, high, serial);
-+        }
-+    } else {
-+        unsigned i = 0;
-+        for (; i < size/8u; i++) {
-+            uint64_t word = gfx_tmem_src_word(src+i*8u,sw);
-+            gfx_tmem_write_word(base+i, word, 8u, ((i*dxt)>>11)&1u, serial);
-+        }
-+        if (size & 7u) {
-+            /* Miyoo zero-fills the final physical LOADBLOCK word.
-+             * Read only the defined tail, never the rounded-up RAM span. */
-+            uint64_t word = 0;
-+            for (unsigned k = 0; k < (size & 7u); k++)
-+                word |= (uint64_t)TEX_SRC_BYTE_X(src+i*8u+k,sw) << (8*k);
-+            gfx_tmem_write_word(base+i, word, 8u, ((i*dxt)>>11)&1u, serial);
-+        }
-+    }
-+    sTmemSlotOwner[slot] = serial;
-+    sTmemSlotBanks[slot] = siz == G_IM_SIZ_32b ? 2u : 1u;
-+    sTmemSlotDxt[slot] = dxt;
-+}
-+static void gfx_tmem_shadow_tile(unsigned slot, unsigned base, unsigned siz,
-+                                  const uint8_t *src, unsigned pitch,
-+                                  unsigned row, unsigned full, unsigned rows,
-+                                  bool valid_layout) {
-+    uint64_t serial = ++sTmemSerial;
-+    sTmemSlotBase[slot] = base & 511u;
-+    sTmemSlotOwner[slot] = 0;
-+    unsigned banks = siz == G_IM_SIZ_32b ? 2u : 1u;
-+    /* Match the already bounded source-view representation. No speculative
-+     * reads of a trailing word, malformed rectangle, or direct 4b layout. */
-+    if (!valid_layout || !src ||
-+        (siz != G_IM_SIZ_8b && siz != G_IM_SIZ_16b && siz != G_IM_SIZ_32b) ||
-+        !pitch || (pitch & 7u) || !row || !rows ||
-+        row > pitch*banks || full < row || rows > 4096u/(pitch*banks)) {
-+        sTmemCutoff = serial;
-+        return;
-+    }
-+    uintptr_t sw = gfx_src_swizzle(src);
-+    for (unsigned y = 0; y < rows; y++) {
-+        const uint8_t *r = src + (size_t)y * full;
-+        unsigned at = base + y * (pitch/8u);
-+        if (banks == 1u) {
-+            unsigned x = 0;
-+            for (; x+8u <= row; x += 8u)
-+                gfx_tmem_write_word(at+x/8u, gfx_tmem_src_word(r+x,sw),
-+                                    8u, y&1u, serial);
-+            if (x < row) {
-+                uint64_t word = 0;
-+                for (unsigned k = 0; k < row-x; k++)
-+                    word |= (uint64_t)TEX_SRC_BYTE_X(r+x+k,sw) << (8*k);
-+                gfx_tmem_write_word(at+x/8u, word, row-x, y&1u, serial);
-+            }
-+        } else {
-+            /* Miyoo cmd_loadtile: RG in the addressed bank, BA at +0x800,
-+             * with the same odd-row XOR4 and 4 KiB address wrap. */
-+            for (unsigned x = 0; x < row/4u; x += 4u) {
-+                unsigned n = row/4u-x;
-+                if (n > 4u) n = 4u;
-+                uint64_t rg = 0, ba = 0;
-+                for (unsigned k = 0; k < n; k++) {
-+                    const uint8_t *q = r + 4u*(x+k);
-+                    rg |= (uint64_t)TEX_SRC_BYTE_X(q,sw) << (16*k);
-+                    rg |= (uint64_t)TEX_SRC_BYTE_X(q+1,sw) << (16*k+8);
-+                    ba |= (uint64_t)TEX_SRC_BYTE_X(q+2,sw) << (16*k);
-+                    ba |= (uint64_t)TEX_SRC_BYTE_X(q+3,sw) << (16*k+8);
-+                }
-+                gfx_tmem_write_word(at+x/4u, rg, n*2u, y&1u, serial);
-+                gfx_tmem_write_word(at+x/4u+256u, ba, n*2u, y&1u, serial);
-+            }
-+        }
-+    }
-+    sTmemSlotOwner[slot] = serial;
-+    sTmemSlotBanks[slot] = banks;
-+    sTmemSlotDxt[slot] = 0;
-+}
 +#ifndef RGDS_P2_DEFER_TMEM_GATHER
 +#define RGDS_P2_DEFER_TMEM_GATHER 1
 +#endif
 +/* Keep the physical-view proof independent from copying its bytes.
 + * No TMEM writer runs between this plan and cache lookup/import. */
-+struct RgdsTmemImportPlan {
-+    unsigned base, line, rows, banks, stride;
-+};
 +extern void rgds_gles_note_texture_cache(unsigned fmt, unsigned siz, unsigned unit,
 +    unsigned cms, unsigned cmt, unsigned shadow_bytes, unsigned source_bytes,
 +    unsigned hit, unsigned avoided_bytes);
 +static uint32_t gfx_tmem_shadow_plan(unsigned slot, struct RgdsTmemImportPlan *plan) {
-+    unsigned base = sImpTile->tmem & 511u;
-+    unsigned line = sImpTile->line_size_bytes;
-+    sTmemImportRevision = 0;
-+    unsigned banks = sImpTile->siz == G_IM_SIZ_32b ? 2u : 1u;
-+    if (!line ||
-+        sImpTile->lrt < sImpTile->ult || sImpTile->lrs < sImpTile->uls ||
-+        ((sImpTile->cms & (G_TX_MIRROR|G_TX_CLAMP)) == (G_TX_MIRROR|G_TX_CLAMP)) ||
-+        ((sImpTile->cmt & (G_TX_MIRROR|G_TX_CLAMP)) == (G_TX_MIRROR|G_TX_CLAMP)))
-+        return 0;
-+    unsigned rows = (sImpTile->lrt - sImpTile->ult) / 4u + 1u;
-+    if (!(sImpTile->cmt & G_TX_CLAMP) && sImpTile->maskt &&
-+        rows > (1u << sImpTile->maskt)) rows = 1u << sImpTile->maskt;
-+    if (!rows || line > 4096u / (rows*banks) || (line & 7u)) return 0;
-+    unsigned n = line * rows / 8u, stride = line / 8u;
-+    /* Same owner/base is not sufficient: a render tile may change
-+     * the bank interpretation, or its row pitch may disagree with
-+     * the LOADBLOCK DXT accumulator. The source view is valid only
-+     * when its logical byte order equals the sampled physical view. */
-+    bool composite = base != sTmemSlotBase[slot] ||
-+                     banks != sTmemSlotBanks[slot];
-+    unsigned load_pitch = rdp.loaded_texture[slot].load_tile_pitch;
-+    if (load_pitch) {
-+        unsigned width = (sImpTile->lrs - sImpTile->uls)/4u+1u;
-+        unsigned visible_bytes = (width*(4u << sImpTile->siz)+7u)/8u;
-+        if (line != load_pitch || visible_bytes > rdp.loaded_texture[slot].line_size_bytes)
-+            composite = true;
-+    } else if (n*8u*banks > rdp.loaded_texture[slot].size_bytes) {
-+        /* A partial LOADBLOCK can expose retained bank halves or the
-+         * reference's zero-filled final non-32b word. */
-+        composite = true;
-+    }
-+    unsigned dxt = sTmemSlotDxt[slot];
-+    /* Exact power-of-two row DXT and unswapped single rows need no
-+     * extra per-word phase checks. Other layouts are verified below. */
-+    bool check_dxt = !load_pitch && !composite &&
-+        dxt * stride * banks != 2048u && !(rows == 1u && dxt == 0);
-+    uint64_t revision = 0;
-+    for (unsigned b = 0; b < banks; b++)
-+        for (unsigned i = 0; i < n; i++) {
-+            unsigned at = (base+i+256u*b)&511u;
-+            uint64_t owner = sTmemOwner[at];
-+            if (owner <= sTmemCutoff || sTmemValid[at] != 255u) return 0;
-+            if (owner != sTmemSlotOwner[slot]) composite = true;
-+            if (!b && check_dxt && !composite) {
-+                unsigned row_phase = (i / stride) & 1u;
-+                unsigned first = i * banks;
-+                if ((((first*dxt)>>11)&1u) != row_phase ||
-+                    (banks == 2u && ((((first+1u)*dxt)>>11)&1u) != row_phase))
-+                    composite = true;
-+            }
-+            if (owner > revision) revision = owner;
-+        }
-+    if (!composite) return 0;
-+    *plan = (struct RgdsTmemImportPlan){base,line,rows,banks,stride};
-+    sTmemImportRevision = revision;
-+    return n*8u*banks;
-+}
-+static void gfx_tmem_shadow_gather(const struct RgdsTmemImportPlan *plan) {
-+    unsigned base=plan->base, line=plan->line, rows=plan->rows;
-+    unsigned banks=plan->banks, stride=plan->stride;
-+    /* Read physical words in render-tile order. For RGBA32 reassemble
-+     * the two banks into the existing interleaved RGBA staging format. */
-+    for (unsigned y = 0; y < rows; y++)
-+        for (unsigned x = 0; x < stride; x++) {
-+            unsigned at = (base+y*stride+x)&511u;
-+            uint64_t word = sTmemWords[at];
-+            if (y & 1u) word = (word << 32) | (word >> 32);
-+            if (banks == 1u) {
-+                memcpy(sTexStage + y*line + x*8u, &word, 8);
-+            } else {
-+                uint64_t ba = sTmemWords[(at+256u)&511u];
-+                if (y & 1u) ba = (ba << 32) | (ba >> 32);
-+                uint8_t *dst = sTexStage + y*line*2u + x*16u;
-+                for (unsigned k = 0; k < 4; k++) {
-+                    uint32_t rgba = (uint32_t)((word>>(16*k))&65535u) |
-+                                    ((uint32_t)((ba>>(16*k))&65535u)<<16);
-+                    memcpy(dst+4*k, &rgba, 4);
-+                }
-+            }
-+        }
++    const struct RgdsTmemView view = {
++        sImpTile->tmem, sImpTile->line_size_bytes, sImpTile->siz,
++        sImpTile->lrt, sImpTile->ult, sImpTile->lrs, sImpTile->uls,
++        sImpTile->cms, sImpTile->cmt, sImpTile->maskt,
++        rdp.loaded_texture[slot].load_tile_pitch, rdp.loaded_texture[slot].line_size_bytes,
++        rdp.loaded_texture[slot].size_bytes
++    };
++    return rgds_tmem_shadow_plan(&tmem_state, &view, slot, plan);
 +}
 +#endif
  static uint32_t gfx_gather_texture(int tile) {
-@@ -1060,2 +1479,26 @@ static uint32_t gfx_gather_texture(int tile) {
+@@ -1060,2 +1237,26 @@ static uint32_t gfx_gather_texture(int tile) {
      uintptr_t sw = gfx_src_swizzle(src);
 +#ifdef PORT_RGDS_NATIVE
 +    /* Miyoo writes RG and BA in separate TMEM banks for RGBA32.
@@ -1690,19 +1448,19 @@ index 0032ed878251a90ea870b57e3c75884ea06e88de..f4e1ddf3b06ae395c5eb6277ffe8dc58
 +    }
 +#endif
      if (row == 0 || full == 0 || row == full) { /* contiguous (LOADBLOCK) */
-@@ -1068,3 +1511,3 @@ static uint32_t gfx_gather_texture(int tile) {
+@@ -1068,3 +1269,3 @@ static uint32_t gfx_gather_texture(int tile) {
      if (dst_stride < row) dst_stride = row;
 -    if (rows * dst_stride > sizeof(sTexStage)) return 0;
 +    if (rows > sizeof(sTexStage) / dst_stride) return 0;
      for (y = 0; y < rows; y++) {
-@@ -1116,5 +1559,29 @@ static void import_texture_impl(int unit, int tile_index) {
+@@ -1116,5 +1317,29 @@ static void import_texture_impl(int unit, int tile_index) {
  #endif
 -    if (gfx_texture_cache_lookup(unit, &rendering_state.textures[unit], rdp.loaded_texture[tile].addr, fmt, siz, rdp.loaded_texture[tile].size_bytes)) {
 +#ifdef PORT_RGDS_NATIVE
 +    struct RgdsTmemImportPlan shadow_plan;
 +    uint32_t shadow_size = gfx_tmem_shadow_plan(tile, &shadow_plan);
 +    if (shadow_size && !RGDS_P2_DEFER_TMEM_GATHER)
-+        gfx_tmem_shadow_gather(&shadow_plan);
++        rgds_tmem_shadow_gather(&tmem_state, sTexStage, &shadow_plan);
 +    if (gfx_texture_cache_lookup(unit, &rendering_state.textures[unit],
 +                                 shadow_size ? &sTmemViewKey[sImpTile->tmem & 511u] : rdp.loaded_texture[tile].addr,
 +                                 fmt, siz,
@@ -1726,7 +1484,7 @@ index 0032ed878251a90ea870b57e3c75884ea06e88de..f4e1ddf3b06ae395c5eb6277ffe8dc58
 +        shadow_size,rdp.loaded_texture[tile].size_bytes,0,0);
 +#endif
      sImpNode = rendering_state.textures[unit];
-@@ -1141,4 +1608,31 @@ static void import_texture_impl(int unit, int tile_index) {
+@@ -1141,4 +1366,31 @@ static void import_texture_impl(int unit, int tile_index) {
      uint32_t orig_size = rdp.loaded_texture[tile].size_bytes;
 +#ifdef PORT_RGDS_NATIVE
 +    if ((!shadow_size && (!orig_addr || !orig_size)) || !sImpTile->line_size_bytes) {
@@ -1737,7 +1495,7 @@ index 0032ed878251a90ea870b57e3c75884ea06e88de..f4e1ddf3b06ae395c5eb6277ffe8dc58
 +#ifdef PORT_RGDS_NATIVE
 +    uint32_t staged;
 +    if (shadow_size) {
-+        if (RGDS_P2_DEFER_TMEM_GATHER) gfx_tmem_shadow_gather(&shadow_plan);
++        if (RGDS_P2_DEFER_TMEM_GATHER) rgds_tmem_shadow_gather(&tmem_state, sTexStage, &shadow_plan);
 +        staged = shadow_size;
 +    } else staged = gfx_gather_texture(tile);
 +#else
@@ -1758,7 +1516,7 @@ index 0032ed878251a90ea870b57e3c75884ea06e88de..f4e1ddf3b06ae395c5eb6277ffe8dc58
      if (staged == 0) return;
 +#endif
      rdp.loaded_texture[tile].addr = sTexStage; /* decoders read the logical-order staging copy */
-@@ -1181,3 +1675,7 @@ static void import_texture_impl(int unit, int tile_index) {
+@@ -1181,3 +1433,7 @@ static void import_texture_impl(int unit, int tile_index) {
      unsupported:
 +#ifdef PORT_RGDS_NATIVE
 +        rgds_gles_reject_texture(fmt, siz, staged, sImpTile->line_size_bytes);
@@ -1766,7 +1524,7 @@ index 0032ed878251a90ea870b57e3c75884ea06e88de..f4e1ddf3b06ae395c5eb6277ffe8dc58
          fprintf(stderr, "[gfx] unsupported texture fmt %d siz %d (skipped)\n", fmt, siz);
 +#endif
      }
-@@ -1276,2 +1774,52 @@ static uint32_t interp_mix(uint32_t a, uint32_t b) {
+@@ -1276,2 +1532,52 @@ static uint32_t interp_mix(uint32_t a, uint32_t b) {
  
 +#ifdef PORT_RGDS_NATIVE
 +/* P1.10.4: first-triangle material-state diagnostic for the 0124
@@ -1819,7 +1577,7 @@ index 0032ed878251a90ea870b57e3c75884ea06e88de..f4e1ddf3b06ae395c5eb6277ffe8dc58
 +#endif
 +
  static void interp_group(uint32_t w0, uint32_t w1) {
-@@ -1304,3 +1852,14 @@ static void interp_group(uint32_t w0, uint32_t w1) {
+@@ -1304,3 +1610,14 @@ static void interp_group(uint32_t w0, uint32_t w1) {
          sGrpDepth++;
 +#ifdef PORT_RGDS_NATIVE
 +        if (sP110TraceEnabled == 1 && sGrpDepth > 1 && sGrpDepth <= INTERP_DEPTH &&
@@ -1834,31 +1592,31 @@ index 0032ed878251a90ea870b57e3c75884ea06e88de..f4e1ddf3b06ae395c5eb6277ffe8dc58
 +        if (sGrpDepth == sP110TraceDepth) sP110TraceDepth = -1;
 +#endif
          if (sGrpDepth > 0) {
-@@ -1550,2 +2109,5 @@ void gfx_interp_pass(float t, int record) {
+@@ -1550,2 +1867,5 @@ void gfx_interp_pass(float t, int record) {
      sInterpRecord = record;
 +#ifdef PORT_RGDS_NATIVE
 +    p110_trace_begin();
 +#endif
  }
-@@ -1589,3 +2151,5 @@ static uint32_t sRecStamp = 1;
+@@ -1589,3 +1909,5 @@ static uint32_t sRecStamp = 1;
  static int sRecVtxMax;
 +#ifdef __3DS__
  static float (*sRecClip)[4]; /* per source, per replay */
 +#endif
  /* the triangle being emitted (gfx_sp_tri1_impl): its loaded vertices' sources and clip positions */
-@@ -1594,2 +2158,5 @@ static uint16_t sRecTriSrc[3];
+@@ -1594,2 +1916,5 @@ static uint16_t sRecTriSrc[3];
  static float sRecTriPos[3][3]; /* x y w */
 +#ifdef PORT_RGDS_NATIVE
 +static float sNativeSrcClip[REC_SRC][2][4];
 +#endif
  
-@@ -1600,3 +2167,5 @@ static void gfx_replay_alloc(void) {
+@@ -1600,3 +1925,5 @@ static void gfx_replay_alloc(void) {
          sRecVtx = malloc(sizeof(RecVtx) * REC_VTX);
 +#ifdef __3DS__
          sRecClip = malloc(sizeof(*sRecClip) * REC_SRC);
 +#endif
      }
-@@ -1607,3 +2176,6 @@ void gfx_replay_begin(void) {
+@@ -1607,3 +1934,6 @@ void gfx_replay_begin(void) {
      gfx_replay_alloc();
 -    gPortReplayRec = sRecVtx != NULL && sRecMP != NULL && sRecSrc != NULL && sRecClip != NULL;
 +    gPortReplayRec = sRecVtx != NULL && sRecMP != NULL && sRecSrc != NULL;
@@ -1866,7 +1624,7 @@ index 0032ed878251a90ea870b57e3c75884ea06e88de..f4e1ddf3b06ae395c5eb6277ffe8dc58
 +    gPortReplayRec = gPortReplayRec && sRecClip != NULL;
 +#endif
      gPortReplayBroken = !gPortReplayRec;
-@@ -1657,2 +2229,17 @@ static void rec_load_vertex(int dest, const Vtx_t* v, const int16_t* prev) {
+@@ -1657,2 +1987,17 @@ static void rec_load_vertex(int dest, const Vtx_t* v, const int16_t* prev) {
      s->slot = (uint16_t)slot;
 +#ifdef PORT_RGDS_NATIVE
 +    /* Same object-space/skinned interpolation and MP slots as the donor
@@ -1884,22 +1642,22 @@ index 0032ed878251a90ea870b57e3c75884ea06e88de..f4e1ddf3b06ae395c5eb6277ffe8dc58
 +    }
 +#endif
      sLoadSrc[dest] = (uint16_t)sRecSrcN++;
-@@ -1820,2 +2407,5 @@ const float* gfx_gpu_slot_row_ptr(uint16_t slot, int k) {
+@@ -1820,2 +2165,5 @@ const float* gfx_gpu_slot_row_ptr(uint16_t slot, int k) {
  
 +#ifdef __3DS__
 +/* This CPU replay writes the Citro3D-specific portrait VBO. The Linux
 + * backend must use its own native replay storage and clip coordinates. */
  /* rewrite the VBO positions for replay k (0: t = 1/3, 1: t = 2/3, 2: the recorded t = 1) */
-@@ -1870,2 +2460,3 @@ void gfx_replay_positions(int k, bool z_is_from_0_to_1) {
+@@ -1870,2 +2218,3 @@ void gfx_replay_positions(int k, bool z_is_from_0_to_1) {
  }
 +#endif
  
-@@ -1888,3 +2479,3 @@ static void gfx_sp_matrix(uint8_t parameters, const int32_t *addr) {
+@@ -1888,3 +2237,3 @@ static void gfx_sp_matrix(uint8_t parameters, const int32_t *addr) {
                  int sk = k ^ 1;
 -                int32_t fixed = ((int32_t)ip[sk] << 16) | fp[sk];
 +int32_t fixed = (int32_t)(((uint32_t)(uint16_t)ip[sk] << 16) | fp[sk]);
                  matrix[i][j] = fixed / 65536.0f;
-@@ -2393,2 +2984,12 @@ static void gfx_sp_vertex_gpu(size_t n_vertices, size_t dest_index, const Vtx* v
+@@ -2393,2 +2742,12 @@ static void gfx_sp_vertex_gpu(size_t n_vertices, size_t dest_index, const Vtx* v
  
 +#ifdef PORT_RGDS_NATIVE
 +/* Miyoo gfx_rsp.c: RSP fog uses projected Z and saturates behind-eye
@@ -1912,22 +1670,22 @@ index 0032ed878251a90ea870b57e3c75884ea06e88de..f4e1ddf3b06ae395c5eb6277ffe8dc58
 +#endif
 +
  static void gfx_sp_vertex_impl(size_t n_vertices, size_t dest_index, const Vtx *vertices) {
-@@ -2412,2 +3013,4 @@ static void gfx_sp_vertex_impl(size_t n_vertices, size_t dest_index, const Vtx *
+@@ -2412,2 +2771,4 @@ static void gfx_sp_vertex_impl(size_t n_vertices, size_t dest_index, const Vtx *
          sBatchStamp[dest_index] = 0; /* and so is its VBO copy in the current batch */
 +#endif
 +#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
          if (gPortReplayRec) {
-@@ -2447,2 +3050,5 @@ static void gfx_sp_vertex_impl(size_t n_vertices, size_t dest_index, const Vtx *
+@@ -2447,2 +2808,5 @@ static void gfx_sp_vertex_impl(size_t n_vertices, size_t dest_index, const Vtx *
          if (rsp.geometry_mode & G_FOG) {
 +#ifdef PORT_RGDS_NATIVE
 +            d->color.a = native_fog_factor(z, w, rsp.fog_mul, rsp.fog_offset);
 +#else
              if (fabsf(w) < 0.001f) {
-@@ -2461,2 +3067,3 @@ static void gfx_sp_vertex_impl(size_t n_vertices, size_t dest_index, const Vtx *
+@@ -2461,2 +2825,3 @@ static void gfx_sp_vertex_impl(size_t n_vertices, size_t dest_index, const Vtx *
              d->color.a = fog_z; // Use alpha variable to store fog factor
 +#endif
          } else {
-@@ -2479,6 +3086,13 @@ typedef struct {
+@@ -2479,6 +2844,13 @@ typedef struct {
      float c[4];       /* shade rgba 0..1 */
 +#ifdef __3DS__
      float s;          /* stereo: clip-space horizontal offset at full shift (stereo_offset); interpolated
@@ -1941,14 +1699,14 @@ index 0032ed878251a90ea870b57e3c75884ea06e88de..f4e1ddf3b06ae395c5eb6277ffe8dc58
 +
 +#ifdef __3DS__
  /* PORT (2026-09-30): stereoscopic depth per vertex, in clip units for a shift of 1 (the shader scales it
-@@ -2492,6 +3106,2 @@ typedef struct {
+@@ -2492,6 +2864,2 @@ typedef struct {
   * screen; 0 when 3D is off. Vertices behind the camera (w <= 0, floors under it) follow the near slope. */
 -/* per loaded vertex: packed form cached for the triangles sharing it (gfx_sp_tri1_impl) */
 -static PVtx sPVCache[MAX_VERTICES + 4];
 -static uint32_t sPVState = 1;
 -
  #define STEREO_NEAR_SLOPE 1.0f /* 1 = true stereo everywhere (v4); the split below is skipped */
-@@ -2542,8 +3152,4 @@ static void stereo_probe_tri(const PVtx* t[3]) {
+@@ -2542,8 +2910,4 @@ static void stereo_probe_tri(const PVtx* t[3]) {
  static inline float stereo_conv(void) {
 -#ifdef __3DS__
      extern float gPortStereoSep, gPortStereoConv;
@@ -1957,17 +1715,17 @@ index 0032ed878251a90ea870b57e3c75884ea06e88de..f4e1ddf3b06ae395c5eb6277ffe8dc58
 -    return 0.0f;
 -#endif
  }
-@@ -2557,2 +3163,5 @@ static inline float stereo_offset(float w) {
+@@ -2557,2 +2921,5 @@ static inline float stereo_offset(float w) {
  
 +#endif
 +
 +#if !defined(PORT_RGDS_NATIVE)
  /* split thresholds (settings split_ratio x100, split_px, split_depth: measurement knobs for the cost/accuracy
-@@ -2577,3 +3186,2 @@ void gfx_split_thresholds(int coarse) {
+@@ -2577,3 +2944,2 @@ void gfx_split_thresholds(int coarse) {
  #define SUBDIV_MAX_DEPTH gPortSplitDepth
 -#define SUBDIV_FLAT_RANGE (2.5f / 255.0f) /* shade/fog spread below which splitting changes nothing visible */
  /* settings.txt shade_split=0: no splitting for the N64's screen-linear shade/fog interpolation (the GPU
-@@ -2581,2 +3189,14 @@ void gfx_split_thresholds(int coarse) {
+@@ -2581,2 +2947,14 @@ void gfx_split_thresholds(int coarse) {
  int gPortShadeSplit = 1;
 +#define SUBDIV_ENABLED gPortShadeSplit
 +#else
@@ -1982,7 +1740,7 @@ index 0032ed878251a90ea870b57e3c75884ea06e88de..f4e1ddf3b06ae395c5eb6277ffe8dc58
 +#endif
 +#define SUBDIV_FLAT_RANGE (2.5f / 255.0f) /* shade/fog spread below which splitting changes nothing visible */
  
-@@ -2667,2 +3287,17 @@ static void tj_add(float x0, float y0, float x1, float y1, float x2, float y2, i
+@@ -2667,2 +3045,17 @@ static void tj_add(float x0, float y0, float x1, float y1, float x2, float y2, i
  #endif
 +#ifdef PORT_RGDS_NATIVE
 +/* RDP SET_PRIM_DEPTH supplies a 15-bit window-space depth.
@@ -2000,13 +1758,13 @@ index 0032ed878251a90ea870b57e3c75884ea06e88de..f4e1ddf3b06ae395c5eb6277ffe8dc58
 +}
 +#endif
  static void gfx_pack_tri(const PVtx* t[3], bool z_is_from_0_to_1) {
-@@ -2703,2 +3338,5 @@ static void gfx_pack_tri(const PVtx* t[3], bool z_is_from_0_to_1) {
+@@ -2703,2 +3096,5 @@ static void gfx_pack_tri(const PVtx* t[3], bool z_is_from_0_to_1) {
          float z = p->z, w = p->w;
 +#ifdef PORT_RGDS_NATIVE
 +        if (native_prim_z_enabled()) z = native_prim_z_ndc() * w;
 +#endif
          if (z_is_from_0_to_1) {
-@@ -2718,3 +3356,34 @@ static void gfx_pack_tri(const PVtx* t[3], bool z_is_from_0_to_1) {
+@@ -2718,3 +3114,34 @@ static void gfx_pack_tri(const PVtx* t[3], bool z_is_from_0_to_1) {
          buf_vbo[buf_vbo_len++] = p->c[3];
 +#ifdef __3DS__
          buf_vbo[buf_vbo_len++] = p->s;
@@ -2041,45 +1799,45 @@ index 0032ed878251a90ea870b57e3c75884ea06e88de..f4e1ddf3b06ae395c5eb6277ffe8dc58
 +        }
 +#endif
      }
-@@ -2738,3 +3407,5 @@ static void pvtx_mid_screen(const PVtx* a, const PVtx* b, PVtx* m) {
+@@ -2738,3 +3165,5 @@ static void pvtx_mid_screen(const PVtx* a, const PVtx* b, PVtx* m) {
      }
 +#ifdef __3DS__
      m->s = 0.5f * (a->s * qa + b->s * qb) * w; /* like x/y: the split point stays on the shifted edge */
 +#endif
  }
-@@ -2763,3 +3434,3 @@ static float pvtx_edge_score(const PVtx* a, const PVtx* b) {
+@@ -2763,3 +3192,3 @@ static float pvtx_edge_score(const PVtx* a, const PVtx* b) {
  static bool sub_edge_splits(const PVtx* a, const PVtx* b, int level) {
 -    return level < SUBDIV_MAX_DEPTH && gPortShadeSplit && pvtx_edge_score(a, b) > 0.0f;
 +    return level < SUBDIV_MAX_DEPTH && SUBDIV_ENABLED && pvtx_edge_score(a, b) > 0.0f;
  }
-@@ -2772,3 +3443,3 @@ static void gfx_subdiv_tri(const PVtx* a, const PVtx* b, const PVtx* c, const ui
+@@ -2772,3 +3201,3 @@ static void gfx_subdiv_tri(const PVtx* a, const PVtx* b, const PVtx* c, const ui
          for (int e = 0; e < 3; e++) {
 -            if (lv[e] < SUBDIV_MAX_DEPTH && gPortShadeSplit) {
 +            if (lv[e] < SUBDIV_MAX_DEPTH && SUBDIV_ENABLED) {
                  float sc = pvtx_edge_score(t[e], t[(e + 1) % 3]);
-@@ -2833,3 +3504,5 @@ static void gfx_subdiv_outline(const PVtx* a, const PVtx* b, const PVtx* c, bool
+@@ -2833,3 +3262,5 @@ static void gfx_subdiv_outline(const PVtx* a, const PVtx* b, const PVtx* c, bool
      }
 +#ifdef __3DS__
      g.s = (a->s + b->s + c->s) * (1.0f / 3.0f);
 +#endif
      for (i = 0; i < n; i++) {
-@@ -2859,3 +3532,5 @@ static void pvtx_lerp_clip(const PVtx* a, const PVtx* b, float t, PVtx* o) {
+@@ -2859,3 +3290,5 @@ static void pvtx_lerp_clip(const PVtx* a, const PVtx* b, float t, PVtx* o) {
      }
 +#ifdef __3DS__
      o->s = a->s + (b->s - a->s) * t;
 +#endif
  }
-@@ -2873,2 +3548,3 @@ static void gfx_emit_tri_one(const PVtx* a, const PVtx* b, const PVtx* c, bool z
+@@ -2873,2 +3306,3 @@ static void gfx_emit_tri_one(const PVtx* a, const PVtx* b, const PVtx* c, bool z
  static void gfx_emit_tri(const PVtx* a, const PVtx* b, const PVtx* c, bool zf) {
 +#ifdef __3DS__
      float cv = stereo_conv();
-@@ -2886,5 +3562,3 @@ static void gfx_emit_tri(const PVtx* a, const PVtx* b, const PVtx* c, bool zf) {
+@@ -2886,5 +3320,3 @@ static void gfx_emit_tri(const PVtx* a, const PVtx* b, const PVtx* c, bool zf) {
      }
 -#ifdef __3DS__
      sCurVidx = NULL; /* pieces split at the convergence plane are new vertices */
 -#endif
      PVtx side[2][4];
-@@ -2913,4 +3587,56 @@ static void gfx_emit_tri(const PVtx* a, const PVtx* b, const PVtx* c, bool zf) {
+@@ -2913,4 +3345,56 @@ static void gfx_emit_tri(const PVtx* a, const PVtx* b, const PVtx* c, bool zf) {
      }
 +#else
 +    gfx_emit_tri_one(a, b, c, zf);
@@ -2136,7 +1894,7 @@ index 0032ed878251a90ea870b57e3c75884ea06e88de..f4e1ddf3b06ae395c5eb6277ffe8dc58
 +#endif
 +
  static void gfx_emit_tri_one(const PVtx* a, const PVtx* b, const PVtx* c, bool zf) {
-@@ -2928,2 +3654,17 @@ static void gfx_emit_tri_one(const PVtx* a, const PVtx* b, const PVtx* c, bool z
+@@ -2928,2 +3412,17 @@ static void gfx_emit_tri_one(const PVtx* a, const PVtx* b, const PVtx* c, bool z
      }
 +#ifdef PORT_RGDS_NATIVE
 +    if (outside && sNativeRecording && sRecTriOk) {
@@ -2154,7 +1912,7 @@ index 0032ed878251a90ea870b57e3c75884ea06e88de..f4e1ddf3b06ae395c5eb6277ffe8dc58
 +    }
 +#endif
      if (!outside) {
-@@ -3003,2 +3744,10 @@ static void gfx_emit_tri_one(const PVtx* a, const PVtx* b, const PVtx* c, bool z
+@@ -3003,2 +3502,10 @@ static void gfx_emit_tri_one(const PVtx* a, const PVtx* b, const PVtx* c, bool z
      for (int i = 0; i < n; i++) {
 +#ifdef PORT_RGDS_NATIVE
 +        /* Match Miyoo project(): fog is derived from the clipped
@@ -2165,7 +1923,7 @@ index 0032ed878251a90ea870b57e3c75884ea06e88de..f4e1ddf3b06ae395c5eb6277ffe8dc58
 +        }
 +#endif
          pvtx_clamp_near(&poly[i]);
-@@ -3027,3 +3776,12 @@ static inline void gfx_select_target(void) {
+@@ -3027,3 +3534,12 @@ static inline void gfx_select_target(void) {
  static void gfx_select_target_slow(void) {
 -#ifdef __3DS__
 +#ifdef PORT_RGDS_NATIVE
@@ -2179,7 +1937,7 @@ index 0032ed878251a90ea870b57e3c75884ea06e88de..f4e1ddf3b06ae395c5eb6277ffe8dc58
 +    }
 +#elif defined(__3DS__)
      extern void Port3ds_SetDrawTarget(void* addr, int width, int height);
-@@ -3790,2 +4548,29 @@ static void gpu_emit_tri(const uint8_t vidx[3]) {
+@@ -3790,2 +4306,29 @@ static void gpu_emit_tri(const uint8_t vidx[3]) {
  
 +#ifdef PORT_RGDS_NATIVE
 +/* Call only after the canonical pose is outside. Keep the original
@@ -2209,13 +1967,13 @@ index 0032ed878251a90ea870b57e3c75884ea06e88de..f4e1ddf3b06ae395c5eb6277ffe8dc58
 +#endif
 +
  static void gfx_sp_tri1_impl(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_idx);
-@@ -3805,2 +4590,5 @@ static void gfx_sp_tri1_impl(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_id
+@@ -3805,2 +4348,5 @@ static void gfx_sp_tri1_impl(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_id
      gfx_port_tri_count++;
 +#ifdef PORT_RGDS_NATIVE
 +    if (sP110TraceDepth > 0) p110_trace_first_triangle();
 +#endif
  #ifdef __3DS__
-@@ -3830,4 +4618,11 @@ static void gfx_sp_tri1_impl(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_id
+@@ -3830,4 +4376,11 @@ static void gfx_sp_tri1_impl(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_id
      if (v1->clip_rej & v2->clip_rej & v3->clip_rej) {
 +#ifdef PORT_RGDS_NATIVE
 +        const uint8_t vertices[] = {vtx1_idx, vtx2_idx, vtx3_idx};
@@ -2227,7 +1985,7 @@ index 0032ed878251a90ea870b57e3c75884ea06e88de..f4e1ddf3b06ae395c5eb6277ffe8dc58
          return;
 +#endif
      }
-@@ -3878,2 +4673,10 @@ static void gfx_sp_tri1_impl(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_id
+@@ -3878,2 +4431,10 @@ static void gfx_sp_tri1_impl(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_id
      bool depth_test = (rsp.geometry_mode & G_ZBUFFER) == G_ZBUFFER;
 +#ifdef PORT_RGDS_NATIVE
 +    /* G_ZBUFFER controls RSP vertex Z; RDP Z_CMP controls compare.
@@ -2238,7 +1996,7 @@ index 0032ed878251a90ea870b57e3c75884ea06e88de..f4e1ddf3b06ae395c5eb6277ffe8dc58
 +                 (depth_test || native_prim_z_enabled());
 +#endif
      if (depth_test != rendering_state.depth_test) {
-@@ -3923,6 +4726,53 @@ static void gfx_sp_tri1_impl(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_id
+@@ -3923,6 +4484,53 @@ static void gfx_sp_tri1_impl(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_id
      bool use_fog = (rdp.other_mode_l >> 30) == G_BL_CLR_FOG;
 +#ifdef PORT_RGDS_NATIVE
 +    uint32_t cycle = rdp.other_mode_h & (3u << G_MDSFT_CYCLETYPE);
@@ -2292,7 +2050,7 @@ index 0032ed878251a90ea870b57e3c75884ea06e88de..f4e1ddf3b06ae395c5eb6277ffe8dc58
      bool cutout = texture_edge || (alpha_threshold && blend);
 +#endif
  
-@@ -3931,3 +4781,26 @@ static void gfx_sp_tri1_impl(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_id
+@@ -3931,3 +4539,26 @@ static void gfx_sp_tri1_impl(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_id
      static uint32_t sKeyFlags = ~0u, sKeyUsage;
 -    uint32_t keyFlags = (two_cycle ? 1 : 0) | (use_alpha ? 2 : 0);
 +    bool test_first_alpha = false;
@@ -2320,12 +2078,12 @@ index 0032ed878251a90ea870b57e3c75884ea06e88de..f4e1ddf3b06ae395c5eb6277ffe8dc58
 +#endif
 +    uint32_t keyFlags = (two_cycle ? 1 : 0) | (use_alpha ? 2 : 0) | (test_first_alpha ? 4 : 0);
      if (rdp.combine_mode != sKeyRaw || keyFlags != sKeyFlags) {
-@@ -3935,3 +4808,3 @@ static void gfx_sp_tri1_impl(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_id
+@@ -3935,3 +4566,3 @@ static void gfx_sp_tri1_impl(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_id
          sKeyFlags = keyFlags;
 -        sKeyVal = gfx_cc_key(two_cycle, use_alpha);
 +        sKeyVal = gfx_cc_key(two_cycle, use_alpha, test_first_alpha);
          sKeyUsage = gfx_cc_usage(sKeyVal);
-@@ -3940,4 +4813,56 @@ static void gfx_sp_tri1_impl(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_id
+@@ -3940,4 +4571,56 @@ static void gfx_sp_tri1_impl(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_id
      uint32_t usage = sKeyUsage;
 +#ifdef PORT_RGDS_NATIVE
 +    uint32_t cc_id1 = (usage & (SHADER_OPT_TEX0 | SHADER_OPT_TEX1)) |
@@ -2382,21 +2140,21 @@ index 0032ed878251a90ea870b57e3c75884ea06e88de..f4e1ddf3b06ae395c5eb6277ffe8dc58
 +    }
 +#endif
      if (rendering_state.shader_program == NULL || cc_id0 != rendering_state.cc_id0 || cc_id1 != rendering_state.cc_id1) {
-@@ -3960,2 +4885,6 @@ static void gfx_sp_tri1_impl(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_id
+@@ -3960,2 +4643,6 @@ static void gfx_sp_tri1_impl(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_id
      memset(&consts, 0, sizeof(consts));
 +#ifdef PORT_RGDS_NATIVE
 +    if (cc_id1 & RGDS_SHADER_OPT_ALPHA_THRESHOLD)
 +        consts.alpha_ref = rdp.blend_alpha;
 +#endif
      if (usage & ((1u << (8 + CCS_PRIM)) | (1u << (8 + CCS_PRIMA)))) {
-@@ -3969,2 +4898,6 @@ static void gfx_sp_tri1_impl(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_id
+@@ -3969,2 +4656,6 @@ static void gfx_sp_tri1_impl(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_id
      }
 +#ifdef PORT_RGDS_NATIVE
 +    else if (cc_id1 & RGDS_SHADER_OPT_BLEND_FOG_WEIGHT)
 +        consts.fog[3] = rdp.fog_color.a;
 +#endif
      if (usage & (1u << (8 + CCS_PRIMLODF))) {
-@@ -3985,2 +4918,11 @@ static void gfx_sp_tri1_impl(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_id
+@@ -3985,2 +4676,11 @@ static void gfx_sp_tri1_impl(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_id
          consts.lod_frac = distance_frac * 255.0f;
 +#ifdef PORT_RGDS_NATIVE
 +        /* ParaLLEl-RDP compute_lod_2cycle: in clamp mode, max_level=0
@@ -2408,7 +2166,7 @@ index 0032ed878251a90ea870b57e3c75884ea06e88de..f4e1ddf3b06ae395c5eb6277ffe8dc58
 +            consts.lod_frac = 255;
 +#endif
      }
-@@ -4006,2 +4948,20 @@ static void gfx_sp_tri1_impl(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_id
+@@ -4006,2 +4706,20 @@ static void gfx_sp_tri1_impl(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_id
      bool linear_filter = (rdp.other_mode_h & (3U << G_MDSFT_TEXTFILT)) != G_TF_POINT;
 +#ifdef PORT_RGDS_NATIVE
 +    /* A cached texture may be used by both units with different wrap
@@ -2429,19 +2187,19 @@ index 0032ed878251a90ea870b57e3c75884ea06e88de..f4e1ddf3b06ae395c5eb6277ffe8dc58
 +    }
 +#endif
      for (int i = 0; i < 2; i++) {
-@@ -4010,2 +4970,5 @@ static void gfx_sp_tri1_impl(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_id
+@@ -4010,2 +4728,5 @@ static void gfx_sp_tri1_impl(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_id
          if (used_textures[i]) {
 +#ifdef PORT_RGDS_NATIVE
 +            bool imported = rdp.textures_changed[i];
 +#endif
              if (rdp.textures_changed[i]) {
-@@ -4013,2 +4976,5 @@ static void gfx_sp_tri1_impl(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_id
+@@ -4013,2 +4734,5 @@ static void gfx_sp_tri1_impl(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_id
                  import_texture(i, ti);
 +#ifdef PORT_RGDS_NATIVE
 +                if (rgds_gles_error()[0]) return;
 +#endif
                  rdp.textures_changed[i] = false;
-@@ -4017,3 +4983,10 @@ static void gfx_sp_tri1_impl(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_id
+@@ -4017,3 +4741,10 @@ static void gfx_sp_tri1_impl(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_id
              struct TextureHashmapNode* node = rendering_state.textures[i];
 +#ifdef PORT_RGDS_NATIVE
 +            if (imported || linear_filter != unit_filter[i] || t->cms != unit_cms[i] || t->cmt != unit_cmt[i]) {
@@ -2452,38 +2210,38 @@ index 0032ed878251a90ea870b57e3c75884ea06e88de..f4e1ddf3b06ae395c5eb6277ffe8dc58
              if (linear_filter != node->linear_filter || t->cms != node->cms || t->cmt != node->cmt) {
 +#endif
                  gfx_flush();
-@@ -4154,3 +5127,5 @@ emit_vertices:;
+@@ -4154,3 +4885,5 @@ emit_vertices:;
          p->c[3] = v_arr[i]->color.a * (1.0f / 255.0f);
 +#ifdef __3DS__
          p->s = stereo_offset(p->w);
 +#endif
          sPVCache[vidx[i]] = *p;
-@@ -4162,3 +5137,5 @@ emit_vertices:;
+@@ -4162,3 +4895,5 @@ emit_vertices:;
          sCurVidx = vidx; /* unsplit, the triangle's vertices are the loaded ones (reusable) */
 -        if (gPortReplayRec) { /* replay recipes of split/clipped pieces refer to these three */
 +#endif
 +#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
 +        if (gPortReplayRec) {
              int i;
-@@ -4176,2 +5153,4 @@ emit_vertices:;
+@@ -4176,2 +4911,4 @@ emit_vertices:;
          sCurVidx = NULL;
 +#endif
 +#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
          sRecTriOk = 0;
-@@ -4309,2 +5288,5 @@ static void gfx_sp_moveword(uint8_t index, uint16_t offset, uint32_t data) {
+@@ -4309,2 +5046,5 @@ static void gfx_sp_moveword(uint8_t index, uint16_t offset, uint32_t data) {
  static void gfx_sp_texture(uint16_t sc, uint16_t tc, uint8_t level, uint8_t tile, uint8_t on) {
 +#ifdef PORT_RGDS_NATIVE
 +    rdp.texture_level = level & 7u;
 +#endif
      rsp.texture_scaling_factor.s = sc;
-@@ -4405,2 +5387,6 @@ static void gfx_dp_set_tile(uint8_t fmt, uint32_t siz, uint32_t line, uint32_t t
+@@ -4405,2 +5145,6 @@ static void gfx_dp_set_tile(uint8_t fmt, uint32_t siz, uint32_t line, uint32_t t
      t->cmt = cmt;
 +#ifdef PORT_RGDS_NATIVE
 +    t->masks = masks & 15u;
 +    t->maskt = maskt & 15u;
 +#endif
      t->shifts = shifts;
-@@ -4457,2 +5443,21 @@ static void gfx_dp_load_tlut(uint8_t tile, uint32_t high_index) {
+@@ -4457,2 +5201,21 @@ static void gfx_dp_load_tlut(uint8_t tile, uint32_t high_index) {
      sTlutHashValid = 0; /* palette hashes are recomputed on the next CI lookup */
 +#ifdef PORT_RGDS_NATIVE
 +    /* Standard upper-bank TLUT loads replicate each big-endian entry
@@ -2491,41 +2249,41 @@ index 0032ed878251a90ea870b57e3c75884ea06e88de..f4e1ddf3b06ae395c5eb6277ffe8dc58
 +     * non-CI view can read these bytes; a later texture write updates
 +     * the same palette entry through gfx_tmem_write_word. */
 +    if (rdp.tiles[tile & 7].tmem >= 256u && count <= 256u-dest) {
-+        uint64_t serial = ++sTmemSerial;
++        uint64_t serial = ++tmem_state.serial;
 +        for (uint32_t k = 0; k < count; k++) {
 +            uint16_t c = rdp.tlut[dest+k];
 +            uint64_t lane = (uint64_t)((c >> 8) | ((c & 255u) << 8));
-+            gfx_tmem_write_word(256u+dest+k,
++            rgds_tmem_write_word(&tmem_state, rdp.tlut, &sTlutHashValid, 256u+dest+k,
 +                lane * UINT64_C(0x0001000100010001), 8u, false, serial);
 +        }
 +    } else {
 +        /* Keep the donor's legacy handling for nonstandard TLUT
 +         * origins/wrap, but never trust a stale physical proof. */
-+        sTmemCutoff = ++sTmemSerial;
++        tmem_state.cutoff = ++tmem_state.serial;
 +    }
 +#endif
      rdp.textures_changed[0] = true;
-@@ -4517,2 +5522,8 @@ static void gfx_dp_load_block(uint8_t tile, uint32_t uls, uint32_t ult, uint32_t
+@@ -4517,2 +5280,8 @@ static void gfx_dp_load_block(uint8_t tile, uint32_t uls, uint32_t ult, uint32_t
      uint32_t size_bytes = (lrs + 1) << word_size_shift;
 +#ifdef PORT_RGDS_NATIVE
 +    const struct TileDesc *load_desc = &rdp.tiles[tile & 7];
-+    gfx_tmem_shadow_block(slot, load_desc->tmem,
++    rgds_tmem_shadow_block(&tmem_state, rdp.tlut, &sTlutHashValid, slot, load_desc->tmem,
 +                         load_desc->siz == rdp.texture_to_load.siz ? load_desc->siz : 255u,
 +                         uls, ult, dxt, rdp.texture_to_load.addr, size_bytes);
 +#endif
      rdp.loaded_texture[slot].size_bytes = size_bytes;
-@@ -4522,2 +5533,5 @@ static void gfx_dp_load_block(uint8_t tile, uint32_t uls, uint32_t ult, uint32_t
+@@ -4522,2 +5291,5 @@ static void gfx_dp_load_block(uint8_t tile, uint32_t uls, uint32_t ult, uint32_t
      rdp.loaded_texture[slot].full_image_line_size_bytes = rdp.loaded_texture[slot].size_bytes;
 +#ifdef PORT_RGDS_NATIVE
 +    rdp.loaded_texture[slot].load_tile_pitch = 0;
 +#endif
      
-@@ -4562,2 +5576,13 @@ static void gfx_dp_load_tile(uint8_t tile, uint32_t uls, uint32_t ult, uint32_t
+@@ -4562,2 +5334,13 @@ static void gfx_dp_load_tile(uint8_t tile, uint32_t uls, uint32_t ult, uint32_t
      rdp.loaded_texture[slot].full_image_line_size_bytes = full_line;
 +#ifdef PORT_RGDS_NATIVE
 +    rdp.loaded_texture[slot].load_tile_pitch = rdp.tiles[tile & 7].line_size_bytes;
 +    const struct TileDesc *load_desc = &rdp.tiles[tile & 7];
-+    gfx_tmem_shadow_tile(slot, load_desc->tmem, load_desc->siz,
++    rgds_tmem_shadow_tile(&tmem_state, rdp.tlut, &sTlutHashValid, slot, load_desc->tmem, load_desc->siz,
 +                         rdp.loaded_texture[slot].addr, load_desc->line_size_bytes,
 +                         tile_line, full_line, tile_height,
 +                         rdp.texture_to_load.addr && load_desc->siz == rdp.texture_to_load.siz &&
@@ -2534,7 +2292,7 @@ index 0032ed878251a90ea870b57e3c75884ea06e88de..f4e1ddf3b06ae395c5eb6277ffe8dc58
 +                         tile_width <= rdp.texture_to_load.width-offset_x);
 +#endif
      rdp.textures_changed[0] = true;
-@@ -4743,2 +5768,9 @@ static void gfx_dp_texture_rectangle_impl(int32_t ulx, int32_t uly, int32_t lrx,
+@@ -4743,2 +5526,9 @@ static void gfx_dp_texture_rectangle_impl(int32_t ulx, int32_t uly, int32_t lrx,
      bool one_to_one = (dsdx == (1 << 10) || dsdx == -(1 << 10)) && (dtdy == (1 << 10) || dtdy == -(1 << 10));
 +#ifdef PORT_RGDS_NATIVE
 +    /* Keep the donor's integer-aligned HUD shortcut. Fractional S/T
@@ -2544,14 +2302,14 @@ index 0032ed878251a90ea870b57e3c75884ea06e88de..f4e1ddf3b06ae395c5eb6277ffe8dc58
 +        !rdp.tiles[tile & 7].shifts && !rdp.tiles[tile & 7].shiftt;
 +#endif
      if (one_to_one) {
-@@ -4854,2 +5886,6 @@ static void gfx_dp_set_color_image(uint32_t format, uint32_t size, uint32_t widt
+@@ -4854,2 +5644,6 @@ static void gfx_dp_set_color_image(uint32_t format, uint32_t size, uint32_t widt
      rdp.color_image_width = width + 1; /* the command carries width - 1 */
 +#ifdef PORT_RGDS_NATIVE
 +    rdp.color_image_format = format;
 +    rdp.color_image_size = size;
 +#endif
      sTargetDirty = true;
-@@ -4857,2 +5893,12 @@ static void gfx_dp_set_color_image(uint32_t format, uint32_t size, uint32_t widt
+@@ -4857,2 +5651,12 @@ static void gfx_dp_set_color_image(uint32_t format, uint32_t size, uint32_t widt
  
 +/* Both partial SETOTHERMODE_H and the complete RDPSETOTHERMODE may
 + * change TLUT interpretation without reloading palette or index bytes. */
@@ -2564,12 +2322,12 @@ index 0032ed878251a90ea870b57e3c75884ea06e88de..f4e1ddf3b06ae395c5eb6277ffe8dc58
 +}
 +
  static void gfx_sp_set_other_mode(uint32_t shift, uint32_t num_bits, uint64_t mode) {
-@@ -4862,3 +5908,3 @@ static void gfx_sp_set_other_mode(uint32_t shift, uint32_t num_bits, uint64_t mo
+@@ -4862,3 +5666,3 @@ static void gfx_sp_set_other_mode(uint32_t shift, uint32_t num_bits, uint64_t mo
      rdp.other_mode_l = (uint32_t)om;
 -    rdp.other_mode_h = (uint32_t)(om >> 32);
 +    gfx_set_other_mode_h((uint32_t)(om >> 32));
  }
-@@ -4927,2 +5973,7 @@ static inline void *seg_addr(uintptr_t w1) {
+@@ -4927,2 +5731,7 @@ static inline void *seg_addr(uintptr_t w1) {
      }
 +#elif defined(PORT_RGDS_NATIVE)
 +    if (w1 == 0 || w1 >= 0x10000000u) return (void*)w1;
@@ -2577,7 +2335,7 @@ index 0032ed878251a90ea870b57e3c75884ea06e88de..f4e1ddf3b06ae395c5eb6277ffe8dc58
 +    if (!v || v > UINTPTR_MAX - (w1 & 0x00ffffffu)) __builtin_trap();
 +    return (void*)(v + (w1 & 0x00ffffffu));
  #else
-@@ -5149,2 +6200,7 @@ static void gfx_run_dl(Gfx* cmd) {
+@@ -5149,2 +5958,7 @@ static void gfx_run_dl(Gfx* cmd) {
                  break;
 +#elif defined(PORT_RGDS_NATIVE)
 +            case (uint8_t)G_NOOP:
@@ -2585,7 +2343,7 @@ index 0032ed878251a90ea870b57e3c75884ea06e88de..f4e1ddf3b06ae395c5eb6277ffe8dc58
 +                    interp_group(cmd->words.w0, cmd->words.w1);
 +                break;
  #endif
-@@ -5172,2 +6228,10 @@ static void gfx_run_dl(Gfx* cmd) {
+@@ -5172,2 +5986,10 @@ static void gfx_run_dl(Gfx* cmd) {
  #ifdef F3DEX_GBI_2
 +#ifdef PORT_RGDS_NATIVE
 +                /* Donor documents the logo's raw LookAt at 01:002e50 as
@@ -2596,7 +2354,7 @@ index 0032ed878251a90ea870b57e3c75884ea06e88de..f4e1ddf3b06ae395c5eb6277ffe8dc58
 +                    (C0(8,8)*8==24&&cmd->words.w1==0x01002e60u)))break;
 +#endif
                  gfx_sp_movemem(C0(0, 8), C0(8, 8) * 8, seg_addr(cmd->words.w1));
-@@ -5214,3 +6278,20 @@ static void gfx_run_dl(Gfx* cmd) {
+@@ -5214,3 +6036,20 @@ static void gfx_run_dl(Gfx* cmd) {
                      // Push return address
 +#ifdef PORT_RGDS_NATIVE
 +                    Gfx *target=(Gfx *)seg_addr(cmd->words.w1);
@@ -2617,7 +2375,7 @@ index 0032ed878251a90ea870b57e3c75884ea06e88de..f4e1ddf3b06ae395c5eb6277ffe8dc58
                      gfx_run_dl((Gfx *)seg_addr(cmd->words.w1));
 +#endif
                  } else {
-@@ -5262,3 +6343,13 @@ static void gfx_run_dl(Gfx* cmd) {
+@@ -5262,3 +6101,13 @@ static void gfx_run_dl(Gfx* cmd) {
                  if (v0 <= vn && vn < MAX_VERTICES && rej != 0) {
 +#ifdef PORT_RGDS_NATIVE
 +                    uint8_t vertices[MAX_VERTICES];
@@ -2631,12 +2389,12 @@ index 0032ed878251a90ea870b57e3c75884ea06e88de..f4e1ddf3b06ae395c5eb6277ffe8dc58
                      return;
 +#endif
                  }
-@@ -5333,3 +6424,3 @@ static void gfx_run_dl(Gfx* cmd) {
+@@ -5333,3 +6182,3 @@ static void gfx_run_dl(Gfx* cmd) {
                   * (e.g. the HUD drew in FILL cycle with the scene's FOG blender -> flat dark boxes). */
 -                rdp.other_mode_h = cmd->words.w0 & 0x00FFFFFFu;
 +                gfx_set_other_mode_h(cmd->words.w0 & 0x00FFFFFFu);
                  rdp.other_mode_l = cmd->words.w1;
-@@ -5363,2 +6454,10 @@ static void gfx_run_dl(Gfx* cmd) {
+@@ -5363,2 +6212,10 @@ static void gfx_run_dl(Gfx* cmd) {
                  break;
 +#ifdef PORT_RGDS_NATIVE
 +            case G_SETPRIMDEPTH:
@@ -2647,7 +2405,7 @@ index 0032ed878251a90ea870b57e3c75884ea06e88de..f4e1ddf3b06ae395c5eb6277ffe8dc58
 +                break;
 +#endif
              case G_SETFOGCOLOR:
-@@ -5366,2 +6465,9 @@ static void gfx_run_dl(Gfx* cmd) {
+@@ -5366,2 +6223,9 @@ static void gfx_run_dl(Gfx* cmd) {
                  break;
 +#ifdef PORT_RGDS_NATIVE
 +            case G_SETBLENDCOLOR:
@@ -2657,19 +2415,19 @@ index 0032ed878251a90ea870b57e3c75884ea06e88de..f4e1ddf3b06ae395c5eb6277ffe8dc58
 +                break;
 +#endif
              case G_SETFILLCOLOR:
-@@ -5484,3 +6590,3 @@ void gfx_start_frame(void) {
+@@ -5484,3 +6348,3 @@ void gfx_start_frame(void) {
      rsp.lights_changed = true;
 -    sPVState++; /* the stereo convergence changes per frame */
 +    sPVState++; /* Do not reuse packed vertices across frames. */
  #ifdef __3DS__
-@@ -5497,2 +6603,6 @@ void gfx_start_frame(void) {
+@@ -5497,2 +6361,6 @@ void gfx_start_frame(void) {
      sBgThisFrame = 0;
 +#ifdef PORT_RGDS_NATIVE
 +    /* Game tasks begin in F3DEX2; microcode changes are local to the DL. */
 +    sUcodeS2dex = false;
 +#endif
      if (!gPortEventsExternal) {
-@@ -5576,2 +6686,9 @@ void gfx_run(Gfx *commands) {
+@@ -5576,2 +6444,9 @@ void gfx_run(Gfx *commands) {
      }
 +#elif defined(PORT_RGDS_NATIVE)
 +    if (sNativeRecording) {
@@ -2679,13 +2437,13 @@ index 0032ed878251a90ea870b57e3c75884ea06e88de..f4e1ddf3b06ae395c5eb6277ffe8dc58
 +        }
 +    }
  #endif
-@@ -5619,2 +6736,5 @@ void gfx_run(Gfx *commands) {
+@@ -5619,2 +6494,5 @@ void gfx_run(Gfx *commands) {
      //printf("Process %f %f\n", t1, t1 - t0);
 +#ifdef PORT_RGDS_NATIVE
 +    if (sNativeRecording) return; /* seal, draw and present in the native loop */
 +#endif
  #ifdef __3DS__
-@@ -5681,2 +6801,20 @@ void gfx_replay_frame(int k) {
+@@ -5681,2 +6559,20 @@ void gfx_replay_frame(int k) {
  
 +#ifdef PORT_RGDS_NATIVE
 +/* Called exactly once after the game has built a logic update's display list.

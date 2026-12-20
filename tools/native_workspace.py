@@ -14,7 +14,7 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[1]
 BASE = ROOT / "native-base.diff"
 LEGACY_TREE = "f70158ddd392006db6b6318ad7d7b80d3040c27a"
-BASE_TREE = "52c919cdea3d961ff4e00d58240c5b980dd44947"
+BASE_TREE = "e78072ed1819f06c425160a1f3d46c5b9771b477"
 
 def git(path, *args, capture=False):
     cmd = ["git", "-C", str(path), *map(str, args)]
@@ -67,9 +67,9 @@ def verify_legacy(path, expected):
             if observed != LEGACY_TREE:
                 raise ValueError("historical tree changed: " + observed)
             changed = git(path, "diff", "--name-only", observed, expected, capture=True)
-            if changed.splitlines() != ["port/src/dma_shim.c", "src/code/z_camera.c"]:
+            if changed.splitlines() != ["port/src/dma_shim.c", "port/src/gfx/gfx_pc.c", "src/code/z_camera.c"]:
                 raise ValueError("unreviewed migration scope: " + changed)
-            print("PASS: historical tree reproduced; only cartridge adapter and RC2 camera changed")
+            print("PASS: historical tree reproduced; DMA, texture and RC2 camera adapters checked")
         finally:
             git(path, "worktree", "remove", "--force", reference)
 
