@@ -102,6 +102,8 @@ STD = set("assert.h stddef.h stdint.h stdbool.h limits.h stdlib.h string.h stdar
 INPUT_OS = STD | set("dirent.h errno.h fcntl.h linux/input.h sys/ioctl.h time.h unistd.h".split())
 PAD = ports("banana_hotkeys.h banana_physical_input.h")
 POLICIES = [
+    ("audio-load","native_audio.c native_audio.h",ports("font64_cache.h font64.h"),
+     STD|{"alignment.h","array_count.h","ultra64.h","audio.h"}),
     ("material","rgds_material.h",ABI,STD|{"PR/gbi.h"}),
     ("room","native_room.c",ports("native_scene_bounds.h"),{"room.h","object.h","play_state.h"}),
     ("camera","native_camera.c native_camera.h",ports("rgds_surface_blend.h"),

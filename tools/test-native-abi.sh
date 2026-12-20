@@ -201,6 +201,18 @@ printf '%s\n' 'DEFINE_MESSAGE(0x0500,0,0,0)' > "$tmp/message-headers/assets/text
     "$repo/port/native_dialogue.c" "$repo/tests/native-dialogue.c" -o "$tmp/dialogue-test"
 "$qemu" "$tmp/dialogue-test"
 echo 'PASS: NTSC fallback, missing staff message, owl choices and narrow/wide reveal guards'
+
+# Audio loader policy: PI admission, slot reuse, table validation and faults.
+"$cc" "${flags[@]}" -I"$repo/port" -static -no-pie \
+    "$repo/port/native_audio.c" "$repo/tests/native-audio.c" -o "$tmp/audio-test"
+"$qemu" "$tmp/audio-test"
+for bad in short-index long-index dma-bad dma-overflow dma-rejected sync-missing \
+           async-full table-header table-rebase table-alias table-overflow alloc-zero; do
+    status=0
+    "$qemu" "$tmp/audio-test" "$bad" || status=$?
+    test "$status" -eq 9
+done
+echo 'PASS: audio PI admission, slot reuse, synchronous DMA faults and table rebase checks'
 python3 - "$tmp/messages.json" "$repo" <<'PY'
 import json,sys
 from pathlib import Path

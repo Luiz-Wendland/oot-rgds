@@ -25,7 +25,7 @@ materialize the pinned source into an ignored local checkout:
     python3 tools/native_workspace.py verify
 
 Preparation applies `native-base.diff` once and checks its Git tree against
-`47a72b1ce117ac8d57813b94612c39679ce2b6b6`. The receipt records the base SHA-256. Use a fresh checkout
+`799e064cc7fb4c04b05e4e4759cc8fda6e867656`. The receipt records the base SHA-256. Use a fresh checkout
 and receipt when migrating from schema 1. Only `--compare-legacy` replays
 the historical series in a separate checkout. That checkout must reproduce
 `f70158ddd392006db6b6318ad7d7b80d3040c27a` (89 inputs at `1580acb`).
@@ -50,8 +50,11 @@ preload cancellation and cache ownership to `port/native_soundfont.c`.
  `src/code/z_demo.c` delegates scripted START skips to
 `port/native_cutscene.c`, built against the same game headers as the interpreter.
  `src/code/z_camera.c` uses `port/native_camera.c` for RC2 angle conversion and surface view history (behavior from `4c7f378`).
-`port/src/gfx/gfx_pc.c` supplies a typed view to `port/rgds_tmem.h` for physical
-texture storage, validity, bank ordering, revision tracking and gather.
+`src/audio/internal/load.c` delegates sample DMA slot policy, synchronous PI
+admission, audio table validation and cache sizing to `port/native_audio.c`.
+`port/rgds_tmem.h` owns physical texture storage, validity, bank ordering,
+revision tracking, gather, source-row staging and decoder capacity checks; the
+renderer supplies only a typed view of the current tile.
 `port/rgds_material.h` selects blender, fog, alpha and texture flags across the combiner lookup.
 `port/rgds_clip.h` owns projected fog, clip outcodes and cloud replay
 geometry checks. `port/rgds_mote_trace.h` limits particle diagnostics by
