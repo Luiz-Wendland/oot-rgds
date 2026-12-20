@@ -258,7 +258,9 @@ def main():
                     (ROOT/"port"/Path(s).name if s.startswith("native/") else donor/s).is_file()
                     for s in hosts):
                 raise SystemExit("invalid hosted source census")
-        jobs = [(s, flags, False) for s in sources] + [(s, host_flags, True) for s in hosts]
+        selected = set(subprocess.check_output(make+["native-donor-paths"],text=True).splitlines())
+        donor_flags = flags + ["-include", str(ROOT/"port/native_donor_paths.h")]
+        jobs = [(s, donor_flags if s in selected else flags, False) for s in sources] + [(s, host_flags, True) for s in hosts]
         print(f"ROM-free census: {len(sources)} game/port TUs, {len(hosts)} hosted TUs, {a.jobs} workers", flush=True)
         results = []
         with ThreadPoolExecutor(max_workers=a.jobs) as pool:

@@ -14,6 +14,21 @@ from pathlib import Path
 from elfmini import Elf
 
 ROOT=Path(__file__).resolve().parents[1]
+DONOR_PATHS=set("""
+port/src/ultra_shims2.c
+src/audio/game/general.c
+src/audio/internal/os.c
+src/audio/internal/playback.c
+src/audio/internal/seqplayer.c
+src/code/game.c
+src/code/sys_matrix.c
+src/code/z_effect_soft_sprite.c
+src/code/z_kaleido_setup.c
+src/code/z_skin_matrix.c
+src/code/z_view.c
+src/libultra/gu/cosf.c
+src/libultra/gu/sinf.c
+""".split())
 AUDIO_TABLES={"native_samplebank_table","native_sequence_table","native_soundfont_table"}
 GAME_LOCAL=AUDIO_TABLES|{"native_system_arena","native_syscfb","native_dma","native_cutscene","native_soundfont","native_play_hud","native_dialogue","native_save_session","native_camera","native_room","native_audio"}
 PLAN_ONLY=set("native_vrom native_vrom_lookup native_texture_order native_messages".split())
@@ -149,6 +164,12 @@ def compiled_report(root,donor,available,expected):
     build=donor/"build/rgds-romfree"
     manifest=build/"player/code-objects.txt"
     validate_objects(expected,rows(manifest.read_text()))
+    selector=(root/"port/native_donor_paths.h").resolve()
+    for name in DONOR_PATHS | DONOR_HOST:
+        obj=build/Path(name).with_suffix(".o")
+        targets,deps=dep_paths(obj.with_suffix(".d").read_text(),donor)
+        require(targets==[obj.resolve()] and (selector in deps)==(name in DONOR_PATHS),
+                "donor compatibility selector mismatch: "+name)
     dep_counts={}
     for name in sorted(available):
         obj=build/"native"/(name+".o")
@@ -179,6 +200,9 @@ def verify(root,donor,cc,plan,compiled=False):
     require(GAME_LOCAL<=available and all("native/"+m+".c" in game for m in GAME_LOCAL) and
             all("src/audio/tables/"+m[7:]+".c" not in game for m in AUDIO_TABLES) and
             "port/src/dma_shim.c" not in game,"wrong freestanding module owner")
+    require(set(census(root,donor,cc,plan,True,"native-donor-paths"))==DONOR_PATHS<=set(game),
+            "unreviewed donor compatibility paths")
+    inventory["donor_paths"]=sorted(DONOR_PATHS)
     inventory["freestanding_units"]=sorted(GAME_LOCAL)
     inventory["port_c_units"]=len(available)
     expected=expected_objects(game,portable)

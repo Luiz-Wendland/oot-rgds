@@ -163,7 +163,9 @@ echo 'PASS: AArch64 crash record and signal exit status including SIGTRAP'
 # Reproduce the first logo destructor's SRAM initialization on AArch64.
 # Link real z_sram, SsSram, PI dispatch and donor file-backed SRAM.
 for src in src/code/z_sram.c src/code/z_ss_sram.c port/src/ultra_shims.c port/src/ultra_shims2.c port/src/ultra_shims3.c; do
-    "$cc" "${flags[@]}" -DPORT_RGDS_REPACKED_ASSETS -DNDEBUG -ffunction-sections -fdata-sections \
+    extra=()
+    if [[ "$src" == port/src/ultra_shims2.c ]]; then extra=(-include "$repo/port/native_donor_paths.h"); fi
+    "$cc" "${flags[@]}" "${extra[@]}" -DPORT_RGDS_REPACKED_ASSETS -DNDEBUG -ffunction-sections -fdata-sections \
         -I"$repo/port" -c "$donor/$src" -o "$tmp/$(basename "$src" .c)-sram.o"
 done
 "$cc" "${flags[@]}" -I"$repo/port" -ffunction-sections -fdata-sections -c "$repo/port/native_save_session.c" -o "$tmp/session-sram.o"

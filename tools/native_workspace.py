@@ -17,7 +17,7 @@ BASE = ROOT / "native-base.diff"
 HISTORY = "1580acbcffe0fd0976d8b9112d79ef7c5e7c9661"
 HISTORY_INPUTS = "abb21ca47779d47fa77f29028a405e7de8f9d61a"
 LEGACY_TREE = "f70158ddd392006db6b6318ad7d7b80d3040c27a"
-BASE_TREE = "720620bd2de3574747d044100f2d8cfc2f14611b"
+BASE_TREE = "e3bb496f3413dded3961fd86b1ecd0257862bae9"
 
 REVIEWED_PATHS = [
     "include/rgds_rom_payload.h",
@@ -25,23 +25,36 @@ REVIEWED_PATHS = [
     "port/src/dma_shim.c",
     "port/src/gfx/gfx_pc.c",
     "port/src/syscfb_shim.c",
+    "port/src/ultra_shims2.c",
     "port/src/zbuffer_port.c",
+    "src/audio/game/general.c",
     "src/audio/internal/load.c",
+    "src/audio/internal/os.c",
+    "src/audio/internal/playback.c",
+    "src/audio/internal/seqplayer.c",
     "src/audio/internal/thread.c",
     "src/audio/tables/samplebank_table.c",
     "src/audio/tables/sequence_table.c",
     "src/audio/tables/soundfont_table.c",
+    "src/code/game.c",
+    "src/code/sys_matrix.c",
     "src/code/z_camera.c",
     "src/code/z_demo.c",
+    "src/code/z_effect_soft_sprite.c",
     "src/code/z_fbdemo_circle.c",
     "src/code/z_fbdemo_triforce.c",
     "src/code/z_fbdemo_wipe1.c",
+    "src/code/z_kaleido_setup.c",
     "src/code/z_message.c",
     "src/code/z_parameter.c",
     "src/code/z_play.c",
     "src/code/z_room.c",
     "src/code/z_scene.c",
+    "src/code/z_skin_matrix.c",
     "src/code/z_sram.c",
+    "src/code/z_view.c",
+    "src/libultra/gu/cosf.c",
+    "src/libultra/gu/sinf.c",
     "src/overlays/actors/ovl_Arrow_Fire/z_arrow_fire.c",
     "src/overlays/actors/ovl_Arrow_Ice/z_arrow_ice.c",
     "src/overlays/actors/ovl_Arrow_Light/z_arrow_light.c",

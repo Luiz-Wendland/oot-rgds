@@ -203,6 +203,16 @@ $(GROUP_RSP): $(ASSET_OBJS) $(PLAN)/plan.json $(NATIVE_ROOT)/tools/native_asset_
 	$(PYTHON) "$(NATIVE_ROOT)/tools/native_asset_pack.py" regroup --donor "$(CURDIR)" --manifest "$(BUILD)/asset-manifest.txt" --cc "$(CC)" --object-root "$(BUILD)" --out "$(BUILD)/grouped" --plan "$(PLAN)/plan.json"
 endif
 $(GAME_OBJS): CC_FLAGS := $(GAME_FLAGS)
+# Local to these game objects; prerequisites must never inherit the selector.
+DONOR_PATH_SRCS := port/src/ultra_shims2.c src/audio/game/general.c src/audio/internal/os.c \
+  src/audio/internal/playback.c src/audio/internal/seqplayer.c src/code/game.c \
+  src/code/sys_matrix.c src/code/z_effect_soft_sprite.c src/code/z_kaleido_setup.c \
+  src/code/z_skin_matrix.c src/code/z_view.c src/libultra/gu/cosf.c \
+  src/libultra/gu/sinf.c
+$(addprefix $(BUILD)/,$(DONOR_PATH_SRCS:.c=.o)): private CC_FLAGS += -include $(NATIVE_ROOT)/port/native_donor_paths.h
+.PHONY: native-donor-paths
+native-donor-paths:
+	@printf '%s\n' $(DONOR_PATH_SRCS)
 ifneq ($(RGDS_ROMFREE),1)
 $(GAME_OBJS): $(NATIVE_ROOT)/tools/native_romfree_payload.py
 endif

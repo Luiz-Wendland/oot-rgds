@@ -25,7 +25,7 @@ materialize the pinned source into an ignored local checkout:
     python3 tools/native_workspace.py verify
 
 Preparation applies `native-base.diff` once and checks its Git tree against
-`720620bd2de3574747d044100f2d8cfc2f14611b`. The receipt records the base SHA-256. Use a fresh checkout
+`e3bb496f3413dded3961fd86b1ecd0257862bae9`. The receipt records the base SHA-256. Use a fresh checkout
 and receipt when migrating from schema 1. Only `--compare-legacy` replays
 the historical series in a separate checkout. That checkout must reproduce
 `f70158ddd392006db6b6318ad7d7b80d3040c27a` (89 inputs at `1580acb`).
@@ -37,7 +37,11 @@ fetch that commit before adding `--compare-legacy` to the prepare command:
 
 The normal workspace, build, tests and package do not require this fetch.
 
-Forty-nine paths may differ. `native_depth.c` handles CPU depth reads and
+Sixty-two paths may differ. Thirteen pinned donor units use existing little-endian,
+static overlay, interpolation and audio code via `native_donor_paths.h`.
+Only those units select the donor's `__3DS__` branches, after binding native
+color layout and segment resolution. Recheck object parity before extending
+this list or updating the pin. The renderer and hosted code are excluded. `native_depth.c` handles CPU depth reads and
 `native_system_arena.c` and `native_syscfb.c` own the two low-memory APIs. The 29 inline asset owners use unmodified donor C.
 Storage is identified by asset includes; private compilation places these in
 `.rgds_payload_inline`, while ROM-free builds reserve the reviewed storage. The three donor audio table sources stay untouched

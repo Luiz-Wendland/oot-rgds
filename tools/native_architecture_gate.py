@@ -102,6 +102,7 @@ STD = set("assert.h stddef.h stdint.h stdbool.h limits.h stdlib.h string.h stdar
 INPUT_OS = STD | set("dirent.h errno.h fcntl.h linux/input.h sys/ioctl.h time.h unistd.h".split())
 PAD = ports("banana_hotkeys.h banana_physical_input.h")
 POLICIES = [
+    ("donor-paths","native_donor_paths.h",set(),{"color.h","segmented_address.h"}),
     ("cpu-depth","native_depth.c",set(),STD),
     ("system-memory","native_syscfb.c native_system_arena.c",ports("native_lowmem.h"),STD|{"sys_cfb.h","libc64/malloc.h"}),
     ("audio-tables","native_samplebank_table.c native_sequence_table.c native_soundfont_table.c",set(),

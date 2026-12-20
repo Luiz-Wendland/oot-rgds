@@ -2328,29 +2328,6 @@ index f0c52473552079924bed1def894a1a869ee4e98c..59cb054f6b40775bfb529f2754ad5b0e
 +    }
 +    if ((itemId < 0 || itemId > ITEM_BOOTS_HOVER) && itemId != ITEM_GIANTS_KNIFE) return NULL;
      for (i = 0; i < N; i++) if (sIds[i] == itemId) return sIcons[i];
-diff --git a/port/src/ultra_shims2.c b/port/src/ultra_shims2.c
-index a0a6f3b116dfc5005227a34160019be931ba785b..9caa948d71897107c5e3b1a13721b6d54bd9ce0e 100644
---- a/port/src/ultra_shims2.c
-+++ b/port/src/ultra_shims2.c
-@@ -87,3 +87,3 @@ s32 osEPiWriteIo(OSPiHandle* h, u32 devAddr, u32 data) { (void)h; (void)devAddr;
- extern s32 DmaMgr_AudioDmaHandler(OSPiHandle* pihandle, OSIoMesg* mb, s32 direction);
--#ifdef __3DS__
-+#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
- extern s32 PortSram_Dma(OSIoMesg* mb, s32 direction); /* save data -> SD file */
-@@ -91,3 +91,3 @@ extern s32 PortSram_Dma(OSIoMesg* mb, s32 direction); /* save data -> SD file */
- s32 osEPiStartDma(OSPiHandle* h, OSIoMesg* mb, s32 direction) {
--#ifdef __3DS__
-+#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
-     /* SRAM save window (cart 0x08000000, 32KB) is persisted to SD, not the ROM. */
-diff --git a/src/audio/game/general.c b/src/audio/game/general.c
-index f80192808d79bc801530b69a265f5c2ece8843c1..5cbe7377334c7a99f77a13eed7da2c8e2216fed3 100644
---- a/src/audio/game/general.c
-+++ b/src/audio/game/general.c
-@@ -3148,3 +3148,3 @@ void Audio_ClearSariaBgmAtPos(Vec3f* pos) {
-
--#ifdef __3DS__
-+#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
- /**
 diff --git a/src/audio/internal/effects.c b/src/audio/internal/effects.c
 index 8e8847ad3a6292dc68f9eed574d901bf60018c43..8e8b2eee3a400b5a29b256f5f68a75155c3f1c81 100644
 --- a/src/audio/internal/effects.c
@@ -2790,40 +2767,6 @@ index 4d3d8ffcbe085e88fcefecbd1ccfbf71181fb66a..45147e9c260e08527e2c84469ce869aa
 +            PortRgds_AudioDmaFault("SCRIPTLOAD", 0, 0, "invalid or failed script load result");
 +#endif
          status = sScriptLoadDonePointers[temp];
-diff --git a/src/audio/internal/os.c b/src/audio/internal/os.c
-index bbed6777110e038673ff2b0c5c3bb8b1785d5be6..218fb7d40351ad83e136cc77facf07b8964ba12a 100644
---- a/src/audio/internal/os.c
-+++ b/src/audio/internal/os.c
-@@ -53,4 +53,4 @@ s32 osAiSetNextBuffer(void* buf, u32 size) {
-     //! submitting a buffer for DMA, the code above will lose track of when to apply the workaround.
--#ifdef __3DS__
--    // 3DS: no N64 audio interface (reading AI_STATUS_REG at 0x0450000C faults on hardware). Hand
-+#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
-+    // Native platform: no N64 audio interface (reading AI_STATUS_REG at 0x0450000C faults on hardware). Hand
-     // the finished AI buffer (native s16 stereo, produced by port/src/audio_microcode.c) to ndsp.
-diff --git a/src/audio/internal/playback.c b/src/audio/internal/playback.c
-index 2d138e1aae9e4611817d51d05f04fcb9dea3817b..8affe13227d02365232f53bdbdce7a05179184a6 100644
---- a/src/audio/internal/playback.c
-+++ b/src/audio/internal/playback.c
-@@ -189,3 +189,3 @@ void Audio_ProcessNotes(void) {
-         if (playbackState->parentLayer != NO_LAYER) {
--#ifdef __3DS__
-+#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
-             // N64 sanity check "is this a KSEG0 (0x80xxxxxx) pointer". Every 3DS pointer is below
-diff --git a/src/audio/internal/seqplayer.c b/src/audio/internal/seqplayer.c
-index 01e3006014332885bbf60f286344e4f6466c92a1..1024868acc25dbf9fac963be3a653369381ea24d 100644
---- a/src/audio/internal/seqplayer.c
-+++ b/src/audio/internal/seqplayer.c
-@@ -1657,3 +1657,3 @@ void AudioSeq_SequenceChannelProcessScript(SequenceChannel* channel) {
-                     cmdArgU16 = (u16)cmdArgs[0];
--#ifdef __3DS__
-+#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
-                     {
-@@ -1675,3 +1675,3 @@ void AudioSeq_SequenceChannelProcessScript(SequenceChannel* channel) {
-                 case ASEQ_OP_CHAN_DYNTBLTOPTR:
--#ifdef __3DS__
-+#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
-                     {
 diff --git a/src/audio/internal/synthesis.c b/src/audio/internal/synthesis.c
 index 6ca2c59eb22696e8591c9192409aeb1b3cb341b7..9ce0fccbe4a13f34e9c59534c11dc9cb97450662 100644
 --- a/src/audio/internal/synthesis.c
@@ -2974,15 +2917,6 @@ index 1509b7223ba375606e9f87ac1e3a6fdfb8953056..fd80214a5870d89d40c1aa0a6277bf5f
          if (D_80121211) {}
 +#endif
      }
-diff --git a/src/code/game.c b/src/code/game.c
-index c62db1f394bbc49ce4727a99460a53b19c813c08..4d57c88040f53a6181861abc48e6f17acdd3401f 100644
---- a/src/code/game.c
-+++ b/src/code/game.c
-@@ -529,3 +529,3 @@ void GameState_Init(GameState* gameState, GameStateFunc init, GraphicsContext* g
-
--#ifdef __3DS__
-+#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
- extern void PortDbg(const char* s);
 diff --git a/src/code/graph.c b/src/code/graph.c
 index 6e1a38695f5d9983c036551eab0096d0698005c7..c195266a317d6a602b947495a2a12cfd86870b2a 100644
 --- a/src/code/graph.c
@@ -3107,38 +3041,6 @@ index 4d5b11681afed61a4a60bbdbb1edcffd95a39aff..a44ce0bc227c3898221b3ce4da078c68
 -#if PLATFORM_N64 && !defined(__3DS__)
 +#if PLATFORM_N64 && !defined(__3DS__) && !defined(PORT_RGDS_NATIVE)
      CIC6105_RemoveFaultClient();
-diff --git a/src/code/sys_matrix.c b/src/code/sys_matrix.c
-index f0079ad2fb52e3ec451e2f1e4bf858327a73477f..55b99e167100bf9c576309f8ad66bc4e7940eb5a 100644
---- a/src/code/sys_matrix.c
-+++ b/src/code/sys_matrix.c
-@@ -545,4 +545,4 @@ void Matrix_SetTranslateRotateYXZ(f32 translateX, f32 translateY, f32 translateZ
- Mtx* Matrix_MtxFToMtx(MtxF* src, Mtx* dest) {
--#ifdef __3DS__
--    /* PORT: match the libultra Mtx packing (guMtxF2L), which is exactly what the
-+#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
-+    /* PORT: match the libultra Mtx packing
-        fast3d matrix reader (gfx_sp_matrix) decodes on this little-endian host. The
-@@ -699,4 +699,4 @@ void Matrix_MtxFCopy(MtxF* dest, MtxF* src) {
- void Matrix_MtxToMtxF(Mtx* src, MtxF* dest) {
--#ifdef __3DS__
--    /* PORT: inverse of the guMtxF2L packing used everywhere else (see
-+#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
-+    /* PORT: inverse of the guMtxF2L packing
-        Matrix_MtxFToMtx above). Reading with the stock no-swap layout corrupted
-@@ -1054,4 +1054,4 @@ void Matrix_SetTranslateUniformScaleMtx(Mtx* mtx, f32 scale, f32 translateX, f32
- void Matrix_SetTranslateUniformScaleMtx2(Mtx* mtx, f32 scale, f32 translateX, f32 translateY, f32 translateZ) {
--#ifdef __3DS__
--    /* PORT (2026-09-30): the u16 half-word packing below assumes big-endian halves; the port's Mtx is
-+#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
-+    /* PORT (2026-09-30): the u16 half-word packing
-      * the guMtxF2L layout (see Matrix_MtxFToMtx), so build it the same way. */
-@@ -1170,4 +1170,4 @@ void Matrix_SetTranslateScaleMtx2(Mtx* mtx, f32 scaleX, f32 scaleY, f32 scaleZ,
-                                   f32 translateZ) {
--#ifdef __3DS__
--    /* PORT (2026-09-30): see Matrix_SetTranslateUniformScaleMtx2. On the little-endian 3DS the
-+#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
-+    /* PORT (2026-09-30): see Matrix_SetTranslateUniformScaleMtx2.
-      * "intPart[1] = 0" below cleared the scale's integer part instead of the neighbour's: the HUD's
 diff --git a/src/code/z_actor.c b/src/code/z_actor.c
 index 57498533b48d73d95b6544abaac6bc351f1b1440..a09d7b91191d928452e50149e5e246f33acbce1f 100644
 --- a/src/code/z_actor.c
@@ -3443,15 +3345,6 @@ index 0506481d03ebc7d8a071c64f5f0367a07b63dc1d..1550d8d456515ee18cc43a0ac1a7ffbf
 -#ifdef __3DS__
 +#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
      /* PORT: normalize once (static arrays: once ever; loaded data: once per scene load) */
-diff --git a/src/code/z_effect_soft_sprite.c b/src/code/z_effect_soft_sprite.c
-index 8fd55748171dcf3acce053516a0ab5ab4e9fbb87..495dc8888ef60d43c130c98c877bbaa954266fca 100644
---- a/src/code/z_effect_soft_sprite.c
-+++ b/src/code/z_effect_soft_sprite.c
-@@ -229,3 +229,3 @@ void EffectSs_Spawn(PlayState* play, s32 type, s32 priority, void* initParams) {
-
--#ifdef __3DS__
-+#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
-         /* PORT: effect-ss overlays are statically linked, so overlayEntry->profile
 diff --git a/src/code/z_en_item00.c b/src/code/z_en_item00.c
 index 1fe2d00527dbea4d0f2206d941a60bb1def5760f..dc020b51a900844d335145f3e433eec472dba4fc 100644
 --- a/src/code/z_en_item00.c
@@ -3467,20 +3360,6 @@ index 1fe2d00527dbea4d0f2206d941a60bb1def5760f..dc020b51a900844d335145f3e433eec4
 +                }
 +#endif
                  Flags_SetCollectible(play, this->collectibleFlag);
-diff --git a/src/code/z_kaleido_setup.c b/src/code/z_kaleido_setup.c
-index a6388d827561f2aa604d6f38a377476897956530..a53b0f9510572402c806886467590e39a3cfba36 100644
---- a/src/code/z_kaleido_setup.c
-+++ b/src/code/z_kaleido_setup.c
-@@ -65,3 +65,3 @@ f32 sKaleidoSetupRightPageEyeZ[] = {
-
--#ifdef __3DS__
-+#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
- #include "port_minimap.h"
-@@ -111,3 +111,3 @@ void KaleidoSetup_Update(PlayState* play) {
-             pauseCtx->pageSwitchTimer = 0;
--#ifdef __3DS__
-+#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
-             if (gPortTouchPage >= 0) { /* PORT: GEAR/MAP/ITEMS touch tabs open that page */
 diff --git a/src/code/z_kanfont.c b/src/code/z_kanfont.c
 index 2b03dca51bd178bbb6ee43fa3d0630e413fa0bb7..c3aa2092702c679d14b40b06f97ef50a275372a1 100644
 --- a/src/code/z_kanfont.c
@@ -4270,15 +4149,6 @@ index 4f2a366388c1bf4a5c800ed40cffef8fbac3e1fe..5c3d26ae5950718bcdf1b12756b9f95d
 +        }
 +#elif defined(__3DS__)
          /* PORT: on the N64 the animation header's `segment` field is a segment-07
-diff --git a/src/code/z_skin_matrix.c b/src/code/z_skin_matrix.c
-index 019f48768e312e9f8a68f249e3b5cf7760d96ed4..a2121acddabc08c2a9f455bffded1ed600556761 100644
---- a/src/code/z_skin_matrix.c
-+++ b/src/code/z_skin_matrix.c
-@@ -524,3 +524,3 @@ void SkinMatrix_Vec3sToVec3f(Vec3s* src, Vec3f* dest) {
- void SkinMatrix_MtxFToMtx(MtxF* src, Mtx* dest) {
--#ifdef __3DS__
-+#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
-     /* PORT: same fix as Matrix_MtxFToMtx (sys_matrix.c): pack with guMtxF2L, the layout the renderer
 diff --git a/src/code/z_sram.c b/src/code/z_sram.c
 index f35e23600c99d130520570f539a0feb6408d3530..dc03c4bd202a0f82686295cc09424a1e7f03d636 100644
 --- a/src/code/z_sram.c
@@ -4400,25 +4270,6 @@ index f35e23600c99d130520570f539a0feb6408d3530..dc03c4bd202a0f82686295cc09424a1e
 -        SRAM_WRITE(OS_K1_TO_PHYSICAL(0xA8000000), sramCtx->readBuff, SRAM_SIZE);
 +        SRAM_WRITE(SRAM_DEVICE_ADDR, sramCtx->readBuff, SRAM_SIZE);
          PRINTF(T("ＳＲＡＭ破壊！！！！！！\n", "SRAM destruction!!!!!!\n"));
-diff --git a/src/code/z_view.c b/src/code/z_view.c
-index 3e721e9343b060ff4eee821b1f1de355d237b926..0a96c93828c8fb97c4c513192922420e360f6b86 100644
---- a/src/code/z_view.c
-+++ b/src/code/z_view.c
-@@ -298,3 +298,3 @@ s32 View_Apply(View* view, s32 mask) {
-
--#ifdef __3DS__
-+#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
- #include "port_interp.h"
-@@ -407,3 +407,3 @@ s32 View_ApplyPerspective(View* view) {
-
--#ifdef __3DS__
-+#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
-     {
-@@ -455,3 +455,3 @@ s32 View_ApplyPerspective(View* view) {
-     gSPMatrix(POLY_XLU_DISP++, viewing, G_MTX_NOPUSH | G_MTX_MUL | G_MTX_PROJECTION);
--#ifdef __3DS__
-+#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
-     gPortInterpPop(POLY_OPA_DISP++);
 diff --git a/src/code/z_vr_box_draw.c b/src/code/z_vr_box_draw.c
 index 4f07b0ddd7c532cd9894e0e34b6eeeef221535db..c025be0ce6a6595c45ca184438f31c0cbda3115a 100644
 --- a/src/code/z_vr_box_draw.c
@@ -4433,15 +4284,6 @@ index 4f07b0ddd7c532cd9894e0e34b6eeeef221535db..c025be0ce6a6595c45ca184438f31c0c
 -#ifdef __3DS__
 +#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
      gPortInterpPop(POLY_OPA_DISP++);
-diff --git a/src/libultra/gu/cosf.c b/src/libultra/gu/cosf.c
-index 08fb76bf9b45ad25a068d1821b74e24d19383405..30129fed772c28e9db60be81d44f550d4ce62292 100644
---- a/src/libultra/gu/cosf.c
-+++ b/src/libultra/gu/cosf.c
-@@ -3,3 +3,3 @@
-
--#ifdef __3DS__
-+#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
- /* PORT_DU_SWAPPED: du word pairs byte-word-swapped for the little-endian host.
 diff --git a/src/libultra/gu/mtxutil.c b/src/libultra/gu/mtxutil.c
 index a6a3defa0098d306cf99dc84d694d849a4a59745..470ea41dd445dc38ad4c46d4de9f01ed11cc92ac 100644
 --- a/src/libultra/gu/mtxutil.c
@@ -4451,15 +4293,6 @@ index a6a3defa0098d306cf99dc84d694d849a4a59745..470ea41dd445dc38ad4c46d4de9f01ed
 -            *(af++) = ((e1 << 16) & 0xFFFF0000) | (e2 & 0xFFFF);
 +*(af++) = (s32)(((u32)e1 << 16) | ((u32)e2 & 0xFFFFu));
          }
-diff --git a/src/libultra/gu/sinf.c b/src/libultra/gu/sinf.c
-index bb476ba960d8077dbf233269f5c5c69b1ed231e4..922f0603760bbbdad1021fa3074eb2db065cf154 100644
---- a/src/libultra/gu/sinf.c
-+++ b/src/libultra/gu/sinf.c
-@@ -3,3 +3,3 @@
-
--#ifdef __3DS__
-+#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
- /* PORT_DU_SWAPPED: du word pairs byte-word-swapped for the little-endian host.
 diff --git a/src/overlays/actors/ovl_En_Dnt_Demo/z_en_dnt_demo.c b/src/overlays/actors/ovl_En_Dnt_Demo/z_en_dnt_demo.c
 index 4e259d3295a097082567a50d754b4d20436f705c..49fee1769684c79fcd4d53d926af8dfe394f32b6 100644
 --- a/src/overlays/actors/ovl_En_Dnt_Demo/z_en_dnt_demo.c
