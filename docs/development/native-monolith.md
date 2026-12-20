@@ -25,7 +25,7 @@ materialize the pinned source into an ignored local checkout:
     python3 tools/native_workspace.py verify
 
 Preparation applies `native-base.diff` once and checks its Git tree against
-`4c18c05c6bda64e9385fca8a2ef4b746fee4fd31`. The receipt records the base SHA-256. Use a fresh checkout
+`720620bd2de3574747d044100f2d8cfc2f14611b`. The receipt records the base SHA-256. Use a fresh checkout
 and receipt when migrating from schema 1. Only `--compare-legacy` replays
 the historical series in a separate checkout. That checkout must reproduce
 `f70158ddd392006db6b6318ad7d7b80d3040c27a` (89 inputs at `1580acb`).
@@ -37,7 +37,8 @@ fetch that commit before adding `--compare-legacy` to the prepare command:
 
 The normal workspace, build, tests and package do not require this fetch.
 
-Forty-six paths may differ. The 29 inline asset owners use unmodified donor C.
+Forty-nine paths may differ. `native_depth.c` handles CPU depth reads and
+`native_system_arena.c` and `native_syscfb.c` own the two low-memory APIs. The 29 inline asset owners use unmodified donor C.
 Storage is identified by asset includes; private compilation places these in
 `.rgds_payload_inline`, while ROM-free builds reserve the reviewed storage. The three donor audio table sources stay untouched
 and are excluded from the game census. `port/native_{samplebank,sequence,soundfont}_table.c`

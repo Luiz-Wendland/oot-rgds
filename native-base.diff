@@ -803,47 +803,6 @@ index bd3948d3845e974df782b2ed39250045632b2ac3..863716d8471bd1841adca7d5be90772c
 +    if (v > (__UINTPTR_TYPE__)-1 - SEGMENT_OFFSET(addr)) __builtin_trap();
 +    return (void*)(v + SEGMENT_OFFSET(addr));
  #else
-diff --git a/port/src/arena_shim.c b/port/src/arena_shim.c
-index 14d05d8b96d4fd274a0ccbb24855ef230de24660..69993a311bf62f25ef06cdb06075f2477356033c 100644
---- a/port/src/arena_shim.c
-+++ b/port/src/arena_shim.c
-@@ -32,2 +32,6 @@ extern unsigned int linearGetSize(void* mem);
- #define ARENA_FREE(p)   linearFree(p)
-+#elif defined(PORT_RGDS_NATIVE)
-+#include "native_lowmem.h"
-+#define ARENA_ALLOC(n) PortRgds_LowAlloc(n)
-+#define ARENA_FREE(p) PortRgds_LowFree(p)
- #else
-@@ -74,3 +78,5 @@ static s32 RegRemove(void* p) {
- void* SystemArena_Malloc(u32 size) {
--    void* p = ARENA_ALLOC(size ? size : 1);
-+    void* p;
-+    if (sLiveCount >= REG_SIZE) return 0;
-+    p = ARENA_ALLOC(size ? size : 1);
-     if (p != 0) RegInsert(p);
-@@ -109,4 +115,9 @@ void* SystemArena_Realloc(void* ptr, u32 newSize) {
-     }
-+#else
-+#ifdef PORT_RGDS_NATIVE
-+    q = PortRgds_LowRealloc(ptr, newSize ? newSize : 1);
- #else
-     q = realloc(ptr, newSize ? newSize : 1);
-+#endif
-+    if (q == 0) { RegInsert(ptr); return 0; }
- #endif
-@@ -134,3 +145,5 @@ void SystemArena_FreeDebug(void* ptr, const char* file, int line) {
- void* SystemArena_Calloc(u32 num, u32 size) {
--    void* p = SystemArena_Malloc(num * size);
-+    void* p;
-+    if (size && num > (u32)-1 / size) return 0;
-+    p = SystemArena_Malloc(num * size);
-     if (p != 0) memset(p, 0, num * size);
-@@ -147,2 +160,5 @@ void SystemArena_GetSizes(u32* outMaxFree, u32* outFree, u32* outAlloc) {
-       if (outFree != 0) *outFree = f; }
-+#elif defined(PORT_RGDS_NATIVE)
-+    PortRgds_LowStats(outMaxFree, outFree, outAlloc);
-+    return;
- #else
 diff --git a/port/src/audio_microcode.c b/port/src/audio_microcode.c
 index 69c48b6f939970678f6f96a76437b96cdf31b213..bf5cf94011b7586b46eab7c0b029cb1d40a93e88 100644
 --- a/port/src/audio_microcode.c
@@ -2275,31 +2234,6 @@ index 43d7ea8330b44056283cdcffdc6627fcc52c53dd..095f0036817c6032da2c690563b87abb
          _Static_assert(sizeof(OSTask) == 64, "audio_3ds.c copies OSTask as 64 bytes");
 +#endif /* Linux uses the actual OSTask type, not an opaque 64-byte copy. */
          Port3ds_AudioTaskRun(&task->list);
-diff --git a/port/src/syscfb_shim.c b/port/src/syscfb_shim.c
-index 69adc917a7c6db09f7538b2dc503743b4e731520..8d0d4b2c2115c4e430026617ad7ef431f74d982f 100644
---- a/port/src/syscfb_shim.c
-+++ b/port/src/syscfb_shim.c
-@@ -12,2 +12,6 @@
- extern void* malloc(unsigned long);
-+#ifdef PORT_RGDS_NATIVE
-+#include "native_lowmem.h"
-+extern void abort(void);
-+#endif
-
-@@ -31,2 +35,6 @@ void SysCfb_Init(s32 n64dd) {
-       sSysCfbFbPtr[1] = (uintptr_t)linearAlloc(bytes); }
-+#elif defined(PORT_RGDS_NATIVE)
-+    sSysCfbFbPtr[0] = (uintptr_t)PortRgds_LowAlloc(2 * bytes);
-+    if (!sSysCfbFbPtr[0]) abort();
-+    sSysCfbFbPtr[1] = sSysCfbFbPtr[0] + bytes;
- #else
-@@ -39,2 +47,6 @@ void SysCfb_Init(s32 n64dd) {
- void SysCfb_Reset(void) {
-+#ifdef PORT_RGDS_NATIVE
-+    PortRgds_LowFree((void*)sSysCfbFbPtr[0]);
-+    sSysCfbEnd = 0;
-+#endif
-     sSysCfbFbPtr[0] = 0;
 diff --git a/port/src/ultra_shims.c b/port/src/ultra_shims.c
 index f0c52473552079924bed1def894a1a869ee4e98c..59cb054f6b40775bfb529f2754ad5b0e85455e7d 100644
 --- a/port/src/ultra_shims.c
@@ -2408,34 +2342,6 @@ index a0a6f3b116dfc5005227a34160019be931ba785b..9caa948d71897107c5e3b1a13721b6d5
 -#ifdef __3DS__
 +#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
      /* SRAM save window (cart 0x08000000, 32KB) is persisted to SD, not the ROM. */
-diff --git a/port/src/zbuffer_port.c b/port/src/zbuffer_port.c
-index 65e20af9e5b4ae7aece2208cbf1017f51eafd170..32ab9641458c4fbe88fc40ca5b2f91ae5511014b 100644
---- a/port/src/zbuffer_port.c
-+++ b/port/src/zbuffer_port.c
-@@ -46,3 +46,6 @@ static uint16_t encode_n64_z(uint32_t z18) {
- uint16_t PortZBuf_Read(int x, int y) {
--    int w, h, sx, sy, u, v;
-+    int w, h;
-+#ifndef PORT_RGDS_NATIVE
-+    int sx, sy, u, v;
-+#endif
-     const uint32_t* depth;
-@@ -50,2 +53,3 @@ uint16_t PortZBuf_Read(int x, int y) {
-
-+    if (x < 0 || x >= 320 || y < 0 || y >= 240) return N64_Z_FAR;
-     Port3ds_RequestDepth(); /* keeps the per-frame readback alive while the game samples depth */
-@@ -55,2 +59,7 @@ uint16_t PortZBuf_Read(int x, int y) {
-     }
-+    #ifdef PORT_RGDS_NATIVE
-+    /* Native GLES is 320x240, bottom-up, with no 3DS pillarbox or rotation. */
-+    if (w != 320 || h != 240) return N64_Z_FAR;
-+    d = depth[(h - 1 - y) * w + x] & 0xFFFFFF;
-+    #else
-     sx = h / 400;
-@@ -72,2 +81,3 @@ uint16_t PortZBuf_Read(int x, int y) {
-     d = depth[v * w + u] & 0xFFFFFF;
-+    #endif
-     if (d >= 0xFFFFFF) {
 diff --git a/src/audio/game/general.c b/src/audio/game/general.c
 index f80192808d79bc801530b69a265f5c2ece8843c1..5cbe7377334c7a99f77a13eed7da2c8e2216fed3 100644
 --- a/src/audio/game/general.c

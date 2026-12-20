@@ -40,7 +40,7 @@ read -r -a sdl_libs <<< "$(pkg-config --libs sdl2)"
 compile_fixture(){
     local output="$1";shift
     "$cc" "${flags[@]}" "${defs[@]}" "${incs[@]}" "${sdl_flags[@]}" -DRGDS_HOST_SHADER_AUDIT=1 "$@" \
-        "$repo/tests/donor_renderer_fixture.c" "$donor/port/src/jpeg_port.c" "$donor/port/src/zbuffer_port.c" "${RGDS_DONOR_OBJECT:-$repo/build/donor-p0/gfx_pc.o}" \
+        "$repo/tests/donor_renderer_fixture.c" "$donor/port/src/jpeg_port.c" "$repo/port/native_depth.c" "${RGDS_DONOR_OBJECT:-$repo/build/donor-p0/gfx_pc.o}" \
         "$repo/build/donor-p0/mtxutil.o" "$repo/port/native_vrom.c" "$repo/port/native_vrom_lookup.c" "$repo/port/native_texture_order.c" "$donor/port/src_gen/u32_asset_ranges.c" \
         "$repo/port/dobra_frame.c" "$repo/port/gfx_rgds_gles.c" "$repo/port/rgds_shader_source.c" "$repo/port/rgds_texture_resources.c" "$repo/port/rgds_replay_record.c" "$repo/port/rgds_replay_state.c" "$repo/port/rgds_compositor.c" "$repo/port/rgds_render_targets.c" "$repo/port/rgds_panel.c" "$repo/port/banana_platform.c" "$repo/port/platform_identity.c" "$repo/port/platform_controller.c" "$repo/port/platform_evdev.c" "$repo/port/platform_lifecycle.c" "$repo/port/platform_display.c" "$repo/port/platform_settings.c" "$repo/port/platform_ui.c" "$repo/port/banana_audio.c" "$repo/port/rgds_settings.c" "$repo/port/rgds_settings_store.c" "$repo/port/rgds_settings_panel.c" "$repo/port/perf_overlay.c" \
         "${sdl_libs[@]}" -lm -o "$output"

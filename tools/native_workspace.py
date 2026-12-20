@@ -17,12 +17,15 @@ BASE = ROOT / "native-base.diff"
 HISTORY = "1580acbcffe0fd0976d8b9112d79ef7c5e7c9661"
 HISTORY_INPUTS = "abb21ca47779d47fa77f29028a405e7de8f9d61a"
 LEGACY_TREE = "f70158ddd392006db6b6318ad7d7b80d3040c27a"
-BASE_TREE = "4c18c05c6bda64e9385fca8a2ef4b746fee4fd31"
+BASE_TREE = "720620bd2de3574747d044100f2d8cfc2f14611b"
 
 REVIEWED_PATHS = [
     "include/rgds_rom_payload.h",
+    "port/src/arena_shim.c",
     "port/src/dma_shim.c",
     "port/src/gfx/gfx_pc.c",
+    "port/src/syscfb_shim.c",
+    "port/src/zbuffer_port.c",
     "src/audio/internal/load.c",
     "src/audio/internal/thread.c",
     "src/audio/tables/samplebank_table.c",

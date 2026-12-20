@@ -67,6 +67,14 @@ int main(void) {
     assert((uintptr_t)SysCfb_GetFbPtr(1)-(uintptr_t)SysCfb_GetFbPtr(0)==320u*240u*4u);
     assert((uintptr_t)SysCfb_GetFbEnd()-(uintptr_t)SysCfb_GetFbPtr(1)==320u*240u*4u);
     memset(SysCfb_GetFbPtr(0),0x55,320u*240u*4u*2u);
+    void *fb=SysCfb_GetFbPtr(0);
+    SystemArena_Free(fb);
+    SysCfb_Init(0);
+    assert(SysCfb_GetFbPtr(0)==fb && *(unsigned char*)fb==0x55);
+    void *fresh=SystemArena_Realloc(fb,16);
+    assert(fresh && fresh!=fb);
+    SystemArena_Free(fresh);
+    SystemArena_Free(fresh);
     unsigned char *q=SystemArena_Realloc(p,8192);
     assert(low(q) && q[127]==0xa1);
     SystemArena_Free(q);
@@ -78,6 +86,6 @@ int main(void) {
     test_texture_lifetime();
 #endif
     PortRgds_LowShutdown();
-    puts("PASS: actual donor SystemArena and SysCfb allocation/reallocation ABI on AArch64");
+    puts("PASS: native SystemArena and SysCfb allocation/reallocation ABI");
     return 0;
 }

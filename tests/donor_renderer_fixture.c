@@ -1435,7 +1435,7 @@ static void test_cpu_depth_last(void){
     uint16_t near=PortZBuf_Read(160,60),far=PortZBuf_Read(160,180);
     require(near>=0x0ff4&&near<=0x0ffc&&far==0xfffc,"native depth orientation and N64 z encoding");
     require(PortZBuf_Read(160,60)==near&&rgds_gles_stats().depth_readbacks==reads+1,"one snapshot shared by all canonical queries");
-    puts("PASS: actual donor CPU depth reader from GLES canonical D24 target; no intermediate snapshots");
+    puts("PASS: native CPU depth reader from GLES canonical D24 target; no intermediate snapshots");
 }
 
 /* Same palette bytes, same CI source and same tile state. Only TLUT

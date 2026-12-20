@@ -75,13 +75,13 @@ GAME_DECOMP := $(filter-out $(GAME_EXCLUDE), \
     $(wildcard src/libultra/gu/*.c)
 
 # PORT shims + generated tables compile in the GAME world.
-GAME_LOCAL := $(AUDIO_TABLE_MODULES) native_dma native_cutscene native_soundfont native_play_hud native_dialogue native_save_session native_camera native_room native_audio
+GAME_LOCAL := native_system_arena native_syscfb $(AUDIO_TABLE_MODULES) native_dma native_cutscene native_soundfont native_play_hud native_dialogue native_save_session native_camera native_room native_audio
 GAME_LOCAL_SRCS := $(addprefix native/,$(addsuffix .c,$(GAME_LOCAL)))
 PORT_GAME_SRCS := \
   port/src/ultra_shims.c port/src/ultra_shims2.c port/src/ultra_shims3.c \
-  $(GAME_LOCAL_SRCS) port/src/sched_shim.c port/src/arena_shim.c \
+  $(GAME_LOCAL_SRCS) port/src/sched_shim.c \
   port/src/boot_globals.c port/src/sleep_shim.c \
-  port/src/syscfb_shim.c port/src/runtime_shim.c port/src/loadfragment_shim.c \
+  port/src/runtime_shim.c port/src/loadfragment_shim.c \
   port/src/kaleido_shim.c port/src/audio_microcode.c port/src/misc_freestanding.c \
   port/src/port_link_stubs.c port/src/kanread_port.c \
   $(filter-out port/src_gen/gameplay_keep_blob.c,$(wildcard port/src_gen/*.c))
@@ -91,8 +91,8 @@ endif
 
 
 DONOR_HOST_SRCS := port/src/gfx/gfx_pc.c port/src/jpeg_port.c \
- port/src/zbuffer_port.c port/src/overlay_statics.c
-NATIVE_MODULES := gfx_rgds_gles rgds_shader_source rgds_texture_resources rgds_replay_record rgds_replay_state rgds_compositor rgds_render_targets rgds_panel banana_platform platform_identity platform_controller platform_evdev platform_lifecycle platform_display platform_settings platform_ui banana_audio dobra_frame \
+ port/src/overlay_statics.c
+NATIVE_MODULES := native_depth gfx_rgds_gles rgds_shader_source rgds_texture_resources rgds_replay_record rgds_replay_state rgds_compositor rgds_render_targets rgds_panel banana_platform platform_identity platform_controller platform_evdev platform_lifecycle platform_display platform_settings platform_ui banana_audio dobra_frame \
  frame_clock banana_game_loop runtime_capture runtime_audio runtime_telemetry banana_main native_cartridge native_sram native_lowmem native_arena font64 font64_cache native_printf native_diag \
  native_external_boot native_external_auth native_external_file native_external_load rgds_settings rgds_settings_store rgds_settings_panel perf_overlay rgds_autosave rgds_savestate
 ifneq ($(strip $(PLAN)),)

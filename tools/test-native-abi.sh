@@ -44,8 +44,8 @@ echo 'PASS: actual donor ARM64 Gfx relocations, SceneCmd overlays, S2DEX, Acmd a
 
 # Compile the actual freestanding SystemArena and SysCfb shims and link to
 # the hosted low-address allocator, not just a stand-alone allocator test.
-"$cc" "${flags[@]}" -I"$repo/port" -c "$donor/port/src/arena_shim.c" -o "$tmp/arena.o"
-"$cc" "${flags[@]}" -I"$repo/port" -c "$donor/port/src/syscfb_shim.c" -o "$tmp/syscfb.o"
+"$cc" "${flags[@]}" -I"$repo/port" -c "$repo/port/native_system_arena.c" -o "$tmp/arena.o"
+"$cc" "${flags[@]}" -I"$repo/port" -c "$repo/port/native_syscfb.c" -o "$tmp/syscfb.o"
 "$cc" -std=c11 -Wall -Wextra -Werror -static -O2 -DPORT_RGDS_REPACKED_ASSETS "$repo/tests/native-arena-shims.c" "$repo/port/native_lowmem.c" "$repo/port/native_arena.c" "$tmp/arena.o" "$tmp/syscfb.o" -o "$tmp/shims"
 "$qemu" "$tmp/shims"
 
