@@ -7,12 +7,15 @@ gates; the index records the exact applied baseline. No ROM is required.
 import argparse
 import hashlib
 import json
+import re
 from pathlib import Path
 import subprocess
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 BASE = ROOT / "native-base.diff"
+HISTORY = "1580acbcffe0fd0976d8b9112d79ef7c5e7c9661"
+HISTORY_INPUTS = "abb21ca47779d47fa77f29028a405e7de8f9d61a"
 LEGACY_TREE = "f70158ddd392006db6b6318ad7d7b80d3040c27a"
 BASE_TREE = "e78072ed1819f06c425160a1f3d46c5b9771b477"
 
@@ -26,11 +29,19 @@ def pin():
     return dict(line.split("=", 1) for line in
                 (ROOT / "donor.lock").read_text().splitlines() if "=" in line)["commit"]
 
-def patches():
-    paths = sorted((ROOT / "patches").glob("[0-9][0-9][0-9][0-9]-*.patch"))
-    if not paths:
-        raise ValueError("empty donor series")
-    return paths
+def historic_inputs(directory):
+    """Only the optional audit reads Git history. Never fetch implicitly."""
+    if git(ROOT,"rev-parse",HISTORY+":patches",capture=True)!=HISTORY_INPUTS:
+        raise ValueError("unexpected historical input tree")
+    names=git(ROOT,"ls-tree","--name-only",HISTORY_INPUTS,capture=True).splitlines()
+    if len(names)!=89 or not all(re.fullmatch(r"[0-9]{4}-[A-Za-z0-9_-]+\.patch",n) for n in names):
+        raise ValueError("unexpected historical input list")
+    for name in names:
+        dest=directory/name
+        data=subprocess.check_output(["git","-C",str(ROOT),"cat-file","blob",HISTORY_INPUTS+":"+name])
+        with dest.open("xb") as f:
+            f.write(data)
+        yield dest
 
 def ensure_donor(path):
     if not (path == ROOT / "donor" or (ROOT / "build") in path.parents):
@@ -59,7 +70,7 @@ def verify_legacy(path, expected):
         reference = Path(tmp) / "legacy"
         git(path, "worktree", "add", "--detach", reference, pin())
         try:
-            for patch in patches():
+            for patch in historic_inputs(Path(tmp)):
                 git(reference, "apply", "--check", patch)
                 git(reference, "apply", patch)
             git(reference, "add", "-A")
@@ -79,6 +90,9 @@ def prepare(path, receipt, compare):
         raise ValueError("checkout is not clean; refusing to overwrite edits")
     if receipt.exists():
         raise ValueError("receipt already exists; use a separate receipt for a fresh checkout")
+    if compare and subprocess.run(["git","-C",str(ROOT),"cat-file","-e",HISTORY+"^{commit}"],
+                                  stderr=subprocess.DEVNULL).returncode:
+        raise ValueError("optional comparison needs local history: git fetch --no-tags --depth=1 origin "+HISTORY)
     git(path, "apply", "--index", BASE)
     tree = git(path, "write-tree", capture=True)
     if tree != BASE_TREE:

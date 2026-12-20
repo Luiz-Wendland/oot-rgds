@@ -21,7 +21,7 @@ materialize the pinned source into an ignored local checkout:
 
     git clone https://github.com/Andresac90/OOT-64-3DS-Port.git donor
     git -C donor checkout --detach 2e5f586466b95fd64eb82914a1fc5e83e3de3f94
-    python3 tools/native_workspace.py prepare --compare-legacy
+    python3 tools/native_workspace.py prepare
     python3 tools/native_workspace.py verify
 
 Preparation applies `native-base.diff` once and checks its Git tree against
@@ -29,6 +29,14 @@ Preparation applies `native-base.diff` once and checks its Git tree against
 and receipt when migrating from schema 1. Only `--compare-legacy` replays
 the historical series in a separate checkout. That checkout must reproduce
 `f70158ddd392006db6b6318ad7d7b80d3040c27a` (89 inputs at `1580acb`).
+The optional comparison reads the [archived series](https://github.com/Luiz-Wendland/oot-rgds/tree/1580acbcffe0fd0976d8b9112d79ef7c5e7c9661/patches)
+directly from Git objects into a temporary directory. For a shallow clone,
+fetch that commit before adding `--compare-legacy` to the prepare command:
+
+    git fetch --no-tags --depth=1 origin 1580acbcffe0fd0976d8b9112d79ef7c5e7c9661
+
+The normal workspace, build, tests and package do not require this fetch.
+
 Three paths may differ. `src/code/z_camera.c` uses the RC2 adapter from `4c7f378`.
 `port/src/gfx/gfx_pc.c` supplies a typed view to `port/rgds_tmem.h` for physical
 texture storage, validity, bank ordering, revision tracking and gather.

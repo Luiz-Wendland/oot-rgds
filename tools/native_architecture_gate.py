@@ -173,6 +173,9 @@ def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("--output",type=Path)
     args=p.parse_args()
+    new_patches=sorted(p.relative_to(ROOT).as_posix() for folder in ("port","patches","tools")
+                       for p in (ROOT/folder).rglob("*.patch"))
+    require(not new_patches,"unexpected patch delivery inputs; review native ownership: "+str(new_patches))
     report=verify(read_sources())
     if args.output:
         args.output.parent.mkdir(parents=True,exist_ok=True)
