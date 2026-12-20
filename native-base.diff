@@ -3,12 +3,12 @@ index 94450c693ecccb77bdc5bb5421bf1eaf7d145843..8060242657e3cf84848edb5b32147d54
 --- a/include/audio.h
 +++ b/include/audio.h
 @@ -22,3 +22,3 @@ typedef void (*AudioCustomUpdateFunction)(void);
- 
+
 -#define AUDIO_MK_CMD(b0,b1,b2,b3) ((((b0) & 0xFF) << 0x18) | (((b1) & 0xFF) << 0x10) | (((b2) & 0xFF) << 0x8) | (((b3) & 0xFF) << 0))
 +#define AUDIO_MK_CMD(b0,b1,b2,b3) (((u32)((b0) & 0xFF) << 24) | ((u32)((b1) & 0xFF) << 16) | ((u32)((b2) & 0xFF) << 8) | (u32)((b3) & 0xFF))
- 
+
 @@ -66,3 +66,3 @@ typedef void (*AudioCustomUpdateFunction)(void);
- 
+
 -#ifdef __3DS__
 +#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
  // PORT (2026-10-01): "is this pointer relocated?" - on the N64 relocated pointers are KSEG0 (>= 0x80000000) and
@@ -31,13 +31,13 @@ index 2a690d2730cc01d0a49674d2be7411c5ea8489ae..24466a4f72bc1f54d66c8d9acca33e90
 +#else
  extern u8 gAudioHeap[0x38000]; // 0x38000 bytes
 +#endif
- 
+
 diff --git a/include/cutscene.h b/include/cutscene.h
 index b21abc92779f16ca5479b832742dfce689e84c5b..41b886e9351b8ad67f42ec451c836711ee6a0e96 100644
 --- a/include/cutscene.h
 +++ b/include/cutscene.h
 @@ -533,3 +533,3 @@ void Cutscene_SetScript(struct PlayState* play, void* script);
- 
+
 -#ifdef __3DS__
 +#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
  /* PORT: cutscene packed-field byte-order normalization (see z_demo.c). */
@@ -46,7 +46,7 @@ index a0e1b27fd7833dd7a8c013ac6f7e0d0cb0299a02..dd455458d147f154d18b77bb924c2b24
 --- a/include/interface.h
 +++ b/include/interface.h
 @@ -9,3 +9,3 @@ struct PlayState;
- 
+
 -#ifndef __3DS__
 +#if !defined(__3DS__) && !defined(PORT_RGDS_NATIVE)
  extern u8 _icon_item_staticSegmentRomStart[];
@@ -55,7 +55,7 @@ index 3c430822ea036d176ce7755d73f05af1f72e0a87..5a9747b280608da3a6b2af235f26b7fc
 --- a/include/libc/stdint.h
 +++ b/include/libc/stdint.h
 @@ -3,4 +3,17 @@
- 
+
 +#ifdef PORT_RGDS_NATIVE
 +typedef __INT8_TYPE__ int8_t;
 +typedef __UINT8_TYPE__ uint8_t;
@@ -71,9 +71,9 @@ index 3c430822ea036d176ce7755d73f05af1f72e0a87..5a9747b280608da3a6b2af235f26b7fc
  typedef signed long intptr_t;
  typedef unsigned long uintptr_t;
 +#endif
- 
+
 @@ -21,2 +34,7 @@ typedef unsigned long uintptr_t;
- 
+
 +#ifdef PORT_RGDS_NATIVE
 +#define INTPTR_MIN (-__INTPTR_MAX__ - 1)
 +#define INTPTR_MAX __INTPTR_MAX__
@@ -83,7 +83,7 @@ index 3c430822ea036d176ce7755d73f05af1f72e0a87..5a9747b280608da3a6b2af235f26b7fc
 @@ -24,2 +42,3 @@ typedef unsigned long uintptr_t;
  #define UINTPTR_MAX UINT32_MAX
 +#endif
- 
+
 diff --git a/include/play_state.h b/include/play_state.h
 index fa5e4839f3a4e5cdc945da9c6ebcb54a400b315d..decc14a7f69a565e1e5c8333fe21469eaa1b32e6 100644
 --- a/include/play_state.h
@@ -99,7 +99,7 @@ index 89163c249b5c8b244addb1223bd9f61668431b05..bcfc724870630c3d9fae00c741683138
 --- a/include/port_interp.h
 +++ b/include/port_interp.h
 @@ -30,3 +30,3 @@
- 
+
 -#ifdef __3DS__
 +#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
  #define gPortInterpPush(pkt, id, flags)                                                                   \
@@ -242,7 +242,7 @@ index fbcbc4044225ecbeb3e449d7526a5cf78b8dc142..6d20d23d7856e260f0d0fa2a29618a34
 +#endif
  } SCmdMiscSettings;
 @@ -493,16 +537,21 @@ typedef enum SceneCommandTypeID {
- 
+
 +#ifdef PORT_RGDS_NATIVE
 +#define RGDS_SCENE_PTR(x) ((uintptr_t)(x))
 +#else
@@ -251,73 +251,73 @@ index fbcbc4044225ecbeb3e449d7526a5cf78b8dc142..6d20d23d7856e260f0d0fa2a29618a34
  #define SCENE_CMD_PLAYER_ENTRY_LIST(length, playerEntryList) \
 -    { SCENE_CMD_ID_PLAYER_ENTRY_LIST, length, CMD_PTR(playerEntryList) }
 +    { SCENE_CMD_ID_PLAYER_ENTRY_LIST, length, RGDS_SCENE_PTR(playerEntryList) }
- 
+
  #define SCENE_CMD_ACTOR_LIST(numActors, actorList) \
 -    { SCENE_CMD_ID_ACTOR_LIST, numActors, CMD_PTR(actorList) }
 +    { SCENE_CMD_ID_ACTOR_LIST, numActors, RGDS_SCENE_PTR(actorList) }
- 
+
  #define SCENE_CMD_UNUSED_02(unk, data) \
 -    { SCENE_CMD_ID_UNUSED_2, unk, CMD_PTR(data) }
 +    { SCENE_CMD_ID_UNUSED_2, unk, RGDS_SCENE_PTR(data) }
- 
+
  #define SCENE_CMD_COL_HEADER(colHeader) \
 -    { SCENE_CMD_ID_COLLISION_HEADER, 0, CMD_PTR(colHeader) }
 +    { SCENE_CMD_ID_COLLISION_HEADER, 0, RGDS_SCENE_PTR(colHeader) }
- 
+
  #define SCENE_CMD_ROOM_LIST(numRooms, roomList) \
 -    { SCENE_CMD_ID_ROOM_LIST, numRooms, CMD_PTR(roomList) }
 +    { SCENE_CMD_ID_ROOM_LIST, numRooms, RGDS_SCENE_PTR(roomList) }
- 
+
 @@ -512,3 +561,3 @@ typedef enum SceneCommandTypeID {
  #define SCENE_CMD_SPAWN_LIST(spawnList) \
 -    { SCENE_CMD_ID_SPAWN_LIST, 0, CMD_PTR(spawnList) }
 +    { SCENE_CMD_ID_SPAWN_LIST, 0, RGDS_SCENE_PTR(spawnList) }
- 
+
 @@ -525,18 +574,18 @@ typedef enum SceneCommandTypeID {
  #define SCENE_CMD_ROOM_SHAPE(roomShape) \
 -    { SCENE_CMD_ID_ROOM_SHAPE, 0, CMD_PTR(roomShape) }
 +    { SCENE_CMD_ID_ROOM_SHAPE, 0, RGDS_SCENE_PTR(roomShape) }
- 
+
  #define SCENE_CMD_OBJECT_LIST(numObjects, objectList) \
 -    { SCENE_CMD_ID_OBJECT_LIST, numObjects, CMD_PTR(objectList) }
 +    { SCENE_CMD_ID_OBJECT_LIST, numObjects, RGDS_SCENE_PTR(objectList) }
- 
+
  #define SCENE_CMD_LIGHT_LIST(numLights, lightList) \
 -    { SCENE_CMD_ID_POS_LIGHT_LIST, numLights, CMD_PTR(lightList) }
 +    { SCENE_CMD_ID_POS_LIGHT_LIST, numLights, RGDS_SCENE_PTR(lightList) }
- 
+
  #define SCENE_CMD_PATH_LIST(pathList) \
 -    { SCENE_CMD_ID_PATH_LIST, 0, CMD_PTR(pathList) }
 +    { SCENE_CMD_ID_PATH_LIST, 0, RGDS_SCENE_PTR(pathList) }
- 
+
  #define SCENE_CMD_TRANSITION_ACTOR_LIST(numActors, list) \
 -    { SCENE_CMD_ID_TRANSITION_ACTOR_LIST, numActors, CMD_PTR(list) }
 +    { SCENE_CMD_ID_TRANSITION_ACTOR_LIST, numActors, RGDS_SCENE_PTR(list) }
- 
+
  #define SCENE_CMD_ENV_LIGHT_SETTINGS(numLightSettings, lightSettingsList) \
 -    { SCENE_CMD_ID_LIGHT_SETTINGS_LIST, numLightSettings, CMD_PTR(lightSettingsList) }
 +    { SCENE_CMD_ID_LIGHT_SETTINGS_LIST, numLightSettings, RGDS_SCENE_PTR(lightSettingsList) }
- 
+
 @@ -552,3 +601,3 @@ typedef enum SceneCommandTypeID {
  #define SCENE_CMD_EXIT_LIST(exitList) \
 -    { SCENE_CMD_ID_EXIT_LIST, 0, CMD_PTR(exitList) }
 +    { SCENE_CMD_ID_EXIT_LIST, 0, RGDS_SCENE_PTR(exitList) }
- 
+
 @@ -564,6 +613,6 @@ typedef enum SceneCommandTypeID {
  #define SCENE_CMD_CUTSCENE_DATA(cutsceneData) \
 -    { SCENE_CMD_ID_CUTSCENE_DATA, 0, CMD_PTR(cutsceneData) }
 +    { SCENE_CMD_ID_CUTSCENE_DATA, 0, RGDS_SCENE_PTR(cutsceneData) }
- 
+
  #define SCENE_CMD_ALTERNATE_HEADER_LIST(alternateHeaderList) \
 -    { SCENE_CMD_ID_ALTERNATE_HEADER_LIST, 0, CMD_PTR(alternateHeaderList) }
 +    { SCENE_CMD_ID_ALTERNATE_HEADER_LIST, 0, RGDS_SCENE_PTR(alternateHeaderList) }
- 
+
 diff --git a/include/sram.h b/include/sram.h
 index f683be8a03fe958f5b2e1bdc6db1dbadcb14f503..560eae7d73771818df234993f56bb7dcd5fb3a50 100644
 --- a/include/sram.h
 +++ b/include/sram.h
 @@ -12,2 +12,10 @@ typedef struct SramContext {
- 
+
 +/* SRAM is a PI device address, not a host RAM pointer. Preserve the
 + * strict native physical-pointer check for all actual memory operands. */
 +#ifdef PORT_RGDS_NATIVE
@@ -351,7 +351,7 @@ index 1dda80dbca022698e127bc71a24e9cca1353176b..2068356d63bcad1f8a4638b7f9380803
 --- a/include/ultra64/abi.h
 +++ b/include/ultra64/abi.h
 @@ -245,2 +245,12 @@ typedef short ENVMIX_STATE[40];
- 
+
 +#ifdef PORT_RGDS_NATIVE
 +static inline u32 PortRgds_AudioAddress(__UINTPTR_TYPE__ a) {
 +    if (a >= 0x80000000ULL) __builtin_trap();
@@ -605,7 +605,7 @@ index 3e15c49d14e9b6d1037ace21687eb45bf601348d..b97985f0d37f3509f47a7dfe3b8891ce
 --- a/include/ultra64/gs2dex.h
 +++ b/include/ultra64/gs2dex.h
 @@ -41,3 +41,7 @@ typedef	struct	{
- 
+
 +#ifdef PORT_RGDS_NATIVE
 +  u32   imagePtr;	/* texture source address on DRAM */
 +#else
@@ -613,7 +613,7 @@ index 3e15c49d14e9b6d1037ace21687eb45bf601348d..b97985f0d37f3509f47a7dfe3b8891ce
 +#endif
    u16	imageLoad;	/* which to use, LoadBlock or  LoadTile */
 @@ -80,3 +84,7 @@ typedef	struct	{
- 
+
 +#ifdef PORT_RGDS_NATIVE
 +  u32   imagePtr;	/* texture source address on DRAM */
 +#else
@@ -805,7 +805,7 @@ index 28e159fc80878848d07380a09f107dd466a8504d..9cdd36a998ee4ad2cdcf3e6f01fe25aa
 +#else
  #include "3ds_segment_consts.h"
 +#endif
- 
+
 diff --git a/port/include/segmented_address.h b/port/include/segmented_address.h
 index bd3948d3845e974df782b2ed39250045632b2ac3..863716d8471bd1841adca7d5be90772cbfd29b42 100644
 --- a/port/include/segmented_address.h
@@ -919,17 +919,18 @@ index e18d0761ff42299d0b63d2cf6c89afac478d613c..fe272bf0207000ed7b825d51d6cac8d8
 +    uint8_t alpha_ref; /* G_SETBLENDCOLOR alpha, native threshold test */
  };
 diff --git a/port/src/gfx/gfx_pc.c b/port/src/gfx/gfx_pc.c
-index 0032ed878251a90ea870b57e3c75884ea06e88de..0ece375dc0a7485019b3b0c95a760cc09024f509 100644
+index 0032ed878251a90ea870b57e3c75884ea06e88de..fb5cdb8241cd6b5c493058d4021b685ba54637e0 100644
 --- a/port/src/gfx/gfx_pc.c
 +++ b/port/src/gfx/gfx_pc.c
-@@ -22,2 +22,6 @@
+@@ -22,2 +22,7 @@
  #include "gfx_screen_config.h"
 +#ifdef PORT_RGDS_NATIVE
 +#include "gfx_rgds_gles.h"
 +#include "rgds_material.h"
++#include "rgds_texture_key.h"
 +#endif
- 
-@@ -25,2 +29,7 @@ uintptr_t gfx_port_segments[16];
+
+@@ -25,2 +30,7 @@ uintptr_t gfx_port_segments[16];
  unsigned int gfx_port_tri_count;
 +#ifdef PORT_RGDS_NATIVE
 +static const void *sRgdsLogoDl;
@@ -937,12 +938,12 @@ index 0032ed878251a90ea870b57e3c75884ea06e88de..0ece375dc0a7485019b3b0c95a760cc0
 +void PortRgds_LogoWatch(const void *dl,int visible){sRgdsLogoDl=dl;sRgdsLogoVisible=visible;}
 +#endif
  unsigned int gfx_port_frame_index;
-@@ -47,3 +56,3 @@ extern char __end__[];
+@@ -47,3 +57,3 @@ extern char __end__[];
   * typed struct fields the compiler already lays out correctly for LE. */
 -#ifdef __3DS__
 +#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
  /* PORT (2026-09-24): texel reads (TEXB) now come from the logical-order staging buffer built by
-@@ -110,5 +119,14 @@ struct TextureHashmapNode {
+@@ -110,5 +120,14 @@ struct TextureHashmapNode {
      uint32_t pal_hash;   /* PORT: CI textures: hash of the palette colors they use (0 otherwise) */
 +    bool tlut_ia; /* CI palette interpretation is part of its identity */
      uint32_t line_size_bytes; /* PORT: the tile's row pitch: same bytes, different width = different texture */
@@ -958,39 +959,39 @@ index 0032ed878251a90ea870b57e3c75884ea06e88de..0ece375dc0a7485019b3b0c95a760cc0
 -    uint8_t mirror_key;       /* PORT: MIRROR+CLAMP per axis (gfx_upload_texture may build the mirrored copy in) */
 +    uint32_t mirror_key;      /* MIRROR+CLAMP flags and tile spans, not just sampler flags */
      
-@@ -164,2 +182,5 @@ static struct RDP {
+@@ -164,2 +183,5 @@ static struct RDP {
          uint32_t full_image_line_size_bytes; /* source row stride (== line for LOADBLOCK) */
 +#ifdef PORT_RGDS_NATIVE
 +        uint32_t load_tile_pitch; /* pitch of the load descriptor, not the render descriptor */
 +#endif
      } loaded_texture[2];
-@@ -173,2 +194,5 @@ static struct RDP {
+@@ -173,2 +195,5 @@ static struct RDP {
          uint8_t cms, cmt;
 +#ifdef PORT_RGDS_NATIVE
 +        uint8_t masks, maskt;
 +#endif
          uint8_t shifts, shiftt;
-@@ -179,2 +203,6 @@ static struct RDP {
+@@ -179,2 +204,6 @@ static struct RDP {
      uint8_t first_tile;
 +#ifdef PORT_RGDS_NATIVE
 +    uint8_t texture_level;
 +    uint16_t prim_depth, prim_dz;
 +#endif
      bool drawing_rect; /* texture rectangles take no bilinear half-texel offset */
-@@ -192,2 +220,5 @@ static struct RDP {
+@@ -192,2 +221,5 @@ static struct RDP {
      struct RGBA env_color, prim_color, fog_color, fill_color;
 +#ifdef PORT_RGDS_NATIVE
 +    uint8_t blend_alpha;
 +#endif
      struct XYWidthHeight viewport, scissor;
-@@ -197,2 +228,5 @@ static struct RDP {
+@@ -197,2 +229,5 @@ static struct RDP {
      uint32_t color_image_width;
 +#ifdef PORT_RGDS_NATIVE
 +    uint32_t color_image_size, color_image_format;
 +#endif
      float vp_raw[4];          /* N64 viewport: x, y (bottom origin), width, height, in N64 pixels */
-@@ -201,2 +235,14 @@ static struct RDP {
- 
+@@ -201,2 +236,14 @@ static struct RDP {
+
 +#ifdef PORT_RGDS_NATIVE
 +/* Physical word shadow for bounded LOADBLOCK and LOADTILE writes.
 + * Source-view imports remain the common fast path. Byte validity
@@ -1004,7 +1005,7 @@ index 0032ed878251a90ea870b57e3c75884ea06e88de..0ece375dc0a7485019b3b0c95a760cc0
 +#endif
 +
  static struct RenderingState {
-@@ -221,2 +267,7 @@ static size_t buf_vbo_len;
+@@ -221,2 +268,7 @@ static size_t buf_vbo_len;
  static size_t buf_vbo_num_tris;
 +#ifdef PORT_RGDS_NATIVE
 +static int sNativeRecording;
@@ -1012,7 +1013,7 @@ index 0032ed878251a90ea870b57e3c75884ea06e88de..0ece375dc0a7485019b3b0c95a760cc0
 +extern int gPortReplayBroken;
 +#endif
  #ifdef __3DS__
-@@ -458,2 +509,9 @@ static void gfx_flush_impl(void) {
+@@ -458,2 +510,9 @@ static void gfx_flush_impl(void) {
          sBatchSub = sBatchBehind = 0;
 +#elif defined(PORT_RGDS_NATIVE)
 +        if (sNativeRecording) {
@@ -1022,12 +1023,12 @@ index 0032ed878251a90ea870b57e3c75884ea06e88de..0ece375dc0a7485019b3b0c95a760cc0
 +            gfx_rapi->draw_triangles(buf_vbo, buf_vbo_len, buf_vbo_num_tris);
 +        }
  #else
-@@ -516,3 +574,3 @@ static bool cc_refs(const uint8_t s[4], uint8_t a, uint8_t b) {
- 
+@@ -516,3 +575,3 @@ static bool cc_refs(const uint8_t s[4], uint8_t a, uint8_t b) {
+
 -static uint64_t gfx_cc_key(bool two_cycle, bool use_alpha) {
 +static uint64_t gfx_cc_key(bool two_cycle, bool use_alpha, bool test_first_alpha) {
      uint32_t w0 = (uint32_t)(rdp.combine_mode >> 32), w1 = (uint32_t)rdp.combine_mode;
-@@ -529,5 +587,18 @@ static uint64_t gfx_cc_key(bool two_cycle, bool use_alpha) {
+@@ -529,5 +588,18 @@ static uint64_t gfx_cc_key(bool two_cycle, bool use_alpha) {
              for (int j = 0; j < 4; j++) {
 +#ifdef PORT_RGDS_NATIVE
 +                /* The RDP's 1-cycle combiner uses the second mux set
@@ -1046,12 +1047,12 @@ index 0032ed878251a90ea870b57e3c75884ea06e88de..0ece375dc0a7485019b3b0c95a760cc0
 +                    if (t[j] == CCS_COMB || t[j] == CCS_COMBA) t[j] = CCS_0;
 +#endif
                  } else if (c == 1) { /* the 2nd cycle sees the next tile: TEXEL0 <-> TEXEL1 */
-@@ -553,3 +624,3 @@ static uint64_t gfx_cc_key(bool two_cycle, bool use_alpha) {
+@@ -553,3 +625,3 @@ static uint64_t gfx_cc_key(bool two_cycle, bool use_alpha) {
          }
 -        if (!cc_refs(s[1][0], CCS_COMBA, CCS_COMBA) && !cc_refs(s[1][1], CCS_COMB, CCS_COMB)) { /* cycle-0 alpha */
 +        if (!test_first_alpha && !cc_refs(s[1][0], CCS_COMBA, CCS_COMBA) && !cc_refs(s[1][1], CCS_COMB, CCS_COMB)) { /* cycle-0 alpha */
              s[0][1][0] = s[0][1][1] = s[0][1][2] = s[0][1][3] = CCS_0;
-@@ -558,6 +629,17 @@ static uint64_t gfx_cc_key(bool two_cycle, bool use_alpha) {
+@@ -558,6 +630,17 @@ static uint64_t gfx_cc_key(bool two_cycle, bool use_alpha) {
      if (!use_alpha) { /* alpha unused (no blending, no alpha test): constant 1 */
 -        s[0][1][0] = s[0][1][1] = s[0][1][2] = CCS_0;
 -        s[0][1][3] = CCS_1;
@@ -1073,7 +1074,7 @@ index 0032ed878251a90ea870b57e3c75884ea06e88de..0ece375dc0a7485019b3b0c95a760cc0
 +            s[1][1][3] = CCS_COMB;
 +        }
      }
-@@ -639,11 +721,22 @@ void gfx_texture_cache_invalidate_range(const void* start, uint32_t size) {
+@@ -639,11 +722,17 @@ void gfx_texture_cache_invalidate_range(const void* start, uint32_t size) {
  #endif
 -    const uint8_t* s = (const uint8_t*)start;
 -    const uint8_t* e = s + size;
@@ -1089,51 +1090,37 @@ index 0032ed878251a90ea870b57e3c75884ea06e88de..0ece375dc0a7485019b3b0c95a760cc0
 +        /* Composite nodes own a TMEM snapshot, not a RAM range. */
 +        if (n->tmem_revision) continue;
 +#endif
-+        uintptr_t a = (uintptr_t)n->texture_addr;
-+        uint64_t extent = n->size_bytes;
-+        uint32_t row = n->source_row_bytes, stride = n->source_stride_bytes;
-+        if (row && stride && row != stride && n->size_bytes >= row)
-+            extent = (uint64_t)(n->size_bytes / row - 1) * stride + row;
-+        uintptr_t b = extent > UINTPTR_MAX - a ? UINTPTR_MAX : a + (uintptr_t)extent;
 +        /* A DMA can overwrite the middle of a cached texture. Include
 +         * the source stride of LOADTILE, not just the gathered byte count. */
-+        if (a > 1 && a < e && s < b)
++        if (rgds_texture_range_hit((uintptr_t)n->texture_addr, n->size_bytes,
++                                   n->source_row_bytes, n->source_stride_bytes, s, e))
              n->texture_addr = (const uint8_t*)1;
 -        }
      }
-@@ -659,9 +752,25 @@ int gPortTexCacheFlush; /* set by the renderer when it had to free every texture
- 
+@@ -659,9 +748,17 @@ int gPortTexCacheFlush; /* set by the renderer when it had to free every texture
+
 -static uint8_t tile_mirror_key(const struct TileDesc* t) {
 -    return (uint8_t)(((t->cms & (G_TX_MIRROR | G_TX_CLAMP)) == (G_TX_MIRROR | G_TX_CLAMP)) |
 -                     (((t->cmt & (G_TX_MIRROR | G_TX_CLAMP)) == (G_TX_MIRROR | G_TX_CLAMP)) << 1));
--}
--static bool gfx_texture_cache_lookup(int tile, struct TextureHashmapNode **n, const uint8_t *orig_addr, uint32_t fmt, uint32_t siz, uint32_t size_bytes) {
 +static uint32_t tile_mirror_key(const struct TileDesc* t) {
-+    uint32_t s = (t->cms & (G_TX_MIRROR | G_TX_CLAMP)) == (G_TX_MIRROR | G_TX_CLAMP);
-+    uint32_t v = (t->cmt & (G_TX_MIRROR | G_TX_CLAMP)) == (G_TX_MIRROR | G_TX_CLAMP);
-+    /* Same texture and sampler can have a one-period or expanded tile.
-+     * Cache the span only on axes that need MIRROR+CLAMP. */
-+    uint32_t ds = t->lrs >= t->uls ? t->lrs - t->uls : 0;
-+    uint32_t dt = t->lrt >= t->ult ? t->lrt - t->ult : 0;
-+    return s | (v << 1) | (s ? (ds & 0xfff) << 2 : 0) |
-+           (v ? (dt & 0xfff) << 14 : 0);
-+}
++    return rgds_texture_mirror_key(t->cms, t->cmt, t->uls, t->ult, t->lrs, t->lrt);
+ }
+-static bool gfx_texture_cache_lookup(int tile, struct TextureHashmapNode **n, const uint8_t *orig_addr, uint32_t fmt, uint32_t siz, uint32_t size_bytes) {
 +static bool gfx_texture_cache_lookup(int tile, struct TextureHashmapNode **n, const uint8_t *orig_addr, uint32_t fmt, uint32_t siz, uint32_t size_bytes, uint32_t source_row, uint32_t source_stride) {
      uint32_t pal_hash = gfx_ci_palette_hash(fmt, siz);
 -    uint8_t mirror_key = tile_mirror_key(sImpTile);
-+    bool tlut_ia = fmt == G_IM_FMT_CI &&
-+        (rdp.other_mode_h & (3u << G_MDSFT_TEXTLUT)) == G_TT_IA16;
++    bool tlut_ia = rgds_texture_tlut_ia16(fmt, rdp.other_mode_h);
 +#ifdef PORT_RGDS_NATIVE
-+    uint32_t load_tile_pitch = rdp.loaded_texture[sImpTile->tmem != 0].load_tile_pitch;
-+    uint8_t wrap_masks = ((sImpTile->cms & G_TX_CLAMP) ? 0 : sImpTile->masks) |
-+        (((sImpTile->cmt & G_TX_CLAMP) ? 0 : sImpTile->maskt) << 4);
-+    size_t pal_count = fmt == G_IM_FMT_CI ? (siz == G_IM_SIZ_4b ? 16u : 256u) : 0;
-+    const uint16_t *pal = rdp.tlut +
-+        (fmt == G_IM_FMT_CI && siz == G_IM_SIZ_4b ? (sImpTile->palette & 15u) * 16u : 0);
++    uint32_t load_tile_pitch = rgds_texture_load_pitch(sImpTile->tmem,
++        rdp.loaded_texture[0].load_tile_pitch, rdp.loaded_texture[1].load_tile_pitch);
++    uint8_t wrap_masks = rgds_texture_wrap_masks(sImpTile->cms, sImpTile->cmt,
++                                                 sImpTile->masks, sImpTile->maskt);
++    size_t pal_count = rgds_texture_palette_count(fmt, siz);
++    const uint16_t *pal = rdp.tlut + rgds_texture_palette_offset(fmt, siz, sImpTile->palette);
 +#endif
 +    uint32_t mirror_key = tile_mirror_key(sImpTile);
      size_t hash = (uintptr_t)orig_addr;
-@@ -677,3 +786,12 @@ static bool gfx_texture_cache_lookup(int tile, struct TextureHashmapNode **n, co
+@@ -677,3 +774,12 @@ static bool gfx_texture_cache_lookup(int tile, struct TextureHashmapNode **n, co
          if ((*node)->texture_addr == orig_addr && (*node)->fmt == fmt && (*node)->siz == siz && (*node)->size_bytes == size_bytes &&
 -            (*node)->pal_hash == pal_hash && (*node)->line_size_bytes == sImpTile->line_size_bytes &&
 +            (*node)->pal_hash == pal_hash && (*node)->tlut_ia == tlut_ia &&
@@ -1147,13 +1134,13 @@ index 0032ed878251a90ea870b57e3c75884ea06e88de..0ece375dc0a7485019b3b0c95a760cc0
 +                                 pal_count * sizeof(*pal)) == 0) &&
 +#endif
              (*node)->mirror_key == mirror_key) {
-@@ -688,2 +806,5 @@ static bool gfx_texture_cache_lookup(int tile, struct TextureHashmapNode **n, co
+@@ -688,2 +794,5 @@ static bool gfx_texture_cache_lookup(int tile, struct TextureHashmapNode **n, co
          gfx_texture_cache.pool_pos = 0;
 +#ifdef PORT_RGDS_NATIVE
 +        memset(gfx_texture_cache.hashmap, 0, sizeof(gfx_texture_cache.hashmap));
 +#endif
  #ifdef __3DS__
-@@ -712,3 +833,13 @@ static bool gfx_texture_cache_lookup(int tile, struct TextureHashmapNode **n, co
+@@ -712,3 +821,13 @@ static bool gfx_texture_cache_lookup(int tile, struct TextureHashmapNode **n, co
      (*node)->pal_hash = pal_hash;
 +    (*node)->tlut_ia = tlut_ia;
      (*node)->line_size_bytes = sImpTile->line_size_bytes;
@@ -1167,7 +1154,7 @@ index 0032ed878251a90ea870b57e3c75884ea06e88de..0ece375dc0a7485019b3b0c95a760cc0
 +        memcpy((*node)->palette_snapshot, pal, pal_count * sizeof(*pal));
 +#endif
      (*node)->mirror_key = mirror_key;
-@@ -814,3 +945,29 @@ static void gfx_upload_texture(uint8_t* buf, uint32_t width, uint32_t height) {
+@@ -814,3 +933,14 @@ static void gfx_upload_texture(uint8_t* buf, uint32_t width, uint32_t height) {
  #endif
 -#ifdef __3DS__
 +#ifdef PORT_RGDS_NATIVE
@@ -1177,28 +1164,13 @@ index 0032ed878251a90ea870b57e3c75884ea06e88de..0ece375dc0a7485019b3b0c95a760cc0
 +     * in-place on a cache miss (never per draw or per replay pose).
 +     * Keep clamped axes on the existing path, especially the lens.
 +     * A larger mask would require reading additional physical TMEM. */
-+    if (sImpTile && width && height) {
-+        unsigned mw = width, mh = height;
-+        if (!(sImpTile->cms & G_TX_CLAMP) && sImpTile->masks) {
-+            unsigned period = 1u << sImpTile->masks;
-+            if (period < mw) mw = period;
-+        }
-+        if (!(sImpTile->cmt & G_TX_CLAMP) && sImpTile->maskt) {
-+            unsigned period = 1u << sImpTile->maskt;
-+            if (period < mh) mh = period;
-+        }
-+        if (mw != width) {
-+            for (unsigned y = 1; y < mh; y++)
-+                memmove(buf + (size_t)y * mw * 4,
-+                        buf + (size_t)y * width * 4, (size_t)mw * 4);
-+        }
-+        width = mw;
-+        height = mh;
-+    }
++    if (sImpTile && width && height)
++        rgds_texture_upload_compact(buf, &width, &height,
++            sImpTile->cms, sImpTile->cmt, sImpTile->masks, sImpTile->maskt);
 +#endif
 +#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
      {
-@@ -824,5 +981,5 @@ static void gfx_upload_texture(uint8_t* buf, uint32_t width, uint32_t height) {
+@@ -824,5 +954,5 @@ static void gfx_upload_texture(uint8_t* buf, uint32_t width, uint32_t height) {
          int ms = t != NULL && (t->cms & (G_TX_MIRROR | G_TX_CLAMP)) == (G_TX_MIRROR | G_TX_CLAMP) &&
 -                 (uint32_t)((t->lrs - t->uls) / 4 + 1) > width;
 +                 t->lrs >= t->uls && (uint32_t)((t->lrs - t->uls) / 4 + 1) > width;
@@ -1206,8 +1178,8 @@ index 0032ed878251a90ea870b57e3c75884ea06e88de..0ece375dc0a7485019b3b0c95a760cc0
 -                 (uint32_t)((t->lrt - t->ult) / 4 + 1) > height;
 +                 t->lrt >= t->ult && (uint32_t)((t->lrt - t->ult) / 4 + 1) > height;
          if ((ms || mt) && (width << ms) * (height << mt) <= 128 * 128) {
-@@ -923,2 +1080,14 @@ static void import_texture_ia16(int tile) {
- 
+@@ -923,2 +1053,14 @@ static void import_texture_ia16(int tile) {
+
 +static void decode_ci_color(uint8_t *rgba, uint16_t value) {
 +    if ((rdp.other_mode_h & (3u << G_MDSFT_TEXTLUT)) == G_TT_IA16) {
 +        rgba[0] = rgba[1] = rgba[2] = (uint8_t)(value >> 8);
@@ -1221,7 +1193,7 @@ index 0032ed878251a90ea870b57e3c75884ea06e88de..0ece375dc0a7485019b3b0c95a760cc0
 +}
 +
  static void import_texture_ci4(int tile) {
-@@ -928,10 +1097,3 @@ static void import_texture_ci4(int tile) {
+@@ -928,10 +1070,3 @@ static void import_texture_ci4(int tile) {
          uint16_t col16 = rdp.tlut[((sImpTile->palette & 15) * 16 + idx) & 0xFF]; /* bank + index */
 -        uint8_t a = col16 & 1;
 -        uint8_t r = col16 >> 11;
@@ -1233,7 +1205,7 @@ index 0032ed878251a90ea870b57e3c75884ea06e88de..0ece375dc0a7485019b3b0c95a760cc0
 -        rgba32_buf[4*i + 3] = a ? 255 : 0;
 +        decode_ci_color(rgba32_buf + 4*i, col16);
      }
-@@ -948,10 +1110,3 @@ static void import_texture_ci8(int tile) {
+@@ -948,10 +1083,3 @@ static void import_texture_ci8(int tile) {
          uint16_t col16 = rdp.tlut[idx];
 -        uint8_t a = col16 & 1;
 -        uint8_t r = col16 >> 11;
@@ -1245,7 +1217,7 @@ index 0032ed878251a90ea870b57e3c75884ea06e88de..0ece375dc0a7485019b3b0c95a760cc0
 -        rgba32_buf[4*i + 3] = a ? 255 : 0;
 +        decode_ci_color(rgba32_buf + 4*i, col16);
      }
-@@ -1009,3 +1164,6 @@ static void import_texture_rgba32(int tile) {
+@@ -1009,3 +1137,6 @@ static void import_texture_rgba32(int tile) {
   * their palettes and texels (striped hair, camouflage skin). Table: port/src_gen/u32_asset_ranges.c. */
 -#ifdef __3DS__
 +#ifdef PORT_RGDS_NATIVE
@@ -1253,7 +1225,7 @@ index 0032ed878251a90ea870b57e3c75884ea06e88de..0ece375dc0a7485019b3b0c95a760cc0
 +#define gfx_src_swizzle(p) PortRgds_TextureSwizzle(p)
 +#elif defined(__3DS__)
  #include "port_u32_assets.h"
-@@ -1053,2 +1211,21 @@ static uintptr_t gfx_src_swizzle(const void* p) {
+@@ -1053,2 +1184,21 @@ static uintptr_t gfx_src_swizzle(const void* p) {
  static uint8_t sTexStage[65536] __attribute__((aligned(32)));
 +#ifdef PORT_RGDS_NATIVE
 +#ifndef RGDS_P2_DEFER_TMEM_GATHER
@@ -1275,16 +1247,16 @@ index 0032ed878251a90ea870b57e3c75884ea06e88de..0ece375dc0a7485019b3b0c95a760cc0
 +}
 +#else
  static uint32_t gfx_gather_texture(int tile) {
-@@ -1068,3 +1245,3 @@ static uint32_t gfx_gather_texture(int tile) {
+@@ -1068,3 +1218,3 @@ static uint32_t gfx_gather_texture(int tile) {
      if (dst_stride < row) dst_stride = row;
 -    if (rows * dst_stride > sizeof(sTexStage)) return 0;
 +    if (rows > sizeof(sTexStage) / dst_stride) return 0;
      for (y = 0; y < rows; y++) {
-@@ -1075,2 +1252,3 @@ static uint32_t gfx_gather_texture(int tile) {
+@@ -1075,2 +1225,3 @@ static uint32_t gfx_gather_texture(int tile) {
  }
 +#endif
 
-@@ -1116,5 +1294,30 @@ static void import_texture_impl(int unit, int tile_index) {
+@@ -1116,5 +1267,30 @@ static void import_texture_impl(int unit, int tile_index) {
  #endif
 -    if (gfx_texture_cache_lookup(unit, &rendering_state.textures[unit], rdp.loaded_texture[tile].addr, fmt, siz, rdp.loaded_texture[tile].size_bytes)) {
 +#ifdef PORT_RGDS_NATIVE
@@ -1316,7 +1288,7 @@ index 0032ed878251a90ea870b57e3c75884ea06e88de..0ece375dc0a7485019b3b0c95a760cc0
 +        shadow_size,rdp.loaded_texture[tile].size_bytes,0,0);
 +#endif
      sImpNode = rendering_state.textures[unit];
-@@ -1141,4 +1344,29 @@ static void import_texture_impl(int unit, int tile_index) {
+@@ -1141,4 +1317,29 @@ static void import_texture_impl(int unit, int tile_index) {
      uint32_t orig_size = rdp.loaded_texture[tile].size_bytes;
 +#ifdef PORT_RGDS_NATIVE
 +    if ((!shadow_size && (!orig_addr || !orig_size)) || !sImpTile->line_size_bytes) {
@@ -1346,7 +1318,7 @@ index 0032ed878251a90ea870b57e3c75884ea06e88de..0ece375dc0a7485019b3b0c95a760cc0
      if (staged == 0) return;
 +#endif
      rdp.loaded_texture[tile].addr = sTexStage; /* decoders read the logical-order staging copy */
-@@ -1181,3 +1409,7 @@ static void import_texture_impl(int unit, int tile_index) {
+@@ -1181,3 +1382,7 @@ static void import_texture_impl(int unit, int tile_index) {
      unsupported:
 +#ifdef PORT_RGDS_NATIVE
 +        rgds_gles_reject_texture(fmt, siz, staged, sImpTile->line_size_bytes);
@@ -1354,8 +1326,8 @@ index 0032ed878251a90ea870b57e3c75884ea06e88de..0ece375dc0a7485019b3b0c95a760cc0
          fprintf(stderr, "[gfx] unsupported texture fmt %d siz %d (skipped)\n", fmt, siz);
 +#endif
      }
-@@ -1276,2 +1508,23 @@ static uint32_t interp_mix(uint32_t a, uint32_t b) {
- 
+@@ -1276,2 +1481,23 @@ static uint32_t interp_mix(uint32_t a, uint32_t b) {
+
 +#ifdef PORT_RGDS_NATIVE
 +#include "rgds_mote_trace.h"
 +static struct RgdsMoteTrace mote_trace = {.enabled=-1, .depth=-1};
@@ -1378,7 +1350,7 @@ index 0032ed878251a90ea870b57e3c75884ea06e88de..0ece375dc0a7485019b3b0c95a760cc0
 +#endif
 +
  static void interp_group(uint32_t w0, uint32_t w1) {
-@@ -1304,3 +1557,9 @@ static void interp_group(uint32_t w0, uint32_t w1) {
+@@ -1304,3 +1530,9 @@ static void interp_group(uint32_t w0, uint32_t w1) {
          sGrpDepth++;
 +#ifdef PORT_RGDS_NATIVE
 +        rgds_mote_push(&mote_trace,sGrpDepth,INTERP_DEPTH,w1);
@@ -1388,31 +1360,31 @@ index 0032ed878251a90ea870b57e3c75884ea06e88de..0ece375dc0a7485019b3b0c95a760cc0
 +        rgds_mote_pop(&mote_trace,sGrpDepth);
 +#endif
          if (sGrpDepth > 0) {
-@@ -1550,2 +1809,5 @@ void gfx_interp_pass(float t, int record) {
+@@ -1550,2 +1782,5 @@ void gfx_interp_pass(float t, int record) {
      sInterpRecord = record;
 +#ifdef PORT_RGDS_NATIVE
 +    rgds_mote_begin(&mote_trace);
 +#endif
  }
-@@ -1589,3 +1851,5 @@ static uint32_t sRecStamp = 1;
+@@ -1589,3 +1824,5 @@ static uint32_t sRecStamp = 1;
  static int sRecVtxMax;
 +#ifdef __3DS__
  static float (*sRecClip)[4]; /* per source, per replay */
 +#endif
  /* the triangle being emitted (gfx_sp_tri1_impl): its loaded vertices' sources and clip positions */
-@@ -1594,2 +1858,5 @@ static uint16_t sRecTriSrc[3];
+@@ -1594,2 +1831,5 @@ static uint16_t sRecTriSrc[3];
  static float sRecTriPos[3][3]; /* x y w */
 +#ifdef PORT_RGDS_NATIVE
 +static float sNativeSrcClip[REC_SRC][2][4];
 +#endif
- 
-@@ -1600,3 +1867,5 @@ static void gfx_replay_alloc(void) {
+
+@@ -1600,3 +1840,5 @@ static void gfx_replay_alloc(void) {
          sRecVtx = malloc(sizeof(RecVtx) * REC_VTX);
 +#ifdef __3DS__
          sRecClip = malloc(sizeof(*sRecClip) * REC_SRC);
 +#endif
      }
-@@ -1607,3 +1876,6 @@ void gfx_replay_begin(void) {
+@@ -1607,3 +1849,6 @@ void gfx_replay_begin(void) {
      gfx_replay_alloc();
 -    gPortReplayRec = sRecVtx != NULL && sRecMP != NULL && sRecSrc != NULL && sRecClip != NULL;
 +    gPortReplayRec = sRecVtx != NULL && sRecMP != NULL && sRecSrc != NULL;
@@ -1420,7 +1392,7 @@ index 0032ed878251a90ea870b57e3c75884ea06e88de..0ece375dc0a7485019b3b0c95a760cc0
 +    gPortReplayRec = gPortReplayRec && sRecClip != NULL;
 +#endif
      gPortReplayBroken = !gPortReplayRec;
-@@ -1657,2 +1929,17 @@ static void rec_load_vertex(int dest, const Vtx_t* v, const int16_t* prev) {
+@@ -1657,2 +1902,17 @@ static void rec_load_vertex(int dest, const Vtx_t* v, const int16_t* prev) {
      s->slot = (uint16_t)slot;
 +#ifdef PORT_RGDS_NATIVE
 +    /* Same object-space/skinned interpolation and MP slots as the donor
@@ -1438,65 +1410,65 @@ index 0032ed878251a90ea870b57e3c75884ea06e88de..0ece375dc0a7485019b3b0c95a760cc0
 +    }
 +#endif
      sLoadSrc[dest] = (uint16_t)sRecSrcN++;
-@@ -1820,2 +2107,5 @@ const float* gfx_gpu_slot_row_ptr(uint16_t slot, int k) {
- 
+@@ -1820,2 +2080,5 @@ const float* gfx_gpu_slot_row_ptr(uint16_t slot, int k) {
+
 +#ifdef __3DS__
 +/* This CPU replay writes the Citro3D-specific portrait VBO. The Linux
 + * backend must use its own native replay storage and clip coordinates. */
  /* rewrite the VBO positions for replay k (0: t = 1/3, 1: t = 2/3, 2: the recorded t = 1) */
-@@ -1870,2 +2160,3 @@ void gfx_replay_positions(int k, bool z_is_from_0_to_1) {
+@@ -1870,2 +2133,3 @@ void gfx_replay_positions(int k, bool z_is_from_0_to_1) {
  }
 +#endif
- 
-@@ -1888,3 +2179,3 @@ static void gfx_sp_matrix(uint8_t parameters, const int32_t *addr) {
+
+@@ -1888,3 +2152,3 @@ static void gfx_sp_matrix(uint8_t parameters, const int32_t *addr) {
                  int sk = k ^ 1;
 -                int32_t fixed = ((int32_t)ip[sk] << 16) | fp[sk];
 +int32_t fixed = (int32_t)(((uint32_t)(uint16_t)ip[sk] << 16) | fp[sk]);
                  matrix[i][j] = fixed / 65536.0f;
-@@ -2393,2 +2684,6 @@ static void gfx_sp_vertex_gpu(size_t n_vertices, size_t dest_index, const Vtx* v
- 
+@@ -2393,2 +2657,6 @@ static void gfx_sp_vertex_gpu(size_t n_vertices, size_t dest_index, const Vtx* v
+
 +#ifdef PORT_RGDS_NATIVE
 +#include "rgds_clip.h"
 +#endif
 +
  static void gfx_sp_vertex_impl(size_t n_vertices, size_t dest_index, const Vtx *vertices) {
-@@ -2412,2 +2707,4 @@ static void gfx_sp_vertex_impl(size_t n_vertices, size_t dest_index, const Vtx *
+@@ -2412,2 +2680,4 @@ static void gfx_sp_vertex_impl(size_t n_vertices, size_t dest_index, const Vtx *
          sBatchStamp[dest_index] = 0; /* and so is its VBO copy in the current batch */
 +#endif
 +#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
          if (gPortReplayRec) {
-@@ -2447,2 +2744,5 @@ static void gfx_sp_vertex_impl(size_t n_vertices, size_t dest_index, const Vtx *
+@@ -2447,2 +2717,5 @@ static void gfx_sp_vertex_impl(size_t n_vertices, size_t dest_index, const Vtx *
          if (rsp.geometry_mode & G_FOG) {
 +#ifdef PORT_RGDS_NATIVE
 +            d->color.a = native_fog_factor(z, w, rsp.fog_mul, rsp.fog_offset);
 +#else
              if (fabsf(w) < 0.001f) {
-@@ -2461,2 +2761,3 @@ static void gfx_sp_vertex_impl(size_t n_vertices, size_t dest_index, const Vtx *
+@@ -2461,2 +2734,3 @@ static void gfx_sp_vertex_impl(size_t n_vertices, size_t dest_index, const Vtx *
              d->color.a = fog_z; // Use alpha variable to store fog factor
 +#endif
          } else {
-@@ -2479,6 +2780,13 @@ typedef struct {
+@@ -2479,6 +2753,13 @@ typedef struct {
      float c[4];       /* shade rgba 0..1 */
 +#ifdef __3DS__
      float s;          /* stereo: clip-space horizontal offset at full shift (stereo_offset); interpolated
                         * exactly like x/y so split edges stay on their neighbours' edges (no cracks) */
 +#endif
  } PVtx;
- 
+
 +/* per loaded vertex: packed form cached for the triangles sharing it (gfx_sp_tri1_impl) */
 +static PVtx sPVCache[MAX_VERTICES + 4];
 +static uint32_t sPVState = 1;
 +
 +#ifdef __3DS__
  /* PORT (2026-09-30): stereoscopic depth per vertex, in clip units for a shift of 1 (the shader scales it
-@@ -2492,6 +2800,2 @@ typedef struct {
+@@ -2492,6 +2773,2 @@ typedef struct {
   * screen; 0 when 3D is off. Vertices behind the camera (w <= 0, floors under it) follow the near slope. */
 -/* per loaded vertex: packed form cached for the triangles sharing it (gfx_sp_tri1_impl) */
 -static PVtx sPVCache[MAX_VERTICES + 4];
 -static uint32_t sPVState = 1;
 -
  #define STEREO_NEAR_SLOPE 1.0f /* 1 = true stereo everywhere (v4); the split below is skipped */
-@@ -2542,8 +2846,4 @@ static void stereo_probe_tri(const PVtx* t[3]) {
+@@ -2542,8 +2819,4 @@ static void stereo_probe_tri(const PVtx* t[3]) {
  static inline float stereo_conv(void) {
 -#ifdef __3DS__
      extern float gPortStereoSep, gPortStereoConv;
@@ -1505,17 +1477,17 @@ index 0032ed878251a90ea870b57e3c75884ea06e88de..0ece375dc0a7485019b3b0c95a760cc0
 -    return 0.0f;
 -#endif
  }
-@@ -2557,2 +2857,5 @@ static inline float stereo_offset(float w) {
- 
+@@ -2557,2 +2830,5 @@ static inline float stereo_offset(float w) {
+
 +#endif
 +
 +#if !defined(PORT_RGDS_NATIVE)
  /* split thresholds (settings split_ratio x100, split_px, split_depth: measurement knobs for the cost/accuracy
-@@ -2577,3 +2880,2 @@ void gfx_split_thresholds(int coarse) {
+@@ -2577,3 +2853,2 @@ void gfx_split_thresholds(int coarse) {
  #define SUBDIV_MAX_DEPTH gPortSplitDepth
 -#define SUBDIV_FLAT_RANGE (2.5f / 255.0f) /* shade/fog spread below which splitting changes nothing visible */
  /* settings.txt shade_split=0: no splitting for the N64's screen-linear shade/fog interpolation (the GPU
-@@ -2581,2 +2883,14 @@ void gfx_split_thresholds(int coarse) {
+@@ -2581,2 +2856,14 @@ void gfx_split_thresholds(int coarse) {
  int gPortShadeSplit = 1;
 +#define SUBDIV_ENABLED gPortShadeSplit
 +#else
@@ -1529,8 +1501,8 @@ index 0032ed878251a90ea870b57e3c75884ea06e88de..0ece375dc0a7485019b3b0c95a760cc0
 +#define SUBDIV_ENABLED (!(rendering_state.cc_id1 & RGDS_SHADER_OPT_AFFINE_UV))
 +#endif
 +#define SUBDIV_FLAT_RANGE (2.5f / 255.0f) /* shade/fog spread below which splitting changes nothing visible */
- 
-@@ -2667,2 +2981,17 @@ static void tj_add(float x0, float y0, float x1, float y1, float x2, float y2, i
+
+@@ -2667,2 +2954,17 @@ static void tj_add(float x0, float y0, float x1, float y1, float x2, float y2, i
  #endif
 +#ifdef PORT_RGDS_NATIVE
 +/* RDP SET_PRIM_DEPTH supplies a 15-bit window-space depth.
@@ -1548,13 +1520,13 @@ index 0032ed878251a90ea870b57e3c75884ea06e88de..0ece375dc0a7485019b3b0c95a760cc0
 +}
 +#endif
  static void gfx_pack_tri(const PVtx* t[3], bool z_is_from_0_to_1) {
-@@ -2703,2 +3032,5 @@ static void gfx_pack_tri(const PVtx* t[3], bool z_is_from_0_to_1) {
+@@ -2703,2 +3005,5 @@ static void gfx_pack_tri(const PVtx* t[3], bool z_is_from_0_to_1) {
          float z = p->z, w = p->w;
 +#ifdef PORT_RGDS_NATIVE
 +        if (native_prim_z_enabled()) z = native_prim_z_ndc() * w;
 +#endif
          if (z_is_from_0_to_1) {
-@@ -2718,3 +3050,34 @@ static void gfx_pack_tri(const PVtx* t[3], bool z_is_from_0_to_1) {
+@@ -2718,3 +3023,34 @@ static void gfx_pack_tri(const PVtx* t[3], bool z_is_from_0_to_1) {
          buf_vbo[buf_vbo_len++] = p->c[3];
 +#ifdef __3DS__
          buf_vbo[buf_vbo_len++] = p->s;
@@ -1589,51 +1561,51 @@ index 0032ed878251a90ea870b57e3c75884ea06e88de..0ece375dc0a7485019b3b0c95a760cc0
 +        }
 +#endif
      }
-@@ -2738,3 +3101,5 @@ static void pvtx_mid_screen(const PVtx* a, const PVtx* b, PVtx* m) {
+@@ -2738,3 +3074,5 @@ static void pvtx_mid_screen(const PVtx* a, const PVtx* b, PVtx* m) {
      }
 +#ifdef __3DS__
      m->s = 0.5f * (a->s * qa + b->s * qb) * w; /* like x/y: the split point stays on the shifted edge */
 +#endif
  }
-@@ -2763,3 +3128,3 @@ static float pvtx_edge_score(const PVtx* a, const PVtx* b) {
+@@ -2763,3 +3101,3 @@ static float pvtx_edge_score(const PVtx* a, const PVtx* b) {
  static bool sub_edge_splits(const PVtx* a, const PVtx* b, int level) {
 -    return level < SUBDIV_MAX_DEPTH && gPortShadeSplit && pvtx_edge_score(a, b) > 0.0f;
 +    return level < SUBDIV_MAX_DEPTH && SUBDIV_ENABLED && pvtx_edge_score(a, b) > 0.0f;
  }
-@@ -2772,3 +3137,3 @@ static void gfx_subdiv_tri(const PVtx* a, const PVtx* b, const PVtx* c, const ui
+@@ -2772,3 +3110,3 @@ static void gfx_subdiv_tri(const PVtx* a, const PVtx* b, const PVtx* c, const ui
          for (int e = 0; e < 3; e++) {
 -            if (lv[e] < SUBDIV_MAX_DEPTH && gPortShadeSplit) {
 +            if (lv[e] < SUBDIV_MAX_DEPTH && SUBDIV_ENABLED) {
                  float sc = pvtx_edge_score(t[e], t[(e + 1) % 3]);
-@@ -2833,3 +3198,5 @@ static void gfx_subdiv_outline(const PVtx* a, const PVtx* b, const PVtx* c, bool
+@@ -2833,3 +3171,5 @@ static void gfx_subdiv_outline(const PVtx* a, const PVtx* b, const PVtx* c, bool
      }
 +#ifdef __3DS__
      g.s = (a->s + b->s + c->s) * (1.0f / 3.0f);
 +#endif
      for (i = 0; i < n; i++) {
-@@ -2859,3 +3226,5 @@ static void pvtx_lerp_clip(const PVtx* a, const PVtx* b, float t, PVtx* o) {
+@@ -2859,3 +3199,5 @@ static void pvtx_lerp_clip(const PVtx* a, const PVtx* b, float t, PVtx* o) {
      }
 +#ifdef __3DS__
      o->s = a->s + (b->s - a->s) * t;
 +#endif
  }
-@@ -2873,2 +3242,3 @@ static void gfx_emit_tri_one(const PVtx* a, const PVtx* b, const PVtx* c, bool z
+@@ -2873,2 +3215,3 @@ static void gfx_emit_tri_one(const PVtx* a, const PVtx* b, const PVtx* c, bool z
  static void gfx_emit_tri(const PVtx* a, const PVtx* b, const PVtx* c, bool zf) {
 +#ifdef __3DS__
      float cv = stereo_conv();
-@@ -2886,5 +3256,3 @@ static void gfx_emit_tri(const PVtx* a, const PVtx* b, const PVtx* c, bool zf) {
+@@ -2886,5 +3229,3 @@ static void gfx_emit_tri(const PVtx* a, const PVtx* b, const PVtx* c, bool zf) {
      }
 -#ifdef __3DS__
      sCurVidx = NULL; /* pieces split at the convergence plane are new vertices */
 -#endif
      PVtx side[2][4];
-@@ -2913,4 +3281,30 @@ static void gfx_emit_tri(const PVtx* a, const PVtx* b, const PVtx* c, bool zf) {
+@@ -2913,3 +3254,29 @@ static void gfx_emit_tri(const PVtx* a, const PVtx* b, const PVtx* c, bool zf) {
      }
 +#else
 +    gfx_emit_tri_one(a, b, c, zf);
 +#endif
- }
-
++}
++
 +#ifdef PORT_RGDS_NATIVE
 +/* Preserve the whole source triangle for this narrow read-only cloud
 + * material. A clip vertex baked at the current guard band cannot recover
@@ -1654,11 +1626,10 @@ index 0032ed878251a90ea870b57e3c75884ea06e88de..0ece375dc0a7485019b3b0c95a760cc0
 +    for (unsigned i=0; i<3; ++i)
 +        tri[i]=(struct RgdsClipVertex){t[i]->x,t[i]->y,t[i]->z,t[i]->w,t[i]->c};
 +    return rgds_cloud_replay_safe(tri,sRecTriSrc,sRecSrcN,sNativeSrcClip);
-+}
+ }
 +#endif
-+
- static void gfx_emit_tri_one(const PVtx* a, const PVtx* b, const PVtx* c, bool zf) {
-@@ -2928,2 +3322,17 @@ static void gfx_emit_tri_one(const PVtx* a, const PVtx* b, const PVtx* c, bool z
+
+@@ -2928,2 +3295,17 @@ static void gfx_emit_tri_one(const PVtx* a, const PVtx* b, const PVtx* c, bool z
      }
 +#ifdef PORT_RGDS_NATIVE
 +    if (outside && sNativeRecording && sRecTriOk) {
@@ -1676,7 +1647,7 @@ index 0032ed878251a90ea870b57e3c75884ea06e88de..0ece375dc0a7485019b3b0c95a760cc0
 +    }
 +#endif
      if (!outside) {
-@@ -3003,2 +3412,10 @@ static void gfx_emit_tri_one(const PVtx* a, const PVtx* b, const PVtx* c, bool z
+@@ -3003,2 +3385,10 @@ static void gfx_emit_tri_one(const PVtx* a, const PVtx* b, const PVtx* c, bool z
      for (int i = 0; i < n; i++) {
 +#ifdef PORT_RGDS_NATIVE
 +        /* Match Miyoo project(): fog is derived from the clipped
@@ -1687,7 +1658,7 @@ index 0032ed878251a90ea870b57e3c75884ea06e88de..0ece375dc0a7485019b3b0c95a760cc0
 +        }
 +#endif
          pvtx_clamp_near(&poly[i]);
-@@ -3027,3 +3444,12 @@ static inline void gfx_select_target(void) {
+@@ -3027,3 +3417,12 @@ static inline void gfx_select_target(void) {
  static void gfx_select_target_slow(void) {
 -#ifdef __3DS__
 +#ifdef PORT_RGDS_NATIVE
@@ -1701,8 +1672,8 @@ index 0032ed878251a90ea870b57e3c75884ea06e88de..0ece375dc0a7485019b3b0c95a760cc0
 +    }
 +#elif defined(__3DS__)
      extern void Port3ds_SetDrawTarget(void* addr, int width, int height);
-@@ -3790,2 +4216,29 @@ static void gpu_emit_tri(const uint8_t vidx[3]) {
- 
+@@ -3790,2 +4189,29 @@ static void gpu_emit_tri(const uint8_t vidx[3]) {
+
 +#ifdef PORT_RGDS_NATIVE
 +/* Call only after the canonical pose is outside. Keep the original
 + * inexpensive rejection when both alternate poses are outside too. */
@@ -1731,13 +1702,13 @@ index 0032ed878251a90ea870b57e3c75884ea06e88de..0ece375dc0a7485019b3b0c95a760cc0
 +#endif
 +
  static void gfx_sp_tri1_impl(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_idx);
-@@ -3805,2 +4258,5 @@ static void gfx_sp_tri1_impl(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_id
+@@ -3805,2 +4231,5 @@ static void gfx_sp_tri1_impl(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_id
      gfx_port_tri_count++;
 +#ifdef PORT_RGDS_NATIVE
 +    if (mote_trace.depth > 0) p110_trace_first_triangle();
 +#endif
  #ifdef __3DS__
-@@ -3830,4 +4286,11 @@ static void gfx_sp_tri1_impl(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_id
+@@ -3830,4 +4259,11 @@ static void gfx_sp_tri1_impl(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_id
      if (v1->clip_rej & v2->clip_rej & v3->clip_rej) {
 +#ifdef PORT_RGDS_NATIVE
 +        const uint8_t vertices[] = {vtx1_idx, vtx2_idx, vtx3_idx};
@@ -1749,7 +1720,7 @@ index 0032ed878251a90ea870b57e3c75884ea06e88de..0ece375dc0a7485019b3b0c95a760cc0
          return;
 +#endif
      }
-@@ -3878,2 +4341,10 @@ static void gfx_sp_tri1_impl(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_id
+@@ -3878,2 +4314,10 @@ static void gfx_sp_tri1_impl(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_id
      bool depth_test = (rsp.geometry_mode & G_ZBUFFER) == G_ZBUFFER;
 +#ifdef PORT_RGDS_NATIVE
 +    /* G_ZBUFFER controls RSP vertex Z; RDP Z_CMP controls compare.
@@ -1760,7 +1731,7 @@ index 0032ed878251a90ea870b57e3c75884ea06e88de..0ece375dc0a7485019b3b0c95a760cc0
 +                 (depth_test || native_prim_z_enabled());
 +#endif
      if (depth_test != rendering_state.depth_test) {
-@@ -3925,4 +4396,14 @@ static void gfx_sp_tri1_impl(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_id
+@@ -3925,4 +4369,14 @@ static void gfx_sp_tri1_impl(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_id
      bool alpha_threshold = (rdp.other_mode_l & (3U << G_MDSFT_ALPHACOMPARE)) == G_AC_THRESHOLD;
 +#ifdef PORT_RGDS_NATIVE
 +    static struct RgdsBlendCache blend_cache = {.key=~0u};
@@ -1774,8 +1745,8 @@ index 0032ed878251a90ea870b57e3c75884ea06e88de..0ece375dc0a7485019b3b0c95a760cc0
      bool use_alpha = blend || texture_edge;
      bool cutout = texture_edge || (alpha_threshold && blend);
 +#endif
- 
-@@ -3931,3 +4412,7 @@ static void gfx_sp_tri1_impl(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_id
+
+@@ -3931,3 +4385,7 @@ static void gfx_sp_tri1_impl(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_id
      static uint32_t sKeyFlags = ~0u, sKeyUsage;
 -    uint32_t keyFlags = (two_cycle ? 1 : 0) | (use_alpha ? 2 : 0);
 +    bool test_first_alpha = false;
@@ -1784,12 +1755,12 @@ index 0032ed878251a90ea870b57e3c75884ea06e88de..0ece375dc0a7485019b3b0c95a760cc0
 +#endif
 +    uint32_t keyFlags = (two_cycle ? 1 : 0) | (use_alpha ? 2 : 0) | (test_first_alpha ? 4 : 0);
      if (rdp.combine_mode != sKeyRaw || keyFlags != sKeyFlags) {
-@@ -3935,3 +4420,3 @@ static void gfx_sp_tri1_impl(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_id
+@@ -3935,3 +4393,3 @@ static void gfx_sp_tri1_impl(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_id
          sKeyFlags = keyFlags;
 -        sKeyVal = gfx_cc_key(two_cycle, use_alpha);
 +        sKeyVal = gfx_cc_key(two_cycle, use_alpha, test_first_alpha);
          sKeyUsage = gfx_cc_usage(sKeyVal);
-@@ -3940,4 +4425,18 @@ static void gfx_sp_tri1_impl(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_id
+@@ -3940,4 +4398,18 @@ static void gfx_sp_tri1_impl(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_id
      uint32_t usage = sKeyUsage;
 +#ifdef PORT_RGDS_NATIVE
 +    uint32_t cc_id1 = rgds_material_flags(material, usage, rdp.other_mode_h, rdp.other_mode_l, rgba16);
@@ -1808,21 +1779,21 @@ index 0032ed878251a90ea870b57e3c75884ea06e88de..0ece375dc0a7485019b3b0c95a760cc0
 +    }
 +#endif
      if (rendering_state.shader_program == NULL || cc_id0 != rendering_state.cc_id0 || cc_id1 != rendering_state.cc_id1) {
-@@ -3960,2 +4459,6 @@ static void gfx_sp_tri1_impl(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_id
+@@ -3960,2 +4432,6 @@ static void gfx_sp_tri1_impl(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_id
      memset(&consts, 0, sizeof(consts));
 +#ifdef PORT_RGDS_NATIVE
 +    if (cc_id1 & RGDS_SHADER_OPT_ALPHA_THRESHOLD)
 +        consts.alpha_ref = rdp.blend_alpha;
 +#endif
      if (usage & ((1u << (8 + CCS_PRIM)) | (1u << (8 + CCS_PRIMA)))) {
-@@ -3969,2 +4472,6 @@ static void gfx_sp_tri1_impl(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_id
+@@ -3969,2 +4445,6 @@ static void gfx_sp_tri1_impl(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_id
      }
 +#ifdef PORT_RGDS_NATIVE
 +    else if (cc_id1 & RGDS_SHADER_OPT_BLEND_FOG_WEIGHT)
 +        consts.fog[3] = rdp.fog_color.a;
 +#endif
      if (usage & (1u << (8 + CCS_PRIMLODF))) {
-@@ -3985,2 +4492,11 @@ static void gfx_sp_tri1_impl(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_id
+@@ -3985,2 +4465,11 @@ static void gfx_sp_tri1_impl(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_id
          consts.lod_frac = distance_frac * 255.0f;
 +#ifdef PORT_RGDS_NATIVE
 +        /* ParaLLEl-RDP compute_lod_2cycle: in clamp mode, max_level=0
@@ -1834,7 +1805,7 @@ index 0032ed878251a90ea870b57e3c75884ea06e88de..0ece375dc0a7485019b3b0c95a760cc0
 +            consts.lod_frac = 255;
 +#endif
      }
-@@ -4006,2 +4522,20 @@ static void gfx_sp_tri1_impl(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_id
+@@ -4006,2 +4495,20 @@ static void gfx_sp_tri1_impl(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_id
      bool linear_filter = (rdp.other_mode_h & (3U << G_MDSFT_TEXTFILT)) != G_TF_POINT;
 +#ifdef PORT_RGDS_NATIVE
 +    /* A cached texture may be used by both units with different wrap
@@ -1855,19 +1826,19 @@ index 0032ed878251a90ea870b57e3c75884ea06e88de..0ece375dc0a7485019b3b0c95a760cc0
 +    }
 +#endif
      for (int i = 0; i < 2; i++) {
-@@ -4010,2 +4544,5 @@ static void gfx_sp_tri1_impl(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_id
+@@ -4010,2 +4517,5 @@ static void gfx_sp_tri1_impl(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_id
          if (used_textures[i]) {
 +#ifdef PORT_RGDS_NATIVE
 +            bool imported = rdp.textures_changed[i];
 +#endif
              if (rdp.textures_changed[i]) {
-@@ -4013,2 +4550,5 @@ static void gfx_sp_tri1_impl(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_id
+@@ -4013,2 +4523,5 @@ static void gfx_sp_tri1_impl(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_id
                  import_texture(i, ti);
 +#ifdef PORT_RGDS_NATIVE
 +                if (rgds_gles_error()[0]) return;
 +#endif
                  rdp.textures_changed[i] = false;
-@@ -4017,3 +4557,10 @@ static void gfx_sp_tri1_impl(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_id
+@@ -4017,3 +4530,10 @@ static void gfx_sp_tri1_impl(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_id
              struct TextureHashmapNode* node = rendering_state.textures[i];
 +#ifdef PORT_RGDS_NATIVE
 +            if (imported || linear_filter != unit_filter[i] || t->cms != unit_cms[i] || t->cmt != unit_cmt[i]) {
@@ -1878,38 +1849,38 @@ index 0032ed878251a90ea870b57e3c75884ea06e88de..0ece375dc0a7485019b3b0c95a760cc0
              if (linear_filter != node->linear_filter || t->cms != node->cms || t->cmt != node->cmt) {
 +#endif
                  gfx_flush();
-@@ -4154,3 +4701,5 @@ emit_vertices:;
+@@ -4154,3 +4674,5 @@ emit_vertices:;
          p->c[3] = v_arr[i]->color.a * (1.0f / 255.0f);
 +#ifdef __3DS__
          p->s = stereo_offset(p->w);
 +#endif
          sPVCache[vidx[i]] = *p;
-@@ -4162,3 +4711,5 @@ emit_vertices:;
+@@ -4162,3 +4684,5 @@ emit_vertices:;
          sCurVidx = vidx; /* unsplit, the triangle's vertices are the loaded ones (reusable) */
 -        if (gPortReplayRec) { /* replay recipes of split/clipped pieces refer to these three */
 +#endif
 +#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
 +        if (gPortReplayRec) {
              int i;
-@@ -4176,2 +4727,4 @@ emit_vertices:;
+@@ -4176,2 +4700,4 @@ emit_vertices:;
          sCurVidx = NULL;
 +#endif
 +#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
          sRecTriOk = 0;
-@@ -4309,2 +4862,5 @@ static void gfx_sp_moveword(uint8_t index, uint16_t offset, uint32_t data) {
+@@ -4309,2 +4835,5 @@ static void gfx_sp_moveword(uint8_t index, uint16_t offset, uint32_t data) {
  static void gfx_sp_texture(uint16_t sc, uint16_t tc, uint8_t level, uint8_t tile, uint8_t on) {
 +#ifdef PORT_RGDS_NATIVE
 +    rdp.texture_level = level & 7u;
 +#endif
      rsp.texture_scaling_factor.s = sc;
-@@ -4405,2 +4961,6 @@ static void gfx_dp_set_tile(uint8_t fmt, uint32_t siz, uint32_t line, uint32_t t
+@@ -4405,2 +4934,6 @@ static void gfx_dp_set_tile(uint8_t fmt, uint32_t siz, uint32_t line, uint32_t t
      t->cmt = cmt;
 +#ifdef PORT_RGDS_NATIVE
 +    t->masks = masks & 15u;
 +    t->maskt = maskt & 15u;
 +#endif
      t->shifts = shifts;
-@@ -4457,2 +5017,21 @@ static void gfx_dp_load_tlut(uint8_t tile, uint32_t high_index) {
+@@ -4457,2 +4990,21 @@ static void gfx_dp_load_tlut(uint8_t tile, uint32_t high_index) {
      sTlutHashValid = 0; /* palette hashes are recomputed on the next CI lookup */
 +#ifdef PORT_RGDS_NATIVE
 +    /* Standard upper-bank TLUT loads replicate each big-endian entry
@@ -1931,7 +1902,7 @@ index 0032ed878251a90ea870b57e3c75884ea06e88de..0ece375dc0a7485019b3b0c95a760cc0
 +    }
 +#endif
      rdp.textures_changed[0] = true;
-@@ -4517,2 +5096,8 @@ static void gfx_dp_load_block(uint8_t tile, uint32_t uls, uint32_t ult, uint32_t
+@@ -4517,2 +5069,8 @@ static void gfx_dp_load_block(uint8_t tile, uint32_t uls, uint32_t ult, uint32_t
      uint32_t size_bytes = (lrs + 1) << word_size_shift;
 +#ifdef PORT_RGDS_NATIVE
 +    const struct TileDesc *load_desc = &rdp.tiles[tile & 7];
@@ -1940,13 +1911,13 @@ index 0032ed878251a90ea870b57e3c75884ea06e88de..0ece375dc0a7485019b3b0c95a760cc0
 +                         uls, ult, dxt, rdp.texture_to_load.addr, size_bytes);
 +#endif
      rdp.loaded_texture[slot].size_bytes = size_bytes;
-@@ -4522,2 +5107,5 @@ static void gfx_dp_load_block(uint8_t tile, uint32_t uls, uint32_t ult, uint32_t
+@@ -4522,2 +5080,5 @@ static void gfx_dp_load_block(uint8_t tile, uint32_t uls, uint32_t ult, uint32_t
      rdp.loaded_texture[slot].full_image_line_size_bytes = rdp.loaded_texture[slot].size_bytes;
 +#ifdef PORT_RGDS_NATIVE
 +    rdp.loaded_texture[slot].load_tile_pitch = 0;
 +#endif
      
-@@ -4562,2 +5150,13 @@ static void gfx_dp_load_tile(uint8_t tile, uint32_t uls, uint32_t ult, uint32_t
+@@ -4562,2 +5123,13 @@ static void gfx_dp_load_tile(uint8_t tile, uint32_t uls, uint32_t ult, uint32_t
      rdp.loaded_texture[slot].full_image_line_size_bytes = full_line;
 +#ifdef PORT_RGDS_NATIVE
 +    rdp.loaded_texture[slot].load_tile_pitch = rdp.tiles[tile & 7].line_size_bytes;
@@ -1960,7 +1931,7 @@ index 0032ed878251a90ea870b57e3c75884ea06e88de..0ece375dc0a7485019b3b0c95a760cc0
 +                         tile_width <= rdp.texture_to_load.width-offset_x);
 +#endif
      rdp.textures_changed[0] = true;
-@@ -4743,2 +5342,9 @@ static void gfx_dp_texture_rectangle_impl(int32_t ulx, int32_t uly, int32_t lrx,
+@@ -4743,2 +5315,9 @@ static void gfx_dp_texture_rectangle_impl(int32_t ulx, int32_t uly, int32_t lrx,
      bool one_to_one = (dsdx == (1 << 10) || dsdx == -(1 << 10)) && (dtdy == (1 << 10) || dtdy == -(1 << 10));
 +#ifdef PORT_RGDS_NATIVE
 +    /* Keep the donor's integer-aligned HUD shortcut. Fractional S/T
@@ -1970,15 +1941,15 @@ index 0032ed878251a90ea870b57e3c75884ea06e88de..0ece375dc0a7485019b3b0c95a760cc0
 +        !rdp.tiles[tile & 7].shifts && !rdp.tiles[tile & 7].shiftt;
 +#endif
      if (one_to_one) {
-@@ -4854,2 +5460,6 @@ static void gfx_dp_set_color_image(uint32_t format, uint32_t size, uint32_t widt
+@@ -4854,2 +5433,6 @@ static void gfx_dp_set_color_image(uint32_t format, uint32_t size, uint32_t widt
      rdp.color_image_width = width + 1; /* the command carries width - 1 */
 +#ifdef PORT_RGDS_NATIVE
 +    rdp.color_image_format = format;
 +    rdp.color_image_size = size;
 +#endif
      sTargetDirty = true;
-@@ -4857,2 +5467,12 @@ static void gfx_dp_set_color_image(uint32_t format, uint32_t size, uint32_t widt
- 
+@@ -4857,2 +5440,12 @@ static void gfx_dp_set_color_image(uint32_t format, uint32_t size, uint32_t widt
+
 +/* Both partial SETOTHERMODE_H and the complete RDPSETOTHERMODE may
 + * change TLUT interpretation without reloading palette or index bytes. */
 +static void gfx_set_other_mode_h(uint32_t mode) {
@@ -1990,12 +1961,12 @@ index 0032ed878251a90ea870b57e3c75884ea06e88de..0ece375dc0a7485019b3b0c95a760cc0
 +}
 +
  static void gfx_sp_set_other_mode(uint32_t shift, uint32_t num_bits, uint64_t mode) {
-@@ -4862,3 +5482,3 @@ static void gfx_sp_set_other_mode(uint32_t shift, uint32_t num_bits, uint64_t mo
+@@ -4862,3 +5455,3 @@ static void gfx_sp_set_other_mode(uint32_t shift, uint32_t num_bits, uint64_t mo
      rdp.other_mode_l = (uint32_t)om;
 -    rdp.other_mode_h = (uint32_t)(om >> 32);
 +    gfx_set_other_mode_h((uint32_t)(om >> 32));
  }
-@@ -4927,2 +5547,7 @@ static inline void *seg_addr(uintptr_t w1) {
+@@ -4927,2 +5520,7 @@ static inline void *seg_addr(uintptr_t w1) {
      }
 +#elif defined(PORT_RGDS_NATIVE)
 +    if (w1 == 0 || w1 >= 0x10000000u) return (void*)w1;
@@ -2003,7 +1974,7 @@ index 0032ed878251a90ea870b57e3c75884ea06e88de..0ece375dc0a7485019b3b0c95a760cc0
 +    if (!v || v > UINTPTR_MAX - (w1 & 0x00ffffffu)) __builtin_trap();
 +    return (void*)(v + (w1 & 0x00ffffffu));
  #else
-@@ -5149,2 +5774,7 @@ static void gfx_run_dl(Gfx* cmd) {
+@@ -5149,2 +5747,7 @@ static void gfx_run_dl(Gfx* cmd) {
                  break;
 +#elif defined(PORT_RGDS_NATIVE)
 +            case (uint8_t)G_NOOP:
@@ -2011,7 +1982,7 @@ index 0032ed878251a90ea870b57e3c75884ea06e88de..0ece375dc0a7485019b3b0c95a760cc0
 +                    interp_group(cmd->words.w0, cmd->words.w1);
 +                break;
  #endif
-@@ -5172,2 +5802,10 @@ static void gfx_run_dl(Gfx* cmd) {
+@@ -5172,2 +5775,10 @@ static void gfx_run_dl(Gfx* cmd) {
  #ifdef F3DEX_GBI_2
 +#ifdef PORT_RGDS_NATIVE
 +                /* Donor documents the logo's raw LookAt at 01:002e50 as
@@ -2022,7 +1993,7 @@ index 0032ed878251a90ea870b57e3c75884ea06e88de..0ece375dc0a7485019b3b0c95a760cc0
 +                    (C0(8,8)*8==24&&cmd->words.w1==0x01002e60u)))break;
 +#endif
                  gfx_sp_movemem(C0(0, 8), C0(8, 8) * 8, seg_addr(cmd->words.w1));
-@@ -5214,3 +5852,20 @@ static void gfx_run_dl(Gfx* cmd) {
+@@ -5214,3 +5825,20 @@ static void gfx_run_dl(Gfx* cmd) {
                      // Push return address
 +#ifdef PORT_RGDS_NATIVE
 +                    Gfx *target=(Gfx *)seg_addr(cmd->words.w1);
@@ -2043,7 +2014,7 @@ index 0032ed878251a90ea870b57e3c75884ea06e88de..0ece375dc0a7485019b3b0c95a760cc0
                      gfx_run_dl((Gfx *)seg_addr(cmd->words.w1));
 +#endif
                  } else {
-@@ -5262,3 +5917,13 @@ static void gfx_run_dl(Gfx* cmd) {
+@@ -5262,3 +5890,13 @@ static void gfx_run_dl(Gfx* cmd) {
                  if (v0 <= vn && vn < MAX_VERTICES && rej != 0) {
 +#ifdef PORT_RGDS_NATIVE
 +                    uint8_t vertices[MAX_VERTICES];
@@ -2057,12 +2028,12 @@ index 0032ed878251a90ea870b57e3c75884ea06e88de..0ece375dc0a7485019b3b0c95a760cc0
                      return;
 +#endif
                  }
-@@ -5333,3 +5998,3 @@ static void gfx_run_dl(Gfx* cmd) {
+@@ -5333,3 +5971,3 @@ static void gfx_run_dl(Gfx* cmd) {
                   * (e.g. the HUD drew in FILL cycle with the scene's FOG blender -> flat dark boxes). */
 -                rdp.other_mode_h = cmd->words.w0 & 0x00FFFFFFu;
 +                gfx_set_other_mode_h(cmd->words.w0 & 0x00FFFFFFu);
                  rdp.other_mode_l = cmd->words.w1;
-@@ -5363,2 +6028,10 @@ static void gfx_run_dl(Gfx* cmd) {
+@@ -5363,2 +6001,10 @@ static void gfx_run_dl(Gfx* cmd) {
                  break;
 +#ifdef PORT_RGDS_NATIVE
 +            case G_SETPRIMDEPTH:
@@ -2073,7 +2044,7 @@ index 0032ed878251a90ea870b57e3c75884ea06e88de..0ece375dc0a7485019b3b0c95a760cc0
 +                break;
 +#endif
              case G_SETFOGCOLOR:
-@@ -5366,2 +6039,9 @@ static void gfx_run_dl(Gfx* cmd) {
+@@ -5366,2 +6012,9 @@ static void gfx_run_dl(Gfx* cmd) {
                  break;
 +#ifdef PORT_RGDS_NATIVE
 +            case G_SETBLENDCOLOR:
@@ -2083,19 +2054,19 @@ index 0032ed878251a90ea870b57e3c75884ea06e88de..0ece375dc0a7485019b3b0c95a760cc0
 +                break;
 +#endif
              case G_SETFILLCOLOR:
-@@ -5484,3 +6164,3 @@ void gfx_start_frame(void) {
+@@ -5484,3 +6137,3 @@ void gfx_start_frame(void) {
      rsp.lights_changed = true;
 -    sPVState++; /* the stereo convergence changes per frame */
 +    sPVState++; /* Do not reuse packed vertices across frames. */
  #ifdef __3DS__
-@@ -5497,2 +6177,6 @@ void gfx_start_frame(void) {
+@@ -5497,2 +6150,6 @@ void gfx_start_frame(void) {
      sBgThisFrame = 0;
 +#ifdef PORT_RGDS_NATIVE
 +    /* Game tasks begin in F3DEX2; microcode changes are local to the DL. */
 +    sUcodeS2dex = false;
 +#endif
      if (!gPortEventsExternal) {
-@@ -5576,2 +6260,9 @@ void gfx_run(Gfx *commands) {
+@@ -5576,2 +6233,9 @@ void gfx_run(Gfx *commands) {
      }
 +#elif defined(PORT_RGDS_NATIVE)
 +    if (sNativeRecording) {
@@ -2105,14 +2076,14 @@ index 0032ed878251a90ea870b57e3c75884ea06e88de..0ece375dc0a7485019b3b0c95a760cc0
 +        }
 +    }
  #endif
-@@ -5619,2 +6310,5 @@ void gfx_run(Gfx *commands) {
+@@ -5619,2 +6283,5 @@ void gfx_run(Gfx *commands) {
      //printf("Process %f %f\n", t1, t1 - t0);
 +#ifdef PORT_RGDS_NATIVE
 +    if (sNativeRecording) return; /* seal, draw and present in the native loop */
 +#endif
  #ifdef __3DS__
-@@ -5681,2 +6375,20 @@ void gfx_replay_frame(int k) {
- 
+@@ -5681,2 +6348,20 @@ void gfx_replay_frame(int k) {
+
 +#ifdef PORT_RGDS_NATIVE
 +/* Called exactly once after the game has built a logic update's display list.
 + * The original interpreter does one walk. The native backend owns the draw
@@ -2141,7 +2112,7 @@ index 6903597c02dbbce83c61bbb8414f4d7b48e1ab9e..7ba12d10b56c166e4b6cfd303bdcc360
 +#ifdef PORT_RGDS_NATIVE
 +int gfx_rgds_record_frame(Gfx *commands);
 +#endif
- 
+
 diff --git a/port/src/jpeg_port.c b/port/src/jpeg_port.c
 index d0d37fd4f768fdc18b91c6f048198134f1e680ca..b947b5be75d842299d074c385234d33b7d97a04c 100644
 --- a/port/src/jpeg_port.c
@@ -2152,7 +2123,7 @@ index d0d37fd4f768fdc18b91c6f048198134f1e680ca..b947b5be75d842299d074c385234d33b
 +#include <stdio.h>
 +#include "native_texture_order.h"
 +#endif
- 
+
 @@ -133,3 +137,3 @@ static void idct_block(const float in[64], float* plane, int stride, int ox, int
  static int decode(const uint8_t* d, int len, uint16_t* out) {
 -    uint16_t qt[4][64];
@@ -2258,7 +2229,7 @@ index a5edd3b99df5eefc7d86a6d444ba70946b31250d..2aa6e8bc8502173b97a2d320c7f30566
 +#ifndef PORT_RGDS_NATIVE
  int _Printf() { return 0; }
 +#endif
- 
+
 diff --git a/port/src/sched_shim.c b/port/src/sched_shim.c
 index 43d7ea8330b44056283cdcffdc6627fcc52c53dd..095f0036817c6032da2c690563b87abb1b614cfa 100644
 --- a/port/src/sched_shim.c
@@ -2279,7 +2250,7 @@ index 69adc917a7c6db09f7538b2dc503743b4e731520..8d0d4b2c2115c4e430026617ad7ef431
 +#include "native_lowmem.h"
 +extern void abort(void);
 +#endif
- 
+
 @@ -31,2 +35,6 @@ void SysCfb_Init(s32 n64dd) {
        sSysCfbFbPtr[1] = (uintptr_t)linearAlloc(bytes); }
 +#elif defined(PORT_RGDS_NATIVE)
@@ -2339,7 +2310,7 @@ index f0c52473552079924bed1def894a1a869ee4e98c..59cb054f6b40775bfb529f2754ad5b0e
 +int gPortAgonyActive = 0;
 +int gPortTargetActive = 0;
 +short gPortTargetHp = 0, gPortTargetMaxHp = 0;
- 
+
 @@ -352,3 +371,27 @@ void Port_GetHudInfo(PortHudInfo* h) {
          h->cAmmo[i] = Port_AmmoFor(h->cItem[i]);
 +        h->cSlots[i] = gSaveContext.save.info.equips.cButtonSlots[i];
@@ -2415,7 +2386,7 @@ index 65e20af9e5b4ae7aece2208cbf1017f51eafd170..32ab9641458c4fbe88fc40ca5b2f91ae
 +#endif
      const uint32_t* depth;
 @@ -50,2 +53,3 @@ uint16_t PortZBuf_Read(int x, int y) {
- 
+
 +    if (x < 0 || x >= 320 || y < 0 || y >= 240) return N64_Z_FAR;
      Port3ds_RequestDepth(); /* keeps the per-frame readback alive while the game samples depth */
 @@ -55,2 +59,7 @@ uint16_t PortZBuf_Read(int x, int y) {
@@ -2435,7 +2406,7 @@ index f80192808d79bc801530b69a265f5c2ece8843c1..5cbe7377334c7a99f77a13eed7da2c8e
 --- a/src/audio/game/general.c
 +++ b/src/audio/game/general.c
 @@ -3148,3 +3148,3 @@ void Audio_ClearSariaBgmAtPos(Vec3f* pos) {
- 
+
 -#ifdef __3DS__
 +#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
  /**
@@ -2444,7 +2415,7 @@ index 8e8847ad3a6292dc68f9eed574d901bf60018c43..8e8b2eee3a400b5a29b256f5f68a7515
 --- a/src/audio/internal/effects.c
 +++ b/src/audio/internal/effects.c
 @@ -79,2 +79,25 @@ void Audio_SequencePlayerProcessSound(SequencePlayer* seqPlayer) {
- 
+
 +#ifdef PORT_RGDS_NATIVE
 +    {
 +        extern f32 PortRgds_AudioChannelGain(s32 isSfx);
@@ -2472,9 +2443,9 @@ index 8e8847ad3a6292dc68f9eed574d901bf60018c43..8e8b2eee3a400b5a29b256f5f68a7515
 @@ -82,2 +105,3 @@ void Audio_SequencePlayerProcessSound(SequencePlayer* seqPlayer) {
      }
 +#endif
- 
+
 @@ -256,3 +280,3 @@ void Audio_AdsrInit(AdsrState* adsr, EnvelopePoint* envelope, s16* volOut) {
- 
+
 -#ifdef __3DS__
 +#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
  /* PORT (2026-09-30): envelopes come from soundfont data (byteswapped to native at load) or, for channels
@@ -2507,7 +2478,7 @@ index e00e7af43d3a2a4acc0ac29a52c08209a1e7e555..ba26e1852bfc4974ed1b8166761eccd0
 +extern void PortRgds_AudioForgetTransientFonts(void);
 +extern void PortRgds_AudioCancelPreload(AudioPreloadReq* preload);
 +#endif
- 
+
 @@ -99,2 +105,5 @@ void AudioHeap_DiscardFont(s32 fontId) {
      }
 +#ifdef PORT_RGDS_NATIVE
@@ -2568,9 +2539,9 @@ index 4d3d8ffcbe085e88fcefecbd1ccfbf71181fb66a..45147e9c260e08527e2c84469ce869aa
 +#include "native_soundfont.h"
 +#include "native_audio.h"
 +#endif
- 
+
 @@ -84,2 +88,3 @@ s32 gAudioContextInitialized = false;
- 
+
 +
  /**
 @@ -122,2 +127,7 @@ void AudioLoad_DecreaseSampleDmaTtls(void) {
@@ -2584,7 +2555,7 @@ index 4d3d8ffcbe085e88fcefecbd1ccfbf71181fb66a..45147e9c260e08527e2c84469ce869aa
 @@ -215,2 +225,3 @@ void* AudioLoad_DmaSampleData(u32 devAddr, u32 size, s32 arg2, u8* dmaIndexRef,
  }
 +#endif
- 
+
 @@ -380,2 +391,7 @@ void AudioLoad_SetSampleFontLoadStatus(s32 sampleBankId, s32 loadStatus) {
   */
 +#ifdef PORT_RGDS_NATIVE
@@ -2596,7 +2567,7 @@ index 4d3d8ffcbe085e88fcefecbd1ccfbf71181fb66a..45147e9c260e08527e2c84469ce869aa
 @@ -392,2 +408,3 @@ void AudioLoad_InitTable(AudioTable* table, u32 romAddr, u16 unkMediumParam) {
  }
 +#endif
- 
+
 @@ -500,3 +517,7 @@ void AudioLoad_AsyncLoad(s32 tableType, s32 id, s32 nChunks, s32 retData, OSMesg
      if (AudioLoad_AsyncLoadInner(tableType, id, nChunks, retData, retQueue) == NULL) {
 +#ifdef PORT_RGDS_NATIVE
@@ -2664,7 +2635,7 @@ index 4d3d8ffcbe085e88fcefecbd1ccfbf71181fb66a..45147e9c260e08527e2c84469ce869aa
 @@ -1198,2 +1238,3 @@ void AudioLoad_SyncDma(u32 devAddr, u8* ramAddr, u32 size, s32 medium) {
  }
 +#endif
- 
+
 @@ -1208,2 +1249,8 @@ void AudioLoad_SyncDmaUnkMedium(u32 devAddr, u8* addr, u32 size, s32 unkMediumPa
   */
 +#ifdef PORT_RGDS_NATIVE
@@ -2677,9 +2648,9 @@ index 4d3d8ffcbe085e88fcefecbd1ccfbf71181fb66a..45147e9c260e08527e2c84469ce869aa
 @@ -1244,2 +1291,3 @@ s32 AudioLoad_Dma(OSIoMesg* mesg, u32 priority, s32 direction, u32 devAddr, void
  }
 +#endif
- 
+
 @@ -1257,2 +1305,8 @@ void AudioLoad_SyncLoadSimple(u32 tableType, u32 fontId) {
- 
+
 +#ifdef PORT_RGDS_NATIVE
 +    if (tableType == FONT_TABLE) {
 +        AudioLoad_SyncLoadFont(fontId);
@@ -2738,7 +2709,7 @@ index 4d3d8ffcbe085e88fcefecbd1ccfbf71181fb66a..45147e9c260e08527e2c84469ce869aa
 +#endif
      s32 numFonts;
 @@ -1455,2 +1524,5 @@ void AudioLoad_Init(void* heap, u32 heapSize) {
- 
+
 +#ifdef PORT_RGDS_NATIVE
 +    rgds_font_reset_owners();
 +#endif
@@ -2752,7 +2723,7 @@ index 4d3d8ffcbe085e88fcefecbd1ccfbf71181fb66a..45147e9c260e08527e2c84469ce869aa
 +#endif
      } else {
 @@ -1516,2 +1592,14 @@ void AudioLoad_Init(void* heap, u32 heapSize) {
- 
+
 +#ifdef PORT_RGDS_NATIVE
 +    if (gAudioCtx.audioHeapSize < FONT64_HEAP_BYTES ||
 +        (uintptr_t)gAudioCtx.audioHeap < 0x00100000u ||
@@ -2773,9 +2744,9 @@ index 4d3d8ffcbe085e88fcefecbd1ccfbf71181fb66a..45147e9c260e08527e2c84469ce869aa
 +#else
      AudioHeap_InitMainPools(gAudioHeapInitSizes.initPoolSize);
 +#endif
- 
+
 @@ -1552,2 +1644,7 @@ void AudioLoad_Init(void* heap, u32 heapSize) {
- 
+
 +#ifdef PORT_RGDS_NATIVE
 +    ramAddr = AudioHeap_Alloc(&gAudioCtx.initPool, nativePermanentSize);
 +    if (!ramAddr) font64_fatal(0, "native permanent audio cache allocation failed");
@@ -2820,7 +2791,7 @@ index 4d3d8ffcbe085e88fcefecbd1ccfbf71181fb66a..45147e9c260e08527e2c84469ce869aa
 +        return;
 +    }
 +#endif
- 
+
 @@ -1964,3 +2083,7 @@ void AudioLoad_ProcessAsyncLoad(AudioAsyncLoad* asyncLoad, s32 resetStatus) {
      } else if (osRecvMesg(&asyncLoad->msgQueue, NULL, OS_MESG_NOBLOCK) == -1) {
 -        // If the previous DMA step isn't done, return.
@@ -2845,7 +2816,7 @@ index 4d3d8ffcbe085e88fcefecbd1ccfbf71181fb66a..45147e9c260e08527e2c84469ce869aa
 +        if (osRecvMesg(&gAudioCtx.preloadSampleQueue, &preloadMessage, OS_MESG_NOBLOCK) == -1) {
              // Previous preload is not done yet.
 @@ -2209,3 +2333,8 @@ s32 AudioLoad_ProcessSamplePreloads(s32 resetStatus) {
- 
+
 -        preloadIndex >>= 24;
 +        preloadIndex = (u32)(uintptr_t)preloadMessage >> 24;
 +#ifdef PORT_RGDS_NATIVE
@@ -2855,7 +2826,7 @@ index 4d3d8ffcbe085e88fcefecbd1ccfbf71181fb66a..45147e9c260e08527e2c84469ce869aa
 +#endif
          preload = &gAudioCtx.preloadSampleStack[preloadIndex];
 @@ -2313,2 +2442,8 @@ void AudioLoad_AddUsedSample(TunedSample* tunedSample) {
- 
+
 +#ifdef PORT_RGDS_NATIVE
 +    s32 i;
 +    if (!sample || gAudioCtx.numUsedSamples >= ARRAY_COUNT(gAudioCtx.usedSamples)) return;
@@ -2868,7 +2839,7 @@ index 4d3d8ffcbe085e88fcefecbd1ccfbf71181fb66a..45147e9c260e08527e2c84469ce869aa
 -    u32 sp20;
 +    OSMesg scriptMessage;
      s8* status;
- 
+
 -    if (osRecvMesg(&sScriptLoadQueue, (OSMesg*)&sp20, OS_MESG_NOBLOCK) != -1) {
 -        temp = sp20 >> 24;
 +    if (osRecvMesg(&sScriptLoadQueue, &scriptMessage, OS_MESG_NOBLOCK) != -1) {
@@ -2930,7 +2901,7 @@ index c40b9de68ba48aa9f6e7873c1cb7fd163d8b6215..9386b12c2e503480103b2f2dc736e6de
 +#ifdef PORT_RGDS_NATIVE
 +#include "font64_cache.h"
 +#endif
- 
+
 @@ -49,3 +52,3 @@ AudioTask* AudioThread_UpdateImpl(void) {
      s32 index;
 -    u32 sp4C;
@@ -2961,7 +2932,7 @@ index c40b9de68ba48aa9f6e7873c1cb7fd163d8b6215..9386b12c2e503480103b2f2dc736e6de
  void AudioThread_QueueCmd(u32 opArgs, void** data) {
 +#endif
      AudioCmd* cmd = &gAudioCtx.threadCmdBuf[gAudioCtx.threadCmdWritePos & 0xFF];
- 
+
 -#ifdef __3DS__
 +#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
      /* AUDIO_MK_CMD packs op into the HIGH byte (N64 big-endian). The AudioCmd
@@ -2977,9 +2948,9 @@ index c40b9de68ba48aa9f6e7873c1cb7fd163d8b6215..9386b12c2e503480103b2f2dc736e6de
 +#else
      cmd->data = *data;
 +#endif
- 
+
 @@ -408,2 +430,11 @@ void AudioThread_QueueCmd(u32 opArgs, void** data) {
- 
+
 +#ifdef PORT_RGDS_NATIVE
 +void AudioThread_QueueCmd(u32 opArgs, void** data) {
 +    AudioThread_QueueCmdImpl(opArgs, data, false);
@@ -3006,7 +2977,7 @@ index c40b9de68ba48aa9f6e7873c1cb7fd163d8b6215..9386b12c2e503480103b2f2dc736e6de
 +#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
      // The value is read back through AudioCmd.asSbyte, the union's FIRST byte: the high byte on
 @@ -435,3 +466,3 @@ void AudioThread_QueueCmdS8(u32 opArgs, s8 data) {
- 
+
 -    AudioThread_QueueCmd(opArgs, (void**)&uData);
 +    AUDIO_QUEUE_SCALAR(opArgs, uData);
  }
@@ -3016,18 +2987,18 @@ index c40b9de68ba48aa9f6e7873c1cb7fd163d8b6215..9386b12c2e503480103b2f2dc736e6de
 +#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
      u32 uData = data; // read back through AudioCmd.asUShort (first 2 bytes): see QueueCmdS8
 @@ -448,4 +479,5 @@ void AudioThread_QueueCmdU16(u32 opArgs, u16 data) {
- 
+
 -    AudioThread_QueueCmd(opArgs, (void**)&uData);
 +    AUDIO_QUEUE_SCALAR(opArgs, uData);
  }
 +#undef AUDIO_QUEUE_SCALAR
- 
+
 @@ -554,5 +586,6 @@ void AudioThread_ProcessCmds(u32 msg) {
  u32 func_800E5E20(u32* out) {
 -    u32 sp1C;
 +    OSMesg loadMessage;
 +    u32 payload;
- 
+
 -    if (osRecvMesg(&gAudioCtx.externalLoadQueue, (OSMesg*)&sp1C, OS_MESG_NOBLOCK) == -1) {
 +    if (osRecvMesg(&gAudioCtx.externalLoadQueue, &loadMessage, OS_MESG_NOBLOCK) == -1) {
          *out = 0;
@@ -3043,7 +3014,7 @@ index c40b9de68ba48aa9f6e7873c1cb7fd163d8b6215..9386b12c2e503480103b2f2dc736e6de
      s32 pad;
 -    s32 specId;
 +    OSMesg resetMessage;
- 
+
 -    if (osRecvMesg(gAudioCtx.audioResetQueueP, (OSMesg*)&specId, OS_MESG_NOBLOCK) == -1) {
 +    if (osRecvMesg(gAudioCtx.audioResetQueueP, &resetMessage, OS_MESG_NOBLOCK) == -1) {
          return 0;
@@ -3055,7 +3026,7 @@ index 1e0983d77259fbd1b9f283706b580887a54a567d..91154f15b98522a8d1dc784b43d2df6a
 --- a/src/audio/tables/samplebank_table.c
 +++ b/src/audio/tables/samplebank_table.c
 @@ -3,2 +3,28 @@
- 
+
 +#ifdef PORT_RGDS_NATIVE
 +#include <rgds_audio_constants.h>
 +
@@ -3091,7 +3062,7 @@ index c7ab5c0555c7ec82859c9b92f4877bd9d2d696af..328c7cf167eeaa1c991a810a59fb7d26
 --- a/src/audio/tables/sequence_table.c
 +++ b/src/audio/tables/sequence_table.c
 @@ -4,2 +4,28 @@
- 
+
 +#ifdef PORT_RGDS_NATIVE
 +#include <rgds_audio_constants.h>
 +
@@ -3127,7 +3098,7 @@ index 046f049bb17079e4ce5e0a8c90713ac227eef9e7..defe8bb1f99d3abcc5cc4f8a44ecbdd3
 --- a/src/audio/tables/soundfont_table.c
 +++ b/src/audio/tables/soundfont_table.c
 @@ -3,2 +3,24 @@
- 
+
 +#ifdef PORT_RGDS_NATIVE
 +#include <rgds_audio_constants.h>
 +
@@ -3159,7 +3130,7 @@ index b8e0e336e76b61e6329b38c0ecd65f8b2eb51ec1..c362842c0cabf628ec951888553d6a3d
 --- a/src/buffers/audio_heap.c
 +++ b/src/buffers/audio_heap.c
 @@ -4,2 +4,6 @@
- 
+
 +#ifdef PORT_RGDS_NATIVE
 +ALIGNED(16) u8 gAudioHeap[0x200000];
 +#else
@@ -3187,7 +3158,7 @@ index c62db1f394bbc49ce4727a99460a53b19c813c08..4d57c88040f53a6181861abc48e6f17a
 --- a/src/code/game.c
 +++ b/src/code/game.c
 @@ -529,3 +529,3 @@ void GameState_Init(GameState* gameState, GameStateFunc init, GraphicsContext* g
- 
+
 -#ifdef __3DS__
 +#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
  extern void PortDbg(const char* s);
@@ -3196,12 +3167,12 @@ index 6e1a38695f5d9983c036551eab0096d0698005c7..c195266a317d6a602b947495a2a12cfd
 --- a/src/code/graph.c
 +++ b/src/code/graph.c
 @@ -144,3 +144,3 @@ void Graph_UCodeFaultClient(Gfx* workBuf) {
- 
+
 -#ifdef __3DS__
 +#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
  extern void PortDbg(const char* s);
 @@ -511,2 +511,21 @@ void Graph_Update(GraphicsContext* gfxCtx, GameState* gameState) {
- 
+
 +#ifdef PORT_RGDS_NATIVE
 +extern int PortRgds_RunUpdate(void (*update)(void*), void* data);
 +extern int PortRgds_ShouldQuit(void);
@@ -3245,7 +3216,7 @@ index 6e1a38695f5d9983c036551eab0096d0698005c7..c195266a317d6a602b947495a2a12cfd
          }
 +#endif
          PortDbg("graph: inner loop exited");
- 
+
 +#ifdef PORT_RGDS_NATIVE
 +        nextOvl = PortRgds_ShouldQuit() ? NULL : Graph_GetNextGameState(gameState);
 +        if (!nextOvl && !PortRgds_ShouldQuit()) {
@@ -3275,12 +3246,12 @@ index 4d5b11681afed61a4a60bbdbb1edcffd95a39aff..a44ce0bc227c3898221b3ce4da078c68
 --- a/src/code/main.c
 +++ b/src/code/main.c
 @@ -45,3 +45,3 @@ extern struct IrqMgr gIrqMgr;
- 
+
 -#ifdef __3DS__
 +#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
  extern void PortDbg(const char* s);
 @@ -54,3 +54,3 @@ extern void PortDbg(const char* s);
- 
+
 -#ifndef __3DS__
 +#if !defined(__3DS__) && !defined(_buffersSegmentEnd)
  extern u8 _buffersSegmentEnd[];
@@ -3306,7 +3277,7 @@ index 4d5b11681afed61a4a60bbdbb1edcffd95a39aff..a44ce0bc227c3898221b3ce4da078c68
 +#endif
      PRINTF(T("システムヒープ初期化 %08x-%08x %08x\n", "System heap initialization %08x-%08x %08x\n"), systemHeapStart,
 @@ -172,3 +180,3 @@ void Main(void* arg) {
- 
+
 -#if PLATFORM_N64 && !defined(__3DS__)
 +#if PLATFORM_N64 && !defined(__3DS__) && !defined(PORT_RGDS_NATIVE)
      CIC6105_AddFaultClient();
@@ -3352,7 +3323,7 @@ index 57498533b48d73d95b6544abaac6bc351f1b1440..a09d7b91191d928452e50149e5e246f3
 --- a/src/code/z_actor.c
 +++ b/src/code/z_actor.c
 @@ -2640,3 +2640,3 @@ void Actor_Draw(PlayState* play, Actor* actor) {
- 
+
 -#ifdef __3DS__
 +#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
      /* PORT: 60 fps interpolation group (port_interp.h): this actor's transforms, keyed by the actor
@@ -3381,14 +3352,14 @@ index db03d699835291ad47621be29c248927c951397f..1a89945723362dbcb563edba0d9510d1
 --- a/src/code/z_camera.c
 +++ b/src/code/z_camera.c
 @@ -31,2 +31,6 @@
- 
+
 +#ifdef PORT_RGDS_NATIVE
 +#include "native_camera.h"
 +#endif
 +
  s16 Camera_RequestSettingImpl(Camera* camera, s16 requestedSetting, s16 flags);
 @@ -352,5 +356,9 @@ Vec3f Camera_Vec3sToVec3f(Vec3s* src) {
- 
+
 +#ifndef PORT_RGDS_NATIVE
 +#define Camera_RgdsGeoToVec3f OLib_VecGeoToVec3f
 +#endif
@@ -3397,12 +3368,12 @@ index db03d699835291ad47621be29c248927c951397f..1a89945723362dbcb563edba0d9510d1
      Vec3f sum;
 -    Vec3f b = OLib_VecGeoToVec3f(geo);
 +    Vec3f b = Camera_RgdsGeoToVec3f(geo);
- 
+
 @@ -1307,3 +1315,3 @@ s32 Camera_CalcAtForLockOn(Camera* camera, VecGeo* eyeAtDir, Vec3f* targetPos, f
- 
+
 -    lookFromOffset = OLib_VecGeoToVec3f(&playerToTargetDir);
 +    lookFromOffset = Camera_RgdsGeoToVec3f(&playerToTargetDir);
- 
+
 @@ -1423,3 +1431,9 @@ f32 Camera_LERPClampDist(Camera* camera, f32 dist, f32 min, f32 max) {
          Camera_LERPCeilF(rUpdateRateInvTarget, camera->rUpdateRateInv, CAM_UPDATE_RATE_STEP_SCALE_XZ, 0.1f);
 +#ifdef PORT_RGDS_NATIVE
@@ -3424,7 +3395,7 @@ index db03d699835291ad47621be29c248927c951397f..1a89945723362dbcb563edba0d9510d1
 +#endif
  }
 @@ -1601,3 +1621,3 @@ s32 Camera_Noop(Camera* camera) {
- 
+
 -#ifdef __3DS__
 +#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
  static Camera* sPortCamHold; /* PORT: the camera whose C-stick angle is kept (Camera_Normal1) */
@@ -3447,7 +3418,7 @@ index db03d699835291ad47621be29c248927c951397f..1a89945723362dbcb563edba0d9510d1
 +        } else
 +#endif
 +        {
- 
+
 @@ -1800,2 +1827,3 @@ s32 Camera_Normal1(Camera* camera) {
          }
 +        }
@@ -3497,7 +3468,7 @@ index db03d699835291ad47621be29c248927c951397f..1a89945723362dbcb563edba0d9510d1
 +                rwData->unk_0C = Camera_RgdsGeoToVec3f(&sp88);
              }
 @@ -4881,3 +4934,9 @@ s32 Camera_Unique1(Camera* camera) {
- 
+
 +#ifdef PORT_RGDS_NATIVE
 +    extern int PortRgds_FixLedgeSwingEnabled(void);
 +    sp8C.yaw = Camera_LERPFloorS(rwData->yawTarget, eyeNextAtOffset.yaw, 0.5f,
@@ -3512,13 +3483,13 @@ index db03d699835291ad47621be29c248927c951397f..1a89945723362dbcb563edba0d9510d1
 +        rwData->eyeAndDirection.dir = Camera_RgdsGeoToVec3f(&atPlayerOffset);
          Math3D_LineClosestToPoint(&rwData->eyeAndDirection, &playerPosRot->pos, &camera->at);
 @@ -7521,2 +7580,5 @@ void Camera_Init(Camera* camera, View* view, CollisionContext* colCtx, PlayState
- 
+
 +#ifdef PORT_RGDS_NATIVE
 +    rgds_camera_reset(camera);
 +#endif
      memset(camera, 0, sizeof(Camera));
 @@ -8097,2 +8159,5 @@ Vec3s Camera_Update(Camera* camera) {
- 
+
 +#ifdef PORT_RGDS_NATIVE
 +    rgds_camera_before_update(camera);
 +#endif
@@ -3539,9 +3510,9 @@ index 0506481d03ebc7d8a071c64f5f0367a07b63dc1d..ce3a2d1f6a0a98633244eef3e112c9cf
 +#include "message.h"
 +#include "one_point_cutscene.h"
 +#endif
- 
+
 @@ -187,3 +191,3 @@ void Cutscene_DrawDebugInfo(PlayState* play, Gfx** dlist, CutsceneContext* csCtx
- 
+
 -#ifdef __3DS__
 +#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
  void Cutscene_EnsureNormalized(void* script);
@@ -3586,7 +3557,7 @@ index 0506481d03ebc7d8a071c64f5f0367a07b63dc1d..ce3a2d1f6a0a98633244eef3e112c9cf
 +#endif
  #if DEBUG_FEATURES
 @@ -613,2 +646,24 @@ void CutsceneCmd_Destination(PlayState* play, CutsceneContext* csCtx, CsCmdDesti
- 
+
 +#ifdef PORT_RGDS_NATIVE
 +    /* Universal cutscene skip when PortRgds_SkipCutsceneEnabled() is active.
 +     * Keep the vanilla destination switch. */
@@ -3616,7 +3587,7 @@ index 0506481d03ebc7d8a071c64f5f0367a07b63dc1d..ce3a2d1f6a0a98633244eef3e112c9cf
 +#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
                      Cutscene_EnsureNormalized(play->csCtx.script); /* static array */
 @@ -1834,3 +1889,3 @@ void CutsceneCmd_Text(PlayState* play, CutsceneContext* csCtx, CsCmdText* cmd) {
- 
+
 -#ifdef __3DS__
 +#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
  /* --- PORT: cutscene packed-field byte-order normalization -------------------------
@@ -3639,24 +3610,24 @@ index 0506481d03ebc7d8a071c64f5f0367a07b63dc1d..ce3a2d1f6a0a98633244eef3e112c9cf
 +#endif
          Cutscene_NormalizePackedFieldsOnce(script);
 @@ -2160,2 +2225,6 @@ void Cutscene_EnsureNormalized(void* script) {
- 
+
 +#ifdef PORT_RGDS_NATIVE
 +#include "native_cutscene.h"
 +#endif
 +
  void Cutscene_ProcessScript(PlayState* play, CutsceneContext* csCtx, u8* script) {
 @@ -2169,3 +2238,3 @@ void Cutscene_ProcessScript(PlayState* play, CutsceneContext* csCtx, u8* script)
- 
+
 -#ifdef __3DS__
 +#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
      u8* csScriptStart = script; /* PORT_CS_BOUNDS */
 @@ -2185,3 +2254,3 @@ void Cutscene_ProcessScript(PlayState* play, CutsceneContext* csCtx, u8* script)
- 
+
 -#ifdef __3DS__
 +#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
      if (totalEntries < 0 || totalEntries > 100000) { /* PORT: garbage script -> stop safely */
 @@ -2191,2 +2260,8 @@ void Cutscene_ProcessScript(PlayState* play, CutsceneContext* csCtx, u8* script)
- 
+
 +#ifdef PORT_RGDS_NATIVE
 +    if (Cutscene_TrySkipScripted(play, csCtx, csScriptStart, script, totalEntries, csFrameCount)) {
 +        return;
@@ -3670,7 +3641,7 @@ index 0506481d03ebc7d8a071c64f5f0367a07b63dc1d..ce3a2d1f6a0a98633244eef3e112c9cf
 +#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
          if (script < csScriptStart || (script - csScriptStart) > 0x40000) {
 @@ -2600,3 +2675,3 @@ void Cutscene_ProcessScript(PlayState* play, CutsceneContext* csCtx, u8* script)
- 
+
 -#ifdef __3DS__
 +#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
                  if (cmdEntries < 0 || cmdEntries > 1000) { /* PORT: garbage -> stop safely */
@@ -3684,7 +3655,7 @@ index 8fd55748171dcf3acce053516a0ab5ab4e9fbb87..495dc8888ef60d43c130c98c877bbaa9
 --- a/src/code/z_effect_soft_sprite.c
 +++ b/src/code/z_effect_soft_sprite.c
 @@ -229,3 +229,3 @@ void EffectSs_Spawn(PlayState* play, s32 type, s32 priority, void* initParams) {
- 
+
 -#ifdef __3DS__
 +#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
          /* PORT: effect-ss overlays are statically linked, so overlayEntry->profile
@@ -3731,12 +3702,12 @@ index a83e7ed45edba46acd8b7c995133812ec695c00f..966b9cfd0e7c7228ddb84428f6f98e4d
 +u64 sTransCircleStarburstTex[TEX_LEN(u64, sTransCircleStarburstTex_WIDTH, sTransCircleStarburstTex_HEIGHT, 8)] RGDS_ROM_PAYLOAD = {
  #include "assets/code/fbdemo_circle/sTransCircleStarburstTex.i8.inc.c"
 @@ -42,3 +43,3 @@ u64 sTransCircleStarburstTex[TEX_LEN(u64, sTransCircleStarburstTex_WIDTH, sTrans
- 
+
 -Vtx sTransCircleVtx[34] = {
 +Vtx sTransCircleVtx[34] RGDS_ROM_PAYLOAD = {
  #include "assets/code/fbdemo_circle/sTransCircleVtx.inc.c"
 @@ -46,3 +47,3 @@ Vtx sTransCircleVtx[34] = {
- 
+
 -Gfx sTransCircleDL[26] = {
 +Gfx sTransCircleDL[26] RGDS_ROM_PAYLOAD = {
  #include "assets/code/fbdemo_circle/sTransCircleDL.inc.c"
@@ -3748,12 +3719,12 @@ index efcf214d5becd569d816b41a8d8c365f220dde61..164c014259acfe733624cc8938c14d38
 +#include "rgds_rom_payload.h"
  #include "transition_triforce.h"
 @@ -7,3 +8,3 @@
- 
+
 -Gfx sTransTriforceDL[6] = {
 +Gfx sTransTriforceDL[6] RGDS_ROM_PAYLOAD = {
  #include "assets/code/fbdemo_triforce/sTransTriforceDL.inc.c"
 @@ -11,3 +12,3 @@ Gfx sTransTriforceDL[6] = {
- 
+
 -Vtx sTransTriforceVtx[10] = {
 +Vtx sTransTriforceVtx[10] RGDS_ROM_PAYLOAD = {
  #include "assets/code/fbdemo_triforce/sTransTriforceVtx.inc.c"
@@ -3765,7 +3736,7 @@ index f8c38d117a792e1f4674a2776837ef712dbdb238..ea2e74a0a7410fe66ea9e74a4d64cd99
 +#include "rgds_rom_payload.h"
  #include "transition_wipe.h"
 @@ -12,3 +13,3 @@ typedef enum TransitionWipeDirection {
- 
+
 -Vtx sTransWipeVtx[25] = {
 +Vtx sTransWipeVtx[25] RGDS_ROM_PAYLOAD = {
  #include "assets/code/fbdemo_wipe1/sTransWipeVtx.inc.c"
@@ -3775,7 +3746,7 @@ index f8c38d117a792e1f4674a2776837ef712dbdb238..ea2e74a0a7410fe66ea9e74a4d64cd99
 +u64 sTransWipeTex[TEX_LEN(u64, sTransWipeTex_WIDTH, sTransWipeTex_HEIGHT, 4)] RGDS_ROM_PAYLOAD = {
  #include "assets/code/fbdemo_wipe1/sTransWipeTex.i4.inc.c"
 @@ -22,3 +23,3 @@ u64 sTransWipeTex[TEX_LEN(u64, sTransWipeTex_WIDTH, sTransWipeTex_HEIGHT, 4)] =
- 
+
 -Gfx sTransWipeDL[31] = {
 +Gfx sTransWipeDL[31] RGDS_ROM_PAYLOAD = {
  #include "assets/code/fbdemo_wipe1/sTransWipeDL.inc.c"
@@ -3784,7 +3755,7 @@ index a6388d827561f2aa604d6f38a377476897956530..a53b0f9510572402c806886467590e39
 --- a/src/code/z_kaleido_setup.c
 +++ b/src/code/z_kaleido_setup.c
 @@ -65,3 +65,3 @@ f32 sKaleidoSetupRightPageEyeZ[] = {
- 
+
 -#ifdef __3DS__
 +#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
  #include "port_minimap.h"
@@ -3802,7 +3773,7 @@ index 2b03dca51bd178bbb6ee43fa3d0630e413fa0bb7..c3aa2092702c679d14b40b06f97ef50a
 +#ifdef PORT_RGDS_NATIVE
 +#include "native_messages.h"
 +#endif
- 
+
 @@ -68,3 +71,10 @@ void Font_LoadOrderedFont(Font* font) {
  #if OOT_NTSC && !PLATFORM_IQUE
 -#ifdef __3DS__
@@ -3848,7 +3819,7 @@ index 249ba7c2925d0fa057cbd9a131d24f30ac2f2433..30be4202f19b326c4137bf71224055b0
 --- a/src/code/z_map_exp.c
 +++ b/src/code/z_map_exp.c
 @@ -29,2 +29,12 @@ s16 sEntranceIconMapIndex = 0;
- 
+
 +#ifdef PORT_RGDS_NATIVE
 +#include "rgds_fix_rules.h"
 +extern int PortRgds_FixEntranceIconsEnabled(void);
@@ -3861,12 +3832,12 @@ index 249ba7c2925d0fa057cbd9a131d24f30ac2f2433..30be4202f19b326c4137bf71224055b0
 +
  void Map_SavePlayerInitialInfo(PlayState* play) {
 @@ -409,3 +419,3 @@ void Minimap_DrawCompassIcons(PlayState* play) {
- 
+
 -#ifdef __3DS__
 +#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
  #include "port_minimap.h"
 @@ -421,2 +431,16 @@ static s32 Minimap_ExportToBottom(PlayState* play, s32 dungeon) {
- 
+
 +#if defined(PORT_RGDS_NATIVE) && !defined(__3DS__)
 +    /* A deliberate hide is not a missing export. Publish an empty frame
 +     * immediately, except during pause when the room snapshot must stay
@@ -3911,9 +3882,9 @@ index 249ba7c2925d0fa057cbd9a131d24f30ac2f2433..30be4202f19b326c4137bf71224055b0
 @@ -609,2 +640,3 @@ void Minimap_Draw(PlayState* play) {
                                gBitFlags[gMapData->owEntranceFlag[mapIndex]]))) {
 +#endif
- 
+
 @@ -614,7 +646,8 @@ void Minimap_Draw(PlayState* play) {
- 
+
 +                            /* Signed map coordinates can be negative; shifting them is undefined. */
                              gSPTextureRectangle(OVERLAY_DISP++,
 -                                                gMapData->owEntranceIconPosX[sEntranceIconMapIndex] << 2,
@@ -3926,7 +3897,7 @@ index 249ba7c2925d0fa057cbd9a131d24f30ac2f2433..30be4202f19b326c4137bf71224055b0
 +                                                (gMapData->owEntranceIconPosY[sEntranceIconMapIndex] + 8) * 4,
                                                  G_TX_RENDERTILE, 0, 0, 1 << 10, 1 << 10);
 @@ -657,3 +690,3 @@ s16 Map_GetFloorTextIndexOffset(s32 mapIndex, s32 floor) {
- 
+
 -#ifdef __3DS__
 +#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
  PortFloorMap gPortFloorMap = { 0, 0, { 0 }, { 0 }, 0, -1, NULL, { 0 }, -1 };
@@ -3950,7 +3921,7 @@ index 1b567bf963aeb81a06d752cd1d34e595a1bb2536..aa450bfd9cb73d7e76ddf853f34feb97
 --- a/src/code/z_map_mark.c
 +++ b/src/code/z_map_mark.c
 @@ -149,3 +149,3 @@ void MapMark_DrawForDungeon(PlayState* play) {
- 
+
 -#ifdef __3DS__
 +#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
  #include "port_minimap.h"
@@ -3971,7 +3942,7 @@ index 4ac21e24d0075974da5a8ca6c77c3d43413771be..d8ac83f179e3ab30e18c095085974c74
 +        rgds_dialogue_advance(&play->msgCtx);
 +    }
 +#endif
- 
+
 @@ -358,2 +366,7 @@ u8 Message_ShouldAdvanceSilent(PlayState* play) {
      Input* input = &play->state.input[0];
 +#ifdef PORT_RGDS_NATIVE
@@ -3979,7 +3950,7 @@ index 4ac21e24d0075974da5a8ca6c77c3d43413771be..d8ac83f179e3ab30e18c095085974c74
 +        rgds_dialogue_advance(&play->msgCtx);
 +    }
 +#endif
- 
+
 @@ -482,2 +495,5 @@ void Message_GrowTextbox(MessageContext* msgCtx) {
  void Message_FindMessageJPN(PlayState* play, u16 textId) {
 +#ifdef PORT_RGDS_NATIVE
@@ -4032,7 +4003,7 @@ index 4ac21e24d0075974da5a8ca6c77c3d43413771be..d8ac83f179e3ab30e18c095085974c74
 +#endif
      } else {
 @@ -2620,2 +2657,21 @@ void Message_OpenText(PlayState* play, u16 textId) {
- 
+
 +#ifdef PORT_RGDS_NATIVE
 +    {
 +        unsigned bank;
@@ -4089,7 +4060,7 @@ index 2451623fb2df08bf248e5554cbd0adc0170ba3ca..29d50b8a13f0476f369d5d627ab5bdf4
 +#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
  #include "port_minimap.h"
 @@ -1469,2 +1469,10 @@ u8 Item_Give(PlayState* play, u8 item) {
- 
+
 +#ifdef PORT_RGDS_NATIVE
 +            gSaveContext.save.info.inventory.equipment &=
 +                (u16)~OWNED_EQUIP_FLAG_ALT(EQUIP_TYPE_SWORD, EQUIP_INV_SWORD_BROKENGIANTKNIFE);
@@ -4118,7 +4089,7 @@ index 2451623fb2df08bf248e5554cbd0adc0170ba3ca..29d50b8a13f0476f369d5d627ab5bdf4
 +#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
          {
 @@ -3229,3 +3243,3 @@ void Interface_Draw(PlayState* play) {
- 
+
 -#ifdef __3DS__
 +#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
      /* PORT: the touch panel draws the B/C item icons from here (valid while this keeps being bumped) */
@@ -4153,7 +4124,7 @@ index 2451623fb2df08bf248e5554cbd0adc0170ba3ca..29d50b8a13f0476f369d5d627ab5bdf4
 +            if (gPortHudTop < 2) {
                  OVERLAY_DISP = portHudStart;
 @@ -3487,3 +3503,3 @@ void Interface_Draw(PlayState* play) {
- 
+
 -#ifdef __3DS__
 +#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
          /* PORT (2026-09-30): optional "HUD off" (touch panel HUD pad): everything above still runs
@@ -4204,7 +4175,7 @@ index 94f321abf6dcde6ba67e7deeb17c3b63b763d084..7d502eac2fe474eab847ae5900a129fd
 +#endif
  #include "player.h"
 @@ -290,3 +294,3 @@ void Play_Destroy(GameState* thisx) {
- 
+
 -#ifdef __3DS__
 +#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
  extern void PortDbg(const char* str);
@@ -4213,9 +4184,9 @@ index 94f321abf6dcde6ba67e7deeb17c3b63b763d084..7d502eac2fe474eab847ae5900a129fd
 +#if defined(PORT_RGDS_NATIVE) && !defined(__3DS__)
 +    rgds_play_hud_update(this);
 +#endif
- 
+
 @@ -1594,3 +1601,3 @@ void Play_Draw(PlayState* this) {
- 
+
 -#ifndef __3DS__
 +#if !defined(__3DS__) && !defined(PORT_RGDS_NATIVE)
              // PORT: skipped - the captured image is already antialiased (2x2 supersampled), and the CPU
@@ -4233,7 +4204,7 @@ index 94f321abf6dcde6ba67e7deeb17c3b63b763d084..7d502eac2fe474eab847ae5900a129fd
 +#if !defined(__3DS__) && !defined(PORT_RGDS_NATIVE)
                  PreRender_DrawCoverage(&this->pauseBgPreRender, &gfxP);
 @@ -1911,5 +1921,17 @@ void* Play_LoadFile(PlayState* this, RomFile* file) {
- 
+
 +#ifdef PORT_RGDS_NATIVE
 +    size = NativeScene_FileSize(file);
 +    if (THA_GetRemaining(&this->state.tha)<0 ||
@@ -4249,9 +4220,9 @@ index 94f321abf6dcde6ba67e7deeb17c3b63b763d084..7d502eac2fe474eab847ae5900a129fd
 +#else
      DMA_REQUEST_SYNC(allocp, file->vromStart, size, "../z_play.c", 4694);
 +#endif
- 
+
 @@ -1962,2 +1984,6 @@ void Play_SpawnScene(PlayState* this, s32 sceneId, s32 spawn) {
- 
+
 +#ifdef PORT_RGDS_NATIVE
 +    if (sceneId<0 || sceneId>=SCENE_ID_MAX || spawn<0)
 +        PortRgds_SceneFault("scene or spawn index",sceneId,spawn);
@@ -4273,7 +4244,7 @@ index 3b79bc687fc44c2a637d031d47c95c01c1f02264..616da2850e4ab84d8d28be3d172cc4f7
 +        eyesIndex = PLAYER_EYES_CLOSED;
 +    }
 +#endif
- 
+
 @@ -1621,5 +1631,36 @@ void Player_DrawHookshotReticle(PlayState* play, Player* this, f32 arg2) {
          CLOSE_DISPS(play->state.gfxCtx, "../z_player_lib.c", 2592);
 +#ifdef PORT_RGDS_NATIVE
@@ -4295,7 +4266,7 @@ index 3b79bc687fc44c2a637d031d47c95c01c1f02264..616da2850e4ab84d8d28be3d172cc4f7
 +    }
 +#endif
  }
- 
+
 +#ifdef PORT_RGDS_NATIVE
 +static void PortRgds_DrawBowReticle(PlayState* play) {
 +    OPEN_DISPS(play->state.gfxCtx, "../z_player_lib.c", 2595);
@@ -4322,12 +4293,12 @@ index 3b79bc687fc44c2a637d031d47c95c01c1f02264..616da2850e4ab84d8d28be3d172cc4f7
 +#endif
              }
 @@ -2012,3 +2060,3 @@ void Player_DrawPauseImpl(PlayState* play, void* gameplayKeep, void* linkObject,
- 
+
 -#ifndef __3DS__
 +#if !defined(__3DS__) && !defined(PORT_RGDS_NATIVE)
      gDPSetColorImage(POLY_OPA_DISP++, G_IM_FMT_RGBA, G_IM_SIZ_16b, width, depthFrameBuffer);
 @@ -2028,2 +2076,6 @@ void Player_DrawPauseImpl(PlayState* play, void* gameplayKeep, void* linkObject,
- 
+
 +#ifdef PORT_RGDS_NATIVE
 +    { extern void PortRgds_RequestPreview(void*,unsigned,unsigned);
 +      PortRgds_RequestPreview(colorFrameBuffer,(unsigned)width,(unsigned)height); }
@@ -4349,7 +4320,7 @@ index 3730c97e78def79e93bf52977a8b1177311e96f9..b52ccd528f364b60ba7a97c89f76d3ee
 +#endif
  #include "save.h"
 @@ -288,8 +291,8 @@ s32 Room_DecodeJpeg(void* data) {
- 
+
 -#ifdef __3DS__
 -    /* PORT: decode with stb_image, in place, in the native swizzled layout (port/src/jpeg_port.c). */
 +#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
@@ -4362,10 +4333,10 @@ index 3730c97e78def79e93bf52977a8b1177311e96f9..b52ccd528f364b60ba7a97c89f76d3ee
 +        return result < 0 ? -1 : 0;
      }
 @@ -327,3 +330,3 @@ void Room_DrawBackground2D(Gfx** gfxP, void* tex, void* tlut, u16 width, u16 hei
- 
+
 -    Room_DecodeJpeg(SEGMENTED_TO_VIRTUAL(tex));
 +    if (Room_DecodeJpeg(SEGMENTED_TO_VIRTUAL(tex)) < 0) return;
- 
+
 @@ -339,3 +342,7 @@ void Room_DrawBackground2D(Gfx** gfxP, void* tex, void* tlut, u16 width, u16 hei
      bg->b.frameY = offsetY * (1 << 2);
 +#ifdef PORT_RGDS_NATIVE
@@ -4375,7 +4346,7 @@ index 3730c97e78def79e93bf52977a8b1177311e96f9..b52ccd528f364b60ba7a97c89f76d3ee
 +#endif
      bg->b.imageLoad = G_BGLT_LOADTILE;
 @@ -618,2 +625,8 @@ u32 Room_SetupFirstRoom(PlayState* play, RoomContext* roomCtx) {
- 
+
 +#ifdef PORT_RGDS_NATIVE
 +    if (!play->roomList.romFiles || !play->roomList.count || play->roomList.count > 128 ||
 +        (play->transitionActors.count && !play->transitionActors.list))
@@ -4424,7 +4395,7 @@ index 3730c97e78def79e93bf52977a8b1177311e96f9..b52ccd528f364b60ba7a97c89f76d3ee
 +#else
      Room_RequestNewRoom(play, roomCtx, frontRoom);
 +#endif
- 
+
 @@ -692,2 +730,3 @@ u32 Room_SetupFirstRoom(PlayState* play, RoomContext* roomCtx) {
   */
 +#ifndef PORT_RGDS_NATIVE
@@ -4450,15 +4421,15 @@ index 396b93b9ce6ae9474dcf36dd0e351997e1a103d5..74b5feeea5461b8143b3563ff166890d
 +#include "native_scene_bounds.h"
 +#include "native_scene_commands.h"
 +#endif
- 
+
 @@ -35,2 +39,5 @@ s32 Object_SpawnPersistent(ObjectContext* objectCtx, s16 objectId) {
      u32 size;
 +#ifdef PORT_RGDS_NATIVE
 +    NativeObject_CheckSlot(objectCtx, objectCtx->numEntries, objectId);
 +#endif
- 
+
 @@ -49,4 +56,10 @@ s32 Object_SpawnPersistent(ObjectContext* objectCtx, s16 objectId) {
- 
+
 +#ifdef PORT_RGDS_NATIVE
 +    if (DMA_REQUEST_SYNC(objectCtx->slots[objectCtx->numEntries].segment, gObjectTable[objectId].vromStart, size,
 +                         "../z_scene.c", 145) != 0)
@@ -4467,7 +4438,7 @@ index 396b93b9ce6ae9474dcf36dd0e351997e1a103d5..74b5feeea5461b8143b3563ff166890d
      DMA_REQUEST_SYNC(objectCtx->slots[objectCtx->numEntries].segment, gObjectTable[objectId].vromStart, size,
                       "../z_scene.c", 145);
 +#endif
- 
+
 @@ -109,2 +122,5 @@ void Object_InitContext(PlayState* play, ObjectContext* objectCtx) {
          GAME_STATE_ALLOC(&play->state, spaceSize, "../z_scene.c", 219);
 +#ifdef PORT_RGDS_NATIVE
@@ -4481,7 +4452,7 @@ index 396b93b9ce6ae9474dcf36dd0e351997e1a103d5..74b5feeea5461b8143b3563ff166890d
 +#endif
                  objectFile = &gObjectTable[-entry->id];
 @@ -130,4 +149,10 @@ void Object_UpdateEntries(ObjectContext* objectCtx) {
- 
+
 +#ifdef PORT_RGDS_NATIVE
 +                if (DMA_REQUEST_ASYNC(&entry->dmaRequest, entry->segment, objectFile->vromStart, size, 0, &entry->loadQueue,
 +                                      NULL, "../z_scene.c", 266) != 0)
@@ -4545,7 +4516,7 @@ index 396b93b9ce6ae9474dcf36dd0e351997e1a103d5..74b5feeea5461b8143b3563ff166890d
 +#ifdef PORT_RGDS_NATIVE
 +    NativeObject_CheckList(&play->objectCtx,objectListEntry,cmd->objectList.length);
 +#endif
- 
+
 @@ -313,3 +375,7 @@ BAD_RETURN(s32) Scene_CommandObjectList(PlayState* play, SceneCmd* cmd) {
      while (i < play->objectCtx.numEntries) {
 +#ifdef PORT_RGDS_NATIVE
@@ -4553,7 +4524,7 @@ index 396b93b9ce6ae9474dcf36dd0e351997e1a103d5..74b5feeea5461b8143b3563ff166890d
 +#else
          if (entry->id != *objectListEntry) {
 +#endif
- 
+
 @@ -500,3 +566,3 @@ BAD_RETURN(s32) Scene_CommandCutsceneData(PlayState* play, SceneCmd* cmd) {
      play->csCtx.script = SEGMENTED_TO_VIRTUAL(cmd->cutsceneData.data);
 -#ifdef __3DS__
@@ -4619,7 +4590,7 @@ index f35e23600c99d130520570f539a0feb6408d3530..dc03c4bd202a0f82686295cc09424a1e
  #include "ss_sram.h"
 +#include "play_state.h"
 +#include "player.h"
- 
+
 @@ -21,2 +23,10 @@
  #define CHECKSUM_SIZE (sizeof(Save) / 2)
 +#ifdef PORT_RGDS_NATIVE
@@ -4630,9 +4601,9 @@ index f35e23600c99d130520570f539a0feb6408d3530..dc03c4bd202a0f82686295cc09424a1e
 +#else
 +#define SLOT_WRITE_SIZE SLOT_SIZE
 +#endif
- 
+
 @@ -44,3 +54,3 @@ void Sram_ReadWriteIQue(s32 addr, void* dramAddr, size_t size, s32 direction) {
- 
+
 -    addr -= OS_K1_TO_PHYSICAL(0xA8000000);
 +    addr -= SRAM_DEVICE_ADDR;
      sramAddr = (void*)(__osBbSramAddress + addr);
@@ -4641,32 +4612,32 @@ index f35e23600c99d130520570f539a0feb6408d3530..dc03c4bd202a0f82686295cc09424a1e
 +#ifdef PORT_RGDS_NATIVE
 +    rgds_save_session_open(gSaveContext.fileNum);
 +#endif
- 
+
 @@ -637,3 +650,3 @@ void Sram_WriteSave(SramContext* sramCtx) {
      offset = gSramSlotOffsets[gSaveContext.fileNum];
 -    SRAM_WRITE(OS_K1_TO_PHYSICAL(0xA8000000) + offset, &gSaveContext, SLOT_SIZE);
 +    SRAM_WRITE(SRAM_DEVICE_ADDR + offset, &gSaveContext, SLOT_WRITE_SIZE);
- 
+
 @@ -650,5 +663,6 @@ void Sram_WriteSave(SramContext* sramCtx) {
      offset = gSramSlotOffsets[gSaveContext.fileNum + 3];
 -    SRAM_WRITE(OS_K1_TO_PHYSICAL(0xA8000000) + offset, &gSaveContext, SLOT_SIZE);
 +    SRAM_WRITE(SRAM_DEVICE_ADDR + offset, &gSaveContext, SLOT_WRITE_SIZE);
  }
- 
+
 +
  /**
 @@ -671,3 +685,3 @@ void Sram_VerifyAndLoadAllSaves(FileSelectState* fileSelect, SramContext* sramCt
      bzero(sramCtx->readBuff, SRAM_SIZE);
 -    SRAM_READ(OS_K1_TO_PHYSICAL(0xA8000000), sramCtx->readBuff, SRAM_SIZE);
 +    SRAM_READ(SRAM_DEVICE_ADDR, sramCtx->readBuff, SRAM_SIZE);
- 
+
 @@ -775,3 +789,3 @@ void Sram_VerifyAndLoadAllSaves(FileSelectState* fileSelect, SramContext* sramCt
                  i = gSramSlotOffsets[slotNum + 3];
 -                SRAM_WRITE(OS_K1_TO_PHYSICAL(0xA8000000) + i, &gSaveContext, SLOT_SIZE);
 +                SRAM_WRITE(SRAM_DEVICE_ADDR + i, &gSaveContext, SLOT_WRITE_SIZE);
- 
+
 @@ -786,4 +800,9 @@ void Sram_VerifyAndLoadAllSaves(FileSelectState* fileSelect, SramContext* sramCt
- 
+
 +#ifdef PORT_RGDS_NATIVE
 +            /* Verification temporarily zeros the checksum. A valid backup
 +             * must restore it before repairing the primary slot. */
@@ -4675,17 +4646,17 @@ index f35e23600c99d130520570f539a0feb6408d3530..dc03c4bd202a0f82686295cc09424a1e
              i = gSramSlotOffsets[slotNum];
 -            SRAM_WRITE(OS_K1_TO_PHYSICAL(0xA8000000) + i, &gSaveContext, SLOT_SIZE);
 +            SRAM_WRITE(SRAM_DEVICE_ADDR + i, &gSaveContext, SLOT_WRITE_SIZE);
- 
+
 @@ -797,3 +816,3 @@ void Sram_VerifyAndLoadAllSaves(FileSelectState* fileSelect, SramContext* sramCt
      bzero(sramCtx->readBuff, SRAM_SIZE);
 -    SRAM_READ(OS_K1_TO_PHYSICAL(0xA8000000), sramCtx->readBuff, SRAM_SIZE);
 +    SRAM_READ(SRAM_DEVICE_ADDR, sramCtx->readBuff, SRAM_SIZE);
      gSaveContext.save.dayTime = dayTime;
 @@ -918,3 +937,3 @@ void Sram_InitSave(FileSelectState* fileSelect, SramContext* sramCtx) {
- 
+
 -    SRAM_WRITE(OS_K1_TO_PHYSICAL(0xA8000000), sramCtx->readBuff, SRAM_SIZE);
 +    SRAM_WRITE(SRAM_DEVICE_ADDR, sramCtx->readBuff, SRAM_SIZE);
- 
+
 @@ -951,2 +970,15 @@ void Sram_EraseSave(FileSelectState* fileSelect, SramContext* sramCtx) {
      Sram_InitNewSave();
 +#ifdef PORT_RGDS_NATIVE
@@ -4701,22 +4672,22 @@ index f35e23600c99d130520570f539a0feb6408d3530..dc03c4bd202a0f82686295cc09424a1e
 +        gSaveContext.save.info.checksum.value = checksum;
 +    }
 +#endif
- 
+
 @@ -954,3 +986,3 @@ void Sram_EraseSave(FileSelectState* fileSelect, SramContext* sramCtx) {
      MemCpy(sramCtx->readBuff + offset, &gSaveContext, sizeof(Save));
 -    SRAM_WRITE(OS_K1_TO_PHYSICAL(0xA8000000) + offset, &gSaveContext, SLOT_SIZE);
 +    SRAM_WRITE(SRAM_DEVICE_ADDR + offset, &gSaveContext, SLOT_WRITE_SIZE);
- 
+
 @@ -961,3 +993,3 @@ void Sram_EraseSave(FileSelectState* fileSelect, SramContext* sramCtx) {
      MemCpy(sramCtx->readBuff + offset, &gSaveContext, sizeof(Save));
 -    SRAM_WRITE(OS_K1_TO_PHYSICAL(0xA8000000) + offset, &gSaveContext, SLOT_SIZE);
 +    SRAM_WRITE(SRAM_DEVICE_ADDR + offset, &gSaveContext, SLOT_WRITE_SIZE);
- 
+
 @@ -982,3 +1014,3 @@ void Sram_CopySave(FileSelectState* fileSelect, SramContext* sramCtx) {
- 
+
 -    SRAM_WRITE(OS_K1_TO_PHYSICAL(0xA8000000), sramCtx->readBuff, SRAM_SIZE);
 +    SRAM_WRITE(SRAM_DEVICE_ADDR, sramCtx->readBuff, SRAM_SIZE);
- 
+
 @@ -1012,3 +1044,3 @@ void Sram_CopySave(FileSelectState* fileSelect, SramContext* sramCtx) {
  void Sram_WriteSramHeader(SramContext* sramCtx) {
 -    SRAM_WRITE(OS_K1_TO_PHYSICAL(0xA8000000), sramCtx->readBuff, SRAM_HEADER_SIZE);
@@ -4726,7 +4697,7 @@ index f35e23600c99d130520570f539a0feb6408d3530..dc03c4bd202a0f82686295cc09424a1e
      PRINTF("sram_initialize( Game *game, Sram *sram )\n");
 -    SRAM_READ(OS_K1_TO_PHYSICAL(0xA8000000), sramCtx->readBuff, SRAM_SIZE);
 +    SRAM_READ(SRAM_DEVICE_ADDR, sramCtx->readBuff, SRAM_SIZE);
- 
+
 @@ -1055,3 +1087,3 @@ void Sram_InitSram(GameState* gameState, SramContext* sramCtx) {
          }
 -        SRAM_WRITE(OS_K1_TO_PHYSICAL(0xA8000000), sramCtx->readBuff, SRAM_SIZE);
@@ -4737,12 +4708,12 @@ index 3e721e9343b060ff4eee821b1f1de355d237b926..0a96c93828c8fb97c4c513192922420e
 --- a/src/code/z_view.c
 +++ b/src/code/z_view.c
 @@ -298,3 +298,3 @@ s32 View_Apply(View* view, s32 mask) {
- 
+
 -#ifdef __3DS__
 +#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
  #include "port_interp.h"
 @@ -407,3 +407,3 @@ s32 View_ApplyPerspective(View* view) {
- 
+
 -#ifdef __3DS__
 +#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
      {
@@ -4770,7 +4741,7 @@ index 08fb76bf9b45ad25a068d1821b74e24d19383405..30129fed772c28e9db60be81d44f550d
 --- a/src/libultra/gu/cosf.c
 +++ b/src/libultra/gu/cosf.c
 @@ -3,3 +3,3 @@
- 
+
 -#ifdef __3DS__
 +#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
  /* PORT_DU_SWAPPED: du word pairs byte-word-swapped for the little-endian host.
@@ -4788,7 +4759,7 @@ index bb476ba960d8077dbf233269f5c5c69b1ed231e4..922f0603760bbbdad1021fa3074eb2db
 --- a/src/libultra/gu/sinf.c
 +++ b/src/libultra/gu/sinf.c
 @@ -3,3 +3,3 @@
- 
+
 -#ifdef __3DS__
 +#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
  /* PORT_DU_SWAPPED: du word pairs byte-word-swapped for the little-endian host.
@@ -4810,17 +4781,17 @@ index 664e00223bacb0ef0ac62ba7740235fcda009393..3b589c188a54350b8eed0c079de1fd93
 +static u64 s2Tex[TEX_LEN(u64, s2Tex_WIDTH, s2Tex_HEIGHT, 8)] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_Arrow_Fire/s2Tex.i8.inc.c"
 @@ -42,3 +43,3 @@ static u64 s2Tex[TEX_LEN(u64, s2Tex_WIDTH, s2Tex_HEIGHT, 8)] = {
- 
+
 -static Vtx sVtx[] = {
 +static Vtx sVtx[] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_Arrow_Fire/sVtx.inc.c"
 @@ -46,3 +47,3 @@ static Vtx sVtx[] = {
- 
+
 -static Gfx sMaterialDL[22] = {
 +static Gfx sMaterialDL[22] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_Arrow_Fire/sMaterialDL.inc.c"
 @@ -50,3 +51,3 @@ static Gfx sMaterialDL[22] = {
- 
+
 -static Gfx sModelDL[24] = {
 +static Gfx sModelDL[24] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_Arrow_Fire/sModelDL.inc.c"
@@ -4842,17 +4813,17 @@ index b8a064f9b9ed050061a7dd1dd79fd1d08e6515f7..4f278d48c4bf52ebfc3a977b3de9e9e3
 +static u64 s2Tex[TEX_LEN(u64, s2Tex_WIDTH, s2Tex_HEIGHT, 8)] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_Arrow_Ice/s2Tex.i8.inc.c"
 @@ -42,3 +43,3 @@ static u64 s2Tex[TEX_LEN(u64, s2Tex_WIDTH, s2Tex_HEIGHT, 8)] = {
- 
+
 -static Vtx sVtx[] = {
 +static Vtx sVtx[] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_Arrow_Ice/sVtx.inc.c"
 @@ -46,3 +47,3 @@ static Vtx sVtx[] = {
- 
+
 -static Gfx sMaterialDL[22] = {
 +static Gfx sMaterialDL[22] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_Arrow_Ice/sMaterialDL.inc.c"
 @@ -50,3 +51,3 @@ static Gfx sMaterialDL[22] = {
- 
+
 -static Gfx sModelDL[24] = {
 +static Gfx sModelDL[24] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_Arrow_Ice/sModelDL.inc.c"
@@ -4874,17 +4845,17 @@ index 51e3fdb42b47186089d8026e4520e9370d0bf7a3..c3332d046506b9af82fcb6a313360766
 +static u64 s2Tex[TEX_LEN(u64, s2Tex_WIDTH, s2Tex_HEIGHT, 8)] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_Arrow_Light/s2Tex.i8.inc.c"
 @@ -42,3 +43,3 @@ static u64 s2Tex[TEX_LEN(u64, s2Tex_WIDTH, s2Tex_HEIGHT, 8)] = {
- 
+
 -static Vtx sVtx[] = {
 +static Vtx sVtx[] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_Arrow_Light/sVtx.inc.c"
 @@ -46,3 +47,3 @@ static Vtx sVtx[] = {
- 
+
 -static Gfx sMaterialDL[22] = {
 +static Gfx sMaterialDL[22] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_Arrow_Light/sMaterialDL.inc.c"
 @@ -50,3 +51,3 @@ static Gfx sMaterialDL[22] = {
- 
+
 -static Gfx sModelDL[24] = {
 +static Gfx sModelDL[24] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_Arrow_Light/sModelDL.inc.c"
@@ -4901,37 +4872,37 @@ index fe3b49a3058c78e172ae496a4db4302216905ca9..ec3085452608c96b74a9b40d7ec5fb85
 +static u64 sPlatformTex[TEX_LEN(u64, sPlatformTex_WIDTH, sPlatformTex_HEIGHT, 16)] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_Bg_Ganon_Otyuka/sPlatformTex.rgba16.inc.c"
 @@ -87,3 +88,3 @@ static u8 sZeros[8] = { 0 };
- 
+
 -static Vtx sPlatformTopVtx[4] = {
 +static Vtx sPlatformTopVtx[4] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_Bg_Ganon_Otyuka/sPlatformTopVtx.inc.c"
 @@ -91,3 +92,3 @@ static Vtx sPlatformTopVtx[4] = {
- 
+
 -static Gfx sPlatformMaterialDL[17] = {
 +static Gfx sPlatformMaterialDL[17] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_Bg_Ganon_Otyuka/sPlatformMaterialDL.inc.c"
 @@ -95,3 +96,3 @@ static Gfx sPlatformMaterialDL[17] = {
- 
+
 -static Gfx sPlatformTopDL[3] = {
 +static Gfx sPlatformTopDL[3] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_Bg_Ganon_Otyuka/sPlatformTopDL.inc.c"
 @@ -99,3 +100,3 @@ static Gfx sPlatformTopDL[3] = {
- 
+
 -static Vtx sPlatformBottomVtx[4] = {
 +static Vtx sPlatformBottomVtx[4] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_Bg_Ganon_Otyuka/sPlatformBottomVtx.inc.c"
 @@ -103,3 +104,3 @@ static Vtx sPlatformBottomVtx[4] = {
- 
+
 -static Gfx sPlatformBottomDL[3] = {
 +static Gfx sPlatformBottomDL[3] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_Bg_Ganon_Otyuka/sPlatformBottomDL.inc.c"
 @@ -107,3 +108,3 @@ static Gfx sPlatformBottomDL[3] = {
- 
+
 -static Vtx sPlatformSideVtx[4] = {
 +static Vtx sPlatformSideVtx[4] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_Bg_Ganon_Otyuka/sPlatformSideVtx.inc.c"
 @@ -111,3 +112,3 @@ static Vtx sPlatformSideVtx[4] = {
- 
+
 -static Gfx sPlatformSideDL[3] = {
 +static Gfx sPlatformSideDL[3] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_Bg_Ganon_Otyuka/sPlatformSideDL.inc.c"
@@ -4941,37 +4912,37 @@ index fe3b49a3058c78e172ae496a4db4302216905ca9..ec3085452608c96b74a9b40d7ec5fb85
 +static u64 sFlashTex[TEX_LEN(u64, sFlashTex_WIDTH, sFlashTex_HEIGHT, 8)] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_Bg_Ganon_Otyuka/sFlashTex.i8.inc.c"
 @@ -121,3 +122,3 @@ static u64 sFlashTex[TEX_LEN(u64, sFlashTex_WIDTH, sFlashTex_HEIGHT, 8)] = {
- 
+
 -static Vtx sFlashVtx[8] = {
 +static Vtx sFlashVtx[8] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_Bg_Ganon_Otyuka/sFlashVtx.inc.c"
 @@ -125,3 +126,3 @@ static Vtx sFlashVtx[8] = {
- 
+
 -static Gfx sFlashDL[22] = {
 +static Gfx sFlashDL[22] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_Bg_Ganon_Otyuka/sFlashDL.inc.c"
 @@ -129,3 +130,3 @@ static Gfx sFlashDL[22] = {
- 
+
 -static BgCamInfo sBgCamList[1] = {
 +static BgCamInfo sBgCamList[1] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_Bg_Ganon_Otyuka/sBgCamList.inc.c"
 @@ -133,3 +134,3 @@ static BgCamInfo sBgCamList[1] = {
- 
+
 -static SurfaceType sSurfaceTypes[2] = {
 +static SurfaceType sSurfaceTypes[2] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_Bg_Ganon_Otyuka/sSurfaceTypes.inc.c"
 @@ -137,3 +138,3 @@ static SurfaceType sSurfaceTypes[2] = {
- 
+
 -static CollisionPoly sPolyList[10] = {
 +static CollisionPoly sPolyList[10] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_Bg_Ganon_Otyuka/sPolyList.inc.c"
 @@ -141,3 +142,3 @@ static CollisionPoly sPolyList[10] = {
- 
+
 -static Vec3s sVtxList[8] = {
 +static Vec3s sVtxList[8] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_Bg_Ganon_Otyuka/sVtxList.inc.c"
 @@ -145,3 +146,3 @@ static Vec3s sVtxList[8] = {
- 
+
 -static CollisionHeader sCol = {
 +static CollisionHeader sCol RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_Bg_Ganon_Otyuka/sCol.inc.c"
@@ -4983,12 +4954,12 @@ index 81fe1e598f6d4da5d69d093e361b9c648a47f327..57d5d4fbdaeb840f0aafe50f86e12d8a
 +#include "rgds_rom_payload.h"
  #include "z_bg_jya_cobra.h"
 @@ -30,3 +31,3 @@ void func_80896ABC(BgJyaCobra* this, PlayState* play);
- 
+
 -static Vtx sShadowVtx[] = {
 +static Vtx sShadowVtx[] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_Bg_Jya_Cobra/sShadowVtx.inc.c"
 @@ -34,3 +35,3 @@ static Vtx sShadowVtx[] = {
- 
+
 -static Gfx sShadowDL[7] = {
 +static Gfx sShadowDL[7] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_Bg_Jya_Cobra/sShadowDL.inc.c"
@@ -5022,32 +4993,32 @@ index 5d5b4b5d8f8de7f54c28bf68bed7a531d228e406..ea6401b4c44eba7e42472383c4587851
 +static u64 gGanonLightOrbTex[TEX_LEN(u64, gGanonLightOrbTex_WIDTH, gGanonLightOrbTex_HEIGHT, 8)] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_Boss_Ganon2/gGanonLightOrbTex.i8.inc.c"
 @@ -3482,3 +3483,3 @@ static u64 gGanonLightOrbTex[TEX_LEN(u64, gGanonLightOrbTex_WIDTH, gGanonLightOr
- 
+
 -static Vtx gGanonLightOrbModelVtx[] = {
 +static Vtx gGanonLightOrbModelVtx[] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_Boss_Ganon2/gGanonLightOrbModelVtx.inc.c"
 @@ -3486,3 +3487,3 @@ static Vtx gGanonLightOrbModelVtx[] = {
- 
+
 -static Gfx gGanonLightOrbMaterialDL[14] = {
 +static Gfx gGanonLightOrbMaterialDL[14] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_Boss_Ganon2/gGanonLightOrbMaterialDL.inc.c"
 @@ -3490,3 +3491,3 @@ static Gfx gGanonLightOrbMaterialDL[14] = {
- 
+
 -static Gfx gGanonLightOrbModelDL[3] = {
 +static Gfx gGanonLightOrbModelDL[3] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_Boss_Ganon2/gGanonLightOrbModelDL.inc.c"
 @@ -3494,3 +3495,3 @@ static Gfx gGanonLightOrbModelDL[3] = {
- 
+
 -static Vtx gGanonShadowModelVtx[] = {
 +static Vtx gGanonShadowModelVtx[] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_Boss_Ganon2/gGanonShadowModelVtx.inc.c"
 @@ -3498,3 +3499,3 @@ static Vtx gGanonShadowModelVtx[] = {
- 
+
 -static Gfx gGanonShadowMaterialDL[4] = {
 +static Gfx gGanonShadowMaterialDL[4] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_Boss_Ganon2/gGanonShadowMaterialDL.inc.c"
 @@ -3502,3 +3503,3 @@ static Gfx gGanonShadowMaterialDL[4] = {
- 
+
 -static Gfx gGanonShadowModelDL[6] = {
 +static Gfx gGanonShadowModelDL[6] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_Boss_Ganon2/gGanonShadowModelDL.inc.c"
@@ -5062,12 +5033,12 @@ index 5d5b4b5d8f8de7f54c28bf68bed7a531d228e406..ea6401b4c44eba7e42472383c4587851
 +static u64 gGanonSwordTrailMaskTex[TEX_LEN(u64, gGanonSwordTrailMaskTex_WIDTH, gGanonSwordTrailMaskTex_HEIGHT, 4)] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_Boss_Ganon2/gGanonSwordTrailMaskTex.i4.inc.c"
 @@ -3518,3 +3519,3 @@ static u64 gGanonSwordTrailMaskTex[TEX_LEN(u64, gGanonSwordTrailMaskTex_WIDTH, g
- 
+
 -static Vtx gGanonSwordTrailVtx[22] = {
 +static Vtx gGanonSwordTrailVtx[22] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_Boss_Ganon2/gGanonSwordTrailVtx.inc.c"
 @@ -3522,3 +3523,3 @@ static Vtx gGanonSwordTrailVtx[22] = {
- 
+
 -static Gfx gGanonSwordTrailDL[35] = {
 +static Gfx gGanonSwordTrailDL[35] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_Boss_Ganon2/gGanonSwordTrailDL.inc.c"
@@ -5077,12 +5048,12 @@ index 5d5b4b5d8f8de7f54c28bf68bed7a531d228e406..ea6401b4c44eba7e42472383c4587851
 +static u64 gGanonTriforceTex[TEX_LEN(u64, gGanonTriforceTex_WIDTH, gGanonTriforceTex_HEIGHT, 8)] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_Boss_Ganon2/gGanonTriforceTex.i8.inc.c"
 @@ -3532,3 +3533,3 @@ static u64 gGanonTriforceTex[TEX_LEN(u64, gGanonTriforceTex_WIDTH, gGanonTriforc
- 
+
 -static Vtx gGanonTriforceVtx[] = {
 +static Vtx gGanonTriforceVtx[] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_Boss_Ganon2/gGanonTriforceVtx.inc.c"
 @@ -3536,3 +3537,3 @@ static Vtx gGanonTriforceVtx[] = {
- 
+
 -static Gfx gGanonTriforceDL[16] = {
 +static Gfx gGanonTriforceDL[16] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_Boss_Ganon2/gGanonTriforceDL.inc.c"
@@ -5092,12 +5063,12 @@ index 5d5b4b5d8f8de7f54c28bf68bed7a531d228e406..ea6401b4c44eba7e42472383c4587851
 +static u64 gGanonLightningTex[TEX_LEN(u64, gGanonLightningTex_WIDTH, gGanonLightningTex_HEIGHT, 4)] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_Boss_Ganon2/gGanonLightningTex.i4.inc.c"
 @@ -3546,3 +3547,3 @@ static u64 gGanonLightningTex[TEX_LEN(u64, gGanonLightningTex_WIDTH, gGanonLight
- 
+
 -static Vtx gGanonLightningVtx[] = {
 +static Vtx gGanonLightningVtx[] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_Boss_Ganon2/gGanonLightningVtx.inc.c"
 @@ -3550,3 +3551,3 @@ static Vtx gGanonLightningVtx[] = {
- 
+
 -static Gfx gGanonLightningDL[17] = {
 +static Gfx gGanonLightningDL[17] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_Boss_Ganon2/gGanonLightningDL.inc.c"
@@ -5107,12 +5078,12 @@ index 5d5b4b5d8f8de7f54c28bf68bed7a531d228e406..ea6401b4c44eba7e42472383c4587851
 +static u64 gGanonFireRingTex[TEX_LEN(u64, gGanonFireRingTex_WIDTH, gGanonFireRingTex_HEIGHT, 8)] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_Boss_Ganon2/gGanonFireRingTex.i8.inc.c"
 @@ -3560,3 +3561,3 @@ static u64 gGanonFireRingTex[TEX_LEN(u64, gGanonFireRingTex_WIDTH, gGanonFireRin
- 
+
 -static Vtx gGanonFireRingVtx[] = {
 +static Vtx gGanonFireRingVtx[] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_Boss_Ganon2/gGanonFireRingVtx.inc.c"
 @@ -3564,3 +3565,3 @@ static Vtx gGanonFireRingVtx[] = {
- 
+
 -static Gfx gGanonFireRingDL[36] = {
 +static Gfx gGanonFireRingDL[36] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_Boss_Ganon2/gGanonFireRingDL.inc.c"
@@ -5122,12 +5093,12 @@ index 5d5b4b5d8f8de7f54c28bf68bed7a531d228e406..ea6401b4c44eba7e42472383c4587851
 +static u64 gGanonZeldaMagicTex[TEX_LEN(u64, gGanonZeldaMagicTex_WIDTH, gGanonZeldaMagicTex_HEIGHT, 8)] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_Boss_Ganon2/gGanonZeldaMagicTex.i8.inc.c"
 @@ -3574,3 +3575,3 @@ static u64 gGanonZeldaMagicTex[TEX_LEN(u64, gGanonZeldaMagicTex_WIDTH, gGanonZel
- 
+
 -static Vtx gGanonZeldaMagicVtx[] = {
 +static Vtx gGanonZeldaMagicVtx[] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_Boss_Ganon2/gGanonZeldaMagicVtx.inc.c"
 @@ -3578,3 +3579,3 @@ static Vtx gGanonZeldaMagicVtx[] = {
- 
+
 -static Gfx gGanonZeldaMagicDL[33] = {
 +static Gfx gGanonZeldaMagicDL[33] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_Boss_Ganon2/gGanonZeldaMagicDL.inc.c"
@@ -5137,12 +5108,12 @@ index 5d5b4b5d8f8de7f54c28bf68bed7a531d228e406..ea6401b4c44eba7e42472383c4587851
 +    gGanonMasterSwordShadowTex[TEX_LEN(u64, gGanonMasterSwordShadowTex_WIDTH, gGanonMasterSwordShadowTex_HEIGHT, 8)] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_Boss_Ganon2/gGanonMasterSwordShadowTex.i8.inc.c"
 @@ -3589,3 +3590,3 @@ static u64
- 
+
 -static Vtx gGanonMasterSwordShadowVtx[] = {
 +static Vtx gGanonMasterSwordShadowVtx[] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_Boss_Ganon2/gGanonMasterSwordShadowVtx.inc.c"
 @@ -3593,3 +3594,3 @@ static Vtx gGanonMasterSwordShadowVtx[] = {
- 
+
 -static Gfx gGanonMasterSwordShadowDL[16] = {
 +static Gfx gGanonMasterSwordShadowDL[16] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_Boss_Ganon2/gGanonMasterSwordShadowDL.inc.c"
@@ -5157,12 +5128,12 @@ index 5d5b4b5d8f8de7f54c28bf68bed7a531d228e406..ea6401b4c44eba7e42472383c4587851
 +    gGanonMasterSwordGuardTex[TEX_LEN(u64, gGanonMasterSwordGuardTex_WIDTH, gGanonMasterSwordGuardTex_HEIGHT, 16)] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_Boss_Ganon2/gGanonMasterSwordGuardTex.rgba16.inc.c"
 @@ -3611,3 +3612,3 @@ static u64
- 
+
 -static Vtx gGanonMasterSwordVtx[] = {
 +static Vtx gGanonMasterSwordVtx[] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_Boss_Ganon2/gGanonMasterSwordVtx.inc.c"
 @@ -3615,3 +3616,3 @@ static Vtx gGanonMasterSwordVtx[] = {
- 
+
 -static Gfx gGanonMasterSwordDL[122] = {
 +static Gfx gGanonMasterSwordDL[122] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_Boss_Ganon2/gGanonMasterSwordDL.inc.c"
@@ -5174,27 +5145,27 @@ index abfbb1d29b111fb0acaa6115aa96c127e34e4411..8e946b3d7bc3f86653f925c3183329ee
 +#include "rgds_rom_payload.h"
  /*
 @@ -184,3 +185,3 @@ void ElfMsg_Update(Actor* thisx, PlayState* play) {
- 
+
 -static Gfx sMaterialDL[8] = {
 +static Gfx sMaterialDL[8] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_Elf_Msg/sMaterialDL.inc.c"
 @@ -188,3 +189,3 @@ static Gfx sMaterialDL[8] = {
- 
+
 -static Vtx sCylinderVtx[] = {
 +static Vtx sCylinderVtx[] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_Elf_Msg/sCylinderVtx.inc.c"
 @@ -192,3 +193,3 @@ static Vtx sCylinderVtx[] = {
- 
+
 -static Gfx sCylinderDL[16] = {
 +static Gfx sCylinderDL[16] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_Elf_Msg/sCylinderDL.inc.c"
 @@ -196,3 +197,3 @@ static Gfx sCylinderDL[16] = {
- 
+
 -static Vtx sCubeVtx[] = {
 +static Vtx sCubeVtx[] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_Elf_Msg/sCubeVtx.inc.c"
 @@ -200,3 +201,3 @@ static Vtx sCubeVtx[] = {
- 
+
 -static Gfx sCubeDL[8] = {
 +static Gfx sCubeDL[8] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_Elf_Msg/sCubeDL.inc.c"
@@ -5206,17 +5177,17 @@ index 9a7401619e0dc4697ab814585b215a627914025a..86b3c0e5d6dddc398a7c877bbb50a1cd
 +#include "rgds_rom_payload.h"
  /*
 @@ -166,3 +167,3 @@ void ElfMsg2_Update(Actor* thisx, PlayState* play) {
- 
+
 -static Gfx sMaterialDL[8] = {
 +static Gfx sMaterialDL[8] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_Elf_Msg2/sMaterialDL.inc.c"
 @@ -170,3 +171,3 @@ static Gfx sMaterialDL[8] = {
- 
+
 -static Vtx sCubeVtx[] = {
 +static Vtx sCubeVtx[] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_Elf_Msg2/sCubeVtx.inc.c"
 @@ -174,3 +175,3 @@ static Vtx sCubeVtx[] = {
- 
+
 -static Gfx sCubeDL[8] = {
 +static Gfx sCubeDL[8] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_Elf_Msg2/sCubeDL.inc.c"
@@ -5250,7 +5221,7 @@ index ac71becd0703f92e0dd2a6864d71ee2c75a801ba..44070d61754bf521ba2db119aade397b
 --- a/src/overlays/actors/ovl_En_Du/z_en_du.c
 +++ b/src/overlays/actors/ovl_En_Du/z_en_du.c
 @@ -109,2 +109,28 @@ static AnimationInfo sAnimationInfo[] = {
- 
+
 +/* Change only the reference dance loop rates; preserve every other field,
 + * including the wrong-song reactions and animation morph. */
 +static void EnDu_RgdsChangeDance(EnDu* this, s32 index) {
@@ -5327,7 +5298,7 @@ index 5b04ca742651e3af457a68ec0faedcfda3951301..16ac7b09fd65c00dcfa487b2d509be25
 +#else
      static s8 majorScale[] = { 0, 2, 4, 5, 7 };
 +#endif
- 
+
      if (this->noteIndex < sCollectedCount) {
 +#ifdef PORT_RGDS_NATIVE
 +        if (sCollectedCount <= 10 && this->noteIndex >= 0 && this->noteIndex < 10) {
@@ -5353,27 +5324,27 @@ index 1226587261989c1b78312ea2a192cc3ebd032f61..91d42e0616db248466c42c53cc084c60
 +static u64 gMantUnusedTex[TEX_LEN(u64, gMantUnusedTex_WIDTH, gMantUnusedTex_HEIGHT, 16)] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_En_Ganon_Mant/gMantUnusedTex.rgba16.inc.c"
 @@ -119,3 +120,3 @@ static u64 gMantUnusedTex[TEX_LEN(u64, gMantUnusedTex_WIDTH, gMantUnusedTex_HEIG
- 
+
 -static Vtx gMant1Vtx[] = {
 +static Vtx gMant1Vtx[] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_En_Ganon_Mant/gMant1Vtx.inc.c"
 @@ -123,3 +124,3 @@ static Vtx gMant1Vtx[] = {
- 
+
 -static Gfx gMantMaterialDL[11] = {
 +static Gfx gMantMaterialDL[11] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_En_Ganon_Mant/gMantMaterialDL.inc.c"
 @@ -127,3 +128,3 @@ static Gfx gMantMaterialDL[11] = {
- 
+
 -static Gfx gMantUnusedMaterialDL[11] = {
 +static Gfx gMantUnusedMaterialDL[11] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_En_Ganon_Mant/gMantUnusedMaterialDL.inc.c"
 @@ -131,3 +132,3 @@ static Gfx gMantUnusedMaterialDL[11] = {
- 
+
 -static Gfx gMantDL[138] = {
 +static Gfx gMantDL[138] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_En_Ganon_Mant/gMantDL.inc.c"
 @@ -135,3 +136,3 @@ static Gfx gMantDL[138] = {
- 
+
 -static Vtx gMant2Vtx[] = {
 +static Vtx gMant2Vtx[] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_En_Ganon_Mant/gMant2Vtx.inc.c"
@@ -5445,22 +5416,22 @@ index 0830301e04f38ed20b54834daca3486f01a4ae4c..df5023adb18852c6381ae346cebc3e6d
 +static u64 sRoomStepTex[TEX_LEN(u64, sRoomStepTex_WIDTH, sRoomStepTex_HEIGHT, 4)] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_En_Ganon_Organ/sRoomStepTex.i4.inc.c"
 @@ -112,3 +113,3 @@ static u64 sRoomStepTex[TEX_LEN(u64, sRoomStepTex_WIDTH, sRoomStepTex_HEIGHT, 4)
- 
+
 -static Vtx sRoomOrganAndFloorVtx[] = {
 +static Vtx sRoomOrganAndFloorVtx[] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_En_Ganon_Organ/sRoomOrganAndFloorVtx.inc.c"
 @@ -116,3 +117,3 @@ static Vtx sRoomOrganAndFloorVtx[] = {
- 
+
 -static Gfx sRoomOrganAndFloorDL[429] = {
 +static Gfx sRoomOrganAndFloorDL[429] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_En_Ganon_Organ/sRoomOrganAndFloorDL.inc.c"
 @@ -120,3 +121,3 @@ static Gfx sRoomOrganAndFloorDL[429] = {
- 
+
 -static Vtx sRoomStatuesVtx[] = {
 +static Vtx sRoomStatuesVtx[] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_En_Ganon_Organ/sRoomStatuesVtx.inc.c"
 @@ -124,3 +125,3 @@ static Vtx sRoomStatuesVtx[] = {
- 
+
 -static Gfx sRoomStatuesDL[152] = {
 +static Gfx sRoomStatuesDL[152] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_En_Ganon_Organ/sRoomStatuesDL.inc.c"
@@ -5489,12 +5460,12 @@ index 6f9a58945803d1722cd04a6447a6ccfb04807fed..75b7c62cb68942d6678825a0d9ccf272
 +#include "rgds_rom_payload.h"
  #include "z_en_holl.h"
 @@ -417,3 +418,3 @@ void EnHoll_Update(Actor* thisx, PlayState* play) {
- 
+
 -static Vtx sPlaneVtx[] = {
 +static Vtx sPlaneVtx[] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_En_Holl/sPlaneVtx.inc.c"
 @@ -421,3 +422,3 @@ static Vtx sPlaneVtx[] = {
- 
+
 -static Gfx sPlaneDL[5] = {
 +static Gfx sPlaneDL[5] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_En_Holl/sPlaneDL.inc.c"
@@ -5511,62 +5482,62 @@ index fc3ff48de1a85bdb8f53290956a41fde24aee31d..56b1c7f1eec86659e72d686cde78a5b8
 +static u64 sCarpetTex[TEX_LEN(u64, sCarpetTex_WIDTH, sCarpetTex_HEIGHT, 16)] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_En_Jsjutan/sCarpetTex.rgba16.inc.c"
 @@ -55,3 +56,3 @@ static u64 sCarpetTex[TEX_LEN(u64, sCarpetTex_WIDTH, sCarpetTex_HEIGHT, 16)] = {
- 
+
 -static Vtx gShadowOddVtx[] = {
 +static Vtx gShadowOddVtx[] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_En_Jsjutan/gShadowOddVtx.inc.c"
 @@ -59,3 +60,3 @@ static Vtx gShadowOddVtx[] = {
- 
+
 -static Vtx sShadowEvenVtx[] = {
 +static Vtx sShadowEvenVtx[] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_En_Jsjutan/sShadowEvenVtx.inc.c"
 @@ -63,3 +64,3 @@ static Vtx sShadowEvenVtx[] = {
- 
+
 -static Vtx sCarpetOddVtx[] = {
 +static Vtx sCarpetOddVtx[] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_En_Jsjutan/sCarpetOddVtx.inc.c"
 @@ -67,3 +68,3 @@ static Vtx sCarpetOddVtx[] = {
- 
+
 -static Gfx sCarpetMaterialDL[16] = {
 +static Gfx sCarpetMaterialDL[16] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_En_Jsjutan/sCarpetMaterialDL.inc.c"
 @@ -71,3 +72,3 @@ static Gfx sCarpetMaterialDL[16] = {
- 
+
 -static Gfx sShadowMaterialDL[14] = {
 +static Gfx sShadowMaterialDL[14] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_En_Jsjutan/sShadowMaterialDL.inc.c"
 @@ -75,3 +76,3 @@ static Gfx sShadowMaterialDL[14] = {
- 
+
 -static Gfx sModelDL[134] = {
 +static Gfx sModelDL[134] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_En_Jsjutan/sModelDL.inc.c"
 @@ -79,3 +80,3 @@ static Gfx sModelDL[134] = {
- 
+
 -static Vtx sCarpetEvenVtx[] = {
 +static Vtx sCarpetEvenVtx[] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_En_Jsjutan/sCarpetEvenVtx.inc.c"
 @@ -83,3 +84,3 @@ static Vtx sCarpetEvenVtx[] = {
- 
+
 -static BgCamInfo sBgCamList[] = {
 +static BgCamInfo sBgCamList[] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_En_Jsjutan/sBgCamList.inc.c"
 @@ -87,3 +88,3 @@ static BgCamInfo sBgCamList[] = {
- 
+
 -static SurfaceType sSurfaceTypes[] = {
 +static SurfaceType sSurfaceTypes[] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_En_Jsjutan/sSurfaceTypes.inc.c"
 @@ -91,3 +92,3 @@ static SurfaceType sSurfaceTypes[] = {
- 
+
 -static CollisionPoly sPolyList[] = {
 +static CollisionPoly sPolyList[] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_En_Jsjutan/sPolyList.inc.c"
 @@ -95,3 +96,3 @@ static CollisionPoly sPolyList[] = {
- 
+
 -static Vec3s sVtxList[] = {
 +static Vec3s sVtxList[] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_En_Jsjutan/sVtxList.inc.c"
 @@ -99,3 +100,3 @@ static Vec3s sVtxList[] = {
- 
+
 -static CollisionHeader sCol = {
 +static CollisionHeader sCol RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_En_Jsjutan/sCol.inc.c"
@@ -5596,12 +5567,12 @@ index 519c03386bd01d268f5944044779b17d0e920429..f29119b5bf57ff3253aac8d5ee193921
 +#include "rgds_rom_payload.h"
  /*
 @@ -825,3 +826,3 @@ static s32 sUnused[] = { 0, 0, 0 }; // Unused zero vector?
- 
+
 -static Vtx sShadowVtx[] = {
 +static Vtx sShadowVtx[] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_En_Kanban/sShadowVtx.inc.c"
 @@ -829,3 +830,3 @@ static Vtx sShadowVtx[] = {
- 
+
 -static Gfx sShadowDL[16] = {
 +static Gfx sShadowDL[16] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_En_Kanban/sShadowDL.inc.c"
@@ -5610,7 +5581,7 @@ index 83cc7fe9c16e2090878662d751007def44286f5c..d76504213bbc0907bd8ed5db022cc887
 --- a/src/overlays/actors/ovl_En_Kz/z_en_kz.c
 +++ b/src/overlays/actors/ovl_En_Kz/z_en_kz.c
 @@ -459,2 +459,8 @@ void EnKz_Mweep(EnKz* this, PlayState* play) {
- 
+
 +#ifdef PORT_RGDS_NATIVE
 +    extern int PortRgds_FastKingZoraEnabled(void);
 +    /* Only the active moving-aside action owns this speed. Path completion
@@ -5626,12 +5597,12 @@ index f9b9e6e2a4ee2d2996e44aa75ba8dd621460be42..571772046202656555b4df38212305b8
 +#include "rgds_rom_payload.h"
  /*
 @@ -38,3 +39,3 @@ void EnSt_FinishBouncing(EnSt* this, PlayState* play);
- 
+
 -static Vtx sSkulltulaUnusedVtx[] = {
 +static Vtx sSkulltulaUnusedVtx[] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_En_St/sSkulltulaUnusedVtx.inc.c"
 @@ -42,3 +43,3 @@ static Vtx sSkulltulaUnusedVtx[] = {
- 
+
 -static Gfx sSkulltulaUnusedDL[10] = {
 +static Gfx sSkulltulaUnusedDL[10] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_En_St/sSkulltulaUnusedDL.inc.c"
@@ -5640,7 +5611,7 @@ index a2ed4257c2a1eba0839846dfa4ca07b64526c23b..99252b5969409dd8da8164b123b5bd76
 --- a/src/overlays/actors/ovl_En_Tk/z_en_tk.c
 +++ b/src/overlays/actors/ovl_En_Tk/z_en_tk.c
 @@ -592,2 +592,40 @@ void EnTk_Walk(EnTk* this, PlayState* play) {
- 
+
 +#ifdef PORT_RGDS_NATIVE
 +static int EnTk_RgdsRewardPending(PlayState* play) {
 +    Actor* actor = play->actorCtx.actorLists[ACTORCAT_MISC].head;
@@ -5695,7 +5666,7 @@ index f8b738c295701a4035531dbd95421f251ab6b3ef..f049fac128a316d0760d8bf8099fc905
 --- a/src/overlays/actors/ovl_En_Zo/z_en_zo.c
 +++ b/src/overlays/actors/ovl_En_Zo/z_en_zo.c
 @@ -434,3 +434,9 @@ u16 EnZo_GetTextId(PlayState* play, Actor* thisx) {
- 
+
 +#ifdef PORT_RGDS_NATIVE
 +            extern int PortRgds_FixZoraHintEnabled(void);
 +            if (GET_EVENTCHKINF(EVENTCHKINF_GAVE_LETTER_TO_KING_ZORA) ||
@@ -5727,7 +5698,7 @@ index 20c26abb89db48cffab14e759e825ccdd1fe3883..1e93124d9d52180e0702b36eb22e7f13
 +static u64 sTheEndTex[TEX_LEN(u64, sTheEndTex_WIDTH, sTheEndTex_HEIGHT, 8)] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_End_Title/sTheEndTex.ia8.inc.c"
 @@ -58,3 +59,3 @@ static u64 sTheEndTex[TEX_LEN(u64, sTheEndTex_WIDTH, sTheEndTex_HEIGHT, 8)] = {
- 
+
 -static Gfx sEmptyDL1[1] = {
 +static Gfx sEmptyDL1[1] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_End_Title/sEmptyDL1.inc.c"
@@ -5742,7 +5713,7 @@ index 20c26abb89db48cffab14e759e825ccdd1fe3883..1e93124d9d52180e0702b36eb22e7f13
 +static u64 sIQueBottom[TEX_LEN(u64, sIQueBottom_WIDTH, sIQueBottom_HEIGHT, 8)] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_End_Title/sIQueBottom.ia8.inc.c"
 @@ -74,3 +75,3 @@ static u64 sIQueBottom[TEX_LEN(u64, sIQueBottom_WIDTH, sIQueBottom_HEIGHT, 8)] =
- 
+
 -static Gfx sEmptyDL2[1] = {
 +static Gfx sEmptyDL2[1] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_End_Title/sEmptyDL2.inc.c"
@@ -5772,7 +5743,7 @@ index 20c26abb89db48cffab14e759e825ccdd1fe3883..1e93124d9d52180e0702b36eb22e7f13
 +static u64 sPresentedByTex[TEX_LEN(u64, sPresentedByTex_WIDTH, sPresentedByTex_HEIGHT, 8)] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_End_Title/sPresentedByTex.ia8.inc.c"
 @@ -112,3 +113,3 @@ static u64 sPresentedByTex[TEX_LEN(u64, sPresentedByTex_WIDTH, sPresentedByTex_H
- 
+
 -static Gfx sEmptyDL5[1] = {
 +static Gfx sEmptyDL5[1] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_End_Title/sEmptyDL5.inc.c"
@@ -5782,7 +5753,7 @@ index 20c26abb89db48cffab14e759e825ccdd1fe3883..1e93124d9d52180e0702b36eb22e7f13
 +static u64 sTheEndTex[TEX_LEN(u64, sTheEndTex_WIDTH, sTheEndTex_HEIGHT, 8)] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_End_Title/sTheEndTex.ia8.inc.c"
 @@ -122,3 +123,3 @@ static u64 sTheEndTex[TEX_LEN(u64, sTheEndTex_WIDTH, sTheEndTex_HEIGHT, 8)] = {
- 
+
 -static Gfx sEmptyDL6[1] = {
 +static Gfx sEmptyDL6[1] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_End_Title/sEmptyDL6.inc.c"
@@ -5792,7 +5763,7 @@ index 20c26abb89db48cffab14e759e825ccdd1fe3883..1e93124d9d52180e0702b36eb22e7f13
 +static u64 sTheLegendOfZeldaTex[TEX_LEN(u64, sTheLegendOfZeldaTex_WIDTH, sTheLegendOfZeldaTex_HEIGHT, 8)] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_End_Title/sTheLegendOfZeldaTex.ia8.inc.c"
 @@ -132,3 +133,3 @@ static u64 sTheLegendOfZeldaTex[TEX_LEN(u64, sTheLegendOfZeldaTex_WIDTH, sTheLeg
- 
+
 -static Gfx sEmptyDL7[1] = {
 +static Gfx sEmptyDL7[1] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_End_Title/sEmptyDL7.inc.c"
@@ -5802,17 +5773,17 @@ index 20c26abb89db48cffab14e759e825ccdd1fe3883..1e93124d9d52180e0702b36eb22e7f13
 +static u64 sOcarinaOfTimeTex[TEX_LEN(u64, sOcarinaOfTimeTex_WIDTH, sOcarinaOfTimeTex_HEIGHT, 8)] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_End_Title/sOcarinaOfTimeTex.ia8.inc.c"
 @@ -144,3 +145,3 @@ static u64 sOcarinaOfTimeTex[TEX_LEN(u64, sOcarinaOfTimeTex_WIDTH, sOcarinaOfTim
- 
+
 -static Vtx sTriforceVtx[] = {
 +static Vtx sTriforceVtx[] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_End_Title/sTriforceVtx.inc.c"
 @@ -148,3 +149,3 @@ static Vtx sTriforceVtx[] = {
- 
+
 -static Gfx sTriforceDL[12] = {
 +static Gfx sTriforceDL[12] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_End_Title/sTriforceDL.inc.c"
 @@ -152,3 +153,3 @@ static Gfx sTriforceDL[12] = {
- 
+
 -static Gfx sPresentedByNintendoDL[] = {
 +static Gfx sPresentedByNintendoDL[] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_End_Title/sPresentedByNintendoDL.inc.c"
@@ -5829,17 +5800,17 @@ index 0368bba58de210c85cce9b26af56d1fe760feeec..672ae43e415bd4a8436b62679391be36
 +static u64 sDiamondTex[TEX_LEN(u64, sDiamondTex_WIDTH, sDiamondTex_HEIGHT, 8)] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_Magic_Dark/sDiamondTex.i8.inc.c"
 @@ -51,3 +52,3 @@ static u64 sDiamondTex[TEX_LEN(u64, sDiamondTex_WIDTH, sDiamondTex_HEIGHT, 8)] =
- 
+
 -static Vtx sDiamondVtx[] = {
 +static Vtx sDiamondVtx[] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_Magic_Dark/sDiamondVtx.inc.c"
 @@ -55,3 +56,3 @@ static Vtx sDiamondVtx[] = {
- 
+
 -static Gfx sDiamondMaterialDL[22] = {
 +static Gfx sDiamondMaterialDL[22] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_Magic_Dark/sDiamondMaterialDL.inc.c"
 @@ -59,3 +60,3 @@ static Gfx sDiamondMaterialDL[22] = {
- 
+
 -static Gfx sDiamondModelDL[8] = {
 +static Gfx sDiamondModelDL[8] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_Magic_Dark/sDiamondModelDL.inc.c"
@@ -5856,17 +5827,17 @@ index a16c32a0d5737f5f19939817709f291b9bd5aad3..48bbd1b1c732f78a54eb56c754bbeb13
 +static u64 sTex[TEX_LEN(u64, sTex_WIDTH, sTex_HEIGHT, 8)] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_Magic_Fire/sTex.i8.inc.c"
 @@ -60,3 +61,3 @@ static u64 sTex[TEX_LEN(u64, sTex_WIDTH, sTex_HEIGHT, 8)] = {
- 
+
 -static Vtx sSphereVtx[] = {
 +static Vtx sSphereVtx[] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_Magic_Fire/sSphereVtx.inc.c"
 @@ -64,3 +65,3 @@ static Vtx sSphereVtx[] = {
- 
+
 -static Gfx sMaterialDL[5] = {
 +static Gfx sMaterialDL[5] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_Magic_Fire/sMaterialDL.inc.c"
 @@ -68,3 +69,3 @@ static Gfx sMaterialDL[5] = {
- 
+
 -static Gfx sModelDL[45] = {
 +static Gfx sModelDL[45] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_Magic_Fire/sModelDL.inc.c"
@@ -5875,7 +5846,7 @@ index b328e2b6c1506ae78d6e6821cd9879d6133996a6..362934c922671149633b0d39b051de6a
 --- a/src/overlays/actors/ovl_Obj_Oshihiki/z_obj_oshihiki.c
 +++ b/src/overlays/actors/ovl_Obj_Oshihiki/z_obj_oshihiki.c
 @@ -559,2 +559,16 @@ void ObjOshihiki_Push(ObjOshihiki* this, PlayState* play) {
- 
+
 +#ifdef PORT_RGDS_NATIVE
 +    {
 +        extern int PortRgds_FastBlockPushEnabled(void);
@@ -5924,16 +5895,16 @@ index 568f21147398a7051a63d9489234a1e83c72f08a..376d41016ebabfedfa86043554d0bbc9
 +               __builtin_offsetof(ObjectKankyoEffect, pos) == 4,
 +               "ObjectKankyoEffect layout changed");
 +#endif
- 
+
 @@ -269,2 +278,6 @@ void ObjectKankyo_Fairies(ObjectKankyo* this, PlayState* play) {
- 
+
 +#ifdef PORT_RGDS_NATIVE
 +        u8 previousState = this->effects[i].state;
 +        this->effects[i].rgdsInterpSkip = 0;
 +#endif
          switch (this->effects[i].state) {
 @@ -443,2 +456,6 @@ void ObjectKankyo_Fairies(ObjectKankyo* this, PlayState* play) {
- 
+
 +#ifdef PORT_RGDS_NATIVE
 +                        /* A wrap is a discontinuity, not a flight across the camera. */
 +                        this->effects[i].rgdsInterpSkip = 1;
@@ -5988,17 +5959,17 @@ index 15f6308e1ed1d917b289bfa294bdc11b5e8cd8ec..e3c85419a4592e35abef42c4b4b30475
 +static u64 sTex[TEX_LEN(u64, sTex_WIDTH, sTex_HEIGHT, 8)] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_Oceff_Spot/sTex.i8.inc.c"
 @@ -51,3 +52,3 @@ static u64 sTex[TEX_LEN(u64, sTex_WIDTH, sTex_HEIGHT, 8)] = {
- 
+
 -static Vtx sCylinderVtx[] = {
 +static Vtx sCylinderVtx[] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_Oceff_Spot/sCylinderVtx.inc.c"
 @@ -55,3 +56,3 @@ static Vtx sCylinderVtx[] = {
- 
+
 -static Gfx sCylinderMaterialDL[19] = {
 +static Gfx sCylinderMaterialDL[19] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_Oceff_Spot/sCylinderMaterialDL.inc.c"
 @@ -59,3 +60,3 @@ static Gfx sCylinderMaterialDL[19] = {
- 
+
 -static Gfx sCylinderModelDL[18] = {
 +static Gfx sCylinderModelDL[18] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_Oceff_Spot/sCylinderModelDL.inc.c"
@@ -6015,22 +5986,22 @@ index e7e623f02494279626018e02e6c493a773147657..a6beef19ca3b2ab0ac4f2b22bc8484f8
 +static u64 sTex[TEX_LEN(u64, sTex_WIDTH, sTex_HEIGHT, 8)] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_Oceff_Storm/sTex.i8.inc.c"
 @@ -138,3 +139,3 @@ static u64 sTex[TEX_LEN(u64, sTex_WIDTH, sTex_HEIGHT, 8)] = {
- 
+
 -static Gfx sMaterialDL[21] = {
 +static Gfx sMaterialDL[21] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_Oceff_Storm/sMaterialDL.inc.c"
 @@ -142,3 +143,3 @@ static Gfx sMaterialDL[21] = {
- 
+
 -static Vtx sCylinderVtx[] = {
 +static Vtx sCylinderVtx[] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_Oceff_Storm/sCylinderVtx.inc.c"
 @@ -146,3 +147,3 @@ static Vtx sCylinderVtx[] = {
- 
+
 -static Gfx sCylinderMaterialDL[21] = {
 +static Gfx sCylinderMaterialDL[21] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_Oceff_Storm/sCylinderMaterialDL.inc.c"
 @@ -150,3 +151,3 @@ static Gfx sCylinderMaterialDL[21] = {
- 
+
 -static Gfx sCylinderModelDL[18] = {
 +static Gfx sCylinderModelDL[18] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_Oceff_Storm/sCylinderModelDL.inc.c"
@@ -6047,17 +6018,17 @@ index e07daebbfd32e93785557616d2bad82e7243c50b..554595b7e0b18c5d358922a3122d20ee
 +static u64 sTex[TEX_LEN(u64, sTex_WIDTH, sTex_HEIGHT, 8)] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_Oceff_Wipe/sTex.i8.inc.c"
 @@ -74,3 +75,3 @@ static u64 sTex[TEX_LEN(u64, sTex_WIDTH, sTex_HEIGHT, 8)] = {
- 
+
 -static Vtx sFrustumVtx[] = {
 +static Vtx sFrustumVtx[] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_Oceff_Wipe/sFrustumVtx.inc.c"
 @@ -78,3 +79,3 @@ static Vtx sFrustumVtx[] = {
- 
+
 -static Gfx sMaterialDL[17] = {
 +static Gfx sMaterialDL[17] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_Oceff_Wipe/sMaterialDL.inc.c"
 @@ -82,3 +83,3 @@ static Gfx sMaterialDL[17] = {
- 
+
 -static Gfx sFrustumDL[23] = {
 +static Gfx sFrustumDL[23] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_Oceff_Wipe/sFrustumDL.inc.c"
@@ -6079,17 +6050,17 @@ index b71ddef91aaf31f6cf6b362a8d04cf11d3943aba..5a714fce8686036912d421fd2decdf4c
 +static u64 s2Tex[TEX_LEN(u64, s2Tex_WIDTH, s2Tex_HEIGHT, 4)] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_Oceff_Wipe2/s2Tex.i4.inc.c"
 @@ -80,3 +81,3 @@ static u64 s2Tex[TEX_LEN(u64, s2Tex_WIDTH, s2Tex_HEIGHT, 4)] = {
- 
+
 -static Vtx sFrustumVtx[] = {
 +static Vtx sFrustumVtx[] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_Oceff_Wipe2/sFrustumVtx.inc.c"
 @@ -84,3 +85,3 @@ static Vtx sFrustumVtx[] = {
- 
+
 -static Gfx sMaterialDL[21] = {
 +static Gfx sMaterialDL[21] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_Oceff_Wipe2/sMaterialDL.inc.c"
 @@ -88,3 +89,3 @@ static Gfx sMaterialDL[21] = {
- 
+
 -static Gfx sFrustumDL[12] = {
 +static Gfx sFrustumDL[12] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_Oceff_Wipe2/sFrustumDL.inc.c"
@@ -6106,17 +6077,17 @@ index eb62318ce73911a6e59683a6305d7fcd3c6106ed..b4db8e08205c77e048a43b58640d609b
 +static u64 sTex[TEX_LEN(u64, sTex_WIDTH, sTex_HEIGHT, 8)] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_Oceff_Wipe3/sTex.i8.inc.c"
 @@ -44,3 +45,3 @@ static u64 sTex[TEX_LEN(u64, sTex_WIDTH, sTex_HEIGHT, 8)] = {
- 
+
 -static Vtx sFrustumVtx[] = {
 +static Vtx sFrustumVtx[] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_Oceff_Wipe3/sFrustumVtx.inc.c"
 @@ -48,3 +49,3 @@ static Vtx sFrustumVtx[] = {
- 
+
 -static Gfx sMaterialDL[17] = {
 +static Gfx sMaterialDL[17] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_Oceff_Wipe3/sMaterialDL.inc.c"
 @@ -52,3 +53,3 @@ static Gfx sMaterialDL[17] = {
- 
+
 -static Gfx sFrustumDL[12] = {
 +static Gfx sFrustumDL[12] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_Oceff_Wipe3/sFrustumDL.inc.c"
@@ -6133,22 +6104,22 @@ index 00b97cc756ba2330cd6d403dd2497e48273a76b0..af2528c064ab3998e21c15381166c587
 +static u64 sTex[TEX_LEN(u64, sTex_WIDTH, sTex_HEIGHT, 8)] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_Oceff_Wipe4/sTex.i8.inc.c"
 @@ -73,3 +74,3 @@ static u64 sTex[TEX_LEN(u64, sTex_WIDTH, sTex_HEIGHT, 8)] = {
- 
+
 -static Vtx sFrustumVtx[] = {
 +static Vtx sFrustumVtx[] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_Oceff_Wipe4/sFrustumVtx.inc.c"
 @@ -77,3 +78,3 @@ static Vtx sFrustumVtx[] = {
- 
+
 -static Gfx sMaterialDL[13] = {
 +static Gfx sMaterialDL[13] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_Oceff_Wipe4/sMaterialDL.inc.c"
 @@ -81,3 +82,3 @@ static Gfx sMaterialDL[13] = {
- 
+
 -static Gfx sUnusedMaterialDL[13] = {
 +static Gfx sUnusedMaterialDL[13] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_Oceff_Wipe4/sUnusedMaterialDL.inc.c"
 @@ -85,3 +86,3 @@ static Gfx sUnusedMaterialDL[13] = {
- 
+
 -static Gfx sMaterial2DL[23] = {
 +static Gfx sMaterial2DL[23] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_Oceff_Wipe4/sMaterial2DL.inc.c"
@@ -6163,7 +6134,7 @@ index 01dfc3a19ddb93ab87a5e9543fcc2df50172546b..a1181b43de2e7c8e7a8f4f06ecfd6ae4
 +#endif
  #include "overlays/actors/ovl_Demo_Kankyo/z_demo_kankyo.h"
 @@ -2622,3 +2625,3 @@ s32 Player_ItemIsItemAction(s32 item1, s32 itemAction) {
- 
+
 -#ifdef __3DS__
 +#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
  #include "inventory.h"
@@ -6173,12 +6144,12 @@ index 01dfc3a19ddb93ab87a5e9543fcc2df50172546b..a1181b43de2e7c8e7a8f4f06ecfd6ae4
 +#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
                  && !Player_ItemIsInUse(this, Port_VirtualOcarinaItem(play))
 @@ -2752,3 +2755,3 @@ void Player_ProcessItemButtons(Player* this, PlayState* play) {
- 
+
 -#ifdef __3DS__
 +#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
          if (gPortTouchBoots) {
 @@ -7482,4 +7485,10 @@ s32 Player_ActionHandler_2(Player* this, PlayState* play) {
- 
+
 +#ifdef PORT_RGDS_NATIVE
 +                extern int PortRgds_FastChestsEnabled(void);
 +                if (!PortRgds_FastChestsEnabled() && (giEntry->itemId != ITEM_NONE) && (giEntry->gi >= 0) &&
@@ -6265,7 +6236,7 @@ index 01dfc3a19ddb93ab87a5e9543fcc2df50172546b..a1181b43de2e7c8e7a8f4f06ecfd6ae4
 +#endif
          sShapeYawToTouchedWall = ABS(yawDiff);
 @@ -12472,2 +12533,18 @@ s16 func_8084ABD8(PlayState* play, Player* this, s32 arg2, s16 arg3) {
- 
+
 +#ifdef PORT_RGDS_NATIVE
 +    {
 +        extern s32 PortRgds_InvertAimYEnabled(void);
@@ -6292,7 +6263,7 @@ index 01dfc3a19ddb93ab87a5e9543fcc2df50172546b..a1181b43de2e7c8e7a8f4f06ecfd6ae4
 +#ifdef PORT_RGDS_NATIVE
 +    }
 +#endif
- 
+
 @@ -12971,2 +13052,8 @@ void Player_Action_8084BF1C(Player* this, PlayState* play) {
      this->skelAnime.playSpeed = phi_f2 * phi_f0;
 +#ifdef PORT_RGDS_NATIVE
@@ -6301,7 +6272,7 @@ index 01dfc3a19ddb93ab87a5e9543fcc2df50172546b..a1181b43de2e7c8e7a8f4f06ecfd6ae4
 +        if (PortRgds_FastClimbEnabled()) this->skelAnime.playSpeed += phi_f2 * 1.0f;
 +    }
 +#endif
- 
+
 @@ -13154,2 +13241,8 @@ void Player_Action_8084C760(Player* this, PlayState* play) {
                  this->speedXZ = sControlInput->rel.stick_y * 0.03f;
 +#ifdef PORT_RGDS_NATIVE
@@ -6322,7 +6293,7 @@ index 01dfc3a19ddb93ab87a5e9543fcc2df50172546b..a1181b43de2e7c8e7a8f4f06ecfd6ae4
 +        }
 +    }
 +#endif
- 
+
 @@ -14876,2 +14978,10 @@ void Player_Action_FaroresWindArrive(Player* this, PlayState* play) {
      s32 respawnData = gSaveContext.respawn[RESPAWN_MODE_TOP].data;
 +#ifdef PORT_RGDS_NATIVE
@@ -6333,7 +6304,7 @@ index 01dfc3a19ddb93ab87a5e9543fcc2df50172546b..a1181b43de2e7c8e7a8f4f06ecfd6ae4
 +        this->av2.appearTimer = 20;
 +    }
 +#endif
- 
+
 diff --git a/src/overlays/effects/ovl_Effect_Ss_Fhg_Flash/z_eff_ss_fhg_flash.c b/src/overlays/effects/ovl_Effect_Ss_Fhg_Flash/z_eff_ss_fhg_flash.c
 index b44cc99533731de764e0449aaa702be189d9d47c..74b4e09f50c8362954ed9d12081fef553f9868e2 100644
 --- a/src/overlays/effects/ovl_Effect_Ss_Fhg_Flash/z_eff_ss_fhg_flash.c
@@ -6342,17 +6313,17 @@ index b44cc99533731de764e0449aaa702be189d9d47c..74b4e09f50c8362954ed9d12081fef55
 +#include "rgds_rom_payload.h"
  /*
 @@ -216,3 +217,3 @@ void EffectSsFhgFlash_UpdateShock(PlayState* play, u32 index, EffectSs* this) {
- 
+
 -static Vtx sShockVtx[] = {
 +static Vtx sShockVtx[] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_Effect_Ss_Fhg_Flash/sShockVtx.inc.c"
 @@ -224,3 +225,3 @@ static u64 sShockTex[TEX_LEN(u64, sShockTex_WIDTH, sShockTex_HEIGHT, 8)];
- 
+
 -static Gfx sShockDL[15] = {
 +static Gfx sShockDL[15] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_Effect_Ss_Fhg_Flash/sShockDL.inc.c"
 @@ -228,3 +229,3 @@ static Gfx sShockDL[15] = {
- 
+
 -static u64 sShockTex[TEX_LEN(u64, sShockTex_WIDTH, sShockTex_HEIGHT, 8)] = {
 +static u64 sShockTex[TEX_LEN(u64, sShockTex_WIDTH, sShockTex_HEIGHT, 8)] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_Effect_Ss_Fhg_Flash/sShockTex.i8.inc.c"
@@ -6377,7 +6348,7 @@ index f5cfaded8eb90093c6b6e16e4268d7eeaf7b22e3..f511338a87fe2fe933be49da57b65e2d
 +        gPortMenuInput = 2;
 +    }
 +#endif
- 
+
 @@ -2345,2 +2357,8 @@ void FileSelect_Init(GameState* thisx) {
      u32 size = (uintptr_t)_title_staticSegmentRomEnd - (uintptr_t)_title_staticSegmentRomStart;
 +#if defined(PORT_RGDS_NATIVE) && !defined(__3DS__)
@@ -6386,7 +6357,7 @@ index f5cfaded8eb90093c6b6e16e4268d7eeaf7b22e3..f511338a87fe2fe933be49da57b65e2d
 +        PortRgds_HudSessionEnd();
 +    }
 +#endif
- 
+
 diff --git a/src/overlays/gamestates/ovl_file_choose/z_file_nameset_data.c b/src/overlays/gamestates/ovl_file_choose/z_file_nameset_data.c
 index b51fd2eceb09b2830cb489de0725a90957f1e3fc..98a66668c5b5d8c03a6b2c980cb8eb169397a05a 100644
 --- a/src/overlays/gamestates/ovl_file_choose/z_file_nameset_data.c
@@ -6395,7 +6366,7 @@ index b51fd2eceb09b2830cb489de0725a90957f1e3fc..98a66668c5b5d8c03a6b2c980cb8eb16
 +#include "rgds_rom_payload.h"
  #include "file_select.h"
 @@ -6,3 +7,3 @@
- 
+
 -Vtx gNameEntryVtx[] = {
 +Vtx gNameEntryVtx[] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_file_choose/gNameEntryVtx.inc.c"
@@ -6405,22 +6376,22 @@ index b51fd2eceb09b2830cb489de0725a90957f1e3fc..98a66668c5b5d8c03a6b2c980cb8eb16
 +s16 gCharPageHira[] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_file_choose/gCharPageHira.inc.c"
 @@ -15,3 +16,3 @@ s16 gCharPageHira[] = {
- 
+
 -s16 gCharPageKata[] = {
 +s16 gCharPageKata[] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_file_choose/gCharPageKata.inc.c"
 @@ -19,3 +20,3 @@ s16 gCharPageKata[] = {
- 
+
 -s16 gCharPageEng[] = {
 +s16 gCharPageEng[] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_file_choose/gCharPageEng.inc.c"
 @@ -23,3 +24,3 @@ s16 gCharPageEng[] = {
- 
+
 -s16 gNextCharPage[] = {
 +s16 gNextCharPage[] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_file_choose/gNextCharPage.inc.c"
 @@ -28,3 +29,3 @@ s16 gNextCharPage[] = {
- 
+
 -Vtx gOptionsMenuHeadersVtx[] = {
 +Vtx gOptionsMenuHeadersVtx[] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_file_choose/gOptionsMenuHeadersVtx.inc.c"
@@ -6430,7 +6401,7 @@ index b51fd2eceb09b2830cb489de0725a90957f1e3fc..98a66668c5b5d8c03a6b2c980cb8eb16
 +Vtx gOptionsMenuHeadersGERVtx[] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_file_choose/gOptionsMenuHeadersGERVtx.inc.c"
 @@ -38,3 +39,3 @@ Vtx gOptionsMenuHeadersGERVtx[] = {
- 
+
 -Vtx gOptionsMenuSettingsVtx[] = {
 +Vtx gOptionsMenuSettingsVtx[] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_file_choose/gOptionsMenuSettingsVtx.inc.c"
@@ -6445,22 +6416,22 @@ index b51fd2eceb09b2830cb489de0725a90957f1e3fc..98a66668c5b5d8c03a6b2c980cb8eb16
 +Vtx gOptionsMenuBrightnessVtx[] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_file_choose/gOptionsMenuBrightnessVtx.inc.c"
 @@ -53,3 +54,3 @@ Vtx gOptionsMenuBrightnessVtx[] = {
- 
+
 -Vtx gOptionsMenuLanguageVtx[] = {
 +Vtx gOptionsMenuLanguageVtx[] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_file_choose/gOptionsMenuLanguageVtx.inc.c"
 @@ -60,3 +61,3 @@ u8 ovl_file_choose_zeros_000640[320] = { 0 };
- 
+
 -Vtx gOptionsDividerSoundVtx[] = {
 +Vtx gOptionsDividerSoundVtx[] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_file_choose/gOptionsDividerSoundVtx.inc.c"
 @@ -64,3 +65,3 @@ Vtx gOptionsDividerSoundVtx[] = {
- 
+
 -Vtx gOptionsDividerZTargetVtx[] = {
 +Vtx gOptionsDividerZTargetVtx[] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_file_choose/gOptionsDividerZTargetVtx.inc.c"
 @@ -68,3 +69,3 @@ Vtx gOptionsDividerZTargetVtx[] = {
- 
+
 -Vtx gOptionsDividerBrightnessVtx[] = {
 +Vtx gOptionsDividerBrightnessVtx[] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_file_choose/gOptionsDividerBrightnessVtx.inc.c"
@@ -6486,7 +6457,7 @@ index 96f07bd150ec9caee0db561c9926d3f6ff004f81..188a565d32ce4c57b7b393909e7e61ac
 +#endif
      gSPDisplayList(POLY_OPA_DISP++, gNintendo64LogoDL);
 @@ -219,3 +223,9 @@ void ConsoleLogo_Destroy(GameState* thisx) {
- 
+
 +#ifdef PORT_RGDS_NATIVE
 +    { extern void PortDbg(const char*); PortDbg("logo: SRAM init enter"); }
 +#endif
@@ -6494,7 +6465,7 @@ index 96f07bd150ec9caee0db561c9926d3f6ff004f81..188a565d32ce4c57b7b393909e7e61ac
 +#ifdef PORT_RGDS_NATIVE
 +    { extern void PortDbg(const char*); PortDbg("logo: SRAM init done"); }
 +#endif
- 
+
 diff --git a/src/overlays/misc/ovl_kaleido_scope/z_kaleido_scope.c b/src/overlays/misc/ovl_kaleido_scope/z_kaleido_scope.c
 index 9e060635b74e5b9e2468d73aa2e2375889d6bdbb..9f87b0a332403f8cf2eb74689ea3bbb719420c36 100644
 --- a/src/overlays/misc/ovl_kaleido_scope/z_kaleido_scope.c
@@ -6516,7 +6487,7 @@ index 9e060635b74e5b9e2468d73aa2e2375889d6bdbb..9f87b0a332403f8cf2eb74689ea3bbb7
 +        }
 +    }
 +#endif
- 
+
 @@ -3678,2 +3688,5 @@ void KaleidoScope_Update(PlayState* play) {
      static s16 D_8082B260 = 0;
 +#ifdef PORT_RGDS_NATIVE

@@ -202,6 +202,12 @@ printf '%s\n' 'DEFINE_MESSAGE(0x0500,0,0,0)' > "$tmp/message-headers/assets/text
 "$qemu" "$tmp/dialogue-test"
 echo 'PASS: NTSC fallback, missing staff message, owl choices and narrow/wide reveal guards'
 
+# Texture cache identity and upload-shape policy.
+"$cc" "${flags[@]}" -I"$repo/port" -static -no-pie \
+    "$repo/tests/native-texture-key.c" -o "$tmp/texture-key-test"
+"$qemu" "$tmp/texture-key-test"
+echo 'PASS: texture cache mirror/spans, stride invalidation, palette key and upload compaction'
+
 # Audio loader policy: PI admission, slot reuse, table validation and faults.
 "$cc" "${flags[@]}" -I"$repo/port" -static -no-pie \
     "$repo/port/native_audio.c" "$repo/tests/native-audio.c" -o "$tmp/audio-test"
