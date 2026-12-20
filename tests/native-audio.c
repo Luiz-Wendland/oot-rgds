@@ -189,5 +189,33 @@ int main(int argc, char **argv) {
     if (dma_calls != 2 || recv_calls != 2) return 16;
     rgds_audio_async_fail(&dma_queue);
     if (send_calls != 1) return 17;
+    {
+        AudioCmd cmd;
+        u8 wr, rd;
+        u32 op = 0x12345678u, scalar = 0xdeadbeefu, raw = __builtin_bswap32(op);
+        static int target;
+        void *ptr = &target;
+        void **pp = &ptr;
+        u32 out;
+        memset(&cmd, 0, sizeof cmd);
+        wr = 4; rd = 8;
+        rgds_audio_queue_cmd(&cmd, &wr, &rd, op, &scalar, 1);
+        if (wr != 5 || cmd.opArgs != raw || cmd.asUInt != scalar) return 20;
+        memset(&cmd, 0, sizeof cmd);
+        wr = 4; rd = 8;
+        rgds_audio_queue_cmd(&cmd, &wr, &rd, op, pp, 0);
+        if (wr != 5 || cmd.opArgs != raw || cmd.data != &target) return 21;
+        wr = 4; rd = 5;
+        rgds_audio_queue_cmd(&cmd, &wr, &rd, op, &scalar, 1);
+        if (wr != 4) return 22;
+        wr = 255; rd = 0;
+        rgds_audio_queue_cmd(&cmd, &wr, &rd, op, &scalar, 1);
+        if (wr != 255) return 26; /* full wrap is rejected as well */
+        out = 0xffffffffu;
+        if (rgds_audio_load_message((OSMesg)(uintptr_t)0x005a123456u, &out) != 0x5a ||
+            out != 0x123456u) return 23;
+        if (rgds_audio_reset_message((OSMesg)(uintptr_t)7u, 7) != 1) return 24;
+        if (rgds_audio_reset_message((OSMesg)(uintptr_t)7u, 8) != -1) return 25;
+    }
     return 0;
 }

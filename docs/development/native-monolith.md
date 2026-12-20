@@ -25,7 +25,7 @@ materialize the pinned source into an ignored local checkout:
     python3 tools/native_workspace.py verify
 
 Preparation applies `native-base.diff` once and checks its Git tree against
-`a765f43c7db3b05d880b1e79b7a45e172fad0496`. The receipt records the base SHA-256. Use a fresh checkout
+`2873f7df5f4bf30cfd10c81a9c12b7cfdde8164a`. The receipt records the base SHA-256. Use a fresh checkout
 and receipt when migrating from schema 1. Only `--compare-legacy` replays
 the historical series in a separate checkout. That checkout must reproduce
 `f70158ddd392006db6b6318ad7d7b80d3040c27a` (89 inputs at `1580acb`).
@@ -52,6 +52,8 @@ preload cancellation and cache ownership to `port/native_soundfont.c`.
  `src/code/z_camera.c` uses `port/native_camera.c` for RC2 angle conversion and surface view history (behavior from `4c7f378`).
 `src/audio/internal/load.c` delegates sample DMA slot policy, synchronous PI
 admission, audio table validation and cache sizing to `port/native_audio.c`.
+`port/native_audio.c` also owns AudioCmd scalar/pointer packing, full-ring
+rejection and 32-bit queue payload decoding; `thread.c` keeps only dispatch.
 `port/rgds_tmem.h` owns physical texture storage, validity, bank ordering,
 revision tracking, gather, source-row staging and decoder capacity checks; the
 renderer supplies only a typed view of the current tile.

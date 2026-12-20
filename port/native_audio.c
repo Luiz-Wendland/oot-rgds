@@ -190,3 +190,20 @@ void rgds_audio_async_fail(OSMesgQueue* retQueue) {
     if (osSendMesg(retQueue, (OSMesg)(uintptr_t)0xFFFFFFFFu, OS_MESG_NOBLOCK) != 0)
         PortRgds_AudioDmaFault("LOADFAIL", 0, 0, "async result queue full");
 }
+
+/* AudioCmd carries either a pointer or a 32-bit scalar. Scalar callers
+ * pass a 4-byte value; never dereference it as a void** on LP64.
+ * opArgs holds a big-endian packed command word in memory. */
+void rgds_audio_queue_cmd(AudioCmd *cmd, u8 *writePos, u8 *readPos,
+                          u32 opArgs, const void *data, s32 scalar) {
+    opArgs = __builtin_bswap32(opArgs);
+    cmd->opArgs = opArgs;
+    if (scalar) {
+        cmd->data = NULL;
+        __builtin_memcpy(&cmd->asUInt, data, sizeof(cmd->asUInt));
+    } else {
+        __builtin_memcpy(&cmd->data, data, sizeof(cmd->data));
+    }
+    (*writePos)++;
+    if (*writePos == *readPos) (*writePos)--;
+}

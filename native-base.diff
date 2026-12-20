@@ -2944,27 +2944,28 @@ index 6ca2c59eb22696e8591c9192409aeb1b3cb341b7..9ce0fccbe4a13f34e9c59534c11dc9cb
 +        sampleAddr = RGDS_AUDIO_ADDRESS(sample->sampleAddr);
          resampledTempLen = 0;
 diff --git a/src/audio/internal/thread.c b/src/audio/internal/thread.c
-index c40b9de68ba48aa9f6e7873c1cb7fd163d8b6215..9386b12c2e503480103b2f2dc736e6de1b9e3867 100644
+index c40b9de68ba48aa9f6e7873c1cb7fd163d8b6215..b77abf864d4e89e9383e318bd9731e9c062da3af 100644
 --- a/src/audio/internal/thread.c
 +++ b/src/audio/internal/thread.c
-@@ -9,2 +9,5 @@
+@@ -9,2 +9,6 @@
  #include "audio.h"
 +#ifdef PORT_RGDS_NATIVE
 +#include "font64_cache.h"
++#include "native_audio.h"
 +#endif
 
-@@ -49,3 +52,3 @@ AudioTask* AudioThread_UpdateImpl(void) {
+@@ -49,3 +53,3 @@ AudioTask* AudioThread_UpdateImpl(void) {
      s32 index;
 -    u32 sp4C;
 +    OSMesg commandMessage;
      s32 sp48;
-@@ -94,2 +97,5 @@ AudioTask* AudioThread_UpdateImpl(void) {
+@@ -94,2 +98,5 @@ AudioTask* AudioThread_UpdateImpl(void) {
      if (sp5C != 0) {
 +#ifdef PORT_RGDS_NATIVE
 +        PortRgds_AudioDmaFault("FRAME", 0, sp5C, "missing frame PI completions");
 +#endif
          for (i = 0; i < sp5C; i++) {
-@@ -151,5 +157,5 @@ AudioTask* AudioThread_UpdateImpl(void) {
+@@ -151,5 +158,5 @@ AudioTask* AudioThread_UpdateImpl(void) {
          // msg = 0000RREE R = read pos, E = End Pos
 -        while (osRecvMesg(gAudioCtx.threadCmdProcQueueP, (OSMesg*)&sp4C, OS_MESG_NOBLOCK) != -1) {
 +        while (osRecvMesg(gAudioCtx.threadCmdProcQueueP, &commandMessage, OS_MESG_NOBLOCK) != -1) {
@@ -2972,96 +2973,75 @@ index c40b9de68ba48aa9f6e7873c1cb7fd163d8b6215..9386b12c2e503480103b2f2dc736e6de
 -            AudioThread_ProcessCmds(sp4C);
 +            AudioThread_ProcessCmds((u32)(uintptr_t)commandMessage);
              j++;
-@@ -388,6 +394,13 @@ void AudioThread_InitMesgQueuesImpl(void) {
+@@ -388,2 +395,16 @@ void AudioThread_InitMesgQueuesImpl(void) {
   */
 +#ifdef PORT_RGDS_NATIVE
 +/* Scalar payloads are 32 bits, whereas pointers are 64 bits on AArch64.
-+ * Do not dereference a void** cast of a 4-byte scalar. Keep the existing
-+ * direct pointer API and the donor's ring admission/ordering. */
++ * Keep the existing direct pointer API and the donor's ring admission. */
 +static void AudioThread_QueueCmdImpl(u32 opArgs, const void* data, s32 scalar) {
-+#else
- void AudioThread_QueueCmd(u32 opArgs, void** data) {
-+#endif
-     AudioCmd* cmd = &gAudioCtx.threadCmdBuf[gAudioCtx.threadCmdWritePos & 0xFF];
-
--#ifdef __3DS__
-+#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
-     /* AUDIO_MK_CMD packs op into the HIGH byte (N64 big-endian). The AudioCmd
-@@ -399,3 +412,12 @@ void AudioThread_QueueCmd(u32 opArgs, void** data) {
-     cmd->opArgs = opArgs;
-+#ifdef PORT_RGDS_NATIVE
-+    if (scalar) {
-+        cmd->data = NULL;
-+        __builtin_memcpy(&cmd->asUInt, data, sizeof(cmd->asUInt));
-+    } else {
-+        __builtin_memcpy(&cmd->data, data, sizeof(cmd->data));
-+    }
-+#else
-     cmd->data = *data;
-+#endif
-
-@@ -408,2 +430,11 @@ void AudioThread_QueueCmd(u32 opArgs, void** data) {
-
-+#ifdef PORT_RGDS_NATIVE
++    rgds_audio_queue_cmd(&gAudioCtx.threadCmdBuf[gAudioCtx.threadCmdWritePos & 0xFF],
++        &gAudioCtx.threadCmdWritePos, &gAudioCtx.threadCmdReadPos,
++        opArgs, data, scalar);
++}
++
 +void AudioThread_QueueCmd(u32 opArgs, void** data) {
 +    AudioThread_QueueCmdImpl(opArgs, data, false);
 +}
 +#define AUDIO_QUEUE_SCALAR(op, value) AudioThread_QueueCmdImpl((op), &(value), true)
 +#else
+ void AudioThread_QueueCmd(u32 opArgs, void** data) {
+@@ -407,2 +428,4 @@ void AudioThread_QueueCmd(u32 opArgs, void** data) {
+ }
 +#define AUDIO_QUEUE_SCALAR(op, value) AudioThread_QueueCmd((op), (void**)&(value))
 +#endif
-+
- /**
-@@ -412,3 +443,3 @@ void AudioThread_QueueCmd(u32 opArgs, void** data) {
+
+@@ -412,3 +435,3 @@ void AudioThread_QueueCmd(u32 opArgs, void** data) {
  void AudioThread_QueueCmdF32(u32 opArgs, f32 data) {
 -    AudioThread_QueueCmd(opArgs, (void**)&data);
 +    AUDIO_QUEUE_SCALAR(opArgs, data);
  }
-@@ -419,3 +450,3 @@ void AudioThread_QueueCmdF32(u32 opArgs, f32 data) {
+@@ -419,3 +442,3 @@ void AudioThread_QueueCmdF32(u32 opArgs, f32 data) {
  void AudioThread_QueueCmdS32(u32 opArgs, s32 data) {
 -    AudioThread_QueueCmd(opArgs, (void**)&data);
 +    AUDIO_QUEUE_SCALAR(opArgs, data);
  }
-@@ -426,3 +457,3 @@ void AudioThread_QueueCmdS32(u32 opArgs, s32 data) {
+@@ -426,3 +449,3 @@ void AudioThread_QueueCmdS32(u32 opArgs, s32 data) {
  void AudioThread_QueueCmdS8(u32 opArgs, s8 data) {
 -#ifdef __3DS__
 +#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
      // The value is read back through AudioCmd.asSbyte, the union's FIRST byte: the high byte on
-@@ -435,3 +466,3 @@ void AudioThread_QueueCmdS8(u32 opArgs, s8 data) {
+@@ -435,3 +458,3 @@ void AudioThread_QueueCmdS8(u32 opArgs, s8 data) {
 
 -    AudioThread_QueueCmd(opArgs, (void**)&uData);
 +    AUDIO_QUEUE_SCALAR(opArgs, uData);
  }
-@@ -442,3 +473,3 @@ void AudioThread_QueueCmdS8(u32 opArgs, s8 data) {
+@@ -442,3 +465,3 @@ void AudioThread_QueueCmdS8(u32 opArgs, s8 data) {
  void AudioThread_QueueCmdU16(u32 opArgs, u16 data) {
 -#ifdef __3DS__
 +#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
      u32 uData = data; // read back through AudioCmd.asUShort (first 2 bytes): see QueueCmdS8
-@@ -448,4 +479,5 @@ void AudioThread_QueueCmdU16(u32 opArgs, u16 data) {
+@@ -448,4 +471,5 @@ void AudioThread_QueueCmdU16(u32 opArgs, u16 data) {
 
 -    AudioThread_QueueCmd(opArgs, (void**)&uData);
 +    AUDIO_QUEUE_SCALAR(opArgs, uData);
  }
 +#undef AUDIO_QUEUE_SCALAR
 
-@@ -554,5 +586,6 @@ void AudioThread_ProcessCmds(u32 msg) {
+@@ -554,5 +578,5 @@ void AudioThread_ProcessCmds(u32 msg) {
  u32 func_800E5E20(u32* out) {
 -    u32 sp1C;
 +    OSMesg loadMessage;
-+    u32 payload;
 
 -    if (osRecvMesg(&gAudioCtx.externalLoadQueue, (OSMesg*)&sp1C, OS_MESG_NOBLOCK) == -1) {
 +    if (osRecvMesg(&gAudioCtx.externalLoadQueue, &loadMessage, OS_MESG_NOBLOCK) == -1) {
          *out = 0;
-@@ -560,4 +593,5 @@ u32 func_800E5E20(u32* out) {
+@@ -560,4 +584,3 @@ u32 func_800E5E20(u32* out) {
      }
 -    *out = sp1C & 0xFFFFFF;
 -    return sp1C >> 0x18;
-+    payload = (u32)(uintptr_t)loadMessage;
-+    *out = payload & 0xFFFFFF;
-+    return payload >> 0x18;
++    return rgds_audio_load_message(loadMessage, out);
  }
-@@ -578,7 +612,7 @@ s32 func_800E5EDC(void) {
+@@ -578,11 +601,8 @@ s32 func_800E5EDC(void) {
      s32 pad;
 -    s32 specId;
 +    OSMesg resetMessage;
@@ -3070,8 +3050,12 @@ index c40b9de68ba48aa9f6e7873c1cb7fd163d8b6215..9386b12c2e503480103b2f2dc736e6de
 +    if (osRecvMesg(gAudioCtx.audioResetQueueP, &resetMessage, OS_MESG_NOBLOCK) == -1) {
          return 0;
 -    } else if (gAudioCtx.specId != specId) {
-+    } else if (gAudioCtx.specId != (s32)(u32)(uintptr_t)resetMessage) {
-         return -1;
+-        return -1;
+-    } else {
+-        return 1;
+     }
++    return rgds_audio_reset_message(resetMessage, gAudioCtx.specId);
+ }
 diff --git a/src/audio/tables/samplebank_table.c b/src/audio/tables/samplebank_table.c
 index 1e0983d77259fbd1b9f283706b580887a54a567d..91154f15b98522a8d1dc784b43d2df6aed3a2520 100644
 --- a/src/audio/tables/samplebank_table.c
@@ -4102,15 +4086,18 @@ index 4ac21e24d0075974da5a8ca6c77c3d43413771be..d8ac83f179e3ab30e18c095085974c74
 +#endif
                  if (msgCtx->textBoxType != TEXTBOX_TYPE_NONE_BOTTOM && YREG(31) == 0 &&
 diff --git a/src/code/z_parameter.c b/src/code/z_parameter.c
-index 2451623fb2df08bf248e5554cbd0adc0170ba3ca..29d50b8a13f0476f369d5d627ab5bdf47911d49a 100644
+index 2451623fb2df08bf248e5554cbd0adc0170ba3ca..adbdc19d6273ac56c4f99d98eefb220e3a78c6d3 100644
 --- a/src/code/z_parameter.c
 +++ b/src/code/z_parameter.c
-@@ -30,3 +30,3 @@
+@@ -30,3 +30,6 @@
  #include "assets/textures/icon_item_static/icon_item_static.h"
 -#ifdef __3DS__
++#ifdef PORT_RGDS_NATIVE
++#include "rgds_fix_rules.h"
++#endif
 +#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
  #include "port_minimap.h"
-@@ -1469,2 +1469,10 @@ u8 Item_Give(PlayState* play, u8 item) {
+@@ -1469,2 +1472,10 @@ u8 Item_Give(PlayState* play, u8 item) {
 
 +#ifdef PORT_RGDS_NATIVE
 +            gSaveContext.save.info.inventory.equipment &=
@@ -4121,11 +4108,11 @@ index 2451623fb2df08bf248e5554cbd0adc0170ba3ca..29d50b8a13f0476f369d5d627ab5bdf4
 +            }
 +#else
              if (ALL_EQUIP_VALUE(EQUIP_TYPE_SWORD) ==
-@@ -1479,2 +1487,3 @@ u8 Item_Give(PlayState* play, u8 item) {
+@@ -1479,2 +1490,3 @@ u8 Item_Give(PlayState* play, u8 item) {
              }
 +#endif
          } else if (item == ITEM_SWORD_MASTER) {
-@@ -1859,3 +1868,8 @@ u8 Item_Give(PlayState* play, u8 item) {
+@@ -1859,3 +1871,8 @@ u8 Item_Give(PlayState* play, u8 item) {
      } else if ((item >= ITEM_WEIRD_EGG) && (item <= ITEM_CLAIM_CHECK)) {
 +#ifdef PORT_RGDS_NATIVE
 +        extern int PortRgds_FixDekuNutUpgradeEnabled(void);
@@ -4134,86 +4121,81 @@ index 2451623fb2df08bf248e5554cbd0adc0170ba3ca..29d50b8a13f0476f369d5d627ab5bdf4
          if (item == ITEM_POACHERS_SAW) {
 +#endif
              //! @bug Setting this shared flag makes getting the Deku Nut upgrade impossible
-@@ -2172,3 +2186,3 @@ void Interface_LoadActionLabel(InterfaceContext* interfaceCtx, u16 action, s16 l
+@@ -2172,3 +2189,3 @@ void Interface_LoadActionLabel(InterfaceContext* interfaceCtx, u16 action, s16 l
          gSegments[7] = OS_K0_TO_PHYSICAL(interfaceCtx->doActionSegment);
 -#ifdef __3DS__
 +#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
          {
-@@ -3229,3 +3243,3 @@ void Interface_Draw(PlayState* play) {
+@@ -3229,3 +3246,3 @@ void Interface_Draw(PlayState* play) {
 
 -#ifdef __3DS__
 +#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
      /* PORT: the touch panel draws the B/C item icons from here (valid while this keeps being bumped) */
-@@ -3235,2 +3249,4 @@ void Interface_Draw(PlayState* play) {
+@@ -3235,2 +3252,4 @@ void Interface_Draw(PlayState* play) {
      gPortHudNavi = interfaceCtx->naviCalling && !IS_PAUSED(&play->pauseCtx) && (play->csCtx.state == CS_STATE_IDLE);
 +#endif
 +#ifdef __3DS__
      /* stereo: the whole HUD is a flat layer at screen depth, including its perspective-drawn parts
-@@ -3246,3 +3262,3 @@ void Interface_Draw(PlayState* play) {
+@@ -3246,3 +3265,3 @@ void Interface_Draw(PlayState* play) {
      if (pauseCtx->debugState == PAUSE_DEBUG_STATE_CLOSED) {
 -#ifdef __3DS__
 +#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
          Gfx* portHudStart;
-@@ -3251,3 +3267,3 @@ void Interface_Draw(PlayState* play) {
+@@ -3251,3 +3270,3 @@ void Interface_Draw(PlayState* play) {
          func_8008A994(interfaceCtx);
 -#ifdef __3DS__
 +#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
          portHudStart = OVERLAY_DISP; /* see gPortHudTop below */
-@@ -3278,3 +3294,3 @@ void Interface_Draw(PlayState* play) {
+@@ -3278,3 +3297,3 @@ void Interface_Draw(PlayState* play) {
              case SCENE_TREASURE_BOX_SHOP:
 -#ifdef __3DS__
 +#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
                  gPortHudKeys = gSaveContext.save.info.inventory.dungeonKeys[gSaveContext.mapIndex];
-@@ -3367,3 +3383,3 @@ void Interface_Draw(PlayState* play) {
+@@ -3367,3 +3386,3 @@ void Interface_Draw(PlayState* play) {
              (R_PAUSE_BG_PRERENDER_STATE != PAUSE_BG_PRERENDER_READY)) {
 -#ifdef __3DS__
 +#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
              /* PORT (2026-10-07): "HUD off" keeps the Z-target reticle: it is gameplay, not HUD. The HUD drawn so
-@@ -3371,3 +3387,3 @@ void Interface_Draw(PlayState* play) {
+@@ -3371,3 +3390,3 @@ void Interface_Draw(PlayState* play) {
              extern int gPortHudTop;
 -            if (!gPortHudTop) {
 +            if (gPortHudTop < 2) {
                  OVERLAY_DISP = portHudStart;
-@@ -3487,3 +3503,3 @@ void Interface_Draw(PlayState* play) {
+@@ -3487,3 +3506,3 @@ void Interface_Draw(PlayState* play) {
 
 -#ifdef __3DS__
 +#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
          /* PORT (2026-09-30): optional "HUD off" (touch panel HUD pad): everything above still runs
-@@ -3493,3 +3509,3 @@ void Interface_Draw(PlayState* play) {
+@@ -3493,3 +3512,3 @@ void Interface_Draw(PlayState* play) {
              extern int gPortHudTop;
 -            if (!gPortHudTop) {
 +            if (gPortHudTop == 0) {
                  OVERLAY_DISP = portHudStart;
-@@ -4270,4 +4286,15 @@ void Interface_Update(PlayState* play) {
+@@ -4270,4 +4289,11 @@ void Interface_Update(PlayState* play) {
              if (gSaveContext.save.info.playerData.rupees < CUR_CAPACITY(UPG_WALLET)) {
 +#ifdef PORT_RGDS_NATIVE
 +                extern int PortRgds_FastRupeeEnabled(void);
-+                s16 step = PortRgds_FastRupeeEnabled() ? 5 : 1;
-+                s16 room = CUR_CAPACITY(UPG_WALLET) - gSaveContext.save.info.playerData.rupees;
-+                if (step > gSaveContext.rupeeAccumulator) step = gSaveContext.rupeeAccumulator;
-+                if (step > room) step = room;
-+                if (step < 1) step = 1;
-+                gSaveContext.rupeeAccumulator -= step;
-+                gSaveContext.save.info.playerData.rupees += step;
++                rgds_fix_rupee_gain_step(PortRgds_FastRupeeEnabled(),
++                    &gSaveContext.rupeeAccumulator, &gSaveContext.save.info.playerData.rupees,
++                    CUR_CAPACITY(UPG_WALLET));
 +#else
                  gSaveContext.rupeeAccumulator--;
                  gSaveContext.save.info.playerData.rupees++;
 +#endif
                  SFX_PLAY_CENTERED(NA_SE_SY_RUPY_COUNT);
-@@ -4279,2 +4306,13 @@ void Interface_Update(PlayState* play) {
+@@ -4279,2 +4305,8 @@ void Interface_Update(PlayState* play) {
          } else if (gSaveContext.save.info.playerData.rupees != 0) {
 +#ifdef PORT_RGDS_NATIVE
 +            extern int PortRgds_FastRupeeEnabled(void);
-+            if (PortRgds_FastRupeeEnabled() && gSaveContext.rupeeAccumulator > -50) {
-+                s16 step = 5;
-+                if (step > -gSaveContext.rupeeAccumulator) step = -gSaveContext.rupeeAccumulator;
-+                if (step > gSaveContext.save.info.playerData.rupees) step = gSaveContext.save.info.playerData.rupees;
-+                gSaveContext.rupeeAccumulator += step;
-+                gSaveContext.save.info.playerData.rupees -= step;
-+                SFX_PLAY_CENTERED(NA_SE_SY_RUPY_COUNT);
-+            } else
-+#endif
++            rgds_fix_rupee_loss_step(PortRgds_FastRupeeEnabled(),
++                &gSaveContext.rupeeAccumulator, &gSaveContext.save.info.playerData.rupees);
++            SFX_PLAY_CENTERED(NA_SE_SY_RUPY_COUNT);
++#else
              if (gSaveContext.rupeeAccumulator <= -50) {
+@@ -4293,2 +4325,3 @@ void Interface_Update(PlayState* play) {
+             }
++#endif
+         } else {
 diff --git a/src/code/z_play.c b/src/code/z_play.c
 index 94f321abf6dcde6ba67e7deeb17c3b63b763d084..7d502eac2fe474eab847ae5900a129fd5e0bc86e 100644
 --- a/src/code/z_play.c

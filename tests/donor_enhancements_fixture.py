@@ -35,6 +35,7 @@ bottle = between(player, "void Player_Action_8084EFC0(Player* this, PlayState* p
 rupee = between(param, "    if (gSaveContext.rupeeAccumulator != 0) {", "\n\n    switch (interfaceCtx->unk_1EC)")
 src = r'''
 #include "rgds_settings.h"
+#include "rgds_fix_rules.h"
 #include <assert.h>
 #include <stdint.h>
 #include <math.h>
