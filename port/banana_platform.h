@@ -27,6 +27,7 @@ int rgds_platform_on_resume(void);
  * record's mandatory canonical draw if present_now is false. */
 int rgds_platform_restore_after_resume(int present_now);
 int rgds_platform_open(int desktop);
+int rgds_platform_install_shutdown(void);
 int rgds_platform_probe_frame(void);
 void rgds_platform_close(void);
 int rgds_platform_should_quit(void);

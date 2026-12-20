@@ -7,8 +7,8 @@ import tempfile
 root=Path(__file__).resolve().parents[1]
 script=(root/"tools/run-oot-banana.sh").read_text()
 assert script.index("restore_lower_panel before-prepare")<script.index('python3 -sB "$root/prep/prep_ui.py"')
-assert script.index("restore_lower_panel after-prepare")>script.index("--quiet-if-valid")
-assert script.index("restore_lower_panel after-prepare")<script.index('"$root/game.elf" "$@"')
+assert "restore_lower_panel after-prepare" not in script
+assert "if [[ -e /run/banana/panel-off ]]; then\n        restore_lower_panel" in script
 assert "Ocarina of Time - Prep Test.sh" in script
 fn=script[script.index("restore_lower_panel() {"):script.index("printf '[launcher] launch start")]
 with tempfile.TemporaryDirectory() as td:
@@ -16,13 +16,13 @@ with tempfile.TemporaryDirectory() as td:
     helper.write_text('one_panel_dark(){ printf "dark %s\\n" "$1" >> "$CALLS"; return "${DARK_RC:-0}"; }\none_panel_restore(){ printf "restore\\n" >> "$CALLS"; }\n')
     env=dict(os.environ,CALLS=str(log),BANANA_SECOND="1")
     def run(extra,second="1"):
-        subprocess.run(["bash","-eu","-c",fn+'\nrestore_lower_panel before-prepare "$1"\nrestore_lower_panel after-prepare "$1"',"fixture",str(helper)],env=dict(env,BANANA_SECOND=second,**extra),check=True)
+        subprocess.run(["bash","-eu","-c",fn+'\nrestore_lower_panel before-prepare "$1"',"fixture",str(helper)],env=dict(env,BANANA_SECOND=second,**extra),check=True)
     run({})
-    assert log.read_text()=="dark top\nrestore\ndark top\nrestore\n"
+    assert log.read_text()=="dark top\nrestore\n"
     log.unlink()
     run({},second="0");assert not log.exists()
     run({"DARK_RC":"1"})
-    assert log.read_text()=="dark top\nrestore\ndark top\nrestore\n"
+    assert log.read_text()=="dark top\nrestore\n"
     log.unlink();helper.unlink()
     run({});assert not log.exists()
 # Exercise the actual diagnostic launcher, not a duplicate of the

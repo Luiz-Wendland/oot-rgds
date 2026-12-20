@@ -2,6 +2,7 @@
 #include "banana_physical_input.h"
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 static int read_file(void *context, const char *path, char *value, size_t capacity)
@@ -65,6 +66,11 @@ int rgds_identity_firmware_ok(RgdsIdentityRead read, void *context, int board)
 
 int rgds_platform_identity_detect(void)
 {
+    const char *override = getenv("BANANA_BOARD");
+    if (override) {
+        int board = rgds_board_from_token(override);
+        if (board != RGDS_BOARD_UNKNOWN) return board;
+    }
     return rgds_identity_detect(read_file, NULL);
 }
 

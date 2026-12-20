@@ -12,6 +12,8 @@ import subprocess
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
+BASE = ROOT / "native-base.diff"
+BASE_TREE = "f70158ddd392006db6b6318ad7d7b80d3040c27a"
 
 def git(path, *args, capture=False):
     cmd = ["git", "-C", str(path), *map(str, args)]
@@ -44,11 +46,10 @@ def ensure_donor(path):
 
 def manifest(path, tree):
     return {
-        "schema": 1,
+        "schema": 2,
         "donor_commit": pin(),
         "baseline_tree": tree,
-        "patches": [{"name": p.name, "sha256": hashlib.sha256(p.read_bytes()).hexdigest()}
-                    for p in patches()],
+        "base_sha256": hashlib.sha256(BASE.read_bytes()).hexdigest(),
     }
 
 def verify_legacy(path, expected):
@@ -73,11 +74,12 @@ def prepare(path, receipt, compare):
         raise ValueError("checkout is not clean; refusing to overwrite edits")
     if receipt.exists():
         raise ValueError("receipt already exists; use a separate receipt for a fresh checkout")
-    for patch in patches():
-        git(path, "apply", "--index", "--check", patch)
-        git(path, "apply", "--index", patch)
+    git(path, "apply", "--index", BASE)
     tree = git(path, "write-tree", capture=True)
+    if tree != BASE_TREE:
+        raise ValueError("unexpected native base tree: " + tree)
     if compare:
+        (ROOT / "build").mkdir(exist_ok=True)
         verify_legacy(path, tree)
     result = manifest(path, tree)
     receipt.parent.mkdir(parents=True, exist_ok=True)
@@ -89,7 +91,7 @@ def prepare(path, receipt, compare):
 def verify(path, receipt):
     ensure_donor(path)
     saved = json.loads(receipt.read_text())
-    if saved != manifest(path, saved["baseline_tree"]):
+    if saved != manifest(path, BASE_TREE):
         raise ValueError("donor pin or patch inputs changed since preparation")
     tree = saved["baseline_tree"]
     if git(path, "write-tree", capture=True) != tree:

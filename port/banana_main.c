@@ -103,7 +103,7 @@ int main(int argc,char **argv){
     if(desktop){
         fprintf(stderr,"[desktop] development SDL/GLES mode; not a physical BananaOS validation\n");
     }
-    if(!rgds_platform_open(desktop)){free(rom);return 1;}
+    if(!rgds_platform_install_shutdown()||!rgds_platform_open(desktop)){free(rom);return 1;}
     fprintf(stderr,"[settings] runtime capabilities=%02x overlay=%d\n",rgds_settings_available(),rgds_settings_get(RGDS_OVERLAY));
     gfx_init(&gfx_rgds_window_api,&gfx_rgds_gles_api);
     Port3ds_AudioInit();

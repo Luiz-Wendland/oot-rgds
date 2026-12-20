@@ -1,4 +1,5 @@
 #define _POSIX_C_SOURCE 200809L
+#include <signal.h>
 #include "banana_platform.h"
 #include "banana_backlight.h"
 #include "gfx_rgds_gles.h"
@@ -31,6 +32,19 @@ static struct RgdsPlatformUi ui;
 static uint16_t buttons;
 static signed char sx,sy;
 static int quit,platform_failed,probe_active;
+static volatile sig_atomic_t stop_requested;
+static void request_stop(int signo){stop_requested=signo;}
+
+/* Install before SDL so its default quit handling preserves these handlers.
+ * All save, display and audio work stays on the normal shutdown path. */
+int rgds_platform_install_shutdown(void){
+    struct sigaction action={0};
+    action.sa_handler=request_stop;
+    action.sa_flags=SA_RESTART;
+    sigemptyset(&action.sa_mask);
+    return !sigaction(SIGTERM,&action,NULL)&&!sigaction(SIGINT,&action,NULL)&&
+           !sigaction(SIGHUP,&action,NULL);
+}
 static struct RgdsF2Device f2={.fd=-1};
 static struct RgdsLifecycle lifecycle={.lid_fd=-1};
 static int platform_desktop;
@@ -80,7 +94,8 @@ int rgds_platform_open(int desktop){
         if(getenv("EGL_PLATFORM")){fprintf(stderr,"[platform] clearing inherited EGL_PLATFORM\n");unsetenv("EGL_PLATFORM");}
         if(!rgds_display_protect_zero_copy())return reject("clear forced readback");
         SDL_setenv("SDL_VIDEODRIVER","offscreen",1);SDL_setenv("SDL_BANANA_PANELS","stack",1);
-        SDL_setenv("SDL_BANANA_TRACE","1",0);
+        const char *diag=getenv("RGDS_DIAG_TRACE");
+        if(diag&&!strcmp(diag,"1"))SDL_setenv("SDL_BANANA_TRACE","1",1);
         fprintf(stderr,"[physical-input] board=%s right_axes=%s\n",rgds_board_name(input_board),
             input_board==RGDS_BOARD_PLUS?"masked":"enabled (original or unknown board)");
         rgds_controller_install_mappings(input_board);
@@ -100,7 +115,7 @@ int rgds_platform_open(int desktop){
 error:rgds_platform_close();return 0;
 }
 void rgds_platform_close(void){rgds_display_discard(&display);rgds_audio_close();rgds_gles_set_menu_visible(0);rgds_f2_close(&f2);rgds_lifecycle_close(&lifecycle);rgds_display_close_context(&display);rgds_controller_close(&controller,f2.down);rgds_display_close_window(&display);SDL_Quit();}
-int rgds_platform_should_quit(void){return quit;}
+int rgds_platform_should_quit(void){return quit||stop_requested;}
 int rgds_platform_failed(void){return platform_failed;}
 int rgds_platform_is_suspended(void){return rgds_display_is_open(&display)&&!quit&&(rgds_lifecycle_suspended(&lifecycle));}
 int rgds_platform_take_resumed(void){return rgds_lifecycle_take_resumed(&lifecycle);}

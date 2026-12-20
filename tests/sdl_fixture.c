@@ -1,4 +1,5 @@
 #define _POSIX_C_SOURCE 200809L
+#include <signal.h>
 #include "rgds_panel.h"
 #include "rgds_settings.h"
 #include "rgds_settings_panel.h"
@@ -149,6 +150,7 @@ int main(void){
     assert(plus.stacked_4_3&&plus.panel_width==1024&&plus.panel_height==768);
     assert(!invalid.stacked_4_3&&!invalid.panel_width&&!invalid.panel_height);
     assert(!rgds_platform_display_geometry().stacked_4_3);
+    assert(rgds_platform_install_shutdown());
     assert(rgds_platform_open(1));
     struct RgdsDisplayGeometry actual=rgds_platform_display_geometry();
     assert(actual.stacked_4_3&&actual.width==640&&actual.height==960);
@@ -473,6 +475,11 @@ int main(void){
     touch(SDL_FINGERDOWN,1.f,1.f);assert(rgds_platform_probe_frame());
     assert(rgds_platform_swap_requests()==before_probe+1);
     touch(SDL_FINGERUP,1.f,1.f);assert(rgds_platform_probe_frame());
+    uint64_t last_swap=rgds_platform_swap_requests();
+    assert(!rgds_platform_should_quit());
+    assert(raise(SIGTERM)==0&&rgds_platform_should_quit());
+    assert(raise(SIGINT)==0&&raise(SIGHUP)==0);
+    assert(last_swap==rgds_platform_swap_requests());
     rgds_platform_close();
     assert(!Port3ds_AudioReady());
     puts("PASS: real SDL offscreen/GLES, touch event queue, donor input shim, swap request accounting, SDL dummy PCM queue/drain");

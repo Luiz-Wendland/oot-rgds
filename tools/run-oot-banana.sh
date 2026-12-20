@@ -67,9 +67,7 @@ if [[ ! -x "$root/game.elf" || ! -f "$root/recipe.json" ]]; then
     exit 2
 fi
 
-# The Mario launcher restores the lower panel after run-port's policy
-# darkens it, BEFORE the UI opens and again after SDL teardown.
-# Same firmware helper and call sequence; never guess sysfs paths.
+# Release run-port's single-panel policy once, before the preparation UI.
 log_backlights() {
     local p power brightness
     for p in /sys/class/backlight/*; do
@@ -101,7 +99,9 @@ restore_lower_panel() {
 printf '[launcher] launch start mode=%s\n' "${root##*/}"
 if [[ -r /etc/banana/board && "${SDL_VIDEODRIVER:-}" != dummy ]]; then
     log_backlights before-prepare
-    restore_lower_panel before-prepare
+    if [[ -e /run/banana/panel-off ]]; then
+        restore_lower_panel before-prepare
+    fi
     log_backlights preparation-display
 fi
 env -u PYTHONPATH python3 -sB "$root/prep/prep_ui.py" \
@@ -114,7 +114,6 @@ env -u PYTHONPATH python3 -sB "$root/prep/prep_ui.py" \
     --quiet-if-valid
 
 if [[ -r /etc/banana/board && "${SDL_VIDEODRIVER:-}" != dummy ]]; then
-    restore_lower_panel after-prepare
     log_backlights after-prepare
 fi
 
@@ -127,6 +126,11 @@ restore_gpu(){
     fi
 }
 trap restore_gpu EXIT
+# Bash defers these traps until the foreground child has finished flushing.
+interrupted=0
+trap 'interrupted=143' TERM
+trap 'interrupted=130' INT
+trap 'interrupted=129' HUP
 if [[ -w "$gpu/governor" ]] && grep -qw simple_ondemand "$gpu/available_governors" &&
    current=$(cat "$gpu/governor") && [[ "$current" != simple_ondemand ]]; then
     if printf '%s\n' simple_ondemand > "$gpu/governor"; then
@@ -137,7 +141,10 @@ printf '[launcher] GPU governor=%s\n' "$(cat "$gpu/governor" 2>/dev/null || echo
 
 status=0
 printf '[launcher] preparation complete; starting game\n'
-"$root/game.elf" "$@" --rom "$rom" --data-dir "$data" || status=$?
+if (( !interrupted )); then
+    "$root/game.elf" "$@" --rom "$rom" --data-dir "$data" || status=$?
+fi
 env -u PYTHONPATH python3 -sB "$root/prep/prep_storage.py" --sync-saves "$data" >/dev/null 2>&1 || true
+if (( status == 0 )); then status=$interrupted; fi
 printf '\n[launcher] exit=%s\n' "$status"
 exit "$status"

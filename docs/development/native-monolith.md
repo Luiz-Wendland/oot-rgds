@@ -24,8 +24,11 @@ materialize the pinned source into an ignored local checkout:
     python3 tools/native_workspace.py prepare --compare-legacy
     python3 tools/native_workspace.py verify
 
-The preparation stages the entire original series and records the resulting
-Git tree and per-patch SHA-256s in build/native-workspace.json. The independent
+Preparation applies `native-base.diff` once and checks its Git tree against
+`f70158ddd392006db6b6318ad7d7b80d3040c27a` (89 historical inputs at
+`1580acb`). The receipt records the base SHA-256. Use a fresh checkout
+and receipt when migrating from schema 1. Only `--compare-legacy` replays
+the historical series in a separate checkout. The independent
 legacy apply must produce the same Git tree. HEAD stays at the pin for the
 existing structural gates. Edit donor C directly, not historical diffs; use
 `python3 tools/native_workspace.py status` to view changes from the baseline.

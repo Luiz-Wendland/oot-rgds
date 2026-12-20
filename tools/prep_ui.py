@@ -340,7 +340,8 @@ class StatusScreen:
                 protect_zero_copy()
                 os.environ["SDL_VIDEODRIVER"]="offscreen"
                 os.environ["SDL_BANANA_PANELS"]="stack"
-                os.environ.setdefault("SDL_BANANA_TRACE","1")
+                if os.environ.get("RGDS_DIAG_TRACE")=="1":
+                    os.environ["SDL_BANANA_TRACE"]="1"
             self.sdl=C.CDLL("libSDL2-2.0.so.0")
             self.gl=C.CDLL("libGLESv2.so.2")
             P,I,U=C.c_void_p,C.c_int,C.c_uint

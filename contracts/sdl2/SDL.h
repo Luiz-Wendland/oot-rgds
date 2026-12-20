@@ -97,4 +97,7 @@ SDL_JoystickID SDL_JoystickInstanceID(SDL_Joystick *);
 char *SDL_GameControllerMapping(SDL_GameController *);
 const char *SDL_GameControllerName(SDL_GameController *);
 void SDL_free(void *);
+void *SDL_LoadObject(const char *);
+void *SDL_LoadFunction(void *, const char *);
+void SDL_UnloadObject(void *);
 #endif
