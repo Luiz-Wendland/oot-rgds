@@ -1,4 +1,6 @@
+#define _POSIX_C_SOURCE 200809L
 #include "platform_identity.h"
+#include <stdlib.h>
 #include "banana_physical_input.h"
 
 #include <assert.h>
@@ -33,6 +35,11 @@ int main(void)
 {
     struct Fake f = { .values = { "rgds", "Anbernic RG DS Plus", NULL,
                                   "banana.board=rgds-plus", "0.6.0.1" } };
+    assert(!setenv("BANANA_BOARD","rgds-plus",1));
+    assert(rgds_platform_identity_detect()==RGDS_BOARD_PLUS);
+    assert(!setenv("BANANA_BOARD","rgds",1));
+    assert(rgds_platform_identity_detect()==RGDS_BOARD_ORIGINAL);
+    assert(!unsetenv("BANANA_BOARD"));
     assert(rgds_identity_detect(fake_read, &f) == RGDS_BOARD_ORIGINAL);
     assert(f.reads == 1u);
     f.values[0] = "unknown"; f.reads = 0;

@@ -55,4 +55,29 @@ with tempfile.TemporaryDirectory() as td:
                      capture_output=True,text=True)
     assert r.returncode==2 and (test/"oot-rgds-native/logs/launch.log").is_file()
     assert sentinel.read_bytes()==b"never write"
-print("PASS: same Mario helper order, both handoffs, disabled/missing helper, and fail-closed test path isolation")
+with tempfile.TemporaryDirectory() as td:
+    d=Path(td)
+    (d/"available_governors").write_text("performance simple_ondemand\n")
+    (d/"prep").mkdir()
+    (d/"prep/prep_storage.py").write_text(
+        'import sys\nassert sys.argv[1]=="--sync-saves"\n'
+        'with open("events","a") as f: f.write("sync\\n")\n')
+    child=d/"game.elf"
+    child.write_text("""#!/usr/bin/env bash
+set -eu
+[[ $(cat governor) == simple_ondemand ]]
+trap 'echo flush >> events; exit 0' TERM INT HUP
+kill -s "$TEST_SIGNAL" 0
+exit 42
+""")
+    child.chmod(0o755)
+    tail=script[script.index("original=\nrestore_gpu"):]
+    for sig,status in (("TERM",143),("INT",130),("HUP",129)):
+        (d/"governor").write_text("performance\n")
+        (d/"events").write_text("")
+        proc=subprocess.run(["bash","-eu","-c",tail],cwd=d,start_new_session=True,
+            env=dict(os.environ,root=td,data=td,gpu=td,rom="unused",TEST_SIGNAL=sig),timeout=5)
+        assert proc.returncode==status,(sig,proc.returncode)
+        assert (d/"events").read_text()=="flush\nsync\n"
+        assert (d/"governor").read_text()=="performance\n"
+print("PASS: single panel handoff, isolated paths and group shutdown with simulated flush, sync and governor restore")

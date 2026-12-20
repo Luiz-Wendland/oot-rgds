@@ -15,8 +15,16 @@ static inline int rgds_board_from_token(const char *s){
 }
 static inline int rgds_board_from_model(const char *s){
     if(!s)return RGDS_BOARD_UNKNOWN;
-    if(!strcmp(s,"Anbernic RG DS Plus"))return RGDS_BOARD_PLUS;
-    if(!strcmp(s,"Anbernic RG DS"))return RGDS_BOARD_ORIGINAL;
+    /* Accept firmware case and revision suffixes, retaining the vendor guard. */
+    char model[128];
+    size_t n=strlen(s);
+    if(n>=sizeof model)return RGDS_BOARD_UNKNOWN;
+    for(size_t i=0;i<=n;i++)
+        model[i]=(s[i]>='A'&&s[i]<='Z')?(char)(s[i]+('a'-'A')):s[i];
+    if(!strncmp(model,"anbernic rg ds plus",19)&&(model[19]==0||model[19]==' '))
+        return RGDS_BOARD_PLUS;
+    if(!strcmp(model,"anbernic rg ds")||!strncmp(model,"anbernic rg ds rev",18))
+        return RGDS_BOARD_ORIGINAL;
     return RGDS_BOARD_UNKNOWN;
 }
 static inline int rgds_board_from_cmdline(const char *s){
