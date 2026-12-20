@@ -4417,7 +4417,7 @@ index 3730c97e78def79e93bf52977a8b1177311e96f9..b52ccd528f364b60ba7a97c89f76d3ee
 +#endif
          ASSERT(room->roomShape->base.type < ARRAY_COUNTU(sRoomDrawHandlers),
 diff --git a/src/code/z_scene.c b/src/code/z_scene.c
-index 396b93b9ce6ae9474dcf36dd0e351997e1a103d5..74b5feeea5461b8143b3563ff166890d3d4b0eab 100644
+index 396b93b9ce6ae9474dcf36dd0e351997e1a103d5..d8b31bec8df100d07d6674e91767fff6cf43d6df 100644
 --- a/src/code/z_scene.c
 +++ b/src/code/z_scene.c
 @@ -17,2 +17,6 @@
@@ -4487,42 +4487,24 @@ index 396b93b9ce6ae9474dcf36dd0e351997e1a103d5..74b5feeea5461b8143b3563ff166890d
 +    NativeObject_CheckSlot(objectCtx,slot,objectId);
 +#endif
      ObjectEntry* entry = &objectCtx->slots[slot];
-@@ -198,2 +234,24 @@ void* func_800982FC(ObjectContext* objectCtx, s32 slot, s16 objectId) {
+@@ -198,2 +234,6 @@ void* func_800982FC(ObjectContext* objectCtx, s32 slot, s16 objectId) {
  s32 Scene_ExecuteCommands(PlayState* play, SceneCmd* sceneCmd) {
 +#ifdef PORT_RGDS_NATIVE
-+    struct NativeSceneSpan span;
-+    const RomFile *file;
-+    if (sceneCmd && sceneCmd == play->sceneSegment && play->loadedScene) {
-+        file=&play->loadedScene->sceneFile;
-+    } else if (sceneCmd && sceneCmd == play->roomCtx.curRoom.segment &&
-+               play->roomList.romFiles && play->roomCtx.curRoom.num>=0 &&
-+               play->roomCtx.curRoom.num<play->roomList.count) {
-+        file=&play->roomList.romFiles[play->roomCtx.curRoom.num];
-+    } else {
-+        PortRgds_SceneFault("unknown scene command root",(uintptr_t)sceneCmd,play->sceneId);
-+    }
-+    span.live=(uintptr_t)sceneCmd;
-+    span.size=NativeScene_FileSize(file);
-+#ifdef PORT_RGDS_REPACKED_ASSETS
-+    span.linked=(uintptr_t)PortRgds_MappedFileBase(file->vromStart,span.size);
-+    if (!span.linked) PortRgds_SceneFault("scene file missing from native map",file->vromStart,span.size);
-+#else
-+    span.linked=0;
-+#endif
++    struct NativeSceneSpan span = NativeScene_ResolveRoot(play, sceneCmd);
 +    return NativeScene_Run(play,sceneCmd,&span,gSaveContext.sceneLayer,sSceneCmdHandlers);
 +#else
  #ifdef __3DS__
-@@ -230,2 +288,3 @@ s32 Scene_ExecuteCommands(PlayState* play, SceneCmd* sceneCmd) {
+@@ -230,2 +270,3 @@ s32 Scene_ExecuteCommands(PlayState* play, SceneCmd* sceneCmd) {
      return 0;
 +#endif
  }
-@@ -306,2 +365,5 @@ BAD_RETURN(s32) Scene_CommandObjectList(PlayState* play, SceneCmd* cmd) {
+@@ -306,2 +347,5 @@ BAD_RETURN(s32) Scene_CommandObjectList(PlayState* play, SceneCmd* cmd) {
      void* nextPtr;
 +#ifdef PORT_RGDS_NATIVE
 +    NativeObject_CheckList(&play->objectCtx,objectListEntry,cmd->objectList.length);
 +#endif
 
-@@ -313,3 +375,7 @@ BAD_RETURN(s32) Scene_CommandObjectList(PlayState* play, SceneCmd* cmd) {
+@@ -313,3 +357,7 @@ BAD_RETURN(s32) Scene_CommandObjectList(PlayState* play, SceneCmd* cmd) {
      while (i < play->objectCtx.numEntries) {
 +#ifdef PORT_RGDS_NATIVE
 +        if (k >= cmd->objectList.length || entry->id != *objectListEntry) {
@@ -4530,12 +4512,12 @@ index 396b93b9ce6ae9474dcf36dd0e351997e1a103d5..74b5feeea5461b8143b3563ff166890d
          if (entry->id != *objectListEntry) {
 +#endif
 
-@@ -500,3 +566,3 @@ BAD_RETURN(s32) Scene_CommandCutsceneData(PlayState* play, SceneCmd* cmd) {
+@@ -500,3 +548,3 @@ BAD_RETURN(s32) Scene_CommandCutsceneData(PlayState* play, SceneCmd* cmd) {
      play->csCtx.script = SEGMENTED_TO_VIRTUAL(cmd->cutsceneData.data);
 -#ifdef __3DS__
 +#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
      /* PORT: scene cutscene data is DMA'd big-endian-packed and byte-order-reversed vs the C
-@@ -576,3 +642,7 @@ SceneCmdHandlerFunc sSceneCmdHandlers[SCENE_CMD_ID_MAX] = {
+@@ -576,3 +624,7 @@ SceneCmdHandlerFunc sSceneCmdHandlers[SCENE_CMD_ID_MAX] = {
      Scene_CommandCutsceneData,             // SCENE_CMD_ID_CUTSCENE_DATA
 +#ifdef PORT_RGDS_NATIVE
 +    NULL,                                  // native interpreter owns alternate dispatch

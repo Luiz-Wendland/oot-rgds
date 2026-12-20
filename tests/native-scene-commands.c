@@ -1,16 +1,25 @@
 #include "native_scene_commands.h"
 #include <string.h>
+extern int memcmp(const void *,const void *,size_t);
+extern void exit(int) __attribute__((noreturn));
 
 typedef struct {
     SceneCmd root[3],night[2],adult[2];
     SceneCmd *alts[3];
 } Group;
 static Group linked,live,original;
+static PlayState play;
+static SceneTableEntry scene;
+static RomFile rooms[2];
+static int missing;
+const void *PortRgds_MappedFileBase(uintptr_t start,u32 size){
+    return !missing && (start==100 || start==500) && size==sizeof live ? &linked : NULL;
+}
 uintptr_t gSegments[NUM_SEGMENTS];
 static unsigned value,calls;
 static SceneCmdHandlerFunc handlers[SCENE_CMD_ID_MAX];
 void PortRgds_SceneFault(const char *reason,uintptr_t a,uintptr_t b){
-    (void)reason;(void)a;(void)b;__builtin_trap();
+    (void)reason;(void)a;(void)b;exit(7);
 }
 static void record(struct PlayState *play,SceneCmd *cmd){
     (void)play;value=cmd->base.data1;calls++;
@@ -20,7 +29,27 @@ static void set(SceneCmd *cmd,u8 code,u8 value,uintptr_t data){
 }
 #define CHECK(c,n) do{if(!(c))return n;}while(0)
 int main(int argc,char **argv){
-    struct NativeSceneSpan span={(uintptr_t)&live,(uintptr_t)&linked,sizeof linked};
+    struct NativeSceneSpan span;
+    play.sceneSegment=&live;
+    play.loadedScene=&scene;
+    scene.sceneFile=(RomFile){100,100+sizeof live};
+    span=NativeScene_ResolveRoot(&play,live.root);
+    CHECK(span.live==(uintptr_t)&live && span.size==sizeof live && span.linked==(uintptr_t)&linked,5);
+    play.sceneSegment=NULL;
+    play.roomCtx.curRoom.segment=(void*)&live;
+    play.roomCtx.curRoom.num=1;
+    play.roomList.count=2;
+    play.roomList.romFiles=rooms;
+    rooms[1]=(RomFile){500,500+sizeof live};
+    if(argc>1){
+        if(argv[1][0]=='r')play.roomCtx.curRoom.num=2;
+        if(argv[1][0]=='n')play.roomCtx.curRoom.num=-1;
+        if(argv[1][0]=='m')missing=1;
+        if(argv[1][0]=='v')rooms[1].vromEnd=500;
+        if(argv[1][0]=='u')play.roomCtx.curRoom.segment=NULL;
+    }
+    span=NativeScene_ResolveRoot(&play,live.root);
+    CHECK(span.live==(uintptr_t)&live && span.size==sizeof live && span.linked==(uintptr_t)&linked,6);
     set(&linked.root[0],SCENE_CMD_ID_ALTERNATE_HEADER_LIST,0,(uintptr_t)linked.alts);
     set(&linked.root[1],SCENE_CMD_ID_ECHO_SETTINGS,10,0);
     set(&linked.root[2],SCENE_CMD_ID_END,0,0);

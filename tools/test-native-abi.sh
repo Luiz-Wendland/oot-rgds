@@ -303,13 +303,13 @@ echo 'PASS: actual native room bank alignment, alternating page DMA and completi
 
 
 # Native dispatcher uses real LP64 SceneCmd and the real segment resolver.
-"$cc" "${flags[@]}" -DNDEBUG -I"$repo/port" -static -no-pie -Wl,-Ttext-segment=0x20000000 \
+"$cc" "${flags[@]}" -DNDEBUG -DPORT_RGDS_REPACKED_ASSETS -I"$repo/port" -static -no-pie -Wl,-Ttext-segment=0x20000000 \
     "$repo/tests/native-scene-commands.c" -o "$tmp/native-scene-commands"
 "$qemu" "$tmp/native-scene-commands"
-for bad in table cycle layer pointer; do
+for bad in table cycle layer pointer room negative missing vrom unknown; do
     status=0
     "$qemu" "$tmp/native-scene-commands" "$bad" || status=$?
-    test "$status" -ge 128
+    test "$status" -eq 7
 done
 echo 'PASS: native scene dispatcher, direct/segmented alternates, adult-night fallback, immutable commands and bounds/cycle rejection'
 

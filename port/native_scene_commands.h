@@ -4,12 +4,36 @@
 #include "scene.h"
 #include "segmented_address.h"
 #include "save.h"
+#include "play_state.h"
 
 /* A native scene/room is a DMA copy of a grouped linked asset.
  * Relocations can still refer to the original linked group. Both spans
  * are valid for command metadata; neither can be walked out of bounds. */
 struct NativeSceneSpan { uintptr_t live,linked; u32 size; };
 extern const void *PortRgds_MappedFileBase(uintptr_t start,u32 size);
+/* Only the loaded scene and the active room own command roots. */
+static inline struct NativeSceneSpan NativeScene_ResolveRoot(PlayState *play, SceneCmd *sceneCmd) {
+    struct NativeSceneSpan span;
+    const RomFile *file;
+    if (sceneCmd && sceneCmd == play->sceneSegment && play->loadedScene) {
+        file=&play->loadedScene->sceneFile;
+    } else if (sceneCmd && sceneCmd == play->roomCtx.curRoom.segment &&
+               play->roomList.romFiles && play->roomCtx.curRoom.num>=0 &&
+               play->roomCtx.curRoom.num<play->roomList.count) {
+        file=&play->roomList.romFiles[play->roomCtx.curRoom.num];
+    } else {
+        PortRgds_SceneFault("unknown scene command root",(uintptr_t)sceneCmd,play->sceneId);
+    }
+    span.live=(uintptr_t)sceneCmd;
+    span.size=NativeScene_FileSize(file);
+#ifdef PORT_RGDS_REPACKED_ASSETS
+    span.linked=(uintptr_t)PortRgds_MappedFileBase(file->vromStart,span.size);
+    if (!span.linked) PortRgds_SceneFault("scene file missing from native map",file->vromStart,span.size);
+#else
+    span.linked=0;
+#endif
+    return span;
+}
 static inline int NativeScene_Contains(const struct NativeSceneSpan *s,uintptr_t p,size_t n){
     return (s->live && p>=s->live && p-s->live<=s->size && n<=s->size-(p-s->live)) ||
            (s->linked && p>=s->linked && p-s->linked<=s->size && n<=s->size-(p-s->linked));
