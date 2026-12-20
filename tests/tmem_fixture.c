@@ -58,5 +58,28 @@ int main(void)
     assert(state.cutoff==state.serial);
     rgds_tmem_write_word(&state,palette,&hash,256,0x0403,2,true,++state.serial);
     assert(state.valid[256]==0x30);
+    {
+        struct RgdsTmem t = {0};
+        uint16_t pal[256] = {0};
+        int hv = 1;
+        pal[0] = 0x12AB; pal[1] = 0xCDEF; pal[2] = 0x7FFF;
+        t.words[256] = UINT64_C(0xdeadbeefdeadbeef);
+        rgds_tmem_load_tlut_upper(&t, pal, &hv, 256, 0, 3);
+        assert(t.serial == 1 && t.words[256] == UINT64_C(0xAB12AB12AB12AB12));
+        assert(t.words[257] == UINT64_C(0xEFCDEFCDEFCDEFCD));
+        assert(t.words[258] == UINT64_C(0xFF7FFF7FFF7FFF7F));
+        assert(t.valid[256] == 255 && t.owner[256] == 1);
+        assert(!hv);
+        /* A later non-CI texture write can update one byte of the entry. */
+        hv = 1;
+        rgds_tmem_write_word(&t, pal, &hv, 256, UINT64_C(0), 1, false, 2);
+        assert(pal[0] == 0x00AB && !hv);
+        /* Nonstandard origins/wrap keep legacy path but invalidate proofs. */
+        uint64_t serial = t.serial;
+        rgds_tmem_load_tlut_upper(&t, pal, &hv, 256, 0xFE, 3);
+        assert(t.cutoff == t.serial && t.serial == serial + 1);
+        rgds_tmem_load_tlut_upper(&t, pal, &hv, 0, 0, 3);
+        assert(t.cutoff == t.serial && t.serial == serial + 2);
+    }
     puts("PASS: TMEM wrap, swizzle, rows, split banks, partial writes, palette and invalidation");
 }

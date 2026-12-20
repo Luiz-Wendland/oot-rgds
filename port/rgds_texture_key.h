@@ -68,6 +68,35 @@ static inline uint32_t rgds_texture_palette_offset(uint32_t fmt, uint32_t siz, u
     return siz == G_IM_SIZ_4b ? (palette & 15u) * 16u : 0;
 }
 
+/* CI texel expansion; IA16 uses one byte for luminance and one for alpha. */
+static inline void rgds_texture_decode_ci(uint8_t rgba[4], bool tlut_ia16, uint16_t value) {
+    if (tlut_ia16) {
+        rgba[0] = rgba[1] = rgba[2] = (uint8_t)(value >> 8);
+        rgba[3] = (uint8_t)value;
+    } else {
+        unsigned r = value >> 11, g = (value >> 6) & 31u, b = (value >> 1) & 31u;
+        rgba[0] = (uint8_t)((r << 3) | (r >> 2));
+        rgba[1] = (uint8_t)((g << 3) | (g >> 2));
+        rgba[2] = (uint8_t)((b << 3) | (b >> 2));
+        rgba[3] = (value & 1u) ? 255u : 0u;
+    }
+}
+
+/* Keep the donor integer-aligned HUD shortcut, but fractional S/T or
+ * shifted tile coordinates still require the RDP filter. */
+static inline bool rgds_texture_rect_one_to_one(bool aligned, uint32_t uls, uint32_t ult,
+                                                uint8_t shifts, uint8_t shiftt) {
+    return aligned && !(uls & 31u) && !(ult & 31u) && !shifts && !shiftt;
+}
+
+/* ParaLLEl-RDP compute_lod_2cycle: no dynamic mip selection and level 0
+ * (or a rectangle) always yields 255, including magnification. */
+static inline bool rgds_texture_lod_force_max(uint32_t other_mode_h, bool drawing_rect,
+                                              uint8_t texture_level) {
+    return !(other_mode_h & ((1u << G_MDSFT_TEXTLOD) | (3u << G_MDSFT_TEXTDETAIL))) &&
+           (drawing_rect || texture_level == 0);
+}
+
 /* GLES repeats over the uploaded width/height. A repeat mask smaller than
  * the decoded image defines the visible period, so compact the decoded
  * prefix per row. Clamped axes and larger masks keep the donor path. */

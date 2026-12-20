@@ -115,6 +115,28 @@ static inline void rgds_tmem_write_word(struct RgdsTmem *m, uint16_t *palette, i
         }
     }
 }
+/* Standard upper-bank TLUT loads replicate each big-endian entry four
+ * times in its physical word. A later non-CI view can read those bytes;
+ * a later texture write updates the palette through rgds_tmem_write_word. */
+static inline void rgds_tmem_load_tlut_upper(struct RgdsTmem *m, uint16_t *palette,
+                                             int *hash_valid, unsigned tmem,
+                                             uint32_t dest, uint32_t count) {
+    if (hash_valid) *hash_valid = 0;
+    if (tmem >= 256u && count <= 256u - dest) {
+        uint64_t serial = ++m->serial;
+        for (uint32_t k = 0; k < count; k++) {
+            uint16_t c = palette[dest + k];
+            uint64_t lane = (uint64_t)((c >> 8) | ((c & 255u) << 8));
+            rgds_tmem_write_word(m, palette, hash_valid, 256u + dest + k,
+                lane * UINT64_C(0x0001000100010001), 8u, false, serial);
+        }
+    } else {
+        /* Nonstandard TLUT origins/wrap keep legacy handling, but never
+         * trust a stale physical proof. */
+        m->cutoff = ++m->serial;
+    }
+}
+
 static inline void rgds_tmem_shadow_block(struct RgdsTmem *m, uint16_t *palette, int *hash_valid,
                                   unsigned slot, unsigned base, unsigned siz,
                                   unsigned uls, unsigned ult, unsigned dxt,

@@ -61,6 +61,40 @@ static int check_palette(void) {
     return 0;
 }
 
+static int check_decode(void) {
+    uint8_t c[4];
+    rgds_texture_decode_ci(c, true, 0x12AB);
+    if (c[0] != 0x12 || c[1] != 0x12 || c[2] != 0x12 || c[3] != 0xAB) return 1;
+    rgds_texture_decode_ci(c, false, 0xFFFF);
+    if (c[0] != 0xFF || c[1] != 0xFF || c[2] != 0xFF || c[3] != 255) return 2;
+    rgds_texture_decode_ci(c, false, 0x0000);
+    if (c[0] != 0 || c[1] != 0 || c[2] != 0 || c[3] != 0) return 3;
+    rgds_texture_decode_ci(c, false, 0x8010);
+    if (c[0] != 0x84 || c[1] != 0x00 || c[2] != 0x42 || c[3] != 0) return 4;
+    rgds_texture_decode_ci(c, false, 0x001F);
+    if (c[0] != 0x00 || c[1] != 0x00 || c[1] != 0x00 || c[2] != 0x7B || c[3] != 255) return 5;
+    return 0;
+}
+
+static int check_rect_and_lod(void) {
+    if (!rgds_texture_rect_one_to_one(true, 0, 0, 0, 0)) return 1;
+    if (rgds_texture_rect_one_to_one(false, 0, 0, 0, 0)) return 2;
+    if (rgds_texture_rect_one_to_one(true, 0x21, 0, 0, 0)) return 3;
+    if (rgds_texture_rect_one_to_one(true, 0, 0x21, 0, 0)) return 4;
+    if (rgds_texture_rect_one_to_one(true, 0, 0, 1, 0)) return 5;
+    if (rgds_texture_rect_one_to_one(true, 0, 0, 0, 1)) return 6;
+    if (rgds_texture_rect_one_to_one(true, 0, 0x1F, 0, 0)) return 7;
+    if (!rgds_texture_rect_one_to_one(true, 0, 0x20, 0, 0)) return 8;
+
+    if (!rgds_texture_lod_force_max(0, false, 0)) return 8;
+    if (!rgds_texture_lod_force_max(0, true, 1)) return 9;
+    if (rgds_texture_lod_force_max(0, false, 1)) return 10;
+    if (rgds_texture_lod_force_max(1u << G_MDSFT_TEXTLOD, false, 0)) return 11;
+    if (rgds_texture_lod_force_max(1u << G_MDSFT_TEXTDETAIL, true, 0)) return 12;
+    if (rgds_texture_lod_force_max(3u << G_MDSFT_TEXTDETAIL, false, 0)) return 13;
+    return 0;
+}
+
 static int check_compact(void) {
     uint8_t img[4 * 4 * 4];
     uint32_t w, h;
@@ -97,6 +131,8 @@ int main(void) {
     if ((rc = check_range())) return 20 + rc;
     if ((rc = check_key())) return 30 + rc;
     if ((rc = check_palette())) return 40 + rc;
-    if ((rc = check_compact())) return 50 + rc;
+    if ((rc = check_decode())) return 50 + rc;
+    if ((rc = check_rect_and_lod())) return 60 + rc;
+    if ((rc = check_compact())) return 70 + rc;
     return 0;
 }
