@@ -222,7 +222,14 @@ for bad in short-index long-index dma-bad dma-overflow dma-rejected sync-missing
            async-full table-header table-rebase table-alias table-overflow alloc-zero; do
     status=0
     "$qemu" "$tmp/audio-test" "$bad" || status=$?
-    test "$status" -eq 9
+    case "$bad" in
+        table-*|alloc-zero) expected=8 ;;
+        *) expected=9 ;;
+    esac
+    if [[ $status != "$expected" ]]; then
+        echo "audio $bad: expected $expected, got $status" >&2
+        exit 1
+    fi
 done
 echo 'PASS: audio PI admission, slot reuse, synchronous DMA faults and table rebase checks'
 python3 - "$tmp/messages.json" "$repo" <<'PY'

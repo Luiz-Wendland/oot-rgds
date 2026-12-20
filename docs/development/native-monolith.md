@@ -25,7 +25,7 @@ materialize the pinned source into an ignored local checkout:
     python3 tools/native_workspace.py verify
 
 Preparation applies `native-base.diff` once and checks its Git tree against
-`a83dceac3a56498678a5454f2ecc3bb5d001bce2`. The receipt records the base SHA-256. Use a fresh checkout
+`e8c1e78df4cdc299952acfcc248840f97951e622`. The receipt records the base SHA-256. Use a fresh checkout
 and receipt when migrating from schema 1. Only `--compare-legacy` replays
 the historical series in a separate checkout. That checkout must reproduce
 `f70158ddd392006db6b6318ad7d7b80d3040c27a` (89 inputs at `1580acb`).
@@ -37,7 +37,9 @@ fetch that commit before adding `--compare-legacy` to the prepare command:
 
 The normal workspace, build, tests and package do not require this fetch.
 
-Nine paths may differ. `src/code/z_room.c` defers room requests to
+Twelve paths may differ. `src/overlays/actors/ovl_player_actor/z_player.c`
+delegates aim inversion, putaway cooldown, movement speeds and bottle and
+Farore timing to `port/rgds_fix_rules.h`. `src/code/z_room.c` defers room requests to
 `port/native_room.c`, which publishes a room only after DMA admission.
  `src/code/z_sram.c` retains the game serializer;
 `port/native_save_session.c` checks the live session and coordinates rollback.

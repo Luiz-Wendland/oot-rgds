@@ -30,7 +30,7 @@ assert msg.count("rgds_dialogue_choice(msgCtx);") == 2
 assert "R_PAUSE_UI_ANIMS_DURATION = sRgdsPauseDuration;" in pause
 climb = between(player, "    this->skelAnime.playSpeed = phi_f2 * phi_f0;", "\n\n    if (this->av2.actionVar2 >= 0)")
 crawl = between(player, "                this->speedXZ = sControlInput->rel.stick_y * 0.03f;", "\n            }")
-putaway = between(player, "        if (doAction != DO_ACTION_PUTAWAY) {", "\n\n        Interface_SetDoAction")
+putaway = between(player, "#ifdef PORT_RGDS_NATIVE\n        {\n            extern int PortRgds_InstantPutawayEnabled", "\n\n        Interface_SetDoAction")
 bottle = between(player, "void Player_Action_8084EFC0(Player* this, PlayState* play) {", "\n\n    if (LinkAnimation_Update")
 rupee = between(param, "    if (gSaveContext.rupeeAccumulator != 0) {", "\n\n    switch (interfaceCtx->unk_1EC)")
 src = r'''
@@ -44,10 +44,10 @@ src = r'''
 #define DO_ACTION_PUTAWAY 1
 #define DO_ACTION_NONE 0
 typedef int16_t s16;
-typedef struct { struct {float playSpeed,curFrame;} skelAnime; float speedXZ; int putAwayCooldownTimer; } Player;
+typedef struct { struct {float playSpeed,curFrame;} skelAnime; float speedXZ; uint8_t putAwayCooldownTimer; } Player;
 typedef struct {int unused;} PlayState;
 static struct {struct {int stick_y;} rel;} input, *sControlInput=&input;
-static struct {int rupeeAccumulator; struct {struct {struct {int rupees;} playerData;} info;} save;} gSaveContext;
+static struct {s16 rupeeAccumulator; struct {struct {struct {s16 rupees;} playerData;} info;} save;} gSaveContext;
 #define CUR_CAPACITY(...) 99
 #define SFX_PLAY_CENTERED(...) ((void)0)
 #define PRINTF(...) ((void)0)
@@ -124,6 +124,7 @@ src = r'''
 #include <assert.h>
 #include <stdio.h>
 #include "rgds_settings.h"
+#include "rgds_fix_rules.h"
 #define PORT_RGDS_NATIVE 1
 typedef int s32;
 #define PAUSE_SAVE_PROMPT_STATE_SAVED 2
@@ -150,7 +151,7 @@ static int manual_save(PlayState *play,PauseContext *pauseCtx,int *delay){
     *delay=sDelayTimer;
     return pauseCtx->savePromptState;
 }
-typedef struct {struct {int appearTimer;} av2;struct {void(*draw)(void);
+typedef struct {struct {short appearTimer;} av2;struct {void(*draw)(void);
     struct {struct {float y;} pos;} world;} actor;} Player;
 static void Player_Draw(void){}
 static void func_80837B9C(Player *p,PlayState *play){(void)p;(void)play;finish++;}

@@ -6129,7 +6129,7 @@ index 00b97cc756ba2330cd6d403dd2497e48273a76b0..af2528c064ab3998e21c15381166c587
 +static Gfx sMaterial2DL[23] RGDS_ROM_PAYLOAD = {
  #include "assets/overlays/ovl_Oceff_Wipe4/sMaterial2DL.inc.c"
 diff --git a/src/overlays/actors/ovl_player_actor/z_player.c b/src/overlays/actors/ovl_player_actor/z_player.c
-index 01dfc3a19ddb93ab87a5e9543fcc2df50172546b..a1181b43de2e7c8e7a8f4f06ecfd6ae43044f19c 100644
+index 01dfc3a19ddb93ab87a5e9543fcc2df50172546b..f1aea320f5258b1b021e9143903393aa96304adf 100644
 --- a/src/overlays/actors/ovl_player_actor/z_player.c
 +++ b/src/overlays/actors/ovl_player_actor/z_player.c
 @@ -7,2 +7,5 @@
@@ -6164,19 +6164,20 @@ index 01dfc3a19ddb93ab87a5e9543fcc2df50172546b..a1181b43de2e7c8e7a8f4f06ecfd6ae4
                      (Item_CheckObtainability(giEntry->itemId) == ITEM_NONE)) {
 +#endif
                      Player_AnimPlayOnceAdjusted(play, this, this->ageProperties->unk_98);
-@@ -8027,3 +8036,11 @@ s32 func_8083FD78(Player* this, f32* arg1, s16* arg2, PlayState* play) {
+@@ -8027,3 +8036,12 @@ s32 func_8083FD78(Player* this, f32* arg1, s16* arg2, PlayState* play) {
          } else {
 +#ifdef PORT_RGDS_NATIVE
 +            {
 +                extern s32 PortRgds_InvertAimYEnabled(void);
-+                s32 aimStickY = PortRgds_InvertAimYEnabled() ? -(s32)sControlInput->rel.stick_y : (s32)sControlInput->rel.stick_y;
++                s32 aimStickY = rgds_fix_aim_stick_y((s32)sControlInput->rel.stick_y,
++                    PortRgds_InvertAimYEnabled());
 +                Math_SmoothStepToS(&this->actor.focus.rot.x, aimStickY * 240.0f, 14, 4000, 30);
 +            }
 +#else
              Math_SmoothStepToS(&this->actor.focus.rot.x, sControlInput->rel.stick_y * 240.0f, 14, 4000, 30);
 +#endif
              func_80836AB8(this, true);
-@@ -8342,2 +8359,11 @@ void Player_ChooseNextIdleAnim(PlayState* play, Player* this) {
+@@ -8342,2 +8360,11 @@ void Player_ChooseNextIdleAnim(PlayState* play, Player* this) {
                      // all operations are done relative to this type.
 +#ifdef PORT_RGDS_NATIVE
 +                    extern int PortRgds_FixTwoHandedIdleEnabled(void);
@@ -6188,30 +6189,25 @@ index 01dfc3a19ddb93ab87a5e9543fcc2df50172546b..a1181b43de2e7c8e7a8f4f06ecfd6ae4
 +                            Player_GetMeleeWeaponHeld2(this), PortRgds_FixTwoHandedIdleEnabled())) {
 +#else
                      if (((commonType + FIDGET_SWORD_SWING != FIDGET_SWORD_SWING) &&
-@@ -8347,2 +8373,3 @@ void Player_ChooseNextIdleAnim(PlayState* play, Player* this) {
+@@ -8347,2 +8374,3 @@ void Player_ChooseNextIdleAnim(PlayState* play, Player* this) {
                            (Player_GetMeleeWeaponHeld2(this) != 0)))) {
 +#endif
                          //! @bug It is possible for `FIDGET_ADJUST_SHIELD` to be used even if
-@@ -11103,6 +11130,14 @@ void Player_UpdateInterface(PlayState* play, Player* this) {
-         } else if (this->putAwayCooldownTimer != 0) {
--            // Replace the "Put Away" Do Action label with a blank label while
--            // the cooldown timer is counting down
--            doAction = DO_ACTION_NONE;
--            this->putAwayCooldownTimer--;
+@@ -11100,2 +11128,9 @@ void Player_UpdateInterface(PlayState* play, Player* this) {
+
 +#ifdef PORT_RGDS_NATIVE
++        {
 +            extern int PortRgds_InstantPutawayEnabled(void);
-+            if (PortRgds_InstantPutawayEnabled()) {
-+                this->putAwayCooldownTimer = 0;
-+            } else
-+#endif
-+            {
-+                // Replace the "Put Away" Do Action label with a blank label while
-+                // the cooldown timer is counting down
-+                doAction = DO_ACTION_NONE;
-+                this->putAwayCooldownTimer--;
-+            }
++            doAction = rgds_fix_putaway_action(doAction, DO_ACTION_PUTAWAY, DO_ACTION_NONE,
++                PortRgds_InstantPutawayEnabled(), &this->putAwayCooldownTimer);
++        }
++#else
+         if (doAction != DO_ACTION_PUTAWAY) {
+@@ -11108,2 +11143,3 @@ void Player_UpdateInterface(PlayState* play, Player* this) {
          }
-@@ -11315,2 +11350,28 @@ void Player_ProcessSceneCollision(PlayState* play, Player* this) {
++#endif
+
+@@ -11315,2 +11351,28 @@ void Player_ProcessSceneCollision(PlayState* play, Player* this) {
          sTouchedWallFlags = SurfaceType_GetWallFlags(&play->colCtx, this->actor.wallPoly, this->actor.wallBgId);
 +#ifdef PORT_RGDS_NATIVE
 +        {
@@ -6240,12 +6236,13 @@ index 01dfc3a19ddb93ab87a5e9543fcc2df50172546b..a1181b43de2e7c8e7a8f4f06ecfd6ae4
 +        }
 +#endif
          sShapeYawToTouchedWall = ABS(yawDiff);
-@@ -12472,2 +12533,18 @@ s16 func_8084ABD8(PlayState* play, Player* this, s32 arg2, s16 arg3) {
+@@ -12472,2 +12534,19 @@ s16 func_8084ABD8(PlayState* play, Player* this, s32 arg2, s16 arg3) {
 
 +#ifdef PORT_RGDS_NATIVE
 +    {
 +        extern s32 PortRgds_InvertAimYEnabled(void);
-+        s32 aimStickY = PortRgds_InvertAimYEnabled() ? -(s32)sControlInput->rel.stick_y : (s32)sControlInput->rel.stick_y;
++        s32 aimStickY = rgds_fix_aim_stick_y((s32)sControlInput->rel.stick_y,
++            PortRgds_InvertAimYEnabled());
 +        if (!func_8002DD78(this) && !func_808334B4(this) && !arg2) {
 +            temp2 = aimStickY * 240.0f;
 +            Math_SmoothStepToS(&this->actor.focus.rot.x, temp2, 14, 4000, 30);
@@ -6259,54 +6256,56 @@ index 01dfc3a19ddb93ab87a5e9543fcc2df50172546b..a1181b43de2e7c8e7a8f4f06ecfd6ae4
 +                    (s32)((1.0f - Math_CosS(aimStickY * 200)) * 1500.0f);
 +#else
      if (!func_8002DD78(this) && !func_808334B4(this) && !arg2) {
-@@ -12483,2 +12560,3 @@ s16 func_8084ABD8(PlayState* play, Player* this, s32 arg2, s16 arg3) {
+@@ -12483,2 +12562,3 @@ s16 func_8084ABD8(PlayState* play, Player* this, s32 arg2, s16 arg3) {
                  (s32)((1.0f - Math_CosS(sControlInput->rel.stick_y * 200)) * 1500.0f);
 +#endif
          this->actor.focus.rot.x += temp3;
-@@ -12493,2 +12571,5 @@ s16 func_8084ABD8(PlayState* play, Player* this, s32 arg2, s16 arg3) {
+@@ -12493,2 +12573,5 @@ s16 func_8084ABD8(PlayState* play, Player* this, s32 arg2, s16 arg3) {
      }
 +#ifdef PORT_RGDS_NATIVE
 +    }
 +#endif
 
-@@ -12971,2 +13052,8 @@ void Player_Action_8084BF1C(Player* this, PlayState* play) {
+@@ -12971,2 +13054,9 @@ void Player_Action_8084BF1C(Player* this, PlayState* play) {
      this->skelAnime.playSpeed = phi_f2 * phi_f0;
 +#ifdef PORT_RGDS_NATIVE
 +    {
 +        extern int PortRgds_FastClimbEnabled(void);
-+        if (PortRgds_FastClimbEnabled()) this->skelAnime.playSpeed += phi_f2 * 1.0f;
++        this->skelAnime.playSpeed = rgds_fix_fast_climb_speed(this->skelAnime.playSpeed,
++            phi_f2 * 1.0f, PortRgds_FastClimbEnabled());
 +    }
 +#endif
 
-@@ -13154,2 +13241,8 @@ void Player_Action_8084C760(Player* this, PlayState* play) {
+@@ -13154,2 +13244,9 @@ void Player_Action_8084C760(Player* this, PlayState* play) {
                  this->speedXZ = sControlInput->rel.stick_y * 0.03f;
 +#ifdef PORT_RGDS_NATIVE
 +                {
 +                    extern int PortRgds_FastCrawlEnabled(void);
-+                    if (PortRgds_FastCrawlEnabled()) this->speedXZ *= 1.5f;
++                    this->speedXZ = rgds_fix_fast_crawl_speed(this->speedXZ,
++                        PortRgds_FastCrawlEnabled());
 +                }
 +#endif
              }
-@@ -14267,2 +14360,11 @@ void Player_Action_8084EFC0(Player* this, PlayState* play) {
+@@ -14267,2 +14364,10 @@ void Player_Action_8084EFC0(Player* this, PlayState* play) {
      Player_DecelerateToZero(this);
 +#ifdef PORT_RGDS_NATIVE
 +    {
 +        extern int PortRgds_FastBottleEnabled(void);
 +        /* Return to 1x before the frame-76 item spawn; never skip it. */
-+        if (PortRgds_FastBottleEnabled() || this->skelAnime.playSpeed == 3.0f) {
-+            this->skelAnime.playSpeed = PortRgds_FastBottleEnabled() && this->skelAnime.curFrame <= 60.0f ? 3.0f : 1.0f;
-+        }
++        this->skelAnime.playSpeed = rgds_fix_fast_bottle_speed(this->skelAnime.playSpeed,
++            this->skelAnime.curFrame, PortRgds_FastBottleEnabled());
 +    }
 +#endif
 
-@@ -14876,2 +14978,10 @@ void Player_Action_FaroresWindArrive(Player* this, PlayState* play) {
+@@ -14876,2 +14981,11 @@ void Player_Action_FaroresWindArrive(Player* this, PlayState* play) {
      s32 respawnData = gSaveContext.respawn[RESPAWN_MODE_TOP].data;
 +#ifdef PORT_RGDS_NATIVE
-+    extern int PortRgds_FastFaroreEnabled(void);
-+    /* Jump to the canonical event frame, never past it. The option may
-+     * change mid-arrival; the respawn update and sound must still run once. */
-+    if (this->av2.appearTimer == 2 && PortRgds_FastFaroreEnabled()) {
-+        this->av2.appearTimer = 20;
++    {
++        extern int PortRgds_FastFaroreEnabled(void);
++        /* Jump to the canonical event frame, never past it. The option may
++         * change mid-arrival; the respawn update and sound must still run once. */
++        this->av2.appearTimer = rgds_fix_fast_farore_timer(this->av2.appearTimer,
++            PortRgds_FastFaroreEnabled());
 +    }
 +#endif
 

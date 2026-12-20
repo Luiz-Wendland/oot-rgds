@@ -63,62 +63,62 @@ int main(int argc, char **argv) {
     reset();
     if (argc > 1) {
         mode = argv[1];
-        if (!eq(mode, "short-index")) {
+        if (eq(mode, "short-index")) {
             gAudioCtx.sampleDmaReuseQueue1[0] = 2;
             ref = 0;
             rgds_audio_dma_sample_data(0x2800, 0x20, 0, &ref, MEDIUM_CART);
-        } else if (!eq(mode, "long-index")) {
+        } else if (eq(mode, "long-index")) {
             gAudioCtx.sampleDmaReuseQueue2[0] = 1;
             gAudioCtx.sampleDmaReuseQueue2WrPos = 1;
             ref = 0;
             rgds_audio_dma_sample_data(0x3800, 0x20, 1, &ref, MEDIUM_CART);
-        } else if (!eq(mode, "dma-bad")) {
+        } else if (eq(mode, "dma-bad")) {
             saved = dmas[1]; dmas[1].sizeUnused = 0;
             gAudioCtx.sampleDmaReuseQueue1[0] = 1;
             ref = 0;
             gAudioCtx.curAudioFrameDmaQueue.validCount = 1;
             rgds_audio_dma_sample_data(0x2800, 0x20, 0, &ref, MEDIUM_CART);
-        } else if (!eq(mode, "dma-overflow")) {
+        } else if (eq(mode, "dma-overflow")) {
             dmas[1].size = 0xffff;
             gAudioCtx.sampleDmaReuseQueue1[0] = 1;
             ref = 0;
             rgds_audio_dma_sample_data(0xfffff800, 0x20, 0, &ref, MEDIUM_CART);
-        } else if (!eq(mode, "dma-rejected")) {
+        } else if (eq(mode, "dma-rejected")) {
             handler = dma_reject; sDmaHandler = handler;
             gAudioCtx.sampleDmaReuseQueue1[0] = 1;
             dmas[1].sizeUnused = 0;
             ref = 0;
             rgds_audio_dma_sample_data(0x2800, 0x20, 0, &ref, MEDIUM_CART);
-        } else if (!eq(mode, "sync-missing")) {
+        } else if (eq(mode, "sync-missing")) {
             recv_result = -1;
             rgds_audio_sync_dma(0x100, ram[0], 0x400, MEDIUM_CART);
-        } else if (!eq(mode, "async-full")) {
+        } else if (eq(mode, "async-full")) {
             send_result = -1;
             rgds_audio_async_fail(&dma_queue);
-        } else if (!eq(mode, "table-header")) {
+        } else if (eq(mode, "table-header")) {
             rgds_audio_table_init(NULL, 0, 0);
-        } else if (!eq(mode, "table-rebase")) {
+        } else if (eq(mode, "table-rebase")) {
             struct { AudioTable t; AudioTableEntry e[1]; } tbl;
             memset(&tbl, 0, sizeof tbl);
             tbl.t.header.numEntries = 1;
             tbl.e[0].size = 0x10; tbl.e[0].medium = MEDIUM_CART;
             rgds_audio_table_init(&tbl.t, 0x2000, 1);
             rgds_audio_table_init(&tbl.t, 0x3000, 1);
-        } else if (!eq(mode, "table-alias")) {
+        } else if (eq(mode, "table-alias")) {
             struct { AudioTable t; AudioTableEntry e[2]; } tbl;
             memset(&tbl, 0, sizeof tbl);
             tbl.t.header.numEntries = 2;
             tbl.e[0].size = 0;
-            tbl.e[0].romAddr = 1;
+            tbl.e[0].romAddr = 2; /* outside the two-entry table */
             tbl.e[1].size = 0x10; tbl.e[1].medium = MEDIUM_CART;
             rgds_audio_table_init(&tbl.t, 0x2000, 1);
-        } else if (!eq(mode, "table-overflow")) {
+        } else if (eq(mode, "table-overflow")) {
             struct { AudioTable t; AudioTableEntry e[1]; } tbl;
             memset(&tbl, 0, sizeof tbl);
             tbl.t.header.numEntries = 1;
             tbl.e[0].size = 0x2000; tbl.e[0].romAddr = 0xffffff00; tbl.e[0].medium = MEDIUM_CART;
             rgds_audio_table_init(&tbl.t, 0x2000, 1);
-        } else if (!eq(mode, "alloc-zero")) {
+        } else if (eq(mode, "alloc-zero")) {
             rgds_audio_alloc_size(FONT_TABLE, 3, 0);
         } else {
             return 20;

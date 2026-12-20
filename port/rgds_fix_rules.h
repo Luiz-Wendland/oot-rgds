@@ -76,4 +76,32 @@ static inline void rgds_fix_rupee_loss_step(int fast, short *acc, short *rupees)
         *rupees = (short)((int)*rupees - 1);
     }
 }
+/* Speed and action rules for optional gameplay fixes. Keep vanilla
+ * arithmetic exact while exposing each decision to host tests. */
+static inline float rgds_fix_fast_climb_speed(float speed, float extra, int enabled) {
+    return enabled ? speed + extra : speed;
+}
+static inline float rgds_fix_fast_crawl_speed(float speed, int enabled) {
+    return enabled ? speed * 1.5f : speed;
+}
+static inline float rgds_fix_fast_bottle_speed(float speed, float frame, int enabled) {
+    if (enabled || speed == 3.0f) return enabled && frame <= 60.0f ? 3.0f : 1.0f;
+    return speed;
+}
+static inline int rgds_fix_fast_farore_timer(int timer, int enabled) {
+    return timer == 2 && enabled ? 20 : timer;
+}
+static inline int rgds_fix_putaway_action(int action, int putaway, int none,
+                                          int enabled, unsigned char *cooldown) {
+    if (action != putaway) {
+        *cooldown = 20;
+    } else if (*cooldown != 0) {
+        if (enabled) *cooldown = 0;
+        else { action = none; (*cooldown)--; }
+    }
+    return action;
+}
+static inline int rgds_fix_aim_stick_y(int stickY, int invert) {
+    return invert ? -stickY : stickY;
+}
 #endif
