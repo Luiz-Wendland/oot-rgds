@@ -106,6 +106,7 @@ cat >"$tmp/include/assets/audio/soundfont_table.h" <<'EOF'
 DEFINE_SOUNDFONT(Soundfont_0, MEDIUM_CART, CACHE_LOAD_PERMANENT, 1, 2, 3, 4, 5)
 EOF
 cc=aarch64-linux-gnu-gcc
+source "$repo/tools/native-donor-options.sh"
 inc="$("$cc" -print-file-name=include)"
 flags=(-std=gnu90 -O2 -fno-pie -fno-builtin -funsigned-char -fno-toplevel-reorder
     -nostdinc -isystem "$inc" -I"$tmp/include" -I"$donor/port/include" -I"$donor/port/src/gfx"
@@ -155,7 +156,8 @@ fi
 "$cc" "${flags[@]}" -ffunction-sections -fdata-sections \
     -c "$repo/port/native_audio.c" -o "$tmp/native_audio.o"
 for src in thread load; do
-    "$cc" "${flags[@]}" -ffunction-sections -fdata-sections \
+    donor_options "src/audio/internal/$src.c"
+    "$cc" "${flags[@]}" "${extra[@]}" -ffunction-sections -fdata-sections \
         -c "$donor/src/audio/internal/$src.c" -o "$tmp/$src.o"
 done
 "$cc" "${flags[@]}" -ffunction-sections -fdata-sections \
@@ -181,7 +183,8 @@ echo 'PASS: donor LP64 soundfont graph layout and native envelopes'
 
 # Compile the other actual audio units affected by native graph/cache changes.
 for src in heap effects playback; do
-    "$cc" "${flags[@]}" -ffunction-sections -fdata-sections \
+    donor_options "src/audio/internal/$src.c"
+    "$cc" "${flags[@]}" "${extra[@]}" -ffunction-sections -fdata-sections \
         -c "$donor/src/audio/internal/$src.c" -o "$tmp/$src.o"
 done
 "$cc" "${flags[@]}" -c "$repo/port/native_audio_heap.c" -o "$tmp/audio_heap.o"
@@ -214,12 +217,16 @@ echo 'PASS: actual donor audio DMA admission, saturation, completion and error p
 # Native boot helpers used by banana_main and banana_game_loop are real
 # donor definitions, not unresolved 3DS-only declarations.
 for src in general session_init session_config; do
-    "$cc" "${flags[@]}" -DMML_VERSION=MML_VERSION_OOT -ffunction-sections -fdata-sections \
+    donor_options "src/audio/game/$src.c"
+    "$cc" "${flags[@]}" "${extra[@]}" -DMML_VERSION=MML_VERSION_OOT -ffunction-sections -fdata-sections \
         -c "$donor/src/audio/game/$src.c" -o "$tmp/$src.o"
 done
 aarch64-linux-gnu-nm -g --defined-only "$tmp/general.o" >"$tmp/audio-game-symbols.txt"
 for sym in Audio_Init Audio_InitSound Audio_PortEnsureNullChannels Audio_PortInitTables; do
-    grep -E " [Tt] $sym$" "$tmp/audio-game-symbols.txt"
+    grep -E " [Tt] $sym$" "$tmp/audio-game-symbols.txt" || {
+        echo "Missing native audio boot symbol: $sym" >&2
+        exit 1
+    }
 done
 echo 'PASS: actual donor audio boot helpers and session configuration in native build'
 
