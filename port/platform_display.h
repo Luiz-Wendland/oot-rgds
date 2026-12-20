@@ -10,6 +10,7 @@ struct RgdsDisplay {
     SDL_Window *window;
     SDL_GLContext context;
     int pending,egl_probe;
+    int stacked_width,stacked_height;
     uint64_t swaps;
     struct RgdsPoseHostStats stats;
 };
@@ -17,6 +18,7 @@ void rgds_display_reset(struct RgdsDisplay *d);
 int rgds_display_is_open(const struct RgdsDisplay *d);
 /* Handheld-only: remove inherited readback fallback unless explicitly requested. */
 int rgds_display_protect_zero_copy(void);
+int rgds_display_prepare_handheld(void);
 /* NULL means success. On error the owner closes any partial resources. */
 const char *rgds_display_open(struct RgdsDisplay *d,int desktop);
 void rgds_display_close_context(struct RgdsDisplay *d);

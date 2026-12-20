@@ -91,11 +91,7 @@ int rgds_platform_open(int desktop){
     if(!desktop&&!rgds_platform_identity_firmware_ok(input_board))
         fprintf(stderr,"[platform] warning: unrecognized BananaOS version/board; continuing\n");
     if(!desktop){
-        if(getenv("EGL_PLATFORM")){fprintf(stderr,"[platform] clearing inherited EGL_PLATFORM\n");unsetenv("EGL_PLATFORM");}
-        if(!rgds_display_protect_zero_copy())return reject("clear forced readback");
-        SDL_setenv("SDL_VIDEODRIVER","offscreen",1);SDL_setenv("SDL_BANANA_PANELS","stack",1);
-        const char *diag=getenv("RGDS_DIAG_TRACE");
-        if(diag&&!strcmp(diag,"1"))SDL_setenv("SDL_BANANA_TRACE","1",1);
+        if(!rgds_display_prepare_handheld())return reject("configure stacked display");
         fprintf(stderr,"[physical-input] board=%s right_axes=%s\n",rgds_board_name(input_board),
             input_board==RGDS_BOARD_PLUS?"masked":"enabled (original or unknown board)");
         rgds_controller_install_mappings(input_board);
@@ -169,7 +165,6 @@ int rgds_platform_restore_after_resume(int present_now){
     if(f2.down)rgds_controller_f2_event(&controller,1,0);
     rgds_f2_sync_chord(&f2,&controller);
     rgds_audio_resync();
-    rgds_audio_set_paused(rgds_ui_is_open(&ui));
     if(!rgds_display_restore_context(&display))
         return reject("GLES state invalid after resume");
     if(!platform_desktop&&!rgds_banana_enable_panels("/run/banana/panel-off","/sys/class/backlight"))
@@ -181,6 +176,7 @@ int rgds_platform_restore_after_resume(int present_now){
         if(rgds_gles_compose(w,h)){rgds_display_swap(&display);}
         else return reject("compose failed after resume");
     }else if(rgds_ui_is_open(&ui))ui.needs_present=1;
+    rgds_audio_set_paused(rgds_ui_is_open(&ui));
     rgds_lifecycle_rebase(&lifecycle);
     fprintf(stderr,"[platform] resumed: audio resynced, GLES verified, dual-screen restored; direct_swap=%d\n",!!present_now);
     return 1;

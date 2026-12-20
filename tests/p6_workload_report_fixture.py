@@ -7,7 +7,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/"tools"))
 from p2r_session_report import EvidenceError
-from p6_workload_report import report, SCHEMA
+from p6_workload_report import display_evidence, report, SCHEMA
 
 def reject(raw):
     try:
@@ -17,6 +17,14 @@ def reject(raw):
     raise AssertionError("invalid workload evidence accepted")
 
 def main():
+    gbm = b"[bananapanels] gbm surface 640x960 0x123\n"
+    runtime = b"[native-display] stack=1 readback_requested=0 trace=1\n"
+    assert display_evidence(gbm + runtime)["setup"] == "unknown"
+    assert display_evidence(runtime + gbm)["setup"] == "gbm_surface_created"
+    assert display_evidence(runtime + gbm.replace(b"0x123", b"(nil)"))["setup"] == "unknown"
+    assert display_evidence(runtime.replace(b"requested=0", b"requested=1"))["setup"] == "readback_requested"
+    assert display_evidence(runtime + gbm + b"[bananapanels] zero-copy given up, read-back\n")["setup"] == "readback_fallback"
+    assert display_evidence(gbm + b"[bananapanels] flip 0 failed: busy\n")["reported_drm_errors"] == 1
     p = argparse.ArgumentParser()
     p.add_argument("--physical", type=Path, required=True)
     args = p.parse_args()

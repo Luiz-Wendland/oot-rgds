@@ -22,6 +22,18 @@ int rgds_display_protect_zero_copy(void){
     return 1;
 }
 
+int rgds_display_prepare_handheld(void){
+    const char *diag=getenv("RGDS_DIAG_TRACE");
+    int trace=diag&&!strcmp(diag,"1");
+    if(unsetenv("EGL_PLATFORM")||!rgds_display_protect_zero_copy()||
+       SDL_setenv("SDL_VIDEODRIVER","offscreen",1)||
+       SDL_setenv("SDL_BANANA_PANELS","stack",1))return 0;
+    if(trace&&SDL_setenv("SDL_BANANA_TRACE","1",1))return 0;
+    fprintf(stderr,"[native-display] stack=1 readback_requested=%d trace=%d\n",
+            getenv("SDL_BANANA_READBACK")!=NULL,getenv("SDL_BANANA_TRACE")!=NULL);
+    return 1;
+}
+
 static int egl_has_extension(const char *list,const char *name){
     size_t n=strlen(name);
     if(!list)return 0;
@@ -64,6 +76,7 @@ static void probe_egl(uint64_t swaps){
 }
 
 void rgds_display_reset(struct RgdsDisplay *d){
+    d->stacked_width=d->stacked_height=0;
     d->swaps=0;d->pending=0;d->egl_probe=0;d->stats=(struct RgdsPoseHostStats){0};
 }
 int rgds_display_is_open(const struct RgdsDisplay *d){return d->window!=NULL;}
@@ -87,6 +100,7 @@ const char *rgds_display_open(struct RgdsDisplay *d,int desktop){
     if(!d->window)return "SDL_CreateWindow";
     d->context=SDL_GL_CreateContext(d->window);if(!d->context)return "SDL_GL_CreateContext";
     int dw,dh;SDL_GL_GetDrawableSize(d->window,&dw,&dh);if(!desktop&&(dw!=w||dh!=h))return "unexpected drawable geometry";
+    if(!desktop){d->stacked_width=w;d->stacked_height=h;}
     if(!rgds_gles_open(SDL_GL_GetProcAddress))return rgds_gles_error();
     const char *probe=getenv("RGDS_EGL_PROBE");
     d->egl_probe=probe&&!strcmp(probe,"1");
@@ -103,7 +117,20 @@ void rgds_display_close_window(struct RgdsDisplay *d){
     if(d->window){SDL_DestroyWindow(d->window);d->window=NULL;}
 }
 int rgds_display_restore_context(struct RgdsDisplay *d){
-    return SDL_GL_MakeCurrent(d->window,d->context)==0&&rgds_gles_verify_state();
+    rgds_display_discard(d);
+    if(!d->window||!d->context||SDL_GL_MakeCurrent(d->window,d->context)!=0)return 0;
+    if(d->stacked_width){
+        int w=0,h=0;
+        rgds_display_drawable(d,&w,&h);
+        if(w!=d->stacked_width||h!=d->stacked_height){
+            fprintf(stderr,"[native-display] resume geometry changed: %dx%d -> %dx%d\n",
+                    d->stacked_width,d->stacked_height,w,h);
+            return 0;
+        }
+    }
+    if(!rgds_gles_verify_state())return 0;
+    if(d->egl_probe)probe_egl(d->swaps);
+    return 1;
 }
 int rgds_display_set_vsync(void){return SDL_GL_SetSwapInterval(1)==0;}
 int rgds_display_pending(const struct RgdsDisplay *d){return d->pending;}

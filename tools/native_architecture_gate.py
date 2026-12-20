@@ -99,7 +99,18 @@ STD = set("assert.h stddef.h stdint.h stdbool.h limits.h stdlib.h string.h stdar
 # of every file's direct includes. Each allows its existing interface
 # family, but rejects a newly reachable unrelated owner or dependency.
 # For CPU-only leaves, also reject OS/graphics/external donor headers.
+INPUT_OS = STD | set("dirent.h errno.h fcntl.h linux/input.h sys/ioctl.h time.h unistd.h".split())
+PAD = ports("banana_hotkeys.h banana_physical_input.h")
 POLICIES = [
+    ("display","platform_display.c platform_display.h platform_display_types.h",
+     ABI|ports("dobra.h dobra_frame.h"),STD|{"SDL.h","time.h"}),
+    ("lifecycle","platform_lifecycle.c platform_lifecycle.h",set(),INPUT_OS|{"signal.h"}),
+    ("controller","platform_controller.c platform_controller.h",
+     PAD|ports("banana_input_remap.h rgds_settings.h"),STD|{"SDL.h"}),
+    ("evdev","platform_evdev.c platform_evdev.h",PAD|ports("platform_controller.h"),INPUT_OS|{"SDL.h"}),
+    ("runtime-audio","runtime_audio.c runtime_audio.h",
+     ports("audio_pump_clock.h banana_platform.h native_diag.h p2r_stall.h platform_display_types.h")
+     |{"contracts/gfx_window_manager_api.h"},STD),
     ("cartridge","native_cartridge.c native_cartridge.h",set(),STD),
     ("arena","native_arena.c native_arena.h",set(),STD),
     ("vrom-lookup","native_vrom_lookup.c native_vrom_lookup.h",set(),STD),

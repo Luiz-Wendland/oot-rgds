@@ -7,6 +7,7 @@ Never impute an unlogged counter or assign an unknown mode to a resolution.
 """
 import argparse
 import json
+import re
 from pathlib import Path
 from collections import defaultdict
 
@@ -190,6 +191,27 @@ def summarize(windows, records, coverage):
         }
     }
 
+def display_evidence(raw):
+    # Prep and runtime may both open SDL. Scope to the last runtime open.
+    marker = b"[native-display] stack=1 "
+    _, found, tail = raw.rpartition(marker)
+    request = tail.split(b"\n", 1)[0] if found else b""
+    rows = [line for line in tail.splitlines() if line.startswith(b"[bananapanels] ")]
+    failures = sum(b"failed:" in line for line in rows)
+    fallback = any(b"zero-copy given up, read-back" in line for line in rows)
+    surface = any(re.fullmatch(rb"\[bananapanels\] gbm surface \d+x\d+ 0x[1-9a-fA-F][0-9a-fA-F]*", line)
+                  for line in rows)
+    state = "unknown"
+    if fallback:
+        state = "readback_fallback"
+    elif b"readback_requested=1" in request:
+        state = "readback_requested"
+    elif surface:
+        state = "gbm_surface_created"
+    return {"scope": "last_runtime" if found else "unscoped_log",
+            "setup": state, "reported_drm_errors": failures if rows else None,
+            "scanout_verified": False}
+
 def report(raw):
     session = analyze(raw)
     windows = session["windows"]
@@ -208,6 +230,7 @@ def report(raw):
         "schema": 1, "classification": "descriptive_workload_not_matched_replay",
         "input_sha256": session["input_sha256"], "build": session["build"],
         "coverage_windows": coverage,
+        "display": display_evidence(raw),
         "all_complete_windows": summarize(windows, records, coverage),
         "known_steady_modes": {k: summarize(v, records, coverage) for k,v in sorted(known.items())},
         "unknown_resolution_steady_rates": {k: summarize(v, records, coverage) for k,v in sorted(unknown.items())},

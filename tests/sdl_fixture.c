@@ -126,6 +126,9 @@ static void test_ui_owner(void){
     puts("PASS: UI owner, touch isolation and deterministic menu repeat/release");
 }
 int main(void){
+    struct RgdsDisplay lost={.pending=1};
+    assert(!rgds_display_restore_context(&lost));
+    assert(!rgds_display_pending(&lost));
     /* Check the actual handheld environment helper without changing the
      * desktop fixture's offscreen SDL/EGL setup. */
     assert(unsetenv("RGDS_DIAG_READBACK")==0);
