@@ -42,7 +42,8 @@ GAME_DEFS := $(PLAN_DEFS) -DPORT_RGDS_NATIVE -DCOMPILER_GCC -DNON_MATCHING -DAVO
 AUDIO_REFERENCE := build/$(VERSION)/oot-$(VERSION).elf
 AUDIO_CONSTANTS := $(BUILD)/generated/rgds_audio_constants.h
 AUDIO_SAMPLE_OFFSETS := $(BUILD)/generated/rgds_sample_offsets.ld
-AUDIO_TABLE_OBJS := $(addprefix $(BUILD)/src/audio/tables/,samplebank_table.o sequence_table.o soundfont_table.o)
+AUDIO_TABLE_MODULES := native_samplebank_table native_sequence_table native_soundfont_table
+AUDIO_TABLE_OBJS := $(addprefix $(BUILD)/native/,$(addsuffix .o,$(AUDIO_TABLE_MODULES)))
 GAME_INC := -I$(BUILD)/generated -nostdinc -isystem $(GCC_INC) $(PLAN_INC) -Iport/include -Iport/src \
  -Iport/src/gfx -Iport/src/gfx/PR -Iinclude -Iinclude/libc -Iinclude/audio -Isrc -I$(NATIVE_ROOT)/port $(GEN_INC)
 GAME_FLAGS := $(ARCH) $(OPT) -std=gnu90 -fno-builtin -fno-toplevel-reorder \
@@ -57,6 +58,7 @@ HOST_FLAGS += -DRGDS_PRIVATE_AUTOSAVE
 endif
 # The original donor source census, minus the old fixed-address PC RDRAM shim.
 GAME_EXCLUDE := \
+  src/audio/tables/samplebank_table.c src/audio/tables/sequence_table.c src/audio/tables/soundfont_table.c \
   src/boot/build.c \
   src/code/fault_gc_drawer.c src/code/z_moji.c \
   src/boot/z_std_dma.c src/libu64/runtime.c src/libc64/malloc.c \
@@ -73,7 +75,7 @@ GAME_DECOMP := $(filter-out $(GAME_EXCLUDE), \
     $(wildcard src/libultra/gu/*.c)
 
 # PORT shims + generated tables compile in the GAME world.
-GAME_LOCAL := native_dma native_cutscene native_soundfont native_play_hud native_dialogue native_save_session native_camera native_room native_audio
+GAME_LOCAL := $(AUDIO_TABLE_MODULES) native_dma native_cutscene native_soundfont native_play_hud native_dialogue native_save_session native_camera native_room native_audio
 GAME_LOCAL_SRCS := $(addprefix native/,$(addsuffix .c,$(GAME_LOCAL)))
 PORT_GAME_SRCS := \
   port/src/ultra_shims.c port/src/ultra_shims2.c port/src/ultra_shims3.c \
@@ -201,6 +203,9 @@ $(GROUP_RSP): $(ASSET_OBJS) $(PLAN)/plan.json $(NATIVE_ROOT)/tools/native_asset_
 	$(PYTHON) "$(NATIVE_ROOT)/tools/native_asset_pack.py" regroup --donor "$(CURDIR)" --manifest "$(BUILD)/asset-manifest.txt" --cc "$(CC)" --object-root "$(BUILD)" --out "$(BUILD)/grouped" --plan "$(PLAN)/plan.json"
 endif
 $(GAME_OBJS): CC_FLAGS := $(GAME_FLAGS)
+ifneq ($(RGDS_ROMFREE),1)
+$(GAME_OBJS): $(NATIVE_ROOT)/tools/native_romfree_payload.py
+endif
 $(GAME_OBJS) $(ASSET_OBJS): LOWER_GFX := 1
 $(HOST_OBJS): CC_FLAGS := $(HOST_FLAGS)
 $(ASSET_OBJS): CC_FLAGS := $(GAME_FLAGS) -fno-zero-initialized-in-bss -Dconst=
@@ -210,10 +215,15 @@ $(BUILD)/%.o: %.c
 	@set -e; input="$<"; quote=; \
 	  if [ "$(RGDS_ROMFREE)" = 1 ] && [ -f "$(PLAN)/sources/$<" ]; then \
 	    input="$(PLAN)/sources/$<"; quote="-iquote$(CURDIR)/$(dir $<)"; \
+	  elif [ "$(RGDS_ROMFREE)" != 1 ] && echo "$<" | grep -Eq '^src/(code|overlays)/' && grep -q 'assets/.*\.inc\.c"' "$<"; then \
+	    input="$@.inline.c"; quote="-iquote$(CURDIR)/$(dir $<)"; \
+	    trap 'rm -f "$@.inline.c"' EXIT; \
+	    $(PYTHON) "$(NATIVE_ROOT)/tools/native_romfree_payload.py" private-sections "$<" > "$$input"; \
 	  fi; \
 	  if [ "$(LOWER_GFX)" = 1 ]; then \
-	  trap 'rm -f "$@.raw.i" "$@.fixed.i"' EXIT; \
+	  trap 'rm -f "$@.raw.i" "$@.fixed.i" "$@.inline.c"' EXIT; \
 	  $(CC) $(CC_FLAGS) $$quote -DPORT_RGDS_STATIC_FIXUPS -E -P -MMD -MP -MF "$(@:.o=.d)" -MT "$@" "$$input" -o "$@.raw.i"; \
+	  if [ "$$input" = "$@.inline.c" ]; then sed -i 's|$@.inline.c|$<|g' "$(@:.o=.d)"; fi; \
 	  $(PYTHON) "$(NATIVE_ROOT)/tools/native_gfx_fixups.py" lower "$@.raw.i" "$@.fixed.i"; \
 	  $(CC) $(CC_FLAGS) -x cpp-output -c -o "$@" "$@.fixed.i"; \
 	else $(CC) $(CC_FLAGS) $$quote -MMD -MP -c -o "$@" "$$input"; fi

@@ -17,7 +17,56 @@ BASE = ROOT / "native-base.diff"
 HISTORY = "1580acbcffe0fd0976d8b9112d79ef7c5e7c9661"
 HISTORY_INPUTS = "abb21ca47779d47fa77f29028a405e7de8f9d61a"
 LEGACY_TREE = "f70158ddd392006db6b6318ad7d7b80d3040c27a"
-BASE_TREE = "a22cec5797a4d015937bb1ca17c5672607c16678"
+BASE_TREE = "4c18c05c6bda64e9385fca8a2ef4b746fee4fd31"
+
+REVIEWED_PATHS = [
+    "include/rgds_rom_payload.h",
+    "port/src/dma_shim.c",
+    "port/src/gfx/gfx_pc.c",
+    "src/audio/internal/load.c",
+    "src/audio/internal/thread.c",
+    "src/audio/tables/samplebank_table.c",
+    "src/audio/tables/sequence_table.c",
+    "src/audio/tables/soundfont_table.c",
+    "src/code/z_camera.c",
+    "src/code/z_demo.c",
+    "src/code/z_fbdemo_circle.c",
+    "src/code/z_fbdemo_triforce.c",
+    "src/code/z_fbdemo_wipe1.c",
+    "src/code/z_message.c",
+    "src/code/z_parameter.c",
+    "src/code/z_play.c",
+    "src/code/z_room.c",
+    "src/code/z_scene.c",
+    "src/code/z_sram.c",
+    "src/overlays/actors/ovl_Arrow_Fire/z_arrow_fire.c",
+    "src/overlays/actors/ovl_Arrow_Ice/z_arrow_ice.c",
+    "src/overlays/actors/ovl_Arrow_Light/z_arrow_light.c",
+    "src/overlays/actors/ovl_Bg_Ganon_Otyuka/z_bg_ganon_otyuka.c",
+    "src/overlays/actors/ovl_Bg_Jya_Cobra/z_bg_jya_cobra.c",
+    "src/overlays/actors/ovl_Boss_Dodongo/z_boss_dodongo.c",
+    "src/overlays/actors/ovl_Boss_Ganon2/z_boss_ganon2.c",
+    "src/overlays/actors/ovl_Elf_Msg/z_elf_msg.c",
+    "src/overlays/actors/ovl_Elf_Msg2/z_elf_msg2.c",
+    "src/overlays/actors/ovl_En_Ganon_Mant/z_en_ganon_mant.c",
+    "src/overlays/actors/ovl_En_Ganon_Organ/z_en_ganon_organ.c",
+    "src/overlays/actors/ovl_En_Holl/z_en_holl.c",
+    "src/overlays/actors/ovl_En_Jsjutan/z_en_jsjutan.c",
+    "src/overlays/actors/ovl_En_Kanban/z_en_kanban.c",
+    "src/overlays/actors/ovl_En_St/z_en_st.c",
+    "src/overlays/actors/ovl_End_Title/z_end_title.c",
+    "src/overlays/actors/ovl_Magic_Dark/z_magic_dark.c",
+    "src/overlays/actors/ovl_Magic_Fire/z_magic_fire.c",
+    "src/overlays/actors/ovl_Oceff_Spot/z_oceff_spot.c",
+    "src/overlays/actors/ovl_Oceff_Storm/z_oceff_storm.c",
+    "src/overlays/actors/ovl_Oceff_Wipe/z_oceff_wipe.c",
+    "src/overlays/actors/ovl_Oceff_Wipe2/z_oceff_wipe2.c",
+    "src/overlays/actors/ovl_Oceff_Wipe3/z_oceff_wipe3.c",
+    "src/overlays/actors/ovl_Oceff_Wipe4/z_oceff_wipe4.c",
+    "src/overlays/actors/ovl_player_actor/z_player.c",
+    "src/overlays/effects/ovl_Effect_Ss_Fhg_Flash/z_eff_ss_fhg_flash.c",
+    "src/overlays/gamestates/ovl_file_choose/z_file_nameset_data.c"
+]
 
 def git(path, *args, capture=False):
     cmd = ["git", "-C", str(path), *map(str, args)]
@@ -78,7 +127,7 @@ def verify_legacy(path, expected):
             if observed != LEGACY_TREE:
                 raise ValueError("historical tree changed: " + observed)
             changed = git(path, "diff", "--name-only", observed, expected, capture=True)
-            if changed.splitlines() != ["port/src/dma_shim.c", "port/src/gfx/gfx_pc.c", "src/audio/internal/load.c", "src/audio/internal/thread.c", "src/code/z_camera.c", "src/code/z_demo.c", "src/code/z_message.c", "src/code/z_parameter.c", "src/code/z_play.c", "src/code/z_room.c", "src/code/z_scene.c", "src/code/z_sram.c", "src/overlays/actors/ovl_player_actor/z_player.c"]:
+            if changed.splitlines() != REVIEWED_PATHS:
                 raise ValueError("unreviewed migration scope: " + changed)
             print("PASS: historical tree reproduced; DMA, texture, soundfont, dialogue, room, autosave, HUD, cutscene and RC2 camera adapters checked")
         finally:

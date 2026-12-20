@@ -6,7 +6,8 @@ repo="$(cd "$(dirname "$0")/.." && pwd)"
 donor="$(cd "${1:?provide patched donor checkout}" && pwd)"
 pin=2e5f586466b95fd64eb82914a1fc5e83e3de3f94
 git -C "$donor" merge-base --is-ancestor "$pin" HEAD
-git -C "$donor" apply --reverse --check "$repo/native-base.diff"
+tree="$(PYTHONPATH="$repo/tools" python3 -c 'from native_workspace import BASE_TREE; print(BASE_TREE)')"
+git -C "$donor" diff --exit-code --quiet "$tree" --
 mkdir -p "$repo/build/donor-p0"
 cc="${CC:-cc}"
 incs=(-I"$donor/port/src/gfx" -I"$donor/port/include" -I"$donor/include" -I"$repo/port")

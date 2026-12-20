@@ -897,9 +897,8 @@ def inventory(rom, plan, reference_path, private_path, raw_path, donor, coverage
                  if "_room_" in name}
     inline_name = ".rgds_payload_inline"
     mixed_name = ".rgds_payload_non_vrom_assets"
-    inline_patch = Path(__file__).resolve().parents[1] / "native-base.diff"
     inline = inline_coverage(rom, reference, private, native_sections[inline_name], rom_symbols,
-                             inline_patch.read_text(), transform, source_width, pinned, fixups, resolve_external_gfx)
+                             donor, transform, source_width, pinned, fixups, resolve_external_gfx)
     ranges, unresolved = [], []
     for section in sorted(native_sections.values(), key=lambda s: s.addr):
         name = section.name.removeprefix(".rgds_asset_")

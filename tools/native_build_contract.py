@@ -14,7 +14,8 @@ from pathlib import Path
 from elfmini import Elf
 
 ROOT=Path(__file__).resolve().parents[1]
-GAME_LOCAL={"native_dma","native_cutscene","native_soundfont","native_play_hud","native_dialogue","native_save_session","native_camera","native_room","native_audio"}
+AUDIO_TABLES={"native_samplebank_table","native_sequence_table","native_soundfont_table"}
+GAME_LOCAL=AUDIO_TABLES|{"native_dma","native_cutscene","native_soundfont","native_play_hud","native_dialogue","native_save_session","native_camera","native_room","native_audio"}
 PLAN_ONLY=set("native_vrom native_vrom_lookup native_texture_order native_messages".split())
 NATIVE_ONLY=set(("banana_game_loop runtime_capture runtime_audio runtime_telemetry banana_main "
     "native_cartridge native_sram native_lowmem native_arena font64 font64_cache native_printf native_diag native_external_boot "
@@ -37,6 +38,7 @@ Port3ds_RequestDepth Port3ds_GetDepth
 """).split())
 TABLES={"gfx_rgds_gles_api":160,"gfx_rgds_window_api":64}
 REQUIRED_HEADERS={
+    **{m:("include/audio.h",) for m in AUDIO_TABLES},
     "native_cutscene":("include/cutscene.h","include/play_state.h"),
     "native_soundfont":("include/audio.h",),
     "native_play_hud":("include/play_state.h","include/player.h","include/inventory.h"),
@@ -173,6 +175,7 @@ def verify(root,donor,cc,plan,compiled=False):
     inventory=verify_inventory(available-GAME_LOCAL,host,base,repacked,portable)
     game=census(root,donor,cc,plan,True,"native-game-census")
     require(GAME_LOCAL<=available and all("native/"+m+".c" in game for m in GAME_LOCAL) and
+            all("src/audio/tables/"+m[7:]+".c" not in game for m in AUDIO_TABLES) and
             "port/src/dma_shim.c" not in game,"wrong freestanding module owner")
     inventory["freestanding_units"]=sorted(GAME_LOCAL)
     inventory["port_c_units"]=len(available)

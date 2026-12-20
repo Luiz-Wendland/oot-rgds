@@ -8,14 +8,13 @@ import subprocess
 import sys
 import tempfile
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"tools"))
-from native_romfree_payload import marked, generated, instrument, read_shapes, rewrite_source, validate_unit, individual_storage, overlay_names, debug_only_marked
+from native_romfree_payload import private_sections, marked, generated, instrument, read_shapes, rewrite_source, validate_unit, individual_storage, overlay_names, debug_only_marked
 from elfmini import Elf
 
 name="src/overlays/actors/ovl_Fixture/z_fixture.c"
 source="""
 typedef unsigned int u32;
-#define RGDS_ROM_PAYLOAD __attribute__((section(".rgds_payload_inline")))
-static u32 fixture[] RGDS_ROM_PAYLOAD = {
+static u32 fixture[] = {
 #include "assets/overlays/ovl_Fixture/fixture.inc.c"
 };
 u32 fixture_read(void){return fixture[2];}
@@ -28,7 +27,7 @@ with tempfile.TemporaryDirectory() as td:
     inc=p/"assets/overlays/ovl_Fixture";inc.mkdir(parents=True)
     (inc/"fixture.inc.c").write_text("11,22,0x7a7a7a7a,44\n")
     original=p/"reference.c"
-    original.write_text(instrument(source,rows))
+    original.write_text(private_sections(instrument(source,rows)))
     obj=p/"reference.o"
     subprocess.run([cc,"-O2","-fno-toplevel-reorder","-I"+str(p),"-c",str(original),"-o",str(obj)],check=True)
     found,inline=read_shapes(obj,[r for _,_,r in rows])

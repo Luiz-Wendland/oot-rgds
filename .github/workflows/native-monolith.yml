@@ -213,6 +213,8 @@ jobs:
         run: bash tools/test-native-abi.sh donor
       - name: Actual ARM64 donor audio ABI
         run: bash tools/test-native-audio.sh donor
+      - name: Verify ARM64 inline storage from unmodified C declarations
+        run: python3 tests/romfree-payload.py
       - name: Synthetic link, loader, low-memory and VROM regression suite
         run: bash tools/test-consolidation.sh donor
 

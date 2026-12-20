@@ -11,20 +11,20 @@ from native_asset_pack import read_constants
 from native_rom_recipe import BG_CAM, COLLISION_HEADER, structure_transform
 
 
-DECLARATION = re.compile(
-    r'^[ \t]*(?:static[ \t]+)?\w+\s+(\w+)(?:\[[^;\]{}]*\])?'
-    r'[ \t]+RGDS_ROM_PAYLOAD\s*=\s*\{\n[ \t]*#include "assets/(.+)/([^/]+)\.inc\.c"',
-    re.MULTILINE)
-
-
-def addresses_for_declarations(inline_patch, pinned, segment_symbols):
-    declarations = []
-    for part in re.split(r"^--- a/", inline_patch, flags=re.MULTILINE)[1:]:
-        name = part.split("\n", 1)[0].rsplit("/", 1)[-1]
-        owner = name.removesuffix(".c") + ".o.fixed.i"
-        postimage = "\n".join(line[1:] for line in part.splitlines()[2:] if line.startswith((" ", "+")))
-        declarations.extend((owner, *row) for row in DECLARATION.findall(postimage))
-    return addresses_for_resources(declarations, pinned, segment_symbols)
+def inline_metadata(donor):
+    from native_romfree_payload import MARKED
+    resources = []
+    vertices = set()
+    for folder in ("src/code", "src/overlays"):
+        for path in sorted((donor / folder).rglob("*.c")):
+            if path.name.endswith(".inc.c"):
+                continue
+            for match in MARKED.finditer(path.read_text()):
+                asset, resource = match["include"][7:-6].rsplit("/", 1)
+                resources.append((path.stem + ".o.fixed.i", match["name"], asset, resource))
+                if match["type"] == "Vtx":
+                    vertices.add(match["name"])
+    return resources, vertices
 
 
 def addresses_for_resources(resources, pinned, segment_symbols):
@@ -118,11 +118,10 @@ def collision_sources(rom, declarations, symbols):
     return typed
 
 
-def coverage(rom, reference, native, section, rom_symbols, inline_patch, transform, source_width, pinned,
+def coverage(rom, reference, native, section, rom_symbols, donor, transform, source_width, pinned,
              fixups, resolve_external):
     segment_symbols = read_constants(rom_symbols)
-    vertex_names = set(re.findall(r"^\+\s*(?:static\s+)?Vtx\s+(\w+)\[.*RGDS_ROM_PAYLOAD", inline_patch,
-                                  flags=re.MULTILINE))
+    resources, vertex_names = inline_metadata(donor)
     candidates = defaultdict(list)
     for name, address, size, kind, _, index in reference.symbols():
         if kind != 1 or not size or not 0 < index < len(reference.sections):
@@ -136,7 +135,7 @@ def coverage(rom, reference, native, section, rom_symbols, inline_patch, transfo
         if start is None or stop is None or not 0 <= offset <= min(stop - start, original.size) - size:
             continue
         candidates[name].append((start + offset, size, original.off + offset))
-    declarations = addresses_for_declarations(inline_patch, pinned, segment_symbols)
+    declarations = addresses_for_resources(resources, pinned, segment_symbols)
     symbols = []
     owner = ""
     for name, address, size, kind, binding, index in native.symbols():

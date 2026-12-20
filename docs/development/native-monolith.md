@@ -25,7 +25,7 @@ materialize the pinned source into an ignored local checkout:
     python3 tools/native_workspace.py verify
 
 Preparation applies `native-base.diff` once and checks its Git tree against
-`a22cec5797a4d015937bb1ca17c5672607c16678`. The receipt records the base SHA-256. Use a fresh checkout
+`4c18c05c6bda64e9385fca8a2ef4b746fee4fd31`. The receipt records the base SHA-256. Use a fresh checkout
 and receipt when migrating from schema 1. Only `--compare-legacy` replays
 the historical series in a separate checkout. That checkout must reproduce
 `f70158ddd392006db6b6318ad7d7b80d3040c27a` (89 inputs at `1580acb`).
@@ -37,7 +37,11 @@ fetch that commit before adding `--compare-legacy` to the prepare command:
 
 The normal workspace, build, tests and package do not require this fetch.
 
-Thirteen paths may differ. `src/code/z_scene.c` delegates scene and active room
+Forty-six paths may differ. The 29 inline asset owners use unmodified donor C.
+Storage is identified by asset includes; private compilation places these in
+`.rgds_payload_inline`, while ROM-free builds reserve the reviewed storage. The three donor audio table sources stay untouched
+and are excluded from the game census. `port/native_{samplebank,sequence,soundfont}_table.c`
+provide the writable LP64 tables using generated offsets and the game headers. `src/code/z_scene.c` delegates scene and active room
 root validation and linked asset lookup to `port/native_scene_commands.h`. `src/overlays/actors/ovl_player_actor/z_player.c`
 delegates aim inversion, putaway cooldown, movement speeds and bottle and
 Farore timing to `port/rgds_fix_rules.h`. `src/code/z_room.c` defers room requests to

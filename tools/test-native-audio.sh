@@ -116,7 +116,7 @@ flags=(-std=gnu90 -O2 -fno-pie -fno-builtin -funsigned-char -fno-toplevel-reorde
     -DLIBULTRA_VERSION=LIBULTRA_VERSION_I -DLIBULTRA_PATCH=1 -DDEBUG_FEATURES=0
     -D_MIPS_SZINT=32 -D_MIPS_SZLONG=64 -D_MIPS_SZPTR=64)
 for table in samplebank sequence soundfont; do
-    "$cc" "${flags[@]}" -c "$donor/src/audio/tables/${table}_table.c" -o "$tmp/$table.o"
+    "$cc" "${flags[@]}" -c "$repo/port/native_${table}_table.c" -o "$tmp/$table.o"
 done
 # Inspect actual compiled table objects, not a mock C layout.
 PYTHONPATH="$repo/tools" python3 - "$tmp" <<'PY'
