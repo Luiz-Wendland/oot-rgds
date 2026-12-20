@@ -400,9 +400,14 @@ int main(void){
      * again by the old pending token. */
     a->start_frame();a->draw_triangles(v,39,1);gfx_rgds_window_api.swap_buffers_begin();
     uint64_t old_swaps=rgds_platform_swap_requests();
+    SDL_Window *owner_window=SDL_GL_GetCurrentWindow();
+    SDL_GLContext owner_context=SDL_GL_GetCurrentContext();
+    assert(owner_window&&owner_context);
     rgds_platform_on_suspend();
     assert(!rgds_platform_present_pose()&&rgds_platform_swap_requests()==old_swaps);
+    assert(SDL_GL_MakeCurrent(owner_window,NULL)==0&&!SDL_GL_GetCurrentContext());
     assert(rgds_platform_on_resume());
+    assert(SDL_GL_GetCurrentContext()==owner_context&&SDL_GL_GetCurrentWindow()==owner_window);
     assert(rgds_platform_swap_requests()==old_swaps+1);
     assert(!rgds_platform_present_pose()&&rgds_platform_swap_requests()==old_swaps+1);
     /* Actual sealed GLES record interrupted before its canonical.
@@ -418,7 +423,9 @@ int main(void){
     assert(rgds_platform_draw_pose(1));
     old_swaps=rgds_platform_swap_requests();
     rgds_platform_on_suspend();
+    assert(SDL_GL_MakeCurrent(owner_window,NULL)==0&&!SDL_GL_GetCurrentContext());
     assert(rgds_platform_restore_after_resume(0));
+    assert(SDL_GL_GetCurrentContext()==owner_context&&SDL_GL_GetCurrentWindow()==owner_window);
     assert(rgds_platform_swap_requests()==old_swaps);
     assert(!rgds_platform_present_pose());
     assert(rgds_platform_draw_pose(3)&&rgds_platform_present_pose());

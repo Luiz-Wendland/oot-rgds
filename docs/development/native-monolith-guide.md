@@ -87,6 +87,15 @@ Record board, firmware, build SHA, scene, resolution and presentation
 target separately. A GBM surface proves allocation only. Check both
 physical displays and record DRM errors, including after resume.
 
+The SDL regression detaches the live GLES context before both immediate
+and deferred resume. It checks that the same window and context are
+rebound and that the stale backbuffer is never presented. A destroyed
+context is a separate failure: the renderer currently keeps texture
+names and dimensions, without CPU copies of all retained generations.
+If GL reports context loss or missing panel resources, stop drawing and
+return through normal shutdown. Reopening an empty context alone would
+leave recorded poses pointing at invalid textures and programs.
+
 For a separate diagnostic pass set `RGDS_DIAG_GPU_TIMER=1`. On drivers
 advertising `GL_EXT_disjoint_timer_query`, one visible pose in every 30
 at most is sampled, from recorded drawing through composition, excluding
