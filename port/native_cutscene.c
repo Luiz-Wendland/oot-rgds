@@ -8,6 +8,45 @@
 #include "cutscene_flags.h"
 #include "save.h"
 #include "message.h"
+#include "player.h"
+#include "camera.h"
+#include "one_point_cutscene.h"
+
+s32 Cutscene_TrySkipOnepoint(PlayState* play, CutsceneContext* csCtx) {
+    extern int PortRgds_SkipCutsceneEnabled(void);
+    extern void PortRgds_SettingsTrace(const char*, unsigned, unsigned, unsigned, unsigned);
+    Camera* activeCam;
+    Player* player;
+
+    if (!PortRgds_SkipCutsceneEnabled() || gSaveContext.gameMode != GAMEMODE_NORMAL ||
+        gSaveContext.fileNum >= 3 || csCtx->state != CS_STATE_IDLE ||
+        play->transitionTrigger != TRANS_TRIGGER_OFF || play->msgCtx.msgMode != MSGMODE_NONE ||
+        play->activeCamId == CAM_ID_MAIN ||
+        !CHECK_BTN_ALL(play->state.input[0].press.button, BTN_START)) {
+        return false;
+    }
+    activeCam = play->cameraPtrs[play->activeCamId];
+    player = GET_PLAYER(play);
+    if (activeCam == NULL || activeCam->timer <= 5 || activeCam->csId == 0 ||
+        activeCam->csId == 0x7FFF || player == NULL ||
+        player->csAction != PLAYER_CSACTION_NONE) {
+        return false;
+    }
+    OnePointCutscene_EndCutscene(play, play->activeCamId);
+    play->state.input[0].press.button &= ~BTN_START;
+    PortRgds_SettingsTrace("START onepoint", activeCam->csId, activeCam->timer,
+                           play->activeCamId, play->sceneId);
+    return true;
+}
+
+s32 Cutscene_DestinationStartEligible(PlayState* play, CutsceneContext* csCtx, CsCmdDestination* cmd) {
+    extern int PortRgds_SkipCutsceneEnabled(void);
+
+    return PortRgds_SkipCutsceneEnabled() && gSaveContext.gameMode == GAMEMODE_NORMAL &&
+        gSaveContext.fileNum < 3 && csCtx->state == CS_STATE_RUN && csCtx->curFrame > 20 &&
+        csCtx->curFrame < cmd->startFrame && play->transitionTrigger == TRANS_TRIGGER_OFF &&
+        CHECK_BTN_ALL(play->state.input[0].press.button, BTN_START);
+}
 
 /* State shared with the normal script interpreter. */
 extern u16 sCurTextId, sCurOcarinaAction;

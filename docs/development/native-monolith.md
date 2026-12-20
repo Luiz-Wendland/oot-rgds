@@ -25,7 +25,7 @@ materialize the pinned source into an ignored local checkout:
     python3 tools/native_workspace.py verify
 
 Preparation applies `native-base.diff` once and checks its Git tree against
-`2873f7df5f4bf30cfd10c81a9c12b7cfdde8164a`. The receipt records the base SHA-256. Use a fresh checkout
+`ef443b12e2ae050e48aada0f38fe4690f3fa5e70`. The receipt records the base SHA-256. Use a fresh checkout
 and receipt when migrating from schema 1. Only `--compare-legacy` replays
 the historical series in a separate checkout. That checkout must reproduce
 `f70158ddd392006db6b6318ad7d7b80d3040c27a` (89 inputs at `1580acb`).
@@ -49,6 +49,7 @@ owl choices and text reveal to `port/native_dialogue.c`.
 preload cancellation and cache ownership to `port/native_soundfont.c`.
  `src/code/z_demo.c` delegates scripted START skips to
 `port/native_cutscene.c`, built against the same game headers as the interpreter.
+It also owns START-skip eligibility for one-point cutscenes and destination commands.
  `src/code/z_camera.c` uses `port/native_camera.c` for RC2 angle conversion and surface view history (behavior from `4c7f378`).
 `src/audio/internal/load.c` delegates sample DMA slot policy, synchronous PI
 admission, audio table validation and cache sizing to `port/native_audio.c`.

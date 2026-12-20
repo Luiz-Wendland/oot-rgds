@@ -3,4 +3,6 @@
 #include "cutscene.h"
 #include "play_state.h"
 s32 Cutscene_TrySkipScripted(PlayState *, CutsceneContext *, u8 *, u8 *, s32, s32);
+s32 Cutscene_TrySkipOnepoint(PlayState *, CutsceneContext *);
+s32 Cutscene_DestinationStartEligible(PlayState *, CutsceneContext *, CsCmdDestination *);
 #endif
