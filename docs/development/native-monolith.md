@@ -25,7 +25,7 @@ materialize the pinned source into an ignored local checkout:
     python3 tools/native_workspace.py verify
 
 Preparation applies `native-base.diff` once and checks its Git tree against
-`66365da94c9083b8fa6b04ea79b334e6d6c67752`. The receipt records the base SHA-256. Use a fresh checkout
+`9b26937eceb81774e7d86443b0acf4a1b0df3082`. The receipt records the base SHA-256. Use a fresh checkout
 and receipt when migrating from schema 1. Only `--compare-legacy` replays
 the historical series in a separate checkout. That checkout must reproduce
 `f70158ddd392006db6b6318ad7d7b80d3040c27a` (89 inputs at `1580acb`).
@@ -51,7 +51,8 @@ and the ownership of both graph entry points.
 
 The native combiner ABI includes the replay alpha threshold. Native room
 JPEG decoding processes one MCU at a time and commits the image only after
-a successful scan. The save session owns the SRAM device offset and
+a successful scan. `native_slot_io.c` seals single-slot writes and leaves reserved bytes untouched.
+The save session owns the SRAM device offset and
 serializer API. Native cutscene declarations and the LP64 buffer extents
 are supplied by the port. `port/native_platform_abi.h` binds LP64 guest
 scalars, address conversion and interpolation before donor includes. `port/abi/`

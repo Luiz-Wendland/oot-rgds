@@ -127,6 +127,7 @@ POLICIES = [
     ("room","native_room.c",ports("native_scene_bounds.h"),{"room.h","object.h","play_state.h"}),
     ("camera","native_camera.c native_camera.h",ports("rgds_surface_blend.h"),
      STD|{"camera.h","olib.h","play_state.h","save.h"}),
+    ("slot-io","native_slot_io.h native_slot_io.c",ports("native_save_session.h native_sram.h"),STD|set("save.h sram.h ss_sram.h file_select_state.h".split())),
     ("save-session","native_save_session.c native_save_session.h",ports("native_sram.h"),
      set("array_count.h play_state.h player.h save.h sram.h".split())),
     ("native-os","native_os.c",set(),STD|set("ultra64.h padmgr.h audiomgr.h audio.h regs.h".split())),

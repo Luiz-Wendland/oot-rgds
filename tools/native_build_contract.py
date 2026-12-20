@@ -34,7 +34,7 @@ src/libultra/gu/cosf.c
 src/libultra/gu/sinf.c
 """.split())
 AUDIO_TABLES={"native_samplebank_table","native_sequence_table","native_soundfont_table"}
-GAME_LOCAL={"native_os","native_graph","native_panel_state","native_font","native_gameplay"}|AUDIO_TABLES|set("native_matrix native_retail_dd native_audio_heap native_scheduler".split())|{"native_system_arena","native_syscfb","native_dma","native_cutscene","native_soundfont","native_play_hud","native_dialogue","native_save_session","native_camera","native_room","native_audio"}
+GAME_LOCAL={"native_slot_io","native_os","native_graph","native_panel_state","native_font","native_gameplay"}|AUDIO_TABLES|set("native_matrix native_retail_dd native_audio_heap native_scheduler".split())|{"native_system_arena","native_syscfb","native_dma","native_cutscene","native_soundfont","native_play_hud","native_dialogue","native_save_session","native_camera","native_room","native_audio"}
 PLAN_ONLY=set("native_vrom native_vrom_lookup native_texture_order native_messages".split())
 NATIVE_ONLY=set(("native_room_jpeg native_depth banana_game_loop runtime_capture runtime_audio runtime_telemetry banana_main "
     "native_cartridge native_sram native_lowmem native_arena font64 font64_cache native_printf native_diag native_external_boot "
@@ -73,6 +73,7 @@ REQUIRED_HEADERS={
     "native_soundfont":("include/audio.h",),
     "native_play_hud":("include/play_state.h","include/player.h","include/inventory.h"),
     "native_dialogue":("include/message.h","include/message_data_static.h"),
+    "native_slot_io":("include/save.h","include/sram.h","include/ss_sram.h"),
     "native_save_session":("include/play_state.h","include/sram.h","include/save.h"),
     "native_camera":("include/play_state.h","include/camera.h","include/olib.h"),
     "native_room":("include/play_state.h","include/room.h","include/object.h"),
@@ -184,6 +185,7 @@ def compiled_report(root,donor,available,expected):
             ("overlays/actors/ovl_En_Kakasi2/z_en_kakasi2","PortRgds_InstantScarecrowEnabled",None),
             ("overlays/actors/ovl_Obj_Oshihiki/z_obj_oshihiki","PortRgds_FastBlockPushEnabled",None),
             ("overlays/actors/ovl_En_Ge3/z_en_ge3","PortRgds_FixGerudoClothesEnabled",None),
+            ("code/z_sram","rgds_slot_io","SsSram_ReadWrite"),
             ("code/main","rgds_runtime_init","Runtime_Init"),
             ("code/z_lifemeter","rgds_health_sound","Sfx_PlaySfxCentered"),
             ("overlays/actors/ovl_En_Kz/z_en_kz","rgds_king_move","Actor_MoveXZGravity"),
@@ -195,9 +197,13 @@ def compiled_report(root,donor,available,expected):
         imports={s[0] for s in consumer.symbols() if s[5]==0}
         require(native in imports and original not in imports,"incorrect service binding: "+unit)
     for unit,entry in (("native/native_graph","Graph_ThreadEntry"),
+                       ("native/native_slot_io","Sram_OpenSave"),
+                       ("native/native_slot_io","Sram_EraseSave"),
+                       ("src/code/z_sram","rgds_load_slot"),
+                       ("src/code/z_sram","rgds_erase_slot"),
                        ("src/code/graph","Graph_DonorThreadEntry")):
         definitions={s[0] for s in Elf(build/(unit+".o")).symbols() if s[5] and s[3]==2}
-        require(entry in definitions,"wrong game loop owner: "+unit)
+        require(entry in definitions,"missing definition of "+entry+" in "+unit)
     selector=(root/"port/native_donor_paths.h").resolve()
     for name in DONOR_PATHS | DONOR_HOST:
         obj=build/Path(name).with_suffix(".o")

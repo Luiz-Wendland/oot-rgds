@@ -180,6 +180,7 @@ for src in src/code/z_sram.c src/code/z_ss_sram.c port/src/ultra_shims2.c port/s
     "$cc" "${flags[@]}" "${extra[@]}" -DPORT_RGDS_REPACKED_ASSETS -DNDEBUG -ffunction-sections -fdata-sections \
         -I"$repo/port" -c "$donor/$src" -o "$tmp/$(basename "$src" .c)-sram.o"
 done
+"$cc" "${flags[@]}" -I"$repo/port" -ffunction-sections -fdata-sections -c "$repo/port/native_slot_io.c" -o "$tmp/slot-sram.o"
 "$cc" "${flags[@]}" -I"$repo/port" -ffunction-sections -fdata-sections -c "$repo/port/native_os.c" -o "$tmp/os-sram.o"
 "$cc" "${flags[@]}" -I"$repo/port" -ffunction-sections -fdata-sections -c "$repo/port/native_save_session.c" -o "$tmp/session-sram.o"
 "$cc" "${flags[@]}" -I"$repo/port" -static -no-pie "$repo/tests/native-save-session.c" "$tmp/session-sram.o" -o "$tmp/session-test"
