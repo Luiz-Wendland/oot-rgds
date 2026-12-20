@@ -15,6 +15,8 @@ from elfmini import Elf
 
 ROOT=Path(__file__).resolve().parents[1]
 DONOR_PATHS=set("""
+src/code/main.c
+src/code/graph.c
 port/src/ultra_shims2.c
 src/audio/game/general.c
 src/audio/internal/os.c
@@ -30,7 +32,7 @@ src/libultra/gu/cosf.c
 src/libultra/gu/sinf.c
 """.split())
 AUDIO_TABLES={"native_samplebank_table","native_sequence_table","native_soundfont_table"}
-GAME_LOCAL=AUDIO_TABLES|set("native_matrix native_retail_dd native_audio_heap native_scheduler".split())|{"native_system_arena","native_syscfb","native_dma","native_cutscene","native_soundfont","native_play_hud","native_dialogue","native_save_session","native_camera","native_room","native_audio"}
+GAME_LOCAL={"native_os","native_graph","native_panel_state","native_font","native_gameplay"}|AUDIO_TABLES|set("native_matrix native_retail_dd native_audio_heap native_scheduler".split())|{"native_system_arena","native_syscfb","native_dma","native_cutscene","native_soundfont","native_play_hud","native_dialogue","native_save_session","native_camera","native_room","native_audio"}
 PLAN_ONLY=set("native_vrom native_vrom_lookup native_texture_order native_messages".split())
 NATIVE_ONLY=set(("native_room_jpeg native_depth banana_game_loop runtime_capture runtime_audio runtime_telemetry banana_main "
     "native_cartridge native_sram native_lowmem native_arena font64 font64_cache native_printf native_diag native_external_boot "
@@ -56,6 +58,11 @@ REQUIRED_HEADERS={
     "native_matrix":("include/ultra64.h",),
     "native_scheduler":("include/sched.h",),
     "native_audio_heap":(ROOT/"port/abi/buffers.h",),
+    "native_os":("include/ultra64.h","include/padmgr.h","include/audiomgr.h"),
+    "native_graph":("include/game.h","include/z_game_dlftbls.h"),
+    "native_panel_state":(ROOT/"port/abi/port_minimap.h","include/save.h","include/interface.h"),
+    "native_font":("include/font.h","include/kanread.h"),
+    "native_gameplay":("include/actor.h","include/animation.h"),
     "native_retail_dd":("include/n64dd.h",),
     "native_system_arena":("include/libc64/malloc.h",),
     "native_syscfb":("include/sys_cfb.h",),
@@ -169,11 +176,22 @@ def compiled_report(root,donor,available,expected):
     manifest=build/"player/code-objects.txt"
     validate_objects(expected,rows(manifest.read_text()))
     for unit,native,original in (
-            ("seqplayer","rgds_audio_mix_player","Audio_SequencePlayerProcessSound"),
-            ("playback","rgds_audio_envelope","Audio_AdsrUpdate")):
-        consumer=Elf(build/"src/audio/internal"/(unit+".o"))
+            ("audio/internal/seqplayer","rgds_audio_mix_player","Audio_SequencePlayerProcessSound"),
+            ("audio/internal/playback","rgds_audio_envelope","Audio_AdsrUpdate"),
+            ("code/main","rgds_runtime_init","Runtime_Init"),
+            ("code/z_lifemeter","rgds_health_sound","Sfx_PlaySfxCentered"),
+            ("overlays/actors/ovl_En_Kz/z_en_kz","rgds_king_move","Actor_MoveXZGravity"),
+            ("overlays/actors/ovl_En_Du/z_en_du","rgds_dance_animation","Animation_ChangeByInfo"),
+            ("overlays/actors/ovl_Obj_Switch/z_obj_switch","rgds_switch_focus","Actor_SetFocus"),
+            ("overlays/actors/ovl_En_Zo/z_en_zo","PortRgds_FixZoraHintEnabled",None),
+            ("overlays/actors/ovl_En_Dnt_Demo/z_en_dnt_demo","PortRgds_FixDekuNutUpgradeEnabled",None)):
+        consumer=Elf(build/"src"/(unit+".o"))
         imports={s[0] for s in consumer.symbols() if s[5]==0}
-        require(native in imports and original not in imports,"incorrect audio call target: "+unit)
+        require(native in imports and original not in imports,"incorrect service binding: "+unit)
+    for unit,entry in (("native/native_graph","Graph_ThreadEntry"),
+                       ("src/code/graph","Graph_DonorThreadEntry")):
+        definitions={s[0] for s in Elf(build/(unit+".o")).symbols() if s[5] and s[3]==2}
+        require(entry in definitions,"wrong game loop owner: "+unit)
     selector=(root/"port/native_donor_paths.h").resolve()
     for name in DONOR_PATHS | DONOR_HOST:
         obj=build/Path(name).with_suffix(".o")

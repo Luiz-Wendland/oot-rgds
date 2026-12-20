@@ -20,15 +20,6 @@ index 94450c693ecccb77bdc5bb5421bf1eaf7d145843..8060242657e3cf84848edb5b32147d54
      /* 0x10 */ AudioTableEntry entries[1]; // (dynamic size)
 +#endif
  } AudioTable; // size >= 0x20
-diff --git a/include/interface.h b/include/interface.h
-index a0e1b27fd7833dd7a8c013ac6f7e0d0cb0299a02..dd455458d147f154d18b77bb924c2b2498be1761 100644
---- a/include/interface.h
-+++ b/include/interface.h
-@@ -9,3 +9,3 @@ struct PlayState;
-
--#ifndef __3DS__
-+#if !defined(__3DS__) && !defined(PORT_RGDS_NATIVE)
- extern u8 _icon_item_staticSegmentRomStart[];
 diff --git a/include/scene.h b/include/scene.h
 index fbcbc4044225ecbeb3e449d7526a5cf78b8dc142..6d20d23d7856e260f0d0fa2a29618a34f5e2dc24 100644
 --- a/include/scene.h
@@ -1759,100 +1750,6 @@ index 0032ed878251a90ea870b57e3c75884ea06e88de..d827bb6ebfdc67cc9fdda396909dbf28
 +}
 +#endif
  void gfx_end_frame(void) {
-diff --git a/port/src/ultra_shims.c b/port/src/ultra_shims.c
-index f0c52473552079924bed1def894a1a869ee4e98c..59cb054f6b40775bfb529f2754ad5b0e85455e7d 100644
---- a/port/src/ultra_shims.c
-+++ b/port/src/ultra_shims.c
-@@ -150,3 +150,7 @@ void osWritebackDCache(void* addr, s32 size) { (void)addr; (void)size; }
- void osWritebackDCacheAll(void) {}
-+#ifdef PORT_RGDS_NATIVE
-+u32 osVirtualToPhysical(void* addr) { return RGDS_PHYSICAL(addr); }
-+#else
- u32 osVirtualToPhysical(void* addr) { return (u32)(uintptr_t)addr; }
-+#endif
- void osMapTLBRdb(void) {}
-@@ -239,2 +243,7 @@ static void Port3ds_PumpAudio_impl(void);
- void Port3ds_PumpAudio(void) {
-+#ifdef PORT_RGDS_NATIVE
-+    /* Keep the donor's actual AudioMgr retrace work. SDL supplies PCM;
-+     * no libctru system tick or fake N64 audio hardware is needed. */
-+    Port3ds_PumpAudio_impl();
-+#else
-     extern volatile unsigned char gPortProf;
-@@ -262,2 +271,3 @@ void Port3ds_PumpAudio(void) {
-     gPortProf = prev;
-+#endif
- }
-@@ -286,2 +296,5 @@ static void Port3ds_PumpAudio_impl(void) {
-     {
-+#ifdef PORT_RGDS_NATIVE
-+        AudioMgr_HandleRetrace(&sAudioMgr);
-+#else
-         extern u64 gPortPerfAudioMain;
-@@ -291,2 +304,3 @@ static void Port3ds_PumpAudio_impl(void) {
-         gPortPerfAudioMain += svcGetSystemTick() - t0; /* engine + any wait for the previous task */
-+#endif
-     }
-@@ -314,5 +328,10 @@ int gPortHudKeys = -1;
- int gPortHudNavi;
--int gPortHudTop = 1;
-+int gPortHudTop = 2;
- volatile int gPortTouchOcarina, gPortTouchBoots;
- volatile int gPortTouchPage = -1;
-+volatile int gPortTouchAssignC = -1, gPortTouchAssignSlot = -1, gPortTouchEquip = -1;
-+int gPortTouchSafe = 0;
-+int gPortAgonyActive = 0;
-+int gPortTargetActive = 0;
-+short gPortTargetHp = 0, gPortTargetMaxHp = 0;
-
-@@ -352,3 +371,27 @@ void Port_GetHudInfo(PortHudInfo* h) {
-         h->cAmmo[i] = Port_AmmoFor(h->cItem[i]);
-+        h->cSlots[i] = gSaveContext.save.info.equips.cButtonSlots[i];
-+    }
-+    h->linkAge = gSaveContext.save.linkAge;
-+    h->walletCapacity = CUR_CAPACITY(UPG_WALLET);
-+    h->bItem = gSaveContext.save.info.equips.buttonItems[0];
-+    h->bDisabled = gSaveContext.buttonStatus[0] == BTN_DISABLED;
-+    for (i = 0; i < PORT_INV_SLOTS; i++) {
-+        h->invItems[i] = gSaveContext.save.info.inventory.items[i];
-+        h->invAmmo[i] = Port_AmmoFor(h->invItems[i]);
-     }
-+    for (i = 0; i < PORT_EQUIP_TYPES; i++) {
-+        h->equipVal[i] = CUR_EQUIP_VALUE(i);
-+    }
-+    h->equipOwned = gSaveContext.save.info.inventory.equipment;
-+    h->bgsFlag = gSaveContext.save.info.playerData.bgsFlag;
-+    h->questItems = gSaveContext.save.info.inventory.questItems;
-+    h->gsTokens = gSaveContext.save.info.inventory.gsTokens;
-+    h->dungeonItems = (gSaveContext.mapIndex >= 0 && gSaveContext.mapIndex < 20)
-+                          ? gSaveContext.save.info.inventory.dungeonItems[gSaveContext.mapIndex]
-+                          : 0;
-+    h->agonyActive = (unsigned char)gPortAgonyActive;
-+    h->targetActive = (unsigned char)gPortTargetActive;
-+    h->targetHp = gPortTargetHp;
-+    h->targetMaxHp = gPortTargetMaxHp;
-+    h->touchSafe = (unsigned char)gPortTouchSafe;
- }
-@@ -356,10 +399,14 @@ void Port_GetHudInfo(PortHudInfo* h) {
- /* 32x32 RGBA32 icon for any item id (icon_item_static), read from ROM once and cached; NULL if out of
-- * range. For panel buttons whose item is not on a C button (boots, ocarina). Game thread only. */
-+ * range. For panel buttons and interactive pages. Game thread only. */
- const unsigned char* Port_GetItemIcon(int itemId) {
--    enum { N = 8 };
-+    enum { N = 48 };
-     static unsigned char sIcons[N][ITEM_ICON_SIZE] __attribute__((aligned(8)));
--    static short sIds[N] = { -1, -1, -1, -1, -1, -1, -1, -1 };
--    static int sNext;
-+    static short sIds[N];
-+    static int sInit, sNext;
-     int i;
--    if (itemId < 0 || itemId > ITEM_BOOTS_HOVER) return NULL;
-+    if (!sInit) {
-+        for (i = 0; i < N; i++) sIds[i] = -1;
-+        sInit = 1;
-+    }
-+    if ((itemId < 0 || itemId > ITEM_BOOTS_HOVER) && itemId != ITEM_GIANTS_KNIFE) return NULL;
-     for (i = 0; i < N; i++) if (sIds[i] == itemId) return sIcons[i];
 diff --git a/src/audio/internal/heap.c b/src/audio/internal/heap.c
 index e00e7af43d3a2a4acc0ac29a52c08209a1e7e555..ba26e1852bfc4974ed1b8166761eccd015f052c1 100644
 --- a/src/audio/internal/heap.c
@@ -2358,130 +2255,6 @@ index c40b9de68ba48aa9f6e7873c1cb7fd163d8b6215..b77abf864d4e89e9383e318bd9731e9c
      }
 +    return rgds_audio_reset_message(resetMessage, gAudioCtx.specId);
  }
-diff --git a/src/code/graph.c b/src/code/graph.c
-index 6e1a38695f5d9983c036551eab0096d0698005c7..c195266a317d6a602b947495a2a12cfd86870b2a 100644
---- a/src/code/graph.c
-+++ b/src/code/graph.c
-@@ -144,3 +144,3 @@ void Graph_UCodeFaultClient(Gfx* workBuf) {
-
--#ifdef __3DS__
-+#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
- extern void PortDbg(const char* s);
-@@ -511,2 +511,21 @@ void Graph_Update(GraphicsContext* gfxCtx, GameState* gameState) {
-
-+#ifdef PORT_RGDS_NATIVE
-+extern int PortRgds_RunUpdate(void (*update)(void*), void* data);
-+extern int PortRgds_ShouldQuit(void);
-+extern void PortRgds_ResetGameUI(void);
-+typedef struct {
-+    GraphicsContext *gfx;
-+    GameState *state;
-+} RgdsGraphTick;
-+static void Graph_RgdsTick(void *data) {
-+    RgdsGraphTick *tick=data;
-+    Graph_Update(tick->gfx,tick->state);
-+#ifdef RGDS_PRIVATE_AUTOSAVE
-+    if (tick->state->main == Play_Main && GameState_IsRunning(tick->state) && !PortRgds_ShouldQuit()) {
-+        extern void PortRgds_AutosaveAtSafePoint(PlayState*, int);
-+        PortRgds_AutosaveAtSafePoint((PlayState*)tick->state, 0);
-+    }
-+#endif
-+}
-+#endif
- void Graph_ThreadEntry(void* arg0) {
-@@ -524,2 +543,7 @@ void Graph_ThreadEntry(void* arg0) {
-         ovl = nextOvl;
-+#ifdef PORT_RGDS_NATIVE
-+        { extern void PortDbgX(const char*, unsigned);
-+          PortDbgX("graph: gamestate index", (unsigned)(ovl-gGameStateOverlayTable));
-+          PortDbgX("graph: instance size", ovl->instanceSize); }
-+#endif
-         PortDbg("graph: load ovl start");
-@@ -558,2 +582,10 @@ void Graph_ThreadEntry(void* arg0) {
-         PortDbg("graph: entering inner loop");
-+#ifdef PORT_RGDS_NATIVE
-+        while (GameState_IsRunning(gameState) && !PortRgds_ShouldQuit()) {
-+            RgdsGraphTick tick;
-+            tick.gfx=&gfxCtx;
-+            tick.state=gameState;
-+            if (!PortRgds_RunUpdate(Graph_RgdsTick,&tick)) break;
-+        }
-+#else
-         while (GameState_IsRunning(gameState)) {
-@@ -562,5 +594,28 @@ void Graph_ThreadEntry(void* arg0) {
-         }
-+#endif
-         PortDbg("graph: inner loop exited");
-
-+#ifdef PORT_RGDS_NATIVE
-+        nextOvl = PortRgds_ShouldQuit() ? NULL : Graph_GetNextGameState(gameState);
-+        if (!nextOvl && !PortRgds_ShouldQuit()) {
-+            extern void PortRgds_BadTransition(void);
-+            extern void PortDbgX(const char*, unsigned);
-+            PortDbgX("graph: unknown next init", (unsigned)(uintptr_t)GameState_GetInit(gameState));
-+            PortRgds_BadTransition();
-+        }
-+#ifdef RGDS_PRIVATE_AUTOSAVE
-+        if (ovl == &gGameStateOverlayTable[GAMESTATE_PLAY]) {
-+            extern int PortRgds_ExitStatus(void);
-+            extern void PortRgds_AutosaveAtSafePoint(PlayState*, int);
-+            extern void PortRgds_AutosaveSessionClosed(void);
-+            if (PortRgds_ShouldQuit() && !PortRgds_ExitStatus() && GameState_IsRunning(gameState)) {
-+                PortRgds_AutosaveAtSafePoint((PlayState*)gameState, 1);
-+            }
-+            if (nextOvl != &gGameStateOverlayTable[GAMESTATE_PLAY]) PortRgds_AutosaveSessionClosed();
-+        }
-+#endif
-+        PortRgds_ResetGameUI(); /* retire borrowed icon/map data before freeing game state */
-+#else
-         nextOvl = Graph_GetNextGameState(gameState);
-+#endif
-         PortDbg("graph: got next gamestate");
-diff --git a/src/code/main.c b/src/code/main.c
-index 4d5b11681afed61a4a60bbdbb1edcffd95a39aff..a44ce0bc227c3898221b3ce4da078c6898949be4 100644
---- a/src/code/main.c
-+++ b/src/code/main.c
-@@ -45,3 +45,3 @@ extern struct IrqMgr gIrqMgr;
-
--#ifdef __3DS__
-+#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
- extern void PortDbg(const char* s);
-@@ -54,3 +54,3 @@ extern void PortDbg(const char* s);
-
--#ifndef __3DS__
-+#if !defined(__3DS__) && !defined(_buffersSegmentEnd)
- extern u8 _buffersSegmentEnd[];
-@@ -112,3 +112,3 @@ void Main(void* arg) {
-     PortDbg("after Fault_Init");
--#if PLATFORM_N64 && !defined(__3DS__)
-+#if PLATFORM_N64 && !defined(__3DS__) && !defined(PORT_RGDS_NATIVE)
-     func_800AD410();
-@@ -124,3 +124,7 @@ void Main(void* arg) {
-     SysCfb_Init(0);
-+#ifdef PORT_RGDS_NATIVE
-+    systemHeapStart = 0; /* host arena, not N64 linker RDRAM */
-+#else
-     systemHeapStart = (uintptr_t)_buffersSegmentEnd;
-+#endif
-     PortDbg("after SysCfb_Init");
-@@ -128,3 +132,7 @@ void Main(void* arg) {
-     fb = (uintptr_t)SysCfb_GetFbPtr(0);
-+#ifdef PORT_RGDS_NATIVE
-+    gSystemHeapSize = 0; /* Runtime_Init uses the host allocator */
-+#else
-     gSystemHeapSize = fb - systemHeapStart;
-+#endif
-     PRINTF(T("システムヒープ初期化 %08x-%08x %08x\n", "System heap initialization %08x-%08x %08x\n"), systemHeapStart,
-@@ -172,3 +180,3 @@ void Main(void* arg) {
-
--#if PLATFORM_N64 && !defined(__3DS__)
-+#if PLATFORM_N64 && !defined(__3DS__) && !defined(PORT_RGDS_NATIVE)
-     CIC6105_AddFaultClient();
-@@ -221,3 +229,3 @@ void Main(void* arg) {
-     RcpUtils_Reset();
--#if PLATFORM_N64 && !defined(__3DS__)
-+#if PLATFORM_N64 && !defined(__3DS__) && !defined(PORT_RGDS_NATIVE)
-     CIC6105_RemoveFaultClient();
 diff --git a/src/code/z_actor.c b/src/code/z_actor.c
 index 57498533b48d73d95b6544abaac6bc351f1b1440..a09d7b91191d928452e50149e5e246f33acbce1f 100644
 --- a/src/code/z_actor.c
@@ -2801,56 +2574,6 @@ index 1fe2d00527dbea4d0f2206d941a60bb1def5760f..dc020b51a900844d335145f3e433eec4
 +                }
 +#endif
                  Flags_SetCollectible(play, this->collectibleFlag);
-diff --git a/src/code/z_kanfont.c b/src/code/z_kanfont.c
-index 2b03dca51bd178bbb6ee43fa3d0630e413fa0bb7..c3aa2092702c679d14b40b06f97ef50a275372a1 100644
---- a/src/code/z_kanfont.c
-+++ b/src/code/z_kanfont.c
-@@ -9,2 +9,5 @@
- #include "message.h"
-+#ifdef PORT_RGDS_NATIVE
-+#include "native_messages.h"
-+#endif
-
-@@ -68,3 +71,10 @@ void Font_LoadOrderedFont(Font* font) {
- #if OOT_NTSC && !PLATFORM_IQUE
--#ifdef __3DS__
-+#if defined(PORT_RGDS_NATIVE)
-+    if (!PortRgds_MessageSpan(RGDS_MSG_JPN, _message_0xFFFC_jpn, &font->msgOffset, &font->msgLength) ||
-+        !PortRgds_CopyMessage(RGDS_MSG_JPN, font->msgOffset, font->msgLength,
-+                              font->msgBufWide, sizeof(font->msgBufWide)))
-+        PortRgds_MessageFault("ordered font span invalid", RGDS_MSG_JPN, 0xFFFC);
-+    size = font->msgLength;
-+    len = size / 2;
-+#elif defined(__3DS__)
-     /* PORT: On N64 the _message_0xXXXX_jpn markers are contiguous, in message-index
-@@ -115,3 +125,6 @@ void Font_LoadOrderedFont(Font* font) {
-         if (font->msgBufWide[codePointIndex] != MESSAGE_WIDE_NEWLINE) {
--#ifdef __3DS__
-+#if defined(PORT_RGDS_NATIVE)
-+            if ((u32)(fontBufIndex * 8) + FONT_CHAR_TEX_SIZE > sizeof(font->fontBuf))
-+                PortRgds_MessageFault("ordered glyph buffer overflow", RGDS_MSG_JPN, codePointIndex);
-+#elif defined(__3DS__)
-             /* never let the glyph loop run past fontBuf (320 chars) */
-diff --git a/src/code/z_lifemeter.c b/src/code/z_lifemeter.c
-index 8ebefa7e6272fced91b891ea3e4d090aa0ad5d84..8d17b984d94fe5cd6ca685a8569e835a4db2eb8f 100644
---- a/src/code/z_lifemeter.c
-+++ b/src/code/z_lifemeter.c
-@@ -517,2 +517,11 @@ void Health_UpdateBeatingHeart(PlayState* play) {
-             interfaceCtx->beatingHeartOscillatorDirection = 0;
-+#ifdef PORT_RGDS_NATIVE
-+            {
-+                extern s32 PortRgds_LowHealthAlarmEnabled(void);
-+                if (!Player_InCsMode(play) && !IS_PAUSED(&play->pauseCtx) && Health_IsCritical() && !Play_InCsMode(play) &&
-+                    PortRgds_LowHealthAlarmEnabled()) {
-+                    Sfx_PlaySfxCentered(NA_SE_SY_HITPOINT_ALARM);
-+                }
-+            }
-+#else
-             if (!Player_InCsMode(play) && !IS_PAUSED(&play->pauseCtx) && Health_IsCritical() && !Play_InCsMode(play)) {
-@@ -520,2 +529,3 @@ void Health_UpdateBeatingHeart(PlayState* play) {
-             }
-+#endif
-         }
 diff --git a/src/code/z_map_exp.c b/src/code/z_map_exp.c
 index 249ba7c2925d0fa057cbd9a131d24f30ac2f2433..30be4202f19b326c4137bf71224055b00bcdbf6a 100644
 --- a/src/code/z_map_exp.c
@@ -3725,79 +3448,6 @@ index 4f07b0ddd7c532cd9894e0e34b6eeeef221535db..c025be0ce6a6595c45ca184438f31c0c
 -#ifdef __3DS__
 +#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
      gPortInterpPop(POLY_OPA_DISP++);
-diff --git a/src/overlays/actors/ovl_En_Dnt_Demo/z_en_dnt_demo.c b/src/overlays/actors/ovl_En_Dnt_Demo/z_en_dnt_demo.c
-index 4e259d3295a097082567a50d754b4d20436f705c..49fee1769684c79fcd4d53d926af8dfe394f32b6 100644
---- a/src/overlays/actors/ovl_En_Dnt_Demo/z_en_dnt_demo.c
-+++ b/src/overlays/actors/ovl_En_Dnt_Demo/z_en_dnt_demo.c
-@@ -7,2 +7,6 @@
- #include "z_en_dnt_demo.h"
-+#ifdef PORT_RGDS_NATIVE
-+#include "rgds_fix_rules.h"
-+extern int PortRgds_FixDekuNutUpgradeEnabled(void);
-+#endif
- #include "overlays/actors/ovl_En_Dnt_Jiji/z_en_dnt_jiji.h"
-@@ -184,4 +188,13 @@ void EnDntDemo_Judge(EnDntDemo* this, PlayState* play) {
-                 case PLAYER_MASK_TRUTH:
-+#ifdef PORT_RGDS_NATIVE
-+                    if ((Player_GetMask(play) != PLAYER_MASK_SKULL) &&
-+                        rgds_fix_nut_reward_allowed(PortRgds_FixDekuNutUpgradeEnabled(),
-+                            GET_ITEMGETINF(ITEMGETINF_FOREST_STAGE_NUT_UPGRADE),
-+                            INV_CONTENT(ITEM_DEKU_NUT) == ITEM_DEKU_NUT,
-+                            GET_INFTABLE(INFTABLE_HAS_DEKU_NUT_UPGRADE),
-+                            CUR_UPG_VALUE(UPG_DEKU_NUTS))) {
-+#else
-                     if (!GET_ITEMGETINF(ITEMGETINF_FOREST_STAGE_NUT_UPGRADE) &&
-                         (Player_GetMask(play) != PLAYER_MASK_SKULL)) {
-+#endif
-                         SFX_PLAY_CENTERED(NA_SE_SY_TRE_BOX_APPEAR);
-diff --git a/src/overlays/actors/ovl_En_Du/z_en_du.c b/src/overlays/actors/ovl_En_Du/z_en_du.c
-index ac71becd0703f92e0dd2a6864d71ee2c75a801ba..44070d61754bf521ba2db119aade397b0295b983 100644
---- a/src/overlays/actors/ovl_En_Du/z_en_du.c
-+++ b/src/overlays/actors/ovl_En_Du/z_en_du.c
-@@ -109,2 +109,28 @@ static AnimationInfo sAnimationInfo[] = {
-
-+/* Change only the reference dance loop rates; preserve every other field,
-+ * including the wrong-song reactions and animation morph. */
-+static void EnDu_RgdsChangeDance(EnDu* this, s32 index) {
-+#ifdef PORT_RGDS_NATIVE
-+    extern int PortRgds_FixDaruniaDanceEnabled(void);
-+    if (PortRgds_FixDaruniaDanceEnabled()) {
-+        AnimationInfo info = sAnimationInfo[index];
-+        switch (index) {
-+            case ENDU_ANIM_7:
-+            case ENDU_ANIM_9:
-+            case ENDU_ANIM_13:
-+                info.playSpeed = 0.78f;
-+                break;
-+            case ENDU_ANIM_8:
-+            case ENDU_ANIM_10:
-+                info.playSpeed = 0.77f;
-+                break;
-+        }
-+        Animation_ChangeByInfo(&this->skelAnime, &info, 0);
-+        return;
-+    }
-+#endif
-+    Animation_ChangeByInfo(&this->skelAnime, sAnimationInfo, index);
-+}
-+
-+
- void EnDu_SetupAction(EnDu* this, EnDuActionFunc actionFunc) {
-@@ -269,3 +295,3 @@ void func_809FE040(EnDu* this) {
-         }
--        Animation_ChangeByInfo(&this->skelAnime, sAnimationInfo, animationIndices[this->unk_1E6]);
-+        EnDu_RgdsChangeDance(this, animationIndices[this->unk_1E6]);
-     }
-@@ -285,3 +311,3 @@ void func_809FE104(EnDu* this) {
-             if (this->unk_1E6 < 4) {
--                Animation_ChangeByInfo(&this->skelAnime, sAnimationInfo, animationIndices[this->unk_1E6]);
-+                EnDu_RgdsChangeDance(this, animationIndices[this->unk_1E6]);
-             }
-@@ -462,3 +488,3 @@ void func_809FE890(EnDu* this, PlayState* play) {
-                 this->unk_1E6 = 0;
--                Animation_ChangeByInfo(&this->skelAnime, sAnimationInfo, ENDU_ANIM_7);
-+                EnDu_RgdsChangeDance(this, ENDU_ANIM_7);
-             }
 diff --git a/src/overlays/actors/ovl_En_Encount1/z_en_encount1.c b/src/overlays/actors/ovl_En_Encount1/z_en_encount1.c
 index d43571b7d6077679d9bd38feee76d5aa01a4e328..8fd60bc8640aa8599222854a24648af632abd6b8 100644
 --- a/src/overlays/actors/ovl_En_Encount1/z_en_encount1.c
@@ -3875,19 +3525,6 @@ index d3b163a09930bd58295c72c3f9aa260bfa1b6f20..16afb398af11154c584b4e906d12d227
          if (play->msgCtx.ocarinaMode == OCARINA_MODE_0B) {
 +#endif
              if (this->switchFlag >= 0) {
-diff --git a/src/overlays/actors/ovl_En_Kz/z_en_kz.c b/src/overlays/actors/ovl_En_Kz/z_en_kz.c
-index 83cc7fe9c16e2090878662d751007def44286f5c..d76504213bbc0907bd8ed5db022cc887a4bde246 100644
---- a/src/overlays/actors/ovl_En_Kz/z_en_kz.c
-+++ b/src/overlays/actors/ovl_En_Kz/z_en_kz.c
-@@ -459,2 +459,8 @@ void EnKz_Mweep(EnKz* this, PlayState* play) {
-
-+#ifdef PORT_RGDS_NATIVE
-+    extern int PortRgds_FastKingZoraEnabled(void);
-+    /* Only the active moving-aside action owns this speed. Path completion
-+     * still clears it and consumes the letter via the original branch. */
-+    this->actor.speed = PortRgds_FastKingZoraEnabled() ? 0.5f : 0.1f;
-+#endif
-     subCamAt = this->actor.world.pos;
 diff --git a/src/overlays/actors/ovl_En_Tk/z_en_tk.c b/src/overlays/actors/ovl_En_Tk/z_en_tk.c
 index a2ed4257c2a1eba0839846dfa4ca07b64526c23b..99252b5969409dd8da8164b123b5bd76572fc366 100644
 --- a/src/overlays/actors/ovl_En_Tk/z_en_tk.c
@@ -3943,20 +3580,6 @@ index a2ed4257c2a1eba0839846dfa4ca07b64526c23b..99252b5969409dd8da8164b123b5bd76
              Item_DropCollectible(play, &rewardPos, rewardParams[this->currentReward]);
 +#endif
          }
-diff --git a/src/overlays/actors/ovl_En_Zo/z_en_zo.c b/src/overlays/actors/ovl_En_Zo/z_en_zo.c
-index f8b738c295701a4035531dbd95421f251ab6b3ef..f049fac128a316d0760d8bf8099fc905ebb34ffc 100644
---- a/src/overlays/actors/ovl_En_Zo/z_en_zo.c
-+++ b/src/overlays/actors/ovl_En_Zo/z_en_zo.c
-@@ -434,3 +434,9 @@ u16 EnZo_GetTextId(PlayState* play, Actor* thisx) {
-
-+#ifdef PORT_RGDS_NATIVE
-+            extern int PortRgds_FixZoraHintEnabled(void);
-+            if (GET_EVENTCHKINF(EVENTCHKINF_GAVE_LETTER_TO_KING_ZORA) ||
-+                (PortRgds_FixZoraHintEnabled() && GET_EVENTCHKINF(EVENTCHKINF_31))) {
-+#else
-             if (GET_EVENTCHKINF(EVENTCHKINF_GAVE_LETTER_TO_KING_ZORA)) {
-+#endif
-                 return 0x4010;
 diff --git a/src/overlays/actors/ovl_Obj_Oshihiki/z_obj_oshihiki.c b/src/overlays/actors/ovl_Obj_Oshihiki/z_obj_oshihiki.c
 index b328e2b6c1506ae78d6e6821cd9879d6133996a6..362934c922671149633b0d39b051de6a2310062a 100644
 --- a/src/overlays/actors/ovl_Obj_Oshihiki/z_obj_oshihiki.c
@@ -3982,20 +3605,6 @@ index b328e2b6c1506ae78d6e6821cd9879d6133996a6..362934c922671149633b0d39b051de6a
      this->pushSpeed = CLAMP_MAX(this->pushSpeed, 2.0f);
 +#endif
      stopFlag = Math_StepToF(&this->pushDist, 20.0f, this->pushSpeed);
-diff --git a/src/overlays/actors/ovl_Obj_Switch/z_obj_switch.c b/src/overlays/actors/ovl_Obj_Switch/z_obj_switch.c
-index a4fa682627901d3ab0d40e03458de954b2d10892..1360adbf10c2cbf8f93960c2e5f314a06e28ada6 100644
---- a/src/overlays/actors/ovl_Obj_Switch/z_obj_switch.c
-+++ b/src/overlays/actors/ovl_Obj_Switch/z_obj_switch.c
-@@ -313,2 +313,9 @@ void ObjSwitch_Init(Actor* thisx, PlayState* play) {
-         this->dyna.actor.world.pos.y = this->dyna.actor.home.pos.y + 1.0f;
-+#ifdef PORT_RGDS_NATIVE
-+        extern int PortRgds_FixFloorSwitchesEnabled(void);
-+        if (PortRgds_FixFloorSwitchesEnabled() &&
-+            (this->dyna.actor.params == 0x1200 || this->dyna.actor.params == 0x3A00)) {
-+            this->dyna.actor.world.pos.y = this->dyna.actor.home.pos.y;
-+        }
-+#endif
-     }
 diff --git a/src/overlays/actors/ovl_Object_Kankyo/z_object_kankyo.c b/src/overlays/actors/ovl_Object_Kankyo/z_object_kankyo.c
 index 568f21147398a7051a63d9489234a1e83c72f08a..376d41016ebabfedfa86043554d0bbc95fe45aa3 100644
 --- a/src/overlays/actors/ovl_Object_Kankyo/z_object_kankyo.c
@@ -4240,37 +3849,6 @@ index 01dfc3a19ddb93ab87a5e9543fcc2df50172546b..f1aea320f5258b1b021e9143903393aa
 +         * change mid-arrival; the respawn update and sound must still run once. */
 +        this->av2.appearTimer = rgds_fix_fast_farore_timer(this->av2.appearTimer,
 +            PortRgds_FastFaroreEnabled());
-+    }
-+#endif
-
-diff --git a/src/overlays/gamestates/ovl_file_choose/z_file_choose.c b/src/overlays/gamestates/ovl_file_choose/z_file_choose.c
-index f5cfaded8eb90093c6b6e16e4268d7eeaf7b22e3..f511338a87fe2fe933be49da57b65e2dff883170 100644
---- a/src/overlays/gamestates/ovl_file_choose/z_file_choose.c
-+++ b/src/overlays/gamestates/ovl_file_choose/z_file_choose.c
-@@ -1961,2 +1961,8 @@ void FileSelect_LoadGame(GameState* thisx) {
- #endif
-+#if defined(PORT_RGDS_NATIVE) && !defined(__3DS__)
-+    if (GameState_GetInit(&this->state) == Play_Init) {
-+        extern void PortRgds_HudSessionBegin(void);
-+        PortRgds_HudSessionBegin();
-+    }
-+#endif
- }
-@@ -2055,2 +2061,8 @@ void FileSelect_Main(GameState* thisx) {
- #endif
-+#if defined(PORT_RGDS_NATIVE) && !defined(__3DS__)
-+    {
-+        extern int gPortMenuInput;
-+        gPortMenuInput = 2;
-+    }
-+#endif
-
-@@ -2345,2 +2357,8 @@ void FileSelect_Init(GameState* thisx) {
-     u32 size = (uintptr_t)_title_staticSegmentRomEnd - (uintptr_t)_title_staticSegmentRomStart;
-+#if defined(PORT_RGDS_NATIVE) && !defined(__3DS__)
-+    {
-+        extern void PortRgds_HudSessionEnd(void);
-+        PortRgds_HudSessionEnd();
 +    }
 +#endif
 

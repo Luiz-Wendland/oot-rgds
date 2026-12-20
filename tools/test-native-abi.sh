@@ -52,9 +52,11 @@ echo 'PASS: actual donor ARM64 Gfx relocations, SceneCmd overlays, S2DEX, Acmd a
 
 # Reproduce the second-pass generated segment-header include precedence in
 # the real native Main translation unit, without ROM or extracted assets.
+source "$repo/tools/native-donor-options.sh"
+donor_options src/code/main.c
 mkdir -p "$tmp/plan/generated"
 cp "$donor/port/include/3ds_segment_consts.h" "$tmp/plan/generated/3ds_segment_consts.h"
-"$cc" -I"$tmp/plan/generated" "${flags[@]}" -std=gnu90 \
+"$cc" -I"$tmp/plan/generated" "${flags[@]}" "${extra[@]}" -std=gnu90 \
     -DPORT_RGDS_REPACKED_ASSETS -DNDEBUG -DMML_VERSION=MML_VERSION_OOT \
     -Werror=implicit-function-declaration -Wno-multichar \
     -I"$donor/port/src" -I"$donor/port/src/gfx/PR" -I"$repo/port" \
@@ -63,6 +65,17 @@ python3 "$repo/tools/native_gfx_fixups.py" lower "$tmp/main.i" "$tmp/main.fixed.
 "$cc" -std=gnu90 -O2 -fno-builtin -fno-pie -fno-toplevel-reorder \
     -Werror=implicit-function-declaration -x cpp-output -c "$tmp/main.fixed.i" -o "$tmp/main.o"
 echo 'PASS: actual native Main compiles with segment-constant macros'
+"$cc" "${flags[@]}" -I"$repo/port" -static -no-pie \
+    "$repo/port/native_os.c" "$repo/port/native_panel_state.c" "$repo/tests/native-runtime.c" -o "$tmp/runtime-test"
+"$qemu" "$tmp/runtime-test"
+for mode in normal autosave; do
+    opts=()
+    if [[ "$mode" == autosave ]]; then opts=(-DRGDS_PRIVATE_AUTOSAVE); fi
+    "$cc" "${flags[@]}" "${opts[@]}" -I"$repo/port" -static -no-pie \
+        "$repo/port/native_graph.c" "$repo/tests/native-graph.c" -o "$tmp/graph-$mode"
+    "$qemu" "$tmp/graph-$mode"
+done
+echo 'PASS: cooperative OS, audio acknowledgement, HUD, icon DMA and normal/error state transitions'
 python3 "$repo/tools/audit_segment_externs.py" "$donor" --header "$tmp/plan/generated/3ds_segment_consts.h"
 
 # Check native formatting via the actual donor wrappers, not a mock sprintf.
@@ -162,12 +175,12 @@ echo 'PASS: AArch64 crash record and signal exit status including SIGTRAP'
 
 # Reproduce the first logo destructor's SRAM initialization on AArch64.
 # Link real z_sram, SsSram, PI dispatch and donor file-backed SRAM.
-source "$repo/tools/native-donor-options.sh"
-for src in src/code/z_sram.c src/code/z_ss_sram.c port/src/ultra_shims.c port/src/ultra_shims2.c port/src/ultra_shims3.c; do
+for src in src/code/z_sram.c src/code/z_ss_sram.c port/src/ultra_shims2.c port/src/ultra_shims3.c; do
     donor_options "$src"
     "$cc" "${flags[@]}" "${extra[@]}" -DPORT_RGDS_REPACKED_ASSETS -DNDEBUG -ffunction-sections -fdata-sections \
         -I"$repo/port" -c "$donor/$src" -o "$tmp/$(basename "$src" .c)-sram.o"
 done
+"$cc" "${flags[@]}" -I"$repo/port" -ffunction-sections -fdata-sections -c "$repo/port/native_os.c" -o "$tmp/os-sram.o"
 "$cc" "${flags[@]}" -I"$repo/port" -ffunction-sections -fdata-sections -c "$repo/port/native_save_session.c" -o "$tmp/session-sram.o"
 "$cc" "${flags[@]}" -I"$repo/port" -static -no-pie "$repo/tests/native-save-session.c" "$tmp/session-sram.o" -o "$tmp/session-test"
 "$qemu" "$tmp/session-test"
@@ -262,7 +275,7 @@ Path(sys.argv[1]).write_text(json.dumps(plan))
 PY
 python3 "$repo/tools/native_message_spans.py" --plan "$tmp/messages.json" --out "$tmp/rgds_message_spans.h"
 "$cc" "${flags[@]}" -I"$tmp/message-headers" -I"$repo/port" -ffunction-sections -fdata-sections \
-    -c "$donor/src/code/z_kanfont.c" -o "$tmp/font.o"
+    -c "$repo/port/native_font.c" -o "$tmp/font.o"
 "$cc" "${flags[@]}" -ffunction-sections -fdata-sections \
     -c "$donor/port/src/kanread_port.c" -o "$tmp/kanread.o"
 "$cc" "${flags[@]}" -I"$repo/port" -ffunction-sections -fdata-sections \

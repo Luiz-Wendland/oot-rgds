@@ -260,7 +260,9 @@ def main():
                 raise SystemExit("invalid hosted source census")
         selected = set(subprocess.check_output(make+["native-donor-paths"],text=True).splitlines())
         donor_flags = flags + ["-include", str(ROOT/"port/native_donor_paths.h")]
-        jobs = [(s, donor_flags if s in selected else flags, False) for s in sources] + [(s, host_flags, True) for s in hosts]
+        bindings = dict(line.split("\t",1) for line in subprocess.check_output(
+            make+["native-service-bindings"],text=True).splitlines())
+        jobs = [(s, (donor_flags if s in selected else flags) + bindings.get(s, "").split(), False) for s in sources] + [(s, host_flags, True) for s in hosts]
         print(f"ROM-free census: {len(sources)} game/port TUs, {len(hosts)} hosted TUs, {a.jobs} workers", flush=True)
         results = []
         with ThreadPoolExecutor(max_workers=a.jobs) as pool:

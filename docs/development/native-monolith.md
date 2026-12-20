@@ -25,7 +25,7 @@ materialize the pinned source into an ignored local checkout:
     python3 tools/native_workspace.py verify
 
 Preparation applies `native-base.diff` once and checks its Git tree against
-`f9a2cb70559901e2e59e7214e3db25eeb72ddffc`. The receipt records the base SHA-256. Use a fresh checkout
+`9373b0ca8b519942fe754c7f42e7438874d893b8`. The receipt records the base SHA-256. Use a fresh checkout
 and receipt when migrating from schema 1. Only `--compare-legacy` replays
 the historical series in a separate checkout. That checkout must reproduce
 `f70158ddd392006db6b6318ad7d7b80d3040c27a` (89 inputs at `1580acb`).
@@ -37,13 +37,27 @@ fetch that commit before adding `--compare-legacy` to the prepare command:
 
 The normal workspace, build, tests and package do not require this fetch.
 
-Eighty-three paths may differ. Only seqplayer and playback select the native mixer and sequence envelope reader. The native combiner ABI includes the replay alpha threshold. Native room JPEG decoding processes one MCU at a time and commits the image only after a successful scan. The save session owns the SRAM device offset and
+Ninety-five paths may differ. The local cooperative OS supplies queues,
+clock, input, framebuffer and audio retrace services. The lower panel reads
+native inventory snapshots. `native_graph.c` owns the state loop, file-select
+HUD handoff and autosave boundaries; the donor still builds display lists.
+Native font DMA and gameplay services own the ordered font, alarm, floor
+placement, dance rates and King Zora movement. Only the Zora and Forest
+Stage actors select the alternate progression queries. Only seqplayer and
+playback select the native mixer and sequence envelope reader.
+`native-service-bindings` reports the flags shared by Make, the ABI probes
+and the independent census. The compiled contract checks the actual imports
+and the ownership of both graph entry points.
+
+The native combiner ABI includes the replay alpha threshold. Native room
+JPEG decoding processes one MCU at a time and commits the image only after
+a successful scan. The save session owns the SRAM device offset and
 serializer API. Native cutscene declarations and the LP64 buffer extents
 are supplied by the port. `port/native_platform_abi.h` binds LP64 guest
 scalars, address conversion and interpolation before donor includes. `port/abi/`
 provides segment and panel headers; only freestanding units use its stdint.h.
 Retail 64DD entry points share the cartridge-only probe implementation. The synchronous scheduler, cartridge-only disk probe,
-audio heap and signed fixed-point matrix conversions are local C modules. Thirteen pinned donor units use existing little-endian,
+audio heap and signed fixed-point matrix conversions are local C modules. Fifteen pinned donor units use existing little-endian,
 static overlay, interpolation and audio code via `native_donor_paths.h`.
 Only those units select the donor's `__3DS__` branches, after binding native
 color layout and segment resolution. Recheck object parity before extending

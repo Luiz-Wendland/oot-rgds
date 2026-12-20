@@ -66,7 +66,7 @@ GAME_EXCLUDE := \
   src/boot/z_std_dma.c src/libu64/runtime.c src/libc64/malloc.c \
   src/code/z_kaleido_manager.c src/code/sched.c src/libu64/loadfragment2_n64.c \
   src/boot/assert.c src/libc64/sleep.c src/code/sys_cfb.c src/boot/driverominit.c \
-  src/code/z_nulltask.c \
+  src/code/z_nulltask.c src/code/z_kanfont.c \
   %_gc.c %_ique.c %_gc_%.c %_ique_%.c %_mq.c
 # Game + engine + utility libraries. Port shims REPLACE src/libultra/os|io (so those
 # are NOT compiled); src/libultra/gu (pure math) IS. src/libu64, src/libc64, src/buffers
@@ -77,10 +77,10 @@ GAME_DECOMP := $(filter-out $(GAME_EXCLUDE), \
     $(filter-out src/libultra/gu/mtxutil.c,$(wildcard src/libultra/gu/*.c))
 
 # PORT shims + generated tables compile in the GAME world.
-GAME_LOCAL := native_matrix native_retail_dd native_audio_heap native_scheduler native_system_arena native_syscfb $(AUDIO_TABLE_MODULES) native_dma native_cutscene native_soundfont native_play_hud native_dialogue native_save_session native_camera native_room native_audio
+GAME_LOCAL := native_graph native_os native_panel_state native_font native_gameplay native_matrix native_retail_dd native_audio_heap native_scheduler native_system_arena native_syscfb $(AUDIO_TABLE_MODULES) native_dma native_cutscene native_soundfont native_play_hud native_dialogue native_save_session native_camera native_room native_audio
 GAME_LOCAL_SRCS := $(addprefix native/,$(addsuffix .c,$(GAME_LOCAL)))
 PORT_GAME_SRCS := \
-  port/src/ultra_shims.c port/src/ultra_shims2.c port/src/ultra_shims3.c \
+  port/src/ultra_shims2.c port/src/ultra_shims3.c \
   $(GAME_LOCAL_SRCS) \
   port/src/boot_globals.c port/src/sleep_shim.c \
   port/src/runtime_shim.c port/src/loadfragment_shim.c \
@@ -157,7 +157,7 @@ ifeq ($(RGDS_ROMFREE),1)
 else
 	@test -d extracted/$(VERSION) && test -d build/$(VERSION) || { echo 'Run donor asset generation first'; exit 2; }
 endif
-	@grep -q 'PortRgds_RunUpdate' src/code/graph.c
+	@grep -q 'PortRgds_RunUpdate' "$(NATIVE_ROOT)/port/native_graph.c"
 	@grep -q 'gfx_rgds_record_frame' port/src/gfx/gfx_pc.c
 # Order-only prerequisite prevents starting compilation before validation.
 $(OBJS): | native-preflight
@@ -206,14 +206,29 @@ $(GROUP_RSP): $(ASSET_OBJS) $(PLAN)/plan.json $(NATIVE_ROOT)/tools/native_asset_
 endif
 $(GAME_OBJS): CC_FLAGS := $(GAME_FLAGS)
 # Local to these game objects; prerequisites must never inherit the selector.
-DONOR_PATH_SRCS := port/src/ultra_shims2.c src/audio/game/general.c src/audio/internal/os.c \
+DONOR_PATH_SRCS := src/code/main.c src/code/graph.c port/src/ultra_shims2.c src/audio/game/general.c src/audio/internal/os.c \
   src/audio/internal/playback.c src/audio/internal/seqplayer.c src/code/game.c \
   src/code/sys_matrix.c src/code/z_effect_soft_sprite.c src/code/z_kaleido_setup.c \
   src/code/z_skin_matrix.c src/code/z_view.c src/libultra/gu/cosf.c \
   src/libultra/gu/sinf.c
 $(addprefix $(BUILD)/,$(DONOR_PATH_SRCS:.c=.o)): private CC_FLAGS += -include $(NATIVE_ROOT)/port/native_donor_paths.h
-$(BUILD)/src/audio/internal/seqplayer.o: private CC_FLAGS += -DAudio_SequencePlayerProcessSound=rgds_audio_mix_player
-$(BUILD)/src/audio/internal/playback.o: private CC_FLAGS += -DAudio_AdsrUpdate=rgds_audio_envelope
+# Source-specific service bindings shared by the production link, standalone
+# ABI probes and the independent ROM-free census.
+BIND_src/code/main.c := -DRuntime_Init=rgds_runtime_init
+BIND_src/code/graph.c := -DGraph_ThreadEntry=Graph_DonorThreadEntry
+BIND_src/code/z_lifemeter.c := -DSfx_PlaySfxCentered=rgds_health_sound
+BIND_src/overlays/actors/ovl_En_Du/z_en_du.c := -DAnimation_ChangeByInfo=rgds_dance_animation
+BIND_src/overlays/actors/ovl_Obj_Switch/z_obj_switch.c := -DActor_SetFocus=rgds_switch_focus
+BIND_src/overlays/actors/ovl_En_Kz/z_en_kz.c := -DActor_MoveXZGravity=rgds_king_move
+BIND_src/overlays/actors/ovl_En_Zo/z_en_zo.c := -DRGDS_ZORA_HINT -include $(NATIVE_ROOT)/port/native_actor_flags.h
+BIND_src/overlays/actors/ovl_En_Dnt_Demo/z_en_dnt_demo.c := -DRGDS_FOREST_STAGE -include $(NATIVE_ROOT)/port/native_actor_flags.h
+BIND_src/audio/internal/seqplayer.c := -DAudio_SequencePlayerProcessSound=rgds_audio_mix_player
+BIND_src/audio/internal/playback.c := -DAudio_AdsrUpdate=rgds_audio_envelope
+BOUND_SRCS := $(sort $(foreach src,$(GAME_DECOMP),$(if $(BIND_$(src)),$(src))))
+$(foreach src,$(BOUND_SRCS),$(eval $(BUILD)/$(src:.c=.o): private CC_FLAGS += $(BIND_$(src))))
+.PHONY: native-service-bindings
+native-service-bindings:
+	@$(foreach src,$(BOUND_SRCS),printf '%s\t%s\n' '$(src)' '$(BIND_$(src))';)
 .PHONY: native-donor-paths
 native-donor-paths:
 	@printf '%s\n' $(DONOR_PATH_SRCS)

@@ -22,9 +22,11 @@ assert "play->msgCtx.ocarinaMode = OCARINA_MODE_04;" in sc
 assert "GET_EVENTCHKINF(EVENTCHKINF_9C)" in sc
 scarecrow = between(sc, "#ifdef PORT_RGDS_NATIVE\n        extern int PortRgds_InstantScarecrowEnabled", "\n            if (this->switchFlag >= 0)")
 kz = read("src/overlays/actors/ovl_En_Kz/z_en_kz.c")
-assert kz.count("extern int PortRgds_FastKingZoraEnabled(void);") == 1
+assert kz.count("Actor_MoveXZGravity(") == 1
 assert "SET_EVENTCHKINF(EVENTCHKINF_GAVE_LETTER_TO_KING_ZORA);" in kz
-king = between(kz, "#ifdef PORT_RGDS_NATIVE\n    extern int PortRgds_FastKingZoraEnabled", "\n    subCamAt = this->actor.world.pos;")
+gameplay = (root / "port/native_gameplay.c").read_text()
+king = gameplay[gameplay.index("void rgds_king_move("):]
+alarm = between(gameplay,"void rgds_health_sound(","void rgds_switch_focus(")
 pl = read("src/overlays/actors/ovl_player_actor/z_player.c")
 chest = between(pl, "#ifdef PORT_RGDS_NATIVE\n                extern int PortRgds_FastChestsEnabled", "\n                    Player_AnimPlayOnceAdjusted")
 msg = read("src/code/z_message.c")
@@ -73,9 +75,21 @@ static int summon(PlayState *play){
     }
     return 0;
 }
-typedef struct {struct {float speed;} actor;} King;
-static void king_speed(King *this){
+typedef unsigned short u16;
+#define NA_SE_SY_HITPOINT_ALARM 99
+static int sound;
+static void Sfx_PlaySfxCentered(u16 id){sound=id;}
+''' + alarm + r'''
+typedef struct {float speed;} Actor;
+typedef struct {Actor actor;void (*actionFunc)(void);} EnKz;
+static void EnKz_Mweep(void){}
+static float moved;
+static void Actor_MoveXZGravity(Actor *a){moved=a->speed;}
 ''' + king + r'''
+static void king_speed(EnKz *king){
+    float prior=king->actor.speed;
+    rgds_king_move(&king->actor);
+    assert(moved==prior);
 }
 #define ITEM_NONE 0
 typedef struct {int itemId,gi;} GetItemEntry;
@@ -141,7 +155,11 @@ int main(void){
     gSaveContext.save.info.scarecrowSpawnSongSet=1;play.msgCtx.ocarinaAction=9;assert(!summon(&play));
     play.msgCtx.ocarinaAction=OCARINA_ACTION_FREE_PLAY;play.msgCtx.msgMode=9;assert(!summon(&play));
     play.msgCtx.ocarinaMode=OCARINA_MODE_0B;assert(summon(&play));
-    King king={0};king_speed(&king);eq(king.actor.speed,0.1f);
+    assert(rgds_settings_set(RGDS_LOW_HEALTH_ALARM,0));
+    rgds_health_sound(15);rgds_health_sound(99);assert(sound==15);
+    assert(rgds_settings_set(RGDS_LOW_HEALTH_ALARM,1));rgds_health_sound(99);assert(sound==99);
+    EnKz king={0};king_speed(&king);eq(king.actor.speed,0);
+    king.actionFunc=EnKz_Mweep;king_speed(&king);eq(king.actor.speed,0.1f);
     assert(rgds_settings_set(RGDS_FAST_KING_ZORA,1));king_speed(&king);eq(king.actor.speed,0.5f);
     assert(rgds_settings_set(RGDS_FAST_KING_ZORA,0));king_speed(&king);eq(king.actor.speed,0.1f);
     GetItemEntry entry={1,1};obtainable=0;assert(long_chest(&entry));

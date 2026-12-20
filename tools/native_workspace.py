@@ -17,11 +17,12 @@ BASE = ROOT / "native-base.diff"
 HISTORY = "1580acbcffe0fd0976d8b9112d79ef7c5e7c9661"
 HISTORY_INPUTS = "abb21ca47779d47fa77f29028a405e7de8f9d61a"
 LEGACY_TREE = "f70158ddd392006db6b6318ad7d7b80d3040c27a"
-BASE_TREE = "f9a2cb70559901e2e59e7214e3db25eeb72ddffc"
+BASE_TREE = "9373b0ca8b519942fe754c7f42e7438874d893b8"
 
 REVIEWED_PATHS = [
     "include/buffers.h",
     "include/cutscene.h",
+    "include/interface.h",
     "include/libc/stdint.h",
     "include/play_state.h",
     "include/port_interp.h",
@@ -42,6 +43,7 @@ REVIEWED_PATHS = [
     "port/src/port_link_stubs.c",
     "port/src/sched_shim.c",
     "port/src/syscfb_shim.c",
+    "port/src/ultra_shims.c",
     "port/src/ultra_shims2.c",
     "port/src/zbuffer_port.c",
     "src/audio/game/general.c",
@@ -57,6 +59,8 @@ REVIEWED_PATHS = [
     "src/buffers/audio_heap.c",
     "src/code/code_n64dd_800AD410.c",
     "src/code/game.c",
+    "src/code/graph.c",
+    "src/code/main.c",
     "src/code/sys_matrix.c",
     "src/code/z_camera.c",
     "src/code/z_demo.c",
@@ -65,6 +69,8 @@ REVIEWED_PATHS = [
     "src/code/z_fbdemo_triforce.c",
     "src/code/z_fbdemo_wipe1.c",
     "src/code/z_kaleido_setup.c",
+    "src/code/z_kanfont.c",
+    "src/code/z_lifemeter.c",
     "src/code/z_message.c",
     "src/code/z_parameter.c",
     "src/code/z_play.c",
@@ -85,15 +91,20 @@ REVIEWED_PATHS = [
     "src/overlays/actors/ovl_Boss_Ganon2/z_boss_ganon2.c",
     "src/overlays/actors/ovl_Elf_Msg/z_elf_msg.c",
     "src/overlays/actors/ovl_Elf_Msg2/z_elf_msg2.c",
+    "src/overlays/actors/ovl_En_Dnt_Demo/z_en_dnt_demo.c",
+    "src/overlays/actors/ovl_En_Du/z_en_du.c",
     "src/overlays/actors/ovl_En_Ganon_Mant/z_en_ganon_mant.c",
     "src/overlays/actors/ovl_En_Ganon_Organ/z_en_ganon_organ.c",
     "src/overlays/actors/ovl_En_Holl/z_en_holl.c",
     "src/overlays/actors/ovl_En_Jsjutan/z_en_jsjutan.c",
     "src/overlays/actors/ovl_En_Kanban/z_en_kanban.c",
+    "src/overlays/actors/ovl_En_Kz/z_en_kz.c",
     "src/overlays/actors/ovl_En_St/z_en_st.c",
+    "src/overlays/actors/ovl_En_Zo/z_en_zo.c",
     "src/overlays/actors/ovl_End_Title/z_end_title.c",
     "src/overlays/actors/ovl_Magic_Dark/z_magic_dark.c",
     "src/overlays/actors/ovl_Magic_Fire/z_magic_fire.c",
+    "src/overlays/actors/ovl_Obj_Switch/z_obj_switch.c",
     "src/overlays/actors/ovl_Oceff_Spot/z_oceff_spot.c",
     "src/overlays/actors/ovl_Oceff_Storm/z_oceff_storm.c",
     "src/overlays/actors/ovl_Oceff_Wipe/z_oceff_wipe.c",
@@ -102,6 +113,7 @@ REVIEWED_PATHS = [
     "src/overlays/actors/ovl_Oceff_Wipe4/z_oceff_wipe4.c",
     "src/overlays/actors/ovl_player_actor/z_player.c",
     "src/overlays/effects/ovl_Effect_Ss_Fhg_Flash/z_eff_ss_fhg_flash.c",
+    "src/overlays/gamestates/ovl_file_choose/z_file_choose.c",
     "src/overlays/gamestates/ovl_file_choose/z_file_nameset_data.c"
 ]
 

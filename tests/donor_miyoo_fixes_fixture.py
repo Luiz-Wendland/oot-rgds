@@ -37,9 +37,10 @@ assert "gMapData->owEntranceIconPosY[sEntranceIconMapIndex] << 2" not in code(ma
 assert "(gMapData->owEntranceIconPosY[sEntranceIconMapIndex] + 8) * 4" in code(map_src)
 for src in (water, map_src, player):
     assert '#include "rgds_fix_rules.h"' in code(src)
-zora_fragment = one_between(zo,
-    "#ifdef PORT_RGDS_NATIVE\n            extern int PortRgds_FixZoraHintEnabled",
-    "            if (GET_EVENTCHKINF(EVENTCHKINF_30))")
+flags = (root / "port/native_actor_flags.h").read_text()
+gameplay = (root / "port/native_gameplay.c").read_text()
+assert code(zo).count("GET_EVENTCHKINF(EVENTCHKINF_GAVE_LETTER_TO_KING_ZORA)") == 1
+zora_fragment = one_between(flags,"static inline int rgds_zora_event(","#undef GET_EVENTCHKINF")
 water_fragment = one_between(water,
     "#ifdef PORT_RGDS_NATIVE\n                extern int PortRgds_FixWaterSpawnsEnabled",
     "                spawnPos.y = floorY;")
@@ -72,9 +73,11 @@ int PortRgds_FixEntranceIconsEnabled(void){return enabled;}
 int PortRgds_FixTwoHandedIdleEnabled(void){return enabled;}
 int PortRgds_FixPauseLREnabled(void){return enabled;}
 int PortRgds_FixGerudoClothesEnabled(void){return enabled;}
-static int zora(void) {
+#define EVENTCHKINF_MASK(k) (1u << (k))
 ''' + zora_fragment + r'''
-    return 0x400F;
+static int zora(void) {
+    assert(rgds_zora_event(EVENTCHKINF_31)==(int)(event_bits&2));
+    return rgds_zora_event(EVENTCHKINF_GAVE_LETTER_TO_KING_ZORA) ? 0x4010 : 0x400F;
 }
 #define BGCHECK_Y_MIN (-32000.0f)
 typedef struct { int rightHandType, currentShield, melee;
@@ -192,21 +195,15 @@ stage = read("src/overlays/actors/ovl_En_Dnt_Demo/z_en_dnt_demo.c")
 floor = read("src/overlays/actors/ovl_Obj_Switch/z_obj_switch.c")
 darunia = read("src/overlays/actors/ovl_En_Du/z_en_du.c")
 player_lib = read("src/code/z_player_lib.c")
-assert code(darunia).count("EnDu_RgdsChangeDance(this,") == 3
-assert "ITEMGETINF_FOREST_STAGE_NUT_UPGRADE" in stage
-assert 'extern int PortRgds_FixDekuNutUpgradeEnabled(void);' in stage
+assert code(darunia).count("Animation_ChangeByInfo(") == 8
+assert code(floor).count("Actor_SetFocus(") == 1
+assert code(stage).count("GET_ITEMGETINF(ITEMGETINF_FOREST_STAGE_NUT_UPGRADE)") == 1
 saw_fragment = one_between(parameter,
     "#ifdef PORT_RGDS_NATIVE\n        extern int PortRgds_FixDekuNutUpgradeEnabled",
     "\n        temp = INV_CONTENT(item);")
-stage_fragment = one_between(stage,
-    "#ifdef PORT_RGDS_NATIVE\n                    if ((Player_GetMask(play) != PLAYER_MASK_SKULL)",
-    "                        SFX_PLAY_CENTERED(NA_SE_SY_TRE_BOX_APPEAR);")
-floor_fragment = one_between(floor,
-    "    if (type == OBJSWITCH_TYPE_FLOOR || type == OBJSWITCH_TYPE_FLOOR_RUSTY) {\n        this->dyna.actor.world.pos.y = this->dyna.actor.home.pos.y + 1.0f;",
-    "\n    Actor_SetFocus(&this->dyna.actor, sFocusHeights[type]);")
-dance_fragment = one_between(darunia,
-    "static void EnDu_RgdsChangeDance(",
-    "\nvoid EnDu_SetupAction(")
+stage_fragment = one_between(flags, "static inline int rgds_stage_claimed(","#undef GET_ITEMGETINF")
+floor_fragment = one_between(gameplay, "void rgds_switch_focus(","void rgds_dance_animation(")
+dance_fragment = one_between(gameplay, "void rgds_dance_animation(","extern void EnKz_Mweep")
 eye_fragment = one_between(player_lib,
     "#ifdef PORT_RGDS_NATIVE\n    extern int PortRgds_FixSleepingEyesEnabled",
     "\n#ifndef AVOID_UB")
@@ -233,32 +230,31 @@ int PortRgds_FixSleepingEyesEnabled(void){return enabled;}
 static void receive_trade(int item) {
 ''' + saw_fragment + r'''
 }
-static int judge(void) {
 ''' + stage_fragment + r'''
-        return 1;
-    }
-    return 0;
+static int judge(void) {
+    assert(rgds_stage_claimed(1)==stage_flag);
+    return !rgds_stage_claimed(ITEMGETINF_FOREST_STAGE_NUT_UPGRADE) && mask != PLAYER_MASK_SKULL;
 }
-#define OBJSWITCH_TYPE_FLOOR 0
-#define OBJSWITCH_TYPE_FLOOR_RUSTY 1
-typedef struct { struct { struct {
-    int params;
-    struct { struct {float y;} pos; } home, world;
-} actor; } dyna; } ObjSwitch;
-static float switch_y(int type,int params) {
-    ObjSwitch actor={0}, *this=&actor;
-    actor.dyna.actor.params=params;
-    actor.dyna.actor.home.pos.y=10.0f;
-    actor.dyna.actor.world.pos.y=20.0f;
+typedef float f32;
+typedef struct { int params; struct {struct {float y;} pos;} home, world; } Actor;
+static float focus;
+static void Actor_SetFocus(Actor *a,float offset){focus=a->world.pos.y+offset;}
 ''' + floor_fragment + r'''
-    return actor.dyna.actor.world.pos.y;
+static float switch_y(int type,int params) {
+    Actor actor={0};
+    actor.params=(params&~15)|type;
+    actor.home.pos.y=10.0f;
+    actor.world.pos.y=type<2?11.0f:20.0f;
+    rgds_switch_focus(&actor,2.0f);
+    assert(focus==actor.world.pos.y+2.0f);
+    return actor.world.pos.y;
 }
 typedef int s32;
 enum { ENDU_ANIM_7=7,ENDU_ANIM_8,ENDU_ANIM_9,ENDU_ANIM_10,
        ENDU_ANIM_11,ENDU_ANIM_12,ENDU_ANIM_13,ENDU_ANIM_14 };
 typedef struct {float playSpeed; int anim, morph, mode;} AnimationInfo;
 typedef struct {AnimationInfo selected;} EnDu;
-#define skelAnime selected
+typedef AnimationInfo SkelAnime;
 static AnimationInfo sAnimationInfo[15];
 static void Animation_ChangeByInfo(AnimationInfo* dst, AnimationInfo* table,int i){*dst=table[i];}
 ''' + dance_fragment + r'''
@@ -283,13 +279,13 @@ int main(void) {
                 (enabled? ((!merchant||owns)&&level<3&&level==owns+merchant):!stage_flag);
             int old=stage_flag; assert(judge()==expected); assert(stage_flag==old);
         }
-    enabled=0; assert(switch_y(0,0x1200)==11.0f); assert(switch_y(1,0x3A00)==11.0f);
-    enabled=1; assert(switch_y(0,0x1200)==10.0f); assert(switch_y(1,0x3A00)==10.0f);
-    assert(switch_y(0,0x1300)==11.0f); assert(switch_y(2,0x1200)==20.0f);
+    enabled=0; assert(switch_y(0,0x1200)==11.0f); assert(switch_y(0,0x3A00)==11.0f);
+    enabled=1; assert(switch_y(0,0x1200)==10.0f); assert(switch_y(0,0x3A00)==10.0f);
+    assert(switch_y(1,0x3A00)==11.0f); assert(switch_y(0,0x1300)==11.0f); assert(switch_y(2,0x1200)==20.0f);
     EnDu du={0};
     for(int i=0;i<15;i++)sAnimationInfo[i]=(AnimationInfo){1.0f,i,17+i,3};
-    for(enabled=0;enabled<2;enabled++)for(int i=7;i<15;i++){
-        EnDu_RgdsChangeDance(&du,i);
+    for(enabled=0;enabled<2;enabled++)for(int i=0;i<15;i++){
+        rgds_dance_animation(&du.selected,sAnimationInfo,i);
         float expected=!enabled?1.0f:(i==7||i==9||i==13)?0.78f:(i==8||i==10)?0.77f:1.0f;
         assert(du.selected.playSpeed==expected);
         assert(du.selected.anim==i&&du.selected.morph==17+i&&du.selected.mode==3);
@@ -304,7 +300,7 @@ int main(void) {
     cue.id=30; assert(draw_eyes(&play,&main_player,4)==4);
     cue.id=28; play.csCtx.state=CS_STATE_IDLE; assert(draw_eyes(&play,&main_player,4)==4);
     play.csCtx.state=1; play.csCtx.playerCue=NULL; assert(draw_eyes(&play,&main_player,4)==4);
-    puts("PASS: four actual donor progression/animation fix fragments");
+    puts("PASS: native progression and animation services with donor trade and eye rules");
     return 0;
 }
 '''
