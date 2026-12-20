@@ -23,6 +23,42 @@ static inline uint8_t rgds_tmem_byte(const uint8_t *p, uintptr_t sw) {
     return *(const uint8_t *)((uintptr_t)p ^ sw);
 }
 
+/* Source fallback when the physical view cannot be proven. RGBA32 stores
+ * RG and BA in separate banks, so a matching tile uses twice its line pitch.
+ * LOADBLOCK and unmatched tightly packed rows remain contiguous. */
+static inline uint32_t rgds_tmem_stage(uint8_t *dst, uint32_t capacity,
+        const uint8_t *src, uint32_t full, const struct RgdsTmemView *v) {
+    uint32_t row = v->loaded_line, size = v->loaded_size;
+    uint32_t stride = v->line_size_bytes * (v->siz == RGDS_TMEM_32 ? 2u : 1u);
+    if (!src || !size) return 0;
+    bool matched = v->pitch && v->pitch == v->line_size_bytes && row &&
+        row <= stride && full >= row && size % row == 0;
+    if (!matched || (row == stride && row == full)) {
+        if (!row || !full || row == full) {
+            row = full = stride = size;
+        } else {
+            stride = v->line_size_bytes > row ? v->line_size_bytes : row;
+        }
+    }
+    uint32_t rows = size / row;
+    if (!rows || rows > capacity / stride) return 0;
+    uintptr_t sw = PortRgds_TextureSwizzle(src);
+    for (uint32_t y = 0; y < rows; ++y) {
+        uint8_t *out = dst + y * stride;
+        for (uint32_t x = 0; x < row; ++x)
+            out[x] = rgds_tmem_byte(src + (size_t)y * full + x, sw);
+        memset(out + row, 0, stride - row);
+    }
+    return rows * stride;
+}
+
+static inline bool rgds_tmem_decode_fits(uint32_t staged, unsigned line,
+        unsigned siz, size_t capacity) {
+    return staged && line && siz <= RGDS_TMEM_32 && staged <= capacity / (8u >> siz) &&
+        (siz < RGDS_TMEM_16 || line >= 2) &&
+        (siz == RGDS_TMEM_32 ? staged / 2u : staged) >= line;
+}
+
 static inline uint64_t rgds_tmem_src_word(const uint8_t *p, uintptr_t sw) {
     uint64_t word;
     if (sw == 7u && ((uintptr_t)p & 7u) == 0) {

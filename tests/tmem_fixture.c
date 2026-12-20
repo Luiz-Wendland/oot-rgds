@@ -16,6 +16,24 @@ int main(void)
     for (unsigned i=0; i<sizeof source; ++i) source[i]=(uint8_t)(i+1);
     for (unsigned mask=0; mask<=7; mask=mask ? mask+4 : 3) {
         swizzle=mask;
+        struct RgdsTmemView tile = {.line_size_bytes=8,.siz=RGDS_TMEM_32,
+            .pitch=8,.loaded_line=12,.loaded_size=24};
+        for (unsigned full=12; full<=20; full+=8) {
+            memset(output,0xff,sizeof output);
+            assert(!rgds_tmem_stage(output,31,source+1,full,&tile));
+            assert(output[0]==0xff);
+            assert(rgds_tmem_stage(output,32,source+1,full,&tile)==32);
+            for (unsigned i=0;i<32;i++)
+                assert(output[i]==(i%16<12 ? source[(1+i/16*full+i%16)^mask] : 0));
+            assert(output[32]==0xff);
+        }
+        tile.pitch=0;
+        assert(rgds_tmem_stage(output,24,source,12,&tile)==24);
+        for (unsigned i=0;i<24;i++) assert(output[i]==source[i^mask]);
+        assert(rgds_tmem_decode_fits(32,16,3,32));
+        assert(!rgds_tmem_decode_fits(31,16,3,32));
+        assert(!rgds_tmem_decode_fits(5,4,0,32));
+        assert(!rgds_tmem_decode_fits(4,4,4,32));
         for (unsigned size=1; size<=3; ++size) {
             unsigned banks=size==3 ? 2 : 1;
             unsigned row=8*banks;
