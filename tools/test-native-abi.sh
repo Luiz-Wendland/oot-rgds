@@ -138,6 +138,10 @@ PY
 "$cc" "${flags[@]}" -c "$repo/tests/native-cutscene.c" -o "$tmp/cutscene-test.o"
 "$cc" -static -no-pie -Wl,-Ttext-segment=0x20000000 "$tmp/cutscene-test.o" "$tmp/normalizer.o" "$tmp/retail-dd.o" -o "$tmp/cutscene-test"
 "$qemu" "$tmp/cutscene-test"
+"$cc" "${flags[@]}" -I"$repo/port" -static -no-pie \
+    "$repo/port/native_cutscene.c" "$repo/tests/native-skip.c" -o "$tmp/skip-test"
+"$qemu" "$tmp/skip-test"
+echo 'PASS: START skip guard, ocarina, destination and normal stop'
 echo 'PASS: actual donor cutscene normalization, reload invalidation and retail 64DD hardware state'
 
 "$cc" -std=c11 -Wall -Wextra -Werror -static -I"$repo/port" \

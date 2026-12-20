@@ -25,7 +25,7 @@ materialize the pinned source into an ignored local checkout:
     python3 tools/native_workspace.py verify
 
 Preparation applies `native-base.diff` once and checks its Git tree against
-`19631a82648accb4475a3f8f2a004e4783b70e97`. The receipt records the base SHA-256. Use a fresh checkout
+`9be2731d21657f91e6f10f0e8d0893170aee6a95`. The receipt records the base SHA-256. Use a fresh checkout
 and receipt when migrating from schema 1. Only `--compare-legacy` replays
 the historical series in a separate checkout. That checkout must reproduce
 `f70158ddd392006db6b6318ad7d7b80d3040c27a` (89 inputs at `1580acb`).
@@ -37,7 +37,9 @@ fetch that commit before adding `--compare-legacy` to the prepare command:
 
 The normal workspace, build, tests and package do not require this fetch.
 
-Three paths may differ. `src/code/z_camera.c` uses the RC2 adapter from `4c7f378`.
+Four paths may differ. `src/code/z_demo.c` delegates scripted START skips to
+`port/native_cutscene.c`, built against the same game headers as the interpreter.
+ `src/code/z_camera.c` uses the RC2 adapter from `4c7f378`.
 `port/src/gfx/gfx_pc.c` supplies a typed view to `port/rgds_tmem.h` for physical
 texture storage, validity, bank ordering, revision tracking and gather.
 The donor DMA shim is unchanged upstream and excluded from the native build.

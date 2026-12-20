@@ -14,6 +14,7 @@ from pathlib import Path
 from elfmini import Elf
 
 ROOT=Path(__file__).resolve().parents[1]
+GAME_LOCAL={"native_dma","native_cutscene"}
 PLAN_ONLY=set("native_vrom native_vrom_lookup native_texture_order native_messages".split())
 NATIVE_ONLY=set(("banana_game_loop runtime_capture runtime_audio runtime_telemetry banana_main "
     "native_cartridge native_sram native_lowmem native_arena font64 font64_cache native_printf native_diag native_external_boot "
@@ -36,6 +37,7 @@ Port3ds_RequestDepth Port3ds_GetDepth
 """).split())
 TABLES={"gfx_rgds_gles_api":160,"gfx_rgds_window_api":64}
 REQUIRED_HEADERS={
+    "native_cutscene":("include/cutscene.h","include/play_state.h"),
     "native_dma":("include/dma.h","include/ultra64.h"),
     "gfx_rgds_gles":("port/src/gfx/gfx_rendering_api.h","port/src/gfx/gfx_cc.h"),
     "banana_platform":("port/src/gfx/gfx_window_manager_api.h",),
@@ -85,7 +87,7 @@ def verify_inventory(available,host,base,repacked,portable):
 def expected_objects(game,host):
     prefix="build/rgds-romfree/"
     require(not set(game)&set(host),"game/host source overlap")
-    require(all(x.endswith(".c") and (not x.startswith("native/") or x=="native/native_dma.c") for x in game),"unexpected game source")
+    require(all(x.endswith(".c") and (not x.startswith("native/") or x in {"native/"+m+".c" for m in GAME_LOCAL}) for x in game),"unexpected game source")
     result={prefix+x[:-2]+".o" for x in game+host}
     result|={prefix+"native/port_version.o",prefix+"native/native_vrom_map.o"}
     return result
@@ -161,11 +163,11 @@ def verify(root,donor,cc,plan,compiled=False):
     base=census(root,donor,cc,None,False,"native-host-census")
     repacked=census(root,donor,cc,plan,False,"native-host-census")
     portable=census(root,donor,cc,plan,True,"native-host-census")
-    inventory=verify_inventory(available-{"native_dma"},host,base,repacked,portable)
+    inventory=verify_inventory(available-GAME_LOCAL,host,base,repacked,portable)
     game=census(root,donor,cc,plan,True,"native-game-census")
-    require("native_dma" in available and "native/native_dma.c" in game and
-            "port/src/dma_shim.c" not in game,"wrong DMA owner")
-    inventory["freestanding_units"]=["native_dma"]
+    require(GAME_LOCAL<=available and all("native/"+m+".c" in game for m in GAME_LOCAL) and
+            "port/src/dma_shim.c" not in game,"wrong freestanding module owner")
+    inventory["freestanding_units"]=sorted(GAME_LOCAL)
     inventory["port_c_units"]=len(available)
     expected=expected_objects(game,portable)
     validate_objects(expected,census(root,donor,cc,plan,True,"native-code-object-manifest"))
