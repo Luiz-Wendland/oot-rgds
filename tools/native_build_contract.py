@@ -71,7 +71,7 @@ REQUIRED_HEADERS={
     "native_dma":("include/dma.h","include/ultra64.h"),
     "gfx_rgds_gles":("port/src/gfx/gfx_rendering_api.h","port/src/gfx/gfx_cc.h"),
     "banana_platform":("port/src/gfx/gfx_window_manager_api.h",),
-    "rgds_panel":("port/include/port_minimap.h",),
+    "rgds_panel":(ROOT/"port/abi/port_minimap.h",),
 }
 
 class ContractError(ValueError):

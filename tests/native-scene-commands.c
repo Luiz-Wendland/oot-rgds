@@ -62,6 +62,11 @@ int main(int argc,char **argv){
     linked.alts[2]=0;
     memcpy(&live,&linked,sizeof live);memcpy(&original,&linked,sizeof original);
     gSegments[2]=(uintptr_t)&live;
+    {
+        unsigned draws=0;
+        void *resolved=SEGMENTED_TO_VIRTUAL((++draws,0x02000000u));
+        CHECK(draws==2 && resolved==&live,8);
+    }
     handlers[SCENE_CMD_ID_ECHO_SETTINGS]=record;
     if(argc>1){
         s32 layer=SCENE_LAYER_CHILD_NIGHT;

@@ -23,7 +23,7 @@ code = r'''
 #define PORT_RGDS_NATIVE 1
 #define F3DEX_GBI_2
 #define _LANGUAGE_C
-#include "ultra64/ultratypes.h"
+#include "native_platform_abi.h"
 #include "ultra64/gbi.h"
 #include "rgds_clip.h"
 static struct {uint32_t other_mode_h,other_mode_l;} rdp;

@@ -109,7 +109,8 @@ cc=aarch64-linux-gnu-gcc
 source "$repo/tools/native-donor-options.sh"
 inc="$("$cc" -print-file-name=include)"
 flags=(-std=gnu90 -O2 -fno-pie -fno-builtin -funsigned-char -fno-toplevel-reorder
-    -nostdinc -isystem "$inc" -I"$tmp/include" -I"$donor/port/include" -I"$donor/port/src/gfx"
+    -nostdinc -isystem "$inc" -include "$repo/port/native_platform_abi.h"
+    -I"$repo/port/abi" -I"$repo/port/abi/freestanding" -I"$tmp/include" -I"$donor/port/include" -I"$donor/port/src/gfx"
     -I"$donor/include" -I"$donor/include/libc" -I"$donor/include/audio" -I"$donor/src" -I"$repo/port"
     -DPORT_RGDS_NATIVE -D_LANGUAGE_C -DF3DEX_GBI_2
     -DCOMPILER_GCC -DNON_MATCHING -DAVOID_UB -DPLATFORM_N64=1 -DPLATFORM_GC=0

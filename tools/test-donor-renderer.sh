@@ -10,7 +10,7 @@ tree="$(PYTHONPATH="$repo/tools" python3 -c 'from native_workspace import BASE_T
 git -C "$donor" diff --exit-code --quiet "$tree" --
 mkdir -p "$repo/build/donor-p0"
 cc="${CC:-cc}"
-incs=(-I"$donor/port/src/gfx" -I"$donor/port/include" -I"$donor/include" -I"$repo/port")
+incs=(-include "$repo/port/native_platform_abi.h" -I"$repo/port/abi" -I"$donor/port/src/gfx" -I"$donor/port/include" -I"$donor/include" -I"$repo/port")
 defs=(-D_LANGUAGE_C -DF3DEX_GBI_2 -DPORT_RGDS_NATIVE)
 flags=(-std=gnu11 -O2 -g -fno-strict-aliasing -funsigned-char)
 # Do not silence unresolved symbols or force __3DS__ / linker GC to hide them.
@@ -24,7 +24,7 @@ fi
 # The native pointer and size_t widths here follow the LP64 toolchain.
 gcc_inc=$("$cc" -print-file-name=include)
 "$cc" -std=gnu90 -O2 -g -fno-builtin -fno-strict-aliasing -funsigned-char \
-    -nostdinc -isystem "$gcc_inc" "${defs[@]}" -DCOMPILER_GCC -DNON_MATCHING -DAVOID_UB \
+    -nostdinc -I"$repo/port/abi/freestanding" -isystem "$gcc_inc" "${defs[@]}" -DCOMPILER_GCC -DNON_MATCHING -DAVOID_UB \
     -D_MIPS_SZINT=32 -D_MIPS_SZLONG=64 -D_MIPS_SZPTR=64 \
     "${incs[@]}" -I"$donor/include/libc" \
     -c "$repo/port/native_matrix.c" -o "$repo/build/donor-p0/mtxutil.o"

@@ -9,7 +9,8 @@ tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 inc="$("$cc" -print-file-name=include)"
 flags=(-std=gnu11 -O2 -fno-pie -fno-toplevel-reorder -fno-builtin -funsigned-char
-    -nostdinc -isystem "$inc" -I"$donor/port/include" -I"$donor/port/src/gfx"
+    -nostdinc -isystem "$inc" -include "$repo/port/native_platform_abi.h"
+    -I"$repo/port/abi" -I"$repo/port/abi/freestanding" -I"$donor/port/include" -I"$donor/port/src/gfx"
     -I"$donor/include" -I"$donor/include/libc" -I"$donor/include/audio" -I"$donor/src"
     -DPORT_RGDS_NATIVE -DPORT_RGDS_STATIC_FIXUPS -D_LANGUAGE_C -DF3DEX_GBI_2
     -DCOMPILER_GCC -DNON_MATCHING -DAVOID_UB -DPLATFORM_N64=1 -DPLATFORM_GC=0
@@ -68,11 +69,11 @@ python3 "$repo/tools/audit_segment_externs.py" "$donor" --header "$tmp/plan/gene
 for unit in sprintf aprintf; do
     "$cc" "${flags[@]}" -c "$donor/src/libc64/$unit.c" -o "$tmp/$unit.o"
 done
-"$cc" "${flags[@]}" -c "$donor/port/src/port_link_stubs.c" -o "$tmp/link-stubs.o"
+"$cc" "${flags[@]}" -c "$repo/port/native_retail_dd.c" -o "$tmp/retail-dd.o"
 "$cc" -std=gnu11 -O2 -fno-builtin -I"$donor/include" -c "$repo/port/native_printf.c" -o "$tmp/native-printf.o"
 "$cc" -std=gnu11 -O2 -fno-builtin -static -I"$donor/include" \
     "$repo/tests/native-printf.c" "$tmp/sprintf.o" "$tmp/aprintf.o" \
-    "$tmp/link-stubs.o" "$tmp/native-printf.o" -o "$tmp/printf-test"
+    "$tmp/retail-dd.o" "$tmp/native-printf.o" -o "$tmp/printf-test"
 "$qemu" "$tmp/printf-test"
 echo 'PASS: actual donor sprintf/vsprintf/PrintUtils callback formatting on AArch64'
 
@@ -134,7 +135,6 @@ b=ends[0]+2
 Path(sys.argv[2]).write_text('#include "cutscene.h"\n#include "memory_utils.h"\n'+''.join(lines[a:b]))
 PY
 "$cc" "${flags[@]}" -Werror=implicit-function-declaration -c "$tmp/normalizer.c" -o "$tmp/normalizer.o"
-"$cc" "${flags[@]}" -c "$repo/port/native_retail_dd.c" -o "$tmp/retail-dd.o"
 "$cc" "${flags[@]}" -c "$repo/tests/native-cutscene.c" -o "$tmp/cutscene-test.o"
 "$cc" -static -no-pie -Wl,-Ttext-segment=0x20000000 "$tmp/cutscene-test.o" "$tmp/normalizer.o" "$tmp/retail-dd.o" -o "$tmp/cutscene-test"
 "$qemu" "$tmp/cutscene-test"

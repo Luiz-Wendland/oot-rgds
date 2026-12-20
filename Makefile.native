@@ -44,11 +44,12 @@ AUDIO_CONSTANTS := $(BUILD)/generated/rgds_audio_constants.h
 AUDIO_SAMPLE_OFFSETS := $(BUILD)/generated/rgds_sample_offsets.ld
 AUDIO_TABLE_MODULES := native_samplebank_table native_sequence_table native_soundfont_table
 AUDIO_TABLE_OBJS := $(addprefix $(BUILD)/native/,$(addsuffix .o,$(AUDIO_TABLE_MODULES)))
-GAME_INC := -I$(BUILD)/generated -nostdinc -isystem $(GCC_INC) $(PLAN_INC) -Iport/include -Iport/src \
+NATIVE_ABI := -I$(NATIVE_ROOT)/port/abi -include $(NATIVE_ROOT)/port/native_platform_abi.h
+GAME_INC := $(NATIVE_ABI) -I$(NATIVE_ROOT)/port/abi/freestanding -I$(BUILD)/generated -nostdinc -isystem $(GCC_INC) $(PLAN_INC) -Iport/include -Iport/src \
  -Iport/src/gfx -Iport/src/gfx/PR -Iinclude -Iinclude/libc -Iinclude/audio -Isrc -I$(NATIVE_ROOT)/port $(GEN_INC)
 GAME_FLAGS := $(ARCH) $(OPT) -std=gnu90 -fno-builtin -fno-toplevel-reorder \
  -Werror=implicit-function-declaration -Wno-multichar $(GAME_DEFS) $(GAME_INC)
-HOST_FLAGS := $(ARCH) $(OPT) -std=gnu11 $(PLAN_INC) $(PLAN_DEFS) -DPORT_RGDS_NATIVE -D_LANGUAGE_C \
+HOST_FLAGS := $(NATIVE_ABI) $(ARCH) $(OPT) -std=gnu11 $(PLAN_INC) $(PLAN_DEFS) -DPORT_RGDS_NATIVE -D_LANGUAGE_C \
  -DF3DEX_GBI_2 -Iport/src/gfx -Iport/include -Iinclude \
  -I$(NATIVE_ROOT)/port $(GEN_INC) $(SDL_CFLAGS)
 # Private opt-in; clean build required when changing this flag.
@@ -84,7 +85,7 @@ PORT_GAME_SRCS := \
   port/src/boot_globals.c port/src/sleep_shim.c \
   port/src/runtime_shim.c port/src/loadfragment_shim.c \
   port/src/kaleido_shim.c port/src/audio_microcode.c port/src/misc_freestanding.c \
-  port/src/port_link_stubs.c port/src/kanread_port.c \
+  port/src/kanread_port.c \
   $(filter-out port/src_gen/gameplay_keep_blob.c,$(wildcard port/src_gen/*.c))
 ifneq ($(strip $(PLAN)),)
 PORT_GAME_SRCS := $(filter-out port/src_gen/vrom_map.c,$(PORT_GAME_SRCS))

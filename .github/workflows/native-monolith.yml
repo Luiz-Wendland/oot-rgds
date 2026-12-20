@@ -138,7 +138,7 @@ jobs:
             if [[ "$headers" == fixture ]]; then
               inc=(-Icontracts)
             else
-              inc=(-Idonor/port/src/gfx -Idonor/port/include)
+              inc=(-Iport/abi -Idonor/port/src/gfx -Idonor/port/include)
             fi
             aarch64-linux-gnu-gcc -std=gnu11 -O2 -Wall -Wextra -Werror -static "${inc[@]}" tests/native_interface_abi.c -o "build/architecture/abi-$headers"
             qemu-aarch64 "build/architecture/abi-$headers" > "build/architecture/abi-$headers.txt"

@@ -12,7 +12,7 @@
 #include "native_texture_order.h"
 #include <PR/gbi.h>
 #include "ultra64/gs2dex.h"
-#include "gfx_pc.h"
+#include "native_frame_record.h"
 #include "gfx_rgds_gles.h"
 #include "rgds_batch_census_log.h"
 #include "banana_platform.h"

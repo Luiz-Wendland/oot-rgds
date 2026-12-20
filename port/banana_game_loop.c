@@ -7,7 +7,7 @@
 #include <errno.h>
 #include <PR/gbi.h>
 #include "ultra64/sptask.h"
-#include "gfx_pc.h"
+#include "native_frame_record.h"
 #include "banana_platform.h"
 #include "gfx_rgds_gles.h"
 #include "frame_clock.h"

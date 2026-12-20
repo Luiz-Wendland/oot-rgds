@@ -24,11 +24,11 @@ def require(condition, message):
         raise ArchitectureError(message)
 
 def read_sources(root=ROOT):
-    # Track all top-level platform C/header files and checked-in ABI
+    # Track all platform C/header files and checked-in ABI
     # contracts. Generated/third-party donor code is outside this graph.
     return {p.relative_to(root).as_posix(): p.read_text()
             for directory in ("port", "contracts")
-            for p in sorted((root/directory).iterdir())
+            for p in sorted((root/directory).rglob("*"))
             if p.is_file() and p.suffix in (".c",".h")}
 
 def includes(source):
@@ -102,6 +102,10 @@ STD = set("assert.h stddef.h stdint.h stdbool.h limits.h stdlib.h string.h stdar
 INPUT_OS = STD | set("dirent.h errno.h fcntl.h linux/input.h sys/ioctl.h time.h unistd.h".split())
 PAD = ports("banana_hotkeys.h banana_physical_input.h")
 POLICIES = [
+    ("platform-abi","native_platform_abi.h",set(),{"ultra64/R4300.h","ultra64/convert.h","port_interp.h"}),
+    ("game-includes","abi/segment_symbols.h abi/segmented_address.h abi/port_minimap.h abi/freestanding/stdint.h",
+     set(),STD|{"ultra64/ultratypes.h","versions.h","3ds_segment_consts.h","ultra64.h","stdint-gcc.h"}),
+    ("frame-record","native_frame_record.h",set(),{"gfx_pc.h"}),
     ("donor-paths","native_donor_paths.h",set(),{"color.h","segmented_address.h"}),
     ("matrix","native_matrix.c",set(),{"ultra64.h"}),
     ("scheduler","native_scheduler.c",set(),{"ultra64.h","sched.h"}),

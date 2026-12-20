@@ -50,40 +50,6 @@ index a0e1b27fd7833dd7a8c013ac6f7e0d0cb0299a02..dd455458d147f154d18b77bb924c2b24
 -#ifndef __3DS__
 +#if !defined(__3DS__) && !defined(PORT_RGDS_NATIVE)
  extern u8 _icon_item_staticSegmentRomStart[];
-diff --git a/include/libc/stdint.h b/include/libc/stdint.h
-index 3c430822ea036d176ce7755d73f05af1f72e0a87..5a9747b280608da3a6b2af235f26b7fc64ef8aa3 100644
---- a/include/libc/stdint.h
-+++ b/include/libc/stdint.h
-@@ -3,4 +3,17 @@
-
-+#ifdef PORT_RGDS_NATIVE
-+typedef __INT8_TYPE__ int8_t;
-+typedef __UINT8_TYPE__ uint8_t;
-+typedef __INT16_TYPE__ int16_t;
-+typedef __UINT16_TYPE__ uint16_t;
-+typedef __INT32_TYPE__ int32_t;
-+typedef __UINT32_TYPE__ uint32_t;
-+typedef __INT64_TYPE__ int64_t;
-+typedef __UINT64_TYPE__ uint64_t;
-+typedef __INTPTR_TYPE__ intptr_t;
-+typedef __UINTPTR_TYPE__ uintptr_t;
-+#else
- typedef signed long intptr_t;
- typedef unsigned long uintptr_t;
-+#endif
-
-@@ -21,2 +34,7 @@ typedef unsigned long uintptr_t;
-
-+#ifdef PORT_RGDS_NATIVE
-+#define INTPTR_MIN (-__INTPTR_MAX__ - 1)
-+#define INTPTR_MAX __INTPTR_MAX__
-+#define UINTPTR_MAX __UINTPTR_MAX__
-+#else
- #define INTPTR_MIN  INT32_MIN
-@@ -24,2 +42,3 @@ typedef unsigned long uintptr_t;
- #define UINTPTR_MAX UINT32_MAX
-+#endif
-
 diff --git a/include/play_state.h b/include/play_state.h
 index fa5e4839f3a4e5cdc945da9c6ebcb54a400b315d..decc14a7f69a565e1e5c8333fe21469eaa1b32e6 100644
 --- a/include/play_state.h
@@ -94,15 +60,6 @@ index fa5e4839f3a4e5cdc945da9c6ebcb54a400b315d..decc14a7f69a565e1e5c8333fe21469e
 +int PortRgds_AutosaveSerialize(PlayState* play, u8 expectedFileNum);
 +#endif
  void Play_SetupRespawnPoint(PlayState* this, s32 respawnMode, s32 playerParams);
-diff --git a/include/port_interp.h b/include/port_interp.h
-index 89163c249b5c8b244addb1223bd9f61668431b05..bcfc724870630c3d9fae00c7416831380ba719e0 100644
---- a/include/port_interp.h
-+++ b/include/port_interp.h
-@@ -30,3 +30,3 @@
-
--#ifdef __3DS__
-+#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
- #define gPortInterpPush(pkt, id, flags)                                                                   \
 diff --git a/include/scene.h b/include/scene.h
 index fbcbc4044225ecbeb3e449d7526a5cf78b8dc142..6d20d23d7856e260f0d0fa2a29618a34f5e2dc24 100644
 --- a/include/scene.h
@@ -311,25 +268,6 @@ index f683be8a03fe958f5b2e1bdc6db1dbadcb14f503..560eae7d73771818df234993f56bb7dc
 +#endif
 +
  #define SRAM_SIZE 0x8000
-diff --git a/include/ultra64/R4300.h b/include/ultra64/R4300.h
-index f2a6042940644d8846c1087c67c771c9193f89a7..a9dda8dd924384c13f45cd00621dfa5f5b45ad53 100644
---- a/include/ultra64/R4300.h
-+++ b/include/ultra64/R4300.h
-@@ -29,3 +29,13 @@
- /* Address conversion macros */
--#ifdef __3DS__
-+#if defined(PORT_RGDS_NATIVE) && defined(_LANGUAGE_C)
-+/* Host pointers are not N64 KSEG aliases. Preserve width until a wire
-+ * command explicitly validates and encodes its 32-bit address. */
-+#define K0_TO_K1(x) ((__UINTPTR_TYPE__)(x))
-+#define K1_TO_K0(x) ((__UINTPTR_TYPE__)(x))
-+#define K0_TO_PHYS(x) ((__UINTPTR_TYPE__)(x))
-+#define K1_TO_PHYS(x) ((__UINTPTR_TYPE__)(x))
-+#define KDM_TO_PHYS(x) ((__UINTPTR_TYPE__)(x))
-+#define PHYS_TO_K0(x) ((__UINTPTR_TYPE__)(x))
-+#define PHYS_TO_K1(x) ((__UINTPTR_TYPE__)(x))
-+#elif defined(__3DS__)
- /* 3DS: host RAM lives at physical-equivalent addresses BELOW 0x10000000 (binary
 diff --git a/include/ultra64/abi.h b/include/ultra64/abi.h
 index 1dda80dbca022698e127bc71a24e9cca1353176b..2068356d63bcad1f8a4638b7f9380803a9ab34e9 100644
 --- a/include/ultra64/abi.h
@@ -397,25 +335,6 @@ index 1dda80dbca022698e127bc71a24e9cca1353176b..2068356d63bcad1f8a4638b7f9380803
 -        _a->words.w1 = (u32)(addr);                                     \
 +        _a->words.w1 = RGDS_AUDIO_ADDRESS(addr);                                     \
  }
-diff --git a/include/ultra64/convert.h b/include/ultra64/convert.h
-index 446ea5e38f2071e4e8b3c6d5c52e542a6bc266aa..b5482effe06d8f421586296e9824757ee5c6a266 100644
---- a/include/ultra64/convert.h
-+++ b/include/ultra64/convert.h
-@@ -13,3 +13,13 @@
-  * macros so the ROM byte-matches. */
--#ifdef __3DS__
-+#ifdef PORT_RGDS_NATIVE
-+/* A host address is not a KSEG0 address. Check before converting. */
-+#define RGDS_PHYSICAL(x) (__extension__ ({ \
-+    __UINTPTR_TYPE__ a_ = (__UINTPTR_TYPE__)(x); \
-+    if (a_ >= 0x80000000ULL) __builtin_trap(); \
-+    (u32)a_; }))
-+#define OS_K0_TO_PHYSICAL(x) RGDS_PHYSICAL(x)
-+#define OS_K1_TO_PHYSICAL(x) RGDS_PHYSICAL(x)
-+#define OS_PHYSICAL_TO_K0(x) ((void*)(__UINTPTR_TYPE__)(x))
-+#define OS_PHYSICAL_TO_K1(x) ((void*)(__UINTPTR_TYPE__)(x))
-+#elif defined(__3DS__)
- #define OS_K0_TO_PHYSICAL(x)    ((u32)(x) >= 0x80000000u ? (u32)((char*)(x)-0x80000000) : (u32)(x))
 diff --git a/include/ultra64/gbi.h b/include/ultra64/gbi.h
 index fe248cdf69e242f1f54d3a87804c75be3f37ab7f..b1f54b90f60001c6462f9e1c74347420dcf8de1a 100644
 --- a/include/ultra64/gbi.h
@@ -628,21 +547,6 @@ index 3e15c49d14e9b6d1037ace21687eb45bf601348d..b97985f0d37f3509f47a7dfe3b8891ce
    u64	*image;		/* texture source address on DRAM */
 +#endif
    u16	phead;		/* pallet number of load header (Between 256 and 511) */
-diff --git a/include/ultra64/ultratypes.h b/include/ultra64/ultratypes.h
-index 743e755ae9194b3d8c24d79b673ed9b810ebfd4e..2001931c1e7e24707ad4bc5ed7ea56636af2dd55 100644
---- a/include/ultra64/ultratypes.h
-+++ b/include/ultra64/ultratypes.h
-@@ -9,4 +9,10 @@ typedef signed short int       s16;
- typedef unsigned short int     u16;
-+#ifdef PORT_RGDS_NATIVE
-+/* N64 scalar ABI: LP64 host pointers are not N64 words. */
-+typedef signed int             s32;
-+typedef unsigned int           u32;
-+#else
- typedef signed long            s32;
- typedef unsigned long          u32;
-+#endif
- typedef signed long long int   s64;
 diff --git a/include/z_en_item00.h b/include/z_en_item00.h
 index 3b79a2388399655473c2caeeeb2944a7ca3ef7e5..93508463ba9240b4d8c4cea4367cf57af95a9959 100644
 --- a/include/z_en_item00.h
@@ -655,154 +559,6 @@ index 3b79a2388399655473c2caeeeb2944a7ca3ef7e5..93508463ba9240b4d8c4cea4367cf57a
 +    u8 rgdsDampeReward;
 +#endif
  } EnItem00; // size = 0x1AC
-diff --git a/port/include/port_minimap.h b/port/include/port_minimap.h
-index a6ed54d4628fc5a52ffc02391711df74b421c2c4..e9f58653b392301579c071b687dc99fded8388d7 100644
---- a/port/include/port_minimap.h
-+++ b/port/include/port_minimap.h
-@@ -2,24 +2,18 @@
- #define PORT_MINIMAP_H
--
--/* PORT: the minimap as data, so the 3DS can draw it on the touch screen instead of
-- * over the top screen. Minimap_Draw fills this each frame it would have drawn the map; positions are
-- * in N64 screen pixels (320x240), exactly where the N64 would have drawn them. */
--
- #define PORT_MINIMAP_MAX_MARKS 16
--
- typedef struct {
--    unsigned int serial; /* bumped on every fill; unchanged = map not drawn this frame */
--    const void* tex;     /* 4-bit texture: I4 (dungeon) or IA4 (overworld) */
--    unsigned char fmt;   /* PORT_MINIMAP_I4 / PORT_MINIMAP_IA4 */
-+    unsigned int serial;
-+    const void* tex;
-+    unsigned char fmt;
-     unsigned char r, g, b;
-     short w, h;
--    short x, y; /* top-left on the N64 screen */
-+    short x, y;
-     unsigned char compass;
--    float playerX, playerY; /* arrow centers on the N64 screen */
--    short playerYaw;        /* shape.rot.y */
-+    float playerX, playerY;
-+    short playerYaw;
-     float startX, startY;
-     short startYaw;
--    unsigned char numIcons; /* dungeon-entrance icons (8x8) */
-+    unsigned char numIcons;
-     short iconX[2], iconY[2];
--    unsigned char numMarks; /* dungeon chests / boss */
-+    unsigned char numMarks;
-     unsigned char markType[PORT_MINIMAP_MAX_MARKS];
-@@ -27,48 +21,51 @@ typedef struct {
- } PortMinimap;
--
- #define PORT_MINIMAP_I4 1
- #define PORT_MINIMAP_IA4 2
--
- extern PortMinimap gPortMinimap;
--extern int gPortMinimapOnBottom; /* 1 = the touch panel shows the map; the top screen does not */
--
--extern const unsigned char* gPortHudIconSeg; /* interfaceCtx->iconItemSegment: B, C-left/down/right icons */
--extern unsigned int gPortHudSerial;           /* bumped by every Interface_Draw */
--extern int gPortHudKeys;                      /* small keys shown by the HUD, -1 = none */
--extern int gPortHudNavi;                      /* Navi wants to talk (the HUD's "Navi" C-up prompt) */
--extern int gPortHudTop;                       /* 1 = the N64 HUD on the top screen (default), 0 = hidden */
--extern volatile int gPortTouchOcarina, gPortTouchBoots; /* touch requests, consumed by z_player.c */
--extern volatile int gPortTouchPage; /* pause page for the next START (-1 = the game's own), z_kaleido_setup.c */
--
--/* PORT (2026-10-07): dungeon floors for the touch screen (z_map_exp.c Map_ExportFloors): the floor list the pause
-- * map page shows, and the map of one floor on request - the pause page's picture (two 48x85 CI4 halves side by
-- * side, game memory layout: byte k at k ^ 7) with its palette (visited rooms, the outline with the Map) */
-+extern int gPortMinimapOnBottom;
-+extern const unsigned char* gPortHudIconSeg;
-+extern unsigned int gPortHudSerial;
-+extern int gPortHudKeys, gPortHudNavi, gPortHudTop;
-+extern volatile int gPortTouchOcarina, gPortTouchBoots, gPortTouchPage;
-+/* Phase 2 touch requests (game thread consumes during safe normal play). */
-+extern volatile int gPortTouchAssignC;
-+extern volatile int gPortTouchAssignSlot;
-+extern volatile int gPortTouchEquip;
- #define PORT_FLOOR_MAX 8
- typedef struct {
--    unsigned int serial;   /* bumped by every update that fills it */
--    int numFloors;         /* 0 = no floor list here (not a dungeon) */
--    unsigned char slot[PORT_FLOOR_MAX];  /* the game's floor slots shown, top floor first */
--    unsigned char label[PORT_FLOOR_MAX]; /* F_* (map.h): 1..8 = 8F..1F, 9.. = B1.. */
--    int curSlot;           /* Link's floor */
--    int mapSlot;           /* the floor whose map is in tex/pal, -1 = none yet */
-+    unsigned int serial;
-+    int numFloors;
-+    unsigned char slot[PORT_FLOOR_MAX];
-+    unsigned char label[PORT_FLOOR_MAX];
-+    int curSlot, mapSlot;
-     const unsigned char* tex;
--    unsigned short pal[16]; /* RGBA5551 */
--    int curRoomIndex;       /* palette index of Link's room on mapSlot's map, -1 = not on it */
-+    unsigned short pal[16];
-+    int curRoomIndex;
- } PortFloorMap;
- extern PortFloorMap gPortFloorMap;
--extern volatile int gPortFloorReq; /* the floor slot the touch screen wants the map of, -1 = none */
--
--/* everything else the panel shows, read from the save by Port_GetHudInfo (ultra_shims.c) */
-+extern volatile int gPortFloorReq;
-+#define PORT_INV_SLOTS 24
-+#define PORT_EQUIP_TYPES 4
- typedef struct {
--    int valid; /* a save is loaded and the game is in normal play mode */
--    int rupees, keys;
--    int health, healthCapacity; /* 16 per heart */
--    int magic, magicCapacity;
--    int boots;      /* EQUIP_VALUE_BOOTS_* (1 kokiri, 2 iron, 3 hover) */
--    int ocarina;    /* item id in the ocarina slot */
-+    int valid, rupees, keys, health, healthCapacity, magic, magicCapacity, boots, ocarina;
-     unsigned char cItem[3], cDisabled[3];
--    short cAmmo[3]; /* -1 = no counter */
-+    short cAmmo[3];
-+    int linkAge;
-+    int walletCapacity;
-+    unsigned char bItem, bDisabled;
-+    unsigned char invItems[PORT_INV_SLOTS];
-+    short invAmmo[PORT_INV_SLOTS];
-+    unsigned char cSlots[3];
-+    unsigned char equipVal[PORT_EQUIP_TYPES];
-+    unsigned short equipOwned;
-+    unsigned char bgsFlag;
-+    unsigned int questItems;
-+    short gsTokens;
-+    unsigned char dungeonItems;
-+    unsigned char agonyActive;
-+    unsigned char targetActive;
-+    short targetHp, targetMaxHp;
-+    unsigned char touchSafe;
- } PortHudInfo;
- void Port_GetHudInfo(PortHudInfo* h);
--
- #endif
-diff --git a/port/include/segment_symbols.h b/port/include/segment_symbols.h
-index 28e159fc80878848d07380a09f107dd466a8504d..9cdd36a998ee4ad2cdcf3e6f01fe25aa13486608 100644
---- a/port/include/segment_symbols.h
-+++ b/port/include/segment_symbols.h
-@@ -12,3 +12,7 @@
- #include "versions.h"
-+#ifdef PORT_RGDS_REPACKED_ASSETS
-+#include <3ds_segment_consts.h> /* generated plan directory precedes port/include */
-+#else
- #include "3ds_segment_consts.h"
-+#endif
-
-diff --git a/port/include/segmented_address.h b/port/include/segmented_address.h
-index bd3948d3845e974df782b2ed39250045632b2ac3..863716d8471bd1841adca7d5be90772cbfd29b42 100644
---- a/port/include/segmented_address.h
-+++ b/port/include/segmented_address.h
-@@ -64,2 +64,8 @@ static inline void* PortSegmentedToVirtual(uintptr_t addr) {
-     return (void*)v;
-+#elif defined(PORT_RGDS_NATIVE)
-+    if (addr == 0 || addr >= 0x10000000u) return (void*)addr;
-+    v = gSegments[SEGMENT_NUMBER(addr)];
-+    if (!v) __builtin_trap();
-+    if (v > (__UINTPTR_TYPE__)-1 - SEGMENT_OFFSET(addr)) __builtin_trap();
-+    return (void*)(v + SEGMENT_OFFSET(addr));
- #else
 diff --git a/port/src/audio_microcode.c b/port/src/audio_microcode.c
 index 69c48b6f939970678f6f96a76437b96cdf31b213..bf5cf94011b7586b46eab7c0b029cb1d40a93e88 100644
 --- a/port/src/audio_microcode.c
@@ -2097,16 +1853,6 @@ index 0032ed878251a90ea870b57e3c75884ea06e88de..fa873f14f5e66cbb836880a500ded392
 +}
 +#endif
  void gfx_end_frame(void) {
-diff --git a/port/src/gfx/gfx_pc.h b/port/src/gfx/gfx_pc.h
-index 6903597c02dbbce83c61bbb8414f4d7b48e1ab9e..7ba12d10b56c166e4b6cfd303bdcc36072d42180 100755
---- a/port/src/gfx/gfx_pc.h
-+++ b/port/src/gfx/gfx_pc.h
-@@ -17,2 +17,5 @@ void gfx_run(Gfx *commands);
- void gfx_end_frame(void);
-+#ifdef PORT_RGDS_NATIVE
-+int gfx_rgds_record_frame(Gfx *commands);
-+#endif
-
 diff --git a/port/src/jpeg_port.c b/port/src/jpeg_port.c
 index d0d37fd4f768fdc18b91c6f048198134f1e680ca..b947b5be75d842299d074c385234d33b7d97a04c 100644
 --- a/port/src/jpeg_port.c
@@ -2214,16 +1960,6 @@ index d0d37fd4f768fdc18b91c6f048198134f1e680ca..b947b5be75d842299d074c385234d33b
 +    }
 +#endif
      return ok;
-diff --git a/port/src/port_link_stubs.c b/port/src/port_link_stubs.c
-index a5edd3b99df5eefc7d86a6d444ba70946b31250d..2aa6e8bc8502173b97a2d320c7f30566afd8f314 100644
---- a/port/src/port_link_stubs.c
-+++ b/port/src/port_link_stubs.c
-@@ -16,3 +16,5 @@ void n64dd_SetDiskVersion() {}
-  * gameplay path needs real sprintf output. */
-+#ifndef PORT_RGDS_NATIVE
- int _Printf() { return 0; }
-+#endif
-
 diff --git a/port/src/ultra_shims.c b/port/src/ultra_shims.c
 index f0c52473552079924bed1def894a1a869ee4e98c..59cb054f6b40775bfb529f2754ad5b0e85455e7d 100644
 --- a/port/src/ultra_shims.c
