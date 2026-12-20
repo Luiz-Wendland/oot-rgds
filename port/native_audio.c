@@ -9,6 +9,91 @@
 
 extern DmaHandler sDmaHandler;
 
+void rgds_audio_mix_player(SequencePlayer *p) {
+    extern f32 PortRgds_AudioChannelGain(s32 isSfx);
+    f32 gain = 1.0f, volume;
+    s32 i;
+    if (p->fadeTimer) {
+        p->fadeVolume += p->fadeVelocity;
+        if (p->fadeVolume > 1.0f) p->fadeVolume = 1.0f;
+        if (p->fadeVolume < 0.0f) p->fadeVolume = 0.0f;
+        p->recalculateVolume = true;
+        if (!--p->fadeTimer && p->state == 2) {
+            AudioSeq_SequencePlayerDisable(p);
+            return;
+        }
+    }
+    for (i = 0; i < 4; i++) {
+        if (p == &gAudioCtx.seqPlayers[i]) {
+            gain = PortRgds_AudioChannelGain(i == 2);
+            break;
+        }
+    }
+    volume = p->fadeVolume * p->fadeVolumeScale * gain;
+    if (volume != p->appliedFadeVolume) p->recalculateVolume = true;
+    if (p->recalculateVolume) p->appliedFadeVolume = volume;
+    for (i = 0; i < 16; i++) {
+        if (p->channels[i]->enabled == 1)
+            Audio_SequenceChannelProcessSound(p->channels[i], p->recalculateVolume, p->applyBend);
+    }
+    p->recalculateVolume = false;
+}
+
+/* Sequence envelopes are big endian. Soundfont envelopes are already native.
+ * Resolve aliases before measuring the remaining span in the sequence. */
+static u32 sequence_bytes(const EnvelopePoint *env) {
+    AudioTable *table = gAudioCtx.sequenceTable;
+    s32 i;
+    if (!table || table->header.numEntries <= 0) return 0;
+    for (i = 0; i < 4 && i < gAudioCtx.audioBufferParameters.numSequencePlayers; i++) {
+        SequencePlayer *p = &gAudioCtx.seqPlayers[i];
+        AudioTableEntry *entry;
+        uintptr_t offset;
+        if (!p->seqData || p->seqId >= table->header.numEntries) continue;
+        entry = &table->entries[p->seqId];
+        if (!entry->size) {
+            if (entry->romAddr >= (u32)table->header.numEntries) continue;
+            entry = &table->entries[entry->romAddr];
+        }
+        if ((uintptr_t)env < (uintptr_t)p->seqData) continue;
+        offset = (uintptr_t)env - (uintptr_t)p->seqData;
+        if (offset < entry->size) return entry->size - offset;
+    }
+    return 0;
+}
+
+f32 rgds_audio_envelope(AdsrState *a) {
+    u8 state = a->action.s.state;
+    EnvelopePoint *base = a->envelope, point;
+    u32 bytes, hops;
+    u8 index;
+    if ((state != ADSR_STATE_INITIAL && state != ADSR_STATE_START_LOOP && state != ADSR_STATE_LOOP) ||
+        (state == ADSR_STATE_INITIAL && a->action.s.hang)) return Audio_AdsrUpdate(a);
+    bytes = sequence_bytes(base);
+    if (!bytes) return Audio_AdsrUpdate(a);
+    index = state == ADSR_STATE_LOOP ? a->envIndex : 0;
+    /* Follow jumps in guest storage, then let the original ADSR state machine
+     * consume one native point. A byte index has only 256 possible targets. */
+    for (hops = 0; hops < 256 && index < bytes / sizeof(point); hops++) {
+        const u8 *raw = (const u8 *)base + index * sizeof(point);
+        f32 value;
+        point.delay = (s16)(raw[0] * 256 + raw[1]);
+        point.arg = (s16)(raw[2] * 256 + raw[3]);
+        if (point.delay == ADSR_GOTO) {
+            index = (u8)point.arg;
+            continue;
+        }
+        a->envIndex = 0;
+        a->envelope = &point;
+        value = Audio_AdsrUpdate(a);
+        a->envelope = base;
+        a->envIndex += index;
+        return value;
+    }
+    a->action.s.state = ADSR_STATE_DISABLED;
+    return 0.0f;
+}
+
 void* rgds_audio_dma_sample_data(u32 devAddr, u32 size, s32 arg2, u8* dmaIndexRef, s32 medium) {
     SampleDma* dma;
     s32 hasDma = false;

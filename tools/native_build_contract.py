@@ -168,6 +168,12 @@ def compiled_report(root,donor,available,expected):
     build=donor/"build/rgds-romfree"
     manifest=build/"player/code-objects.txt"
     validate_objects(expected,rows(manifest.read_text()))
+    for unit,native,original in (
+            ("seqplayer","rgds_audio_mix_player","Audio_SequencePlayerProcessSound"),
+            ("playback","rgds_audio_envelope","Audio_AdsrUpdate")):
+        consumer=Elf(build/"src/audio/internal"/(unit+".o"))
+        imports={s[0] for s in consumer.symbols() if s[5]==0}
+        require(native in imports and original not in imports,"incorrect audio call target: "+unit)
     selector=(root/"port/native_donor_paths.h").resolve()
     for name in DONOR_PATHS | DONOR_HOST:
         obj=build/Path(name).with_suffix(".o")

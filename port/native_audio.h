@@ -2,6 +2,8 @@
 #define RGDS_NATIVE_AUDIO_H
 #include "audio.h"
 #include <stdint.h>
+void rgds_audio_mix_player(SequencePlayer *player);
+f32 rgds_audio_envelope(AdsrState *adsr);
 void *rgds_audio_dma_sample_data(u32 devAddr, u32 size, s32 arg2, u8 *dmaIndexRef, s32 medium);
 s32 rgds_audio_dma(OSIoMesg *mesg, u32 priority, s32 direction, u32 devAddr, void *ramAddr,
     u32 size, OSMesgQueue *reqQueue, s32 medium, const char *dmaFuncType);

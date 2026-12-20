@@ -14,8 +14,8 @@ def between(s, a, b):
     start = s.index(a)
     return s[start:s.index(b, start)]
 
-effects = read("src/audio/internal/effects.c")
-mix = between(effects, "void Audio_SequencePlayerProcessSound(SequencePlayer* seqPlayer) {", "\n/**")
+effects = (root / "port/native_audio.c").read_text()
+mix = between(effects, "void rgds_audio_mix_player(SequencePlayer *p) {", "\n/* Sequence envelopes")
 sc = read("src/overlays/actors/ovl_En_Kakasi2/z_en_kakasi2.c")
 assert sc.count("extern int PortRgds_InstantScarecrowEnabled(void);") == 1
 assert "play->msgCtx.ocarinaMode = OCARINA_MODE_04;" in sc
@@ -39,6 +39,7 @@ src = r'''
 #include <math.h>
 #include <string.h>
 #define PORT_RGDS_NATIVE 1
+#define Audio_SequencePlayerProcessSound rgds_audio_mix_player
 typedef int s32;
 typedef float f32;
 typedef struct {int enabled;} SequenceChannel;
@@ -151,7 +152,7 @@ int main(void){
     Block b={0};int ticks=0;while(!block_tick(&b)&&++ticks<30){}assert(ticks<30&&b.pushDist==20);
     int slow=ticks;assert(rgds_settings_set(RGDS_FAST_BLOCK_PUSH,1));
     b=(Block){0};ticks=0;while(!block_tick(&b)&&++ticks<30){}assert(ticks<slow&&b.pushDist==20&&b.stateFlags==PUSHBLOCK_PUSH);
-    puts("PASS: actual donor mixer, fades/reset, scarecrow gate, King Zora speed, chest branch, ocarina wait, block endpoint");
+    puts("PASS: native mixer, fades/reset, scarecrow gate, King Zora speed, chest branch, ocarina wait, block endpoint");
     return 0;
 }
 '''

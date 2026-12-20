@@ -25,7 +25,7 @@ materialize the pinned source into an ignored local checkout:
     python3 tools/native_workspace.py verify
 
 Preparation applies `native-base.diff` once and checks its Git tree against
-`9ba51b742a582356dbfb7202a04ca262bb47a6b6`. The receipt records the base SHA-256. Use a fresh checkout
+`f9a2cb70559901e2e59e7214e3db25eeb72ddffc`. The receipt records the base SHA-256. Use a fresh checkout
 and receipt when migrating from schema 1. Only `--compare-legacy` replays
 the historical series in a separate checkout. That checkout must reproduce
 `f70158ddd392006db6b6318ad7d7b80d3040c27a` (89 inputs at `1580acb`).
@@ -37,7 +37,7 @@ fetch that commit before adding `--compare-legacy` to the prepare command:
 
 The normal workspace, build, tests and package do not require this fetch.
 
-Eighty-two paths may differ. The native combiner ABI includes the replay alpha threshold. Native room JPEG decoding processes one MCU at a time and commits the image only after a successful scan. The save session owns the SRAM device offset and
+Eighty-three paths may differ. Only seqplayer and playback select the native mixer and sequence envelope reader. The native combiner ABI includes the replay alpha threshold. Native room JPEG decoding processes one MCU at a time and commits the image only after a successful scan. The save session owns the SRAM device offset and
 serializer API. Native cutscene declarations and the LP64 buffer extents
 are supplied by the port. `port/native_platform_abi.h` binds LP64 guest
 scalars, address conversion and interpolation before donor includes. `port/abi/`

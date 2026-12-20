@@ -183,11 +183,18 @@ done
 echo 'PASS: donor LP64 soundfont graph layout and native envelopes'
 
 # Compile the other actual audio units affected by native graph/cache changes.
-for src in heap effects playback; do
+for src in heap effects playback seqplayer; do
     donor_options "src/audio/internal/$src.c"
+    if [[ "$src" == seqplayer ]]; then extra+=(-DMML_VERSION=MML_VERSION_OOT); fi
     "$cc" "${flags[@]}" "${extra[@]}" -ffunction-sections -fdata-sections \
         -c "$donor/src/audio/internal/$src.c" -o "$tmp/$src.o"
 done
+aarch64-linux-gnu-nm -u "$tmp/playback.o" | grep -w rgds_audio_envelope
+aarch64-linux-gnu-nm -u "$tmp/seqplayer.o" | grep -w rgds_audio_mix_player
+"$cc" "${flags[@]}" -c "$repo/tests/native-envelope.c" -o "$tmp/envelope.o"
+"$cc" -static -no-pie -Wl,--gc-sections "$tmp/envelope.o" "$tmp/native_audio.o" "$tmp/effects.o" -o "$tmp/envelope"
+qemu-aarch64 "$tmp/envelope"
+echo 'PASS: aliased sequence ADSR, jump bounds, cycle rejection and native envelope'
 "$cc" "${flags[@]}" -c "$repo/port/native_audio_heap.c" -o "$tmp/audio_heap.o"
 "$cc" "${flags[@]}" -ffunction-sections -fdata-sections \
     -c "$repo/tests/native-font64-runtime.c" -o "$tmp/font-runtime.o"

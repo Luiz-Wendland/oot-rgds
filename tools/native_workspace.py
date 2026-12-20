@@ -17,7 +17,7 @@ BASE = ROOT / "native-base.diff"
 HISTORY = "1580acbcffe0fd0976d8b9112d79ef7c5e7c9661"
 HISTORY_INPUTS = "abb21ca47779d47fa77f29028a405e7de8f9d61a"
 LEGACY_TREE = "f70158ddd392006db6b6318ad7d7b80d3040c27a"
-BASE_TREE = "9ba51b742a582356dbfb7202a04ca262bb47a6b6"
+BASE_TREE = "f9a2cb70559901e2e59e7214e3db25eeb72ddffc"
 
 REVIEWED_PATHS = [
     "include/buffers.h",
@@ -45,6 +45,7 @@ REVIEWED_PATHS = [
     "port/src/ultra_shims2.c",
     "port/src/zbuffer_port.c",
     "src/audio/game/general.c",
+    "src/audio/internal/effects.c",
     "src/audio/internal/load.c",
     "src/audio/internal/os.c",
     "src/audio/internal/playback.c",

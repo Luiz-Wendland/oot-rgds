@@ -7,4 +7,8 @@ donor_options() {
     if grep -Fxq "$1" <<<"$selected"; then
         extra=(-include "$repo/port/native_donor_paths.h")
     fi
+    case "$1" in
+        src/audio/internal/seqplayer.c) extra+=(-DAudio_SequencePlayerProcessSound=rgds_audio_mix_player);;
+        src/audio/internal/playback.c) extra+=(-DAudio_AdsrUpdate=rgds_audio_envelope);;
+    esac
 }

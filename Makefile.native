@@ -212,6 +212,8 @@ DONOR_PATH_SRCS := port/src/ultra_shims2.c src/audio/game/general.c src/audio/in
   src/code/z_skin_matrix.c src/code/z_view.c src/libultra/gu/cosf.c \
   src/libultra/gu/sinf.c
 $(addprefix $(BUILD)/,$(DONOR_PATH_SRCS:.c=.o)): private CC_FLAGS += -include $(NATIVE_ROOT)/port/native_donor_paths.h
+$(BUILD)/src/audio/internal/seqplayer.o: private CC_FLAGS += -DAudio_SequencePlayerProcessSound=rgds_audio_mix_player
+$(BUILD)/src/audio/internal/playback.o: private CC_FLAGS += -DAudio_AdsrUpdate=rgds_audio_envelope
 .PHONY: native-donor-paths
 native-donor-paths:
 	@printf '%s\n' $(DONOR_PATH_SRCS)
