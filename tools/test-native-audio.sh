@@ -184,7 +184,7 @@ for src in heap effects playback; do
     "$cc" "${flags[@]}" -ffunction-sections -fdata-sections \
         -c "$donor/src/audio/internal/$src.c" -o "$tmp/$src.o"
 done
-"$cc" "${flags[@]}" -c "$donor/src/buffers/audio_heap.c" -o "$tmp/audio_heap.o"
+"$cc" "${flags[@]}" -c "$repo/port/native_audio_heap.c" -o "$tmp/audio_heap.o"
 "$cc" "${flags[@]}" -ffunction-sections -fdata-sections \
     -c "$repo/tests/native-font64-runtime.c" -o "$tmp/font-runtime.o"
 "$cc" -static -no-pie -Wl,--gc-sections,-Ttext-segment=0x20000000 \

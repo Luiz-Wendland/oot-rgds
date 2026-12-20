@@ -17,13 +17,14 @@ BASE = ROOT / "native-base.diff"
 HISTORY = "1580acbcffe0fd0976d8b9112d79ef7c5e7c9661"
 HISTORY_INPUTS = "abb21ca47779d47fa77f29028a405e7de8f9d61a"
 LEGACY_TREE = "f70158ddd392006db6b6318ad7d7b80d3040c27a"
-BASE_TREE = "e3bb496f3413dded3961fd86b1ecd0257862bae9"
+BASE_TREE = "81d6b4bae114288cc1372e4692c30b3025ec4b47"
 
 REVIEWED_PATHS = [
     "include/rgds_rom_payload.h",
     "port/src/arena_shim.c",
     "port/src/dma_shim.c",
     "port/src/gfx/gfx_pc.c",
+    "port/src/sched_shim.c",
     "port/src/syscfb_shim.c",
     "port/src/ultra_shims2.c",
     "port/src/zbuffer_port.c",
@@ -36,6 +37,8 @@ REVIEWED_PATHS = [
     "src/audio/tables/samplebank_table.c",
     "src/audio/tables/sequence_table.c",
     "src/audio/tables/soundfont_table.c",
+    "src/buffers/audio_heap.c",
+    "src/code/code_n64dd_800AD410.c",
     "src/code/game.c",
     "src/code/sys_matrix.c",
     "src/code/z_camera.c",
@@ -54,6 +57,7 @@ REVIEWED_PATHS = [
     "src/code/z_sram.c",
     "src/code/z_view.c",
     "src/libultra/gu/cosf.c",
+    "src/libultra/gu/mtxutil.c",
     "src/libultra/gu/sinf.c",
     "src/overlays/actors/ovl_Arrow_Fire/z_arrow_fire.c",
     "src/overlays/actors/ovl_Arrow_Ice/z_arrow_ice.c",

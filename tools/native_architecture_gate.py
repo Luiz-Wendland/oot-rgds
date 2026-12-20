@@ -103,6 +103,10 @@ INPUT_OS = STD | set("dirent.h errno.h fcntl.h linux/input.h sys/ioctl.h time.h 
 PAD = ports("banana_hotkeys.h banana_physical_input.h")
 POLICIES = [
     ("donor-paths","native_donor_paths.h",set(),{"color.h","segmented_address.h"}),
+    ("matrix","native_matrix.c",set(),{"ultra64.h"}),
+    ("scheduler","native_scheduler.c",set(),{"ultra64.h","sched.h"}),
+    ("disk-probe","native_retail_dd.c",set(),{"ultra64.h","n64dd.h"}),
+    ("audio-heap","native_audio_heap.c",set(),{"ultra64/ultratypes.h","alignment.h","buffers.h"}),
     ("cpu-depth","native_depth.c",set(),STD),
     ("system-memory","native_syscfb.c native_system_arena.c",ports("native_lowmem.h"),STD|{"sys_cfb.h","libc64/malloc.h"}),
     ("audio-tables","native_samplebank_table.c native_sequence_table.c native_soundfont_table.c",set(),

@@ -19,7 +19,7 @@ if nm -u "$repo/build/donor-p0/gfx_pc.o" | grep -E 'gfx_citro3d_|svc[A-Z]|Port3d
     echo "unexpected 3DS dependency in real donor interpreter" >&2
     exit 1
 fi
-# Compile the original matrix implementation in the donor's freestanding
+# Compile the native matrix implementation in the donor's freestanding
 # world, like Makefile.3ds. Do not mix N64 libc declarations with glibc.
 # The native pointer and size_t widths here follow the LP64 toolchain.
 gcc_inc=$("$cc" -print-file-name=include)
@@ -27,7 +27,7 @@ gcc_inc=$("$cc" -print-file-name=include)
     -nostdinc -isystem "$gcc_inc" "${defs[@]}" -DCOMPILER_GCC -DNON_MATCHING -DAVOID_UB \
     -D_MIPS_SZINT=32 -D_MIPS_SZLONG=64 -D_MIPS_SZPTR=64 \
     "${incs[@]}" -I"$donor/include/libc" \
-    -c "$donor/src/libultra/gu/mtxutil.c" -o "$repo/build/donor-p0/mtxutil.o"
+    -c "$repo/port/native_matrix.c" -o "$repo/build/donor-p0/mtxutil.o"
 sdl_flags=()
 sdl_libs=()
 read -r -a sdl_flags <<< "$(pkg-config --cflags sdl2)"

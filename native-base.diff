@@ -2224,16 +2224,6 @@ index a5edd3b99df5eefc7d86a6d444ba70946b31250d..2aa6e8bc8502173b97a2d320c7f30566
  int _Printf() { return 0; }
 +#endif
 
-diff --git a/port/src/sched_shim.c b/port/src/sched_shim.c
-index 43d7ea8330b44056283cdcffdc6627fcc52c53dd..095f0036817c6032da2c690563b87abb1b614cfa 100644
---- a/port/src/sched_shim.c
-+++ b/port/src/sched_shim.c
-@@ -42,3 +42,5 @@ static void Sched_RunTask(OSScTask* task) {
-         extern void Port3ds_AudioTaskRun(void* task);
-+#ifndef PORT_RGDS_NATIVE
-         _Static_assert(sizeof(OSTask) == 64, "audio_3ds.c copies OSTask as 64 bytes");
-+#endif /* Linux uses the actual OSTask type, not an opaque 64-byte copy. */
-         Port3ds_AudioTaskRun(&task->list);
 diff --git a/port/src/ultra_shims.c b/port/src/ultra_shims.c
 index f0c52473552079924bed1def894a1a869ee4e98c..59cb054f6b40775bfb529f2754ad5b0e85455e7d 100644
 --- a/port/src/ultra_shims.c
@@ -2889,34 +2879,6 @@ index c40b9de68ba48aa9f6e7873c1cb7fd163d8b6215..b77abf864d4e89e9383e318bd9731e9c
      }
 +    return rgds_audio_reset_message(resetMessage, gAudioCtx.specId);
  }
-diff --git a/src/buffers/audio_heap.c b/src/buffers/audio_heap.c
-index b8e0e336e76b61e6329b38c0ecd65f8b2eb51ec1..c362842c0cabf628ec951888553d6a3d68e5a341 100644
---- a/src/buffers/audio_heap.c
-+++ b/src/buffers/audio_heap.c
-@@ -4,2 +4,6 @@
-
-+#ifdef PORT_RGDS_NATIVE
-+ALIGNED(16) u8 gAudioHeap[0x200000];
-+#else
- ALIGNED(16) u8 gAudioHeap[0x38000];
-+#endif
-diff --git a/src/code/code_n64dd_800AD410.c b/src/code/code_n64dd_800AD410.c
-index 1509b7223ba375606e9f87ac1e3a6fdfb8953056..fd80214a5870d89d40c1aa0a6277bf5f0d71088f 100644
---- a/src/code/code_n64dd_800AD410.c
-+++ b/src/code/code_n64dd_800AD410.c
-@@ -13,2 +13,8 @@ void func_800AD410(void) {
-     if (!D_80121210) {
-+#ifdef PORT_RGDS_NATIVE
-+        /* Retail cartridge port: no physical 64DD is attached. Do not
-+         * DMA a MIPS overlay into an N64 address or execute it on ARM. */
-+        D_80121210 = true;
-+        D_80121211 = false;
-+#else
-         DMA_REQUEST_SYNC(_n64ddSegmentStart, (uintptr_t)_n64ddSegmentRomStart,
-@@ -19,2 +25,3 @@ void func_800AD410(void) {
-         if (D_80121211) {}
-+#endif
-     }
 diff --git a/src/code/graph.c b/src/code/graph.c
 index 6e1a38695f5d9983c036551eab0096d0698005c7..c195266a317d6a602b947495a2a12cfd86870b2a 100644
 --- a/src/code/graph.c
@@ -4284,15 +4246,6 @@ index 4f07b0ddd7c532cd9894e0e34b6eeeef221535db..c025be0ce6a6595c45ca184438f31c0c
 -#ifdef __3DS__
 +#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
      gPortInterpPop(POLY_OPA_DISP++);
-diff --git a/src/libultra/gu/mtxutil.c b/src/libultra/gu/mtxutil.c
-index a6a3defa0098d306cf99dc84d694d849a4a59745..470ea41dd445dc38ad4c46d4de9f01ed11cc92ac 100644
---- a/src/libultra/gu/mtxutil.c
-+++ b/src/libultra/gu/mtxutil.c
-@@ -15,3 +15,3 @@ void guMtxF2L(f32 mf[4][4], Mtx* m) {
-             *(ai++) = (e1 & 0xFFFF0000) | ((e2 >> 16) & 0xFFFF);
--            *(af++) = ((e1 << 16) & 0xFFFF0000) | (e2 & 0xFFFF);
-+*(af++) = (s32)(((u32)e1 << 16) | ((u32)e2 & 0xFFFFu));
-         }
 diff --git a/src/overlays/actors/ovl_En_Dnt_Demo/z_en_dnt_demo.c b/src/overlays/actors/ovl_En_Dnt_Demo/z_en_dnt_demo.c
 index 4e259d3295a097082567a50d754b4d20436f705c..49fee1769684c79fcd4d53d926af8dfe394f32b6 100644
 --- a/src/overlays/actors/ovl_En_Dnt_Demo/z_en_dnt_demo.c

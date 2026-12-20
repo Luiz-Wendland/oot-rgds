@@ -134,7 +134,7 @@ b=ends[0]+2
 Path(sys.argv[2]).write_text('#include "cutscene.h"\n#include "memory_utils.h"\n'+''.join(lines[a:b]))
 PY
 "$cc" "${flags[@]}" -Werror=implicit-function-declaration -c "$tmp/normalizer.c" -o "$tmp/normalizer.o"
-"$cc" "${flags[@]}" -c "$donor/src/code/code_n64dd_800AD410.c" -o "$tmp/retail-dd.o"
+"$cc" "${flags[@]}" -c "$repo/port/native_retail_dd.c" -o "$tmp/retail-dd.o"
 "$cc" "${flags[@]}" -c "$repo/tests/native-cutscene.c" -o "$tmp/cutscene-test.o"
 "$cc" -static -no-pie -Wl,-Ttext-segment=0x20000000 "$tmp/cutscene-test.o" "$tmp/normalizer.o" "$tmp/retail-dd.o" -o "$tmp/cutscene-test"
 "$qemu" "$tmp/cutscene-test"
@@ -162,9 +162,13 @@ echo 'PASS: AArch64 crash record and signal exit status including SIGTRAP'
 
 # Reproduce the first logo destructor's SRAM initialization on AArch64.
 # Link real z_sram, SsSram, PI dispatch and donor file-backed SRAM.
-for src in src/code/z_sram.c src/code/z_ss_sram.c port/src/ultra_shims.c port/src/ultra_shims2.c port/src/ultra_shims3.c; do
+selected="$(make -s --no-print-directory -C "$donor" -f "$repo/Makefile.native" CC="$cc" ARCH= native-donor-paths)"
+donor_options() {
     extra=()
-    if [[ "$src" == port/src/ultra_shims2.c ]]; then extra=(-include "$repo/port/native_donor_paths.h"); fi
+    if grep -Fxq "$1" <<<"$selected"; then extra=(-include "$repo/port/native_donor_paths.h"); fi
+}
+for src in src/code/z_sram.c src/code/z_ss_sram.c port/src/ultra_shims.c port/src/ultra_shims2.c port/src/ultra_shims3.c; do
+    donor_options "$src"
     "$cc" "${flags[@]}" "${extra[@]}" -DPORT_RGDS_REPACKED_ASSETS -DNDEBUG -ffunction-sections -fdata-sections \
         -I"$repo/port" -c "$donor/$src" -o "$tmp/$(basename "$src" .c)-sram.o"
 done
@@ -182,15 +186,22 @@ echo 'PASS: real AArch64 save creation, slot padding, copy, backup repair, erase
 
 # Real donor libultra math, including the title projection and Epona's
 # independent skin matrix packer. GC removes unrelated engine routines.
-for src in src/libultra/gu/cosf.c src/libultra/gu/sinf.c src/libultra/gu/perspective.c src/libultra/gu/mtxutil.c src/code/z_skin_matrix.c port/src/misc_freestanding.c; do
-    "$cc" "${flags[@]}" -DNDEBUG -fno-strict-aliasing -ffunction-sections -fdata-sections \
+for src in src/libultra/gu/cosf.c src/libultra/gu/sinf.c src/libultra/gu/perspective.c src/code/z_skin_matrix.c port/src/misc_freestanding.c; do
+    donor_options "$src"
+    "$cc" "${flags[@]}" "${extra[@]}" -DNDEBUG -fno-strict-aliasing -ffunction-sections -fdata-sections \
         -c "$donor/$src" -o "$tmp/$(basename "$src" .c)-math.o"
 done
+"$cc" "${flags[@]}" -fno-strict-aliasing -ffunction-sections -fdata-sections \
+    -c "$repo/port/native_matrix.c" -o "$tmp/native-matrix-math.o"
 "$cc" "${flags[@]}" -fno-strict-aliasing -ffunction-sections -fdata-sections \
     -c "$repo/tests/native-math.c" -o "$tmp/math-test.o"
 "$cc" -static -no-pie -Wl,--gc-sections "$tmp/math-test.o" "$tmp/"*-math.o -o "$tmp/math-test"
 "$qemu" "$tmp/math-test"
 echo 'PASS: native donor libultra trig, perspective and signed skin matrix packing'
+"$cc" "${flags[@]}" -static -no-pie "$repo/port/native_scheduler.c" \
+    "$repo/tests/native-scheduler.c" -o "$tmp/scheduler-test"
+"$qemu" "$tmp/scheduler-test"
+echo 'PASS: LP64 graphics/audio task identity, swap flags and FIFO acknowledgements'
 
 
 # The actual retail Font_LoadOrderedFont path that failed after the logo.
