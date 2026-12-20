@@ -13,6 +13,7 @@ int main(void)
     _Alignas(8) uint8_t source[64];
     uint8_t output[64];
     struct RgdsTmemImportPlan plan;
+    uint8_t keys[512] = {0};
     for (unsigned i=0; i<sizeof source; ++i) source[i]=(uint8_t)(i+1);
     for (unsigned mask=0; mask<=7; mask=mask ? mask+4 : 3) {
         swizzle=mask;
@@ -42,11 +43,25 @@ int main(void)
                 struct RgdsTmemView view={.tmem=base,.line_size_bytes=8,.siz=size,.lrt=12,
                     .lrs=4,.pitch=8,.loaded_line=row,.loaded_size=row*4};
                 assert(!rgds_tmem_shadow_plan(&state,&view,0,&plan));
+                struct RgdsTmemImport direct = rgds_tmem_import(&state,&view,0,source,row+8,keys);
+                assert(direct.key==source && direct.stride==row+8 && direct.row==row);
+                assert(!direct.shadow && direct.bytes==4*row && !state.revision);
                 /* A different slot requires materialization even with the same pitch. */
                 assert(rgds_tmem_shadow_plan(&state,&view,1,&plan)==row*4);
                 assert(state.revision==state.serial);
                 rgds_tmem_shadow_gather(&state,output,&plan);
                 for (unsigned i=0;i<4*row;++i) assert(output[i]==source[i^mask]);
+                struct RgdsTmemImport snapshot = rgds_tmem_import(&state,&view,1,NULL,0,keys);
+                assert(snapshot.key==keys+base && snapshot.row==8 && snapshot.stride==8);
+                assert(snapshot.shadow==4*row && snapshot.bytes==snapshot.shadow);
+                uint8_t copy[64]={0};
+                assert(!rgds_tmem_materialize(&state,&view,&snapshot,copy,4*row-1,true));
+                assert(!copy[0]);
+                assert(rgds_tmem_materialize(&state,&view,&snapshot,copy,sizeof copy,true)==4*row);
+                assert(!memcmp(copy,output,4*row));
+                copy[0]=0;
+                assert(rgds_tmem_materialize(&state,&view,&snapshot,copy,sizeof copy,false)==4*row);
+                assert(!copy[0]); /* the eager path must not gather twice */
             }
         }
     }

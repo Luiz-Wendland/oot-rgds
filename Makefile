@@ -10,7 +10,9 @@ SDL_TEST_GL_DRIVER ?= libGL.so.1
 MODULES = gfx_rgds_gles rgds_shader_source rgds_texture_resources rgds_replay_record rgds_replay_state rgds_compositor rgds_render_targets rgds_panel banana_platform platform_identity platform_controller platform_evdev platform_lifecycle platform_display platform_settings platform_ui banana_audio frame_clock dobra_frame rgds_settings rgds_settings_store rgds_settings_panel perf_overlay rgds_autosave rgds_savestate
 .PHONY: all test clean target-modules host-module-census
 all: test
-test: build/cartridge_fixture build/native_sram_fixture build/tmem_fixture build/gpu_timer_fixture build/mote_fixture
+test: build/cartridge_fixture build/native_sram_fixture build/tmem_fixture build/gpu_timer_fixture build/mote_fixture build/pose_fixture
+build/pose_fixture: port/rgds_pose.h port/rgds_clip.h tests/pose_fixture.c | build
+	$(CC) $(CFLAGS) $(WARN) -fsanitize=undefined -fno-sanitize-recover=undefined -Iport tests/pose_fixture.c -o $@
 build/mote_fixture: port/rgds_mote_trace.h tests/mote_fixture.c | build
 	$(CC) $(CFLAGS) $(WARN) -Iport tests/mote_fixture.c -o $@
 build/gpu_timer_fixture: port/rgds_gpu_timer.h tests/gpu_timer_fixture.c | build
@@ -158,6 +160,7 @@ test: build/shader_pool_fixture build/shader_pool_reference_fixture build/materi
 	./build/cartridge_fixture
 	./build/native_sram_fixture
 	./build/tmem_fixture
+	./build/pose_fixture
 	./build/gpu_timer_fixture
 	./build/mote_fixture
 	./build/desktop_input_fixture build/desktop-input-test.txt

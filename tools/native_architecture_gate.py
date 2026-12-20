@@ -130,6 +130,7 @@ POLICIES = [
     ("play-hud","native_play_hud.c native_play_hud.h",set(),
      set("sfx.h audio.h play_state.h player.h save.h inventory.h".split())),
     ("clip","rgds_clip.h",set(),STD),
+    ("pose","rgds_pose.h",ports("rgds_clip.h"),STD),
     ("mote-trace","rgds_mote_trace.h",set(),STD),
     ("soundfont","native_soundfont.c native_soundfont.h",ports("font64.h font64_cache.h"),STD|{"audio.h","array_count.h"}),
     ("cutscene","native_cutscene.c native_cutscene.h",set(),

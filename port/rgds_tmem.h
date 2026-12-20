@@ -339,4 +339,41 @@ static inline void rgds_tmem_shadow_gather(const struct RgdsTmem *m, uint8_t *st
             }
         }
 }
+/* Resolve the cache identity once. A composite tile references the TMEM
+ * snapshot; a direct load must keep the original RAM stride for DMA eviction.
+ * No TMEM writes may occur between lookup and materialization. */
+struct RgdsTmemImport {
+    struct RgdsTmemImportPlan plan;
+    const uint8_t *key;
+    uint32_t bytes, row, stride, shadow;
+};
+
+static inline struct RgdsTmemImport rgds_tmem_import(struct RgdsTmem *m,
+        const struct RgdsTmemView *v, unsigned slot, const uint8_t *ram,
+        uint32_t full, const uint8_t keys[512]) {
+    struct RgdsTmemImport item = {0};
+    item.shadow = rgds_tmem_shadow_plan(m, v, slot, &item.plan);
+    if (item.shadow) {
+        item.key = keys + (v->tmem & 511u);
+        item.bytes = item.shadow;
+        item.row = item.stride = v->line_size_bytes;
+    } else {
+        item.key = ram;
+        item.bytes = v->loaded_size;
+        item.row = v->loaded_line;
+        item.stride = full;
+    }
+    return item;
+}
+
+static inline uint32_t rgds_tmem_materialize(const struct RgdsTmem *m,
+        const struct RgdsTmemView *v, const struct RgdsTmemImport *item,
+        uint8_t *stage, uint32_t capacity, bool deferred) {
+    if (!v->line_size_bytes) return 0;
+    if (!item->shadow)
+        return rgds_tmem_stage(stage, capacity, item->key, item->stride, v);
+    if (item->shadow > capacity) return 0;
+    if (deferred) rgds_tmem_shadow_gather(m, stage, &item->plan);
+    return item->shadow;
+}
 #endif
