@@ -29,7 +29,8 @@ static const char *const keys[RGDS_OPTION_COUNT]={
     "fix_camera_drift","fix_camera_swing","fix_ledge_swing_rate","fix_vine_fall",
     "fix_camera_surface_hop",
     "fix_gravedigging_tour",
-    "fix_vanishing_paths"
+    "fix_vanishing_paths",
+    "right_stick_camera","camera_invert_x","camera_invert_y","camera_sensitivity"
 };
 static const char *const sizes[]={"320x240","480x360","640x480","1024x768"};
 static const int widths[]={320,480,640,1024},heights[]={240,360,480,768};
@@ -39,6 +40,7 @@ static const int widths[]={320,480,640,1024},heights[]={240,360,480,768};
     [RGDS_ENEMY_HP]=0,[RGDS_MAP_ZOOM]=0, \
     [RGDS_VOL_MASTER]=100,[RGDS_VOL_MUSIC]=100,[RGDS_VOL_SFX]=100, \
     [RGDS_DEADZONE]=0,[RGDS_SENSITIVITY]=100, \
+    [RGDS_RIGHT_STICK_CAMERA]=1,[RGDS_CAMERA_SENS]=100, \
     [RGDS_LOW_HEALTH_ALARM]=1,[RGDS_CRIT_HEALTH_SHAKE]=1, \
     [RGDS_REMAP_A]=RGDS_ACT_A,[RGDS_REMAP_B]=RGDS_ACT_B, \
     [RGDS_REMAP_X]=RGDS_ACT_CRIGHT,[RGDS_REMAP_Y]=RGDS_ACT_CLEFT, \
@@ -50,7 +52,8 @@ static const int widths[]={320,480,640,1024},heights[]={240,360,480,768};
 
 static struct RgdsSettings live=DEFAULT_SETTINGS;
 
-static int min_value(int k){return k==RGDS_SENSITIVITY?50:k==RGDS_AUTOSAVE_INTERVAL?30:0;}
+static int sensitivity(int k){return k==RGDS_SENSITIVITY||k==RGDS_CAMERA_SENS;}
+static int min_value(int k){return sensitivity(k)?50:k==RGDS_AUTOSAVE_INTERVAL?30:0;}
 static int max_value(int k){
     if(k==RGDS_RESOLUTION)return 3;
     if(k==RGDS_FPS||k==RGDS_TOP_HUD||k==RGDS_TEXT_SPEED||k==RGDS_FILTER_MODE||k==RGDS_OVERLAY)return 2;
@@ -58,12 +61,12 @@ static int max_value(int k){
     if(k==RGDS_AUTOSAVE_INTERVAL)return 3600;
     if(k==RGDS_VOL_MASTER||k==RGDS_VOL_MUSIC||k==RGDS_VOL_SFX)return 100;
     if(k==RGDS_DEADZONE)return 40;
-    if(k==RGDS_SENSITIVITY)return 150;
+    if(sensitivity(k))return 150;
     if(k>=RGDS_REMAP_A&&k<=RGDS_REMAP_LT)return RGDS_ACT_COUNT-1;
     return 1;
 }
 static int step_value(int k){
-    if(k==RGDS_VOL_MASTER||k==RGDS_VOL_MUSIC||k==RGDS_VOL_SFX||k==RGDS_SENSITIVITY)return 10;
+    if(k==RGDS_VOL_MASTER||k==RGDS_VOL_MUSIC||k==RGDS_VOL_SFX||sensitivity(k))return 10;
     if(k==RGDS_DEADZONE)return 4;
     if(k==RGDS_AUTOSAVE_INTERVAL)return 30;
     return 1;
@@ -159,6 +162,7 @@ uint64_t rgds_settings_available(void){
     return low;
 }
 static int cap_on(enum RgdsOption k){return rgds_settings_option_available(k)&&live.value[k];}
+int PortRgds_RightCameraEnabled(void){return cap_on(RGDS_RIGHT_STICK_CAMERA);}
 int PortRgds_FastTextEnabled(void){return cap_on(RGDS_FAST_TEXT);}
 int PortRgds_SkipCutsceneEnabled(void){return cap_on(RGDS_SKIP_CS);}
 const char *rgds_settings_default_path(void){
@@ -326,7 +330,8 @@ static const char *const labels[RGDS_OPTION_COUNT]={
     "Camera drift","Camera swing","Ledge camera swing","Vine climb collision",
     "Water surface camera",
     "Dampe heart piece",
-    "Vanishing paths"
+    "Vanishing paths",
+    "Right stick camera","Invert camera X","Invert camera Y","Camera sensitivity"
 };
 static const char *const categories[RGDS_CAT_COUNT]={
     "Presets","Image","Controls","Audio","Game","Advanced",
@@ -336,7 +341,8 @@ static const char *const categories[RGDS_CAT_COUNT]={
  * diagnostics. Old option IDs/keys remain readable and writable. */
 static const int presets_page[]={RGDS_ROW_ORIGINAL,RGDS_ROW_RECOMMENDED,RGDS_ROW_CUSTOM,-1};
 static const int display_page[]={RGDS_RESOLUTION,RGDS_FPS,RGDS_FILTER_MODE,RGDS_FILTER_INTENSITY,RGDS_DITHER,-1};
-static const int controls_page[]={RGDS_DEADZONE,RGDS_ROW_MAPPING,RGDS_SENSITIVITY,RGDS_INVERT_AIM_Y,RGDS_ROW_RESTORE_CONTROLS,-1};
+static const int controls_page[]={RGDS_DEADZONE,RGDS_ROW_MAPPING,RGDS_SENSITIVITY,RGDS_INVERT_AIM_Y,
+    RGDS_RIGHT_STICK_CAMERA,RGDS_CAMERA_INVERT_X,RGDS_CAMERA_INVERT_Y,RGDS_CAMERA_SENS,RGDS_ROW_RESTORE_CONTROLS,-1};
 static const int audio_page[]={RGDS_VOL_MASTER,RGDS_VOL_MUSIC,RGDS_VOL_SFX,-1};
 static const int game_page[]={RGDS_TOP_HUD,RGDS_ENEMY_HP,RGDS_TEXT_SPEED,RGDS_FAST_TEXT,RGDS_SKIP_CS,
     RGDS_BOW_RETICLE,RGDS_HOOKSHOT_RANGE,RGDS_LOW_HEALTH_ALARM,RGDS_CRIT_HEALTH_SHAKE,-1};
@@ -425,7 +431,11 @@ static const char *const help[RGDS_OPTION_COUNT]={
     "Recheck climbable walls before starting to climb.",
     "Soften the camera transition when link surfaces.",
     "Mark the digging prize on collection not on spawn.",
-    "Scale read only decal depth tolerance with resolution."
+    "Scale read only decal depth tolerance with resolution.",
+    "Rotate the normal follow camera with the right stick.",
+    "Reverse horizontal camera movement.",
+    "Reverse vertical camera movement.",
+    "Adjust right stick response independently of movement."
 };
 static char detail_bufs[RGDS_OPTION_COUNT][16];
 static const char *format_detail(int k,int v,int slot){
@@ -441,7 +451,7 @@ static const char *format_detail(int k,int v,int slot){
     }
     if(k==RGDS_TEXT_SPEED)return (v==0?"Normal":v==1?"Fast":"Instant");
     if(k>=RGDS_REMAP_A&&k<=RGDS_REMAP_LT)return rgds_n64_action_name(v);
-    if(k==RGDS_VOL_MASTER||k==RGDS_VOL_MUSIC||k==RGDS_VOL_SFX||k==RGDS_DEADZONE||k==RGDS_SENSITIVITY){
+    if(k==RGDS_VOL_MASTER||k==RGDS_VOL_MUSIC||k==RGDS_VOL_SFX||k==RGDS_DEADZONE||sensitivity(k)){
         snprintf(detail_bufs[slot%RGDS_OPTION_COUNT],sizeof detail_bufs[0],"%d%%",v);
         return detail_bufs[slot%RGDS_OPTION_COUNT];
     }
@@ -471,6 +481,7 @@ static int image_available(void){
 }
 static int remap_option(int k){return k>=RGDS_REMAP_A&&k<=RGDS_REMAP_LT;}
 static int controls_available(void){
+    if(rgds_settings_option_available(RGDS_RIGHT_STICK_CAMERA))return 1;
     if(rgds_settings_option_available(RGDS_DEADZONE)||rgds_settings_option_available(RGDS_SENSITIVITY)||
        rgds_settings_option_available(RGDS_INVERT_AIM_Y))return 1;
     for(int k=RGDS_REMAP_A;k<=RGDS_REMAP_LT;k++)if(rgds_settings_option_available(k))return 1;
@@ -554,7 +565,7 @@ static void select_category(struct RgdsSettingsMenu *m,int cat){
 }
 static int numeric_option(int k){
     return k==RGDS_VOL_MASTER||k==RGDS_VOL_MUSIC||k==RGDS_VOL_SFX||
-        k==RGDS_DEADZONE||k==RGDS_SENSITIVITY;
+        k==RGDS_DEADZONE||sensitivity(k);
 }
 void rgds_settings_menu_scroll_to(struct RgdsSettingsMenu *m,int first){
     if(m&&m->open&&!m->mapping_active&&!m->restore_pending)scroll_to(m,count_rows(m,m->category),first);
@@ -581,7 +592,8 @@ static void mark_dirty(struct RgdsSettingsMenu *m){
 static void restore_controls(struct RgdsSettingsMenu *m){
     struct RgdsSettings defaults;rgds_settings_defaults(&defaults);
     for(int k=0;k<RGDS_OPTION_COUNT;k++)
-        if((k==RGDS_DEADZONE||k==RGDS_SENSITIVITY||k==RGDS_INVERT_AIM_Y||remap_option(k))&&rgds_settings_option_available(k))
+        if((k==RGDS_DEADZONE||k==RGDS_SENSITIVITY||k==RGDS_INVERT_AIM_Y||remap_option(k)||
+            (k>=RGDS_RIGHT_STICK_CAMERA&&k<=RGDS_CAMERA_SENS))&&rgds_settings_option_available(k))
             m->draft.value[k]=defaults.value[k];
     mark_dirty(m);
 }

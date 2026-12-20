@@ -236,6 +236,17 @@ static void test_image_presets_and_mapping(const char *exe){
     assert(rgds_settings_get(RGDS_REMAP_A)==RGDS_ACT_A);
     assert(rgds_settings_menu_nav(&menu,0,0,0,2,path,rgds_settings_validate_candidate,NULL)&&menu.category==RGDS_CAT_CONTROLS&&menu.open);
     apply(&menu,path);assert(rgds_settings_load(path)&&rgds_settings_get(RGDS_REMAP_A)==RGDS_ACT_B);
+    assert(PortRgds_RightCameraEnabled()&&rgds_settings_get(RGDS_CAMERA_SENS)==100);
+    rgds_settings_menu_open(&menu);tab(&menu,RGDS_CAT_CONTROLS,path);
+    choose(&menu,RGDS_RIGHT_STICK_CAMERA,path);
+    choose(&menu,RGDS_CAMERA_INVERT_X,path);
+    choose(&menu,RGDS_CAMERA_INVERT_Y,path);
+    choose(&menu,RGDS_CAMERA_SENS,path);
+    assert(rgds_settings_menu_nav(&menu,0,0,1,0,path,rgds_settings_validate_candidate,NULL));
+    apply(&menu,path);
+    assert(rgds_settings_load(path)&&!PortRgds_RightCameraEnabled());
+    assert(rgds_settings_get(RGDS_CAMERA_INVERT_X)&&rgds_settings_get(RGDS_CAMERA_INVERT_Y));
+    assert(rgds_settings_get(RGDS_CAMERA_SENS)==110);
     rgds_settings_menu_open(&menu);tab(&menu,RGDS_CAT_CONTROLS,path);choose(&menu,RGDS_ROW_RESTORE_CONTROLS,path);
     assert(menu.restore_pending);
     assert(rgds_settings_menu_nav(&menu,0,0,0,1,path,rgds_settings_validate_candidate,NULL));
@@ -243,6 +254,8 @@ static void test_image_presets_and_mapping(const char *exe){
     assert(rgds_settings_menu_nav(&menu,0,0,0,2,path,rgds_settings_validate_candidate,NULL));
     assert(!menu.restore_pending&&menu.open&&menu.draft.value[RGDS_REMAP_A]==RGDS_ACT_B);
     restore_controls_ui(&menu,path);apply(&menu,path);
+    assert(PortRgds_RightCameraEnabled()&&rgds_settings_get(RGDS_CAMERA_SENS)==100);
+    assert(!rgds_settings_get(RGDS_CAMERA_INVERT_X)&&!rgds_settings_get(RGDS_CAMERA_INVERT_Y));
     assert(rgds_settings_load(path)&&rgds_settings_get(RGDS_REMAP_A)==RGDS_ACT_A&&rgds_settings_get(RGDS_REMAP_B)==RGDS_ACT_B);
     assert(rgds_settings_get(RGDS_DEADZONE)==0&&rgds_settings_get(RGDS_SENSITIVITY)==100);
     assert(rgds_settings_get(RGDS_VOL_MUSIC)==70&&rgds_settings_get(RGDS_RESOLUTION)==1&&rgds_settings_get(RGDS_OVERLAY)==2);

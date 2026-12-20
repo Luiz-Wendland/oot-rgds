@@ -336,6 +336,11 @@ static void settings_button_pixels(uint8_t *rgba){
 static int settings_button_hit(int x,int y){return x>=0&&x<82&&y>=0&&y<20;}
 static int settings_button_visible(void){return !settings_panel.menu.open&&(!f2_available||!handheld_input);}
 static int register_settings(void){
+    if(input_board==RGDS_BOARD_ORIGINAL&&
+       (!rgds_settings_register(RGDS_RIGHT_STICK_CAMERA,validate_toggle,set_noop)||
+        !rgds_settings_register(RGDS_CAMERA_INVERT_X,validate_toggle,set_noop)||
+        !rgds_settings_register(RGDS_CAMERA_INVERT_Y,validate_toggle,set_noop)||
+        !rgds_settings_register(RGDS_CAMERA_SENS,validate_sens,set_noop)))return 0;
     if(!rgds_settings_register(RGDS_RESOLUTION,validate_resolution,set_resolution)){
         fprintf(stderr,"[settings] selected render size unavailable; falling back to 320X240\n");
         rgds_settings_set(RGDS_RESOLUTION,0);
@@ -760,7 +765,15 @@ void rgds_platform_logic_input(void){
         sy=axis(-SDL_GameControllerGetAxis(pad,SDL_CONTROLLER_AXIS_LEFTY),80);
         if(gPortMenuInput>0){if(pressed(SDL_CONTROLLER_BUTTON_DPAD_UP))sy=80;if(pressed(SDL_CONTROLLER_BUTTON_DPAD_DOWN))sy=-80;if(pressed(SDL_CONTROLLER_BUTTON_DPAD_LEFT))sx=-80;if(pressed(SDL_CONTROLLER_BUTTON_DPAD_RIGHT))sx=80;}
         else {if(pressed(SDL_CONTROLLER_BUTTON_DPAD_UP))buttons|=0x0008;if(pressed(SDL_CONTROLLER_BUTTON_DPAD_DOWN))buttons|=0x0004;if(pressed(SDL_CONTROLLER_BUTTON_DPAD_LEFT))buttons|=0x0002;if(pressed(SDL_CONTROLLER_BUTTON_DPAD_RIGHT))buttons|=0x0001;}
-        gPortCamX=axis(SDL_GameControllerGetAxis(pad,SDL_CONTROLLER_AXIS_RIGHTX),127);gPortCamY=axis(-SDL_GameControllerGetAxis(pad,SDL_CONTROLLER_AXIS_RIGHTY),127);
+        if(input_board==RGDS_BOARD_ORIGINAL&&PortRgds_RightCameraEnabled()){
+            int dz=rgds_settings_get(RGDS_DEADZONE),sens=rgds_settings_get(RGDS_CAMERA_SENS);
+            int x=SDL_GameControllerGetAxis(pad,SDL_CONTROLLER_AXIS_RIGHTX);
+            int y=-SDL_GameControllerGetAxis(pad,SDL_CONTROLLER_AXIS_RIGHTY);
+            /* Ignore the small idle drift observed on the original. */
+            if(dz<4)dz=4;
+            gPortCamX=rgds_condition_axis(rgds_settings_get(RGDS_CAMERA_INVERT_X)?-x:x,127,dz,sens);
+            gPortCamY=rgds_condition_axis(rgds_settings_get(RGDS_CAMERA_INVERT_Y)?-y:y,127,dz,sens);
+        }
     }
     rgds_physical_filter_camera(rgds_physical_suppress_camera(pad_builtin,input_board),&gPortCamX,&gPortCamY);
     buttons=rgds_physical_latch_commit(&physical_latch,buttons);
