@@ -224,7 +224,9 @@ echo 'PASS: combiner 1/2-cycle mux key, alpha liveness and shader usage'
 echo 'PASS: texture cache mirror/spans, stride invalidation, palette key and upload compaction'
 
 # Audio loader policy: PI admission, slot reuse, table validation and faults.
-"$cc" "${flags[@]}" -I"$repo/port" -static -no-pie \
+# Only link the loader here. The separate audio suite links the envelope
+# reader with effects.c and verifies both production call sites.
+"$cc" "${flags[@]}" -I"$repo/port" -static -no-pie -ffunction-sections -Wl,--gc-sections \
     "$repo/port/native_audio.c" "$repo/tests/native-audio.c" -o "$tmp/audio-test"
 "$qemu" "$tmp/audio-test"
 for bad in short-index long-index dma-bad dma-overflow dma-rejected sync-missing \
