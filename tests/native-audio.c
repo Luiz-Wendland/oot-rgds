@@ -177,10 +177,12 @@ int main(int argc, char **argv) {
         tbl.e[2].size = 0x20; tbl.e[2].medium = MEDIUM_UNK; tbl.e[2].romAddr = 0xffffff00;
         tbl.e[3].size = 0; tbl.e[3].romAddr = 2;
         rgds_audio_table_init(&tbl.t, 0x2000, 7);
-        if (tbl.t.header.romAddr != 0x2000 || tbl.t.header.unkMediumParam != 7) return 12;
+        if (tbl.t.header.romAddr != 0x2000 || tbl.t.header.unkMediumParam != 7 ||
+            tbl.e[0].romAddr != 0x2010 || tbl.e[2].romAddr != 0xffffff00u) return 12;
         tbl.e[0].size = 0x200;
         rgds_audio_table_init(&tbl.t, 0x2000, 9);
-        if (tbl.t.header.romAddr != 0x2000 || tbl.t.header.unkMediumParam != 9 || tbl.e[0].size != 0x200) return 13;
+        if (tbl.t.header.romAddr != 0x2000 || tbl.t.header.unkMediumParam != 9 ||
+            tbl.e[0].size != 0x200 || tbl.e[0].romAddr != 0x2010) return 13;
     }
     if (rgds_audio_alloc_size(FONT_TABLE, 0, 0x40) != 0x140) return 14;
     if (rgds_audio_alloc_size(SEQUENCE_TABLE, 0, 0x40) != 0x40) return 15;

@@ -178,6 +178,10 @@ void rgds_audio_table_init(AudioTable* table, u32 romAddr, u16 unkMediumParam) {
     }
     table->header.unkMediumParam = unkMediumParam;
     table->header.romAddr = romAddr;
+    for (i = 0; i < table->header.numEntries; i++) {
+        if (table->entries[i].size != 0 && table->entries[i].medium == MEDIUM_CART)
+            table->entries[i].romAddr += romAddr;
+    }
 }
 
 u32 rgds_audio_alloc_size(s32 tableType, u32 id, u32 size) {
