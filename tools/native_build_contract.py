@@ -16,7 +16,7 @@ from elfmini import Elf
 ROOT=Path(__file__).resolve().parents[1]
 PLAN_ONLY=set("native_vrom native_vrom_lookup native_texture_order native_messages".split())
 NATIVE_ONLY=set(("banana_game_loop runtime_capture runtime_audio runtime_telemetry banana_main "
-    "native_lowmem native_arena font64 font64_cache native_printf native_diag native_external_boot "
+    "native_cartridge native_lowmem native_arena font64 font64_cache native_printf native_diag native_external_boot "
     "native_external_auth native_external_file native_external_load").split())
 DONOR_HOST=set("port/src/gfx/gfx_pc.c port/src/jpeg_port.c port/src/zbuffer_port.c port/src/overlay_statics.c".split())
 FUNCTIONS=set(("""

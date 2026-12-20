@@ -89,11 +89,11 @@ import sys
 Path(sys.argv[1]).write_bytes(bytes(range(128)))
 PY
 "$cc" "${flags[@]}" -DPORT_RGDS_REPACKED_ASSETS -ffunction-sections -fdata-sections \
-    -c "$donor/port/src/dma_shim.c" -o "$tmp/native-dma.o"
+    -I"$repo/port" -c "$donor/port/src/dma_shim.c" -o "$tmp/native-dma.o"
 "$cc" "${flags[@]}" -ffunction-sections -fdata-sections \
     -c "$repo/tests/native-dma.c" -o "$tmp/native-dma-test.o"
 "$cc" -std=c11 -O2 -static -no-pie -Wl,--gc-sections \
-    "$tmp/native-dma-test.o" "$tmp/native-dma.o" "$repo/port/native_vrom.c" "$repo/port/native_vrom_lookup.c" "$repo/port/native_texture_order.c" -I"$donor/port/include" "$donor/port/src_gen/u32_asset_ranges.c" -o "$tmp/native-dma-test"
+    "$tmp/native-dma-test.o" "$tmp/native-dma.o" "$repo/port/native_cartridge.c" "$repo/port/native_vrom.c" "$repo/port/native_vrom_lookup.c" "$repo/port/native_texture_order.c" -I"$donor/port/include" "$donor/port/src_gen/u32_asset_ranges.c" -o "$tmp/native-dma-test"
 "$qemu" "$tmp/native-dma-test" "$tmp/synthetic-cart.bin"
 : >"$tmp/empty-cart.bin"
 truncate -s 268435457 "$tmp/oversized-cart.bin"

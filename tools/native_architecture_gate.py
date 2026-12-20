@@ -100,6 +100,7 @@ STD = set("assert.h stddef.h stdint.h stdbool.h limits.h stdlib.h string.h stdar
 # family, but rejects a newly reachable unrelated owner or dependency.
 # For CPU-only leaves, also reject OS/graphics/external donor headers.
 POLICIES = [
+    ("cartridge","native_cartridge.c native_cartridge.h",set(),STD),
     ("arena","native_arena.c native_arena.h",set(),STD),
     ("vrom-lookup","native_vrom_lookup.c native_vrom_lookup.h",set(),STD),
     ("asset-auth","native_external_auth.c native_external_auth.h",set(),STD),

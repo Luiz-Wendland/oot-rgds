@@ -13,7 +13,8 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 BASE = ROOT / "native-base.diff"
-BASE_TREE = "f70158ddd392006db6b6318ad7d7b80d3040c27a"
+LEGACY_TREE = "f70158ddd392006db6b6318ad7d7b80d3040c27a"
+BASE_TREE = "dd67c10673a820eee989bf404e55df0021bd4cb1"
 
 def git(path, *args, capture=False):
     cmd = ["git", "-C", str(path), *map(str, args)]
@@ -63,8 +64,12 @@ def verify_legacy(path, expected):
                 git(reference, "apply", patch)
             git(reference, "add", "-A")
             observed = git(reference, "write-tree", capture=True)
-            if observed != expected:
-                raise ValueError("materialized tree differs from legacy application: " + observed)
+            if observed != LEGACY_TREE:
+                raise ValueError("historical tree changed: " + observed)
+            changed = git(path, "diff", "--name-only", observed, expected, capture=True)
+            if changed != "port/src/dma_shim.c":
+                raise ValueError("unreviewed migration scope: " + changed)
+            print("PASS: historical tree reproduced; only cartridge adapter changed")
         finally:
             git(path, "worktree", "remove", "--force", reference)
 

@@ -1,17 +1,12 @@
 #!/usr/bin/env bash
-# The caller provides a disposable donor checkout with the patch stack applied.
+# The caller provides a disposable, verified native workspace.
 # No source extraction, ROM, or platform emulation.
 set -euo pipefail
 repo="$(cd "$(dirname "$0")/.." && pwd)"
 donor="$(cd "${1:?provide patched donor checkout}" && pwd)"
 pin=2e5f586466b95fd64eb82914a1fc5e83e3de3f94
 git -C "$donor" merge-base --is-ancestor "$pin" HEAD
-# Build from the caller's patched source. Later patches may replace the
-# context of early hunks; the compiled fixture verifies the actual renderer.
-git -C "$donor" apply --reverse --check "$repo/patches/0001-donor-guard-citro3d-replay.patch"
-git -C "$donor" apply --reverse --check "$repo/patches/0003-donor-gbi-packet-width.patch"
-git -C "$donor" apply --reverse --check "$repo/patches/0004-donor-matrix-abi.patch"
-git -C "$donor" apply --reverse --check "$repo/patches/0006-donor-interpolation-tags.patch"
+git -C "$donor" apply --reverse --check "$repo/native-base.diff"
 mkdir -p "$repo/build/donor-p0"
 cc="${CC:-cc}"
 incs=(-I"$donor/port/src/gfx" -I"$donor/port/include" -I"$donor/include" -I"$repo/port")

@@ -204,7 +204,7 @@ for mode in rejected missing full; do
     grep -F '[native-audio]' "$tmp/dma-fault.log"
 done
 "$cc" "${flags[@]}" -DPORT_RGDS_REPACKED_ASSETS \
-    -c "$donor/port/src/dma_shim.c" -o "$tmp/dma-shim.o"
+    -I"$repo/port" -c "$donor/port/src/dma_shim.c" -o "$tmp/dma-shim.o"
 echo 'PASS: actual donor audio DMA admission, saturation, completion and error propagation'
 
 # Native boot helpers used by banana_main and banana_game_loop are real

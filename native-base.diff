@@ -911,13 +911,14 @@ index 69c48b6f939970678f6f96a76437b96cdf31b213..bf5cf94011b7586b46eab7c0b029cb1d
 +#endif
      cmd = (const Acmd*)task->t.data_ptr;
 diff --git a/port/src/dma_shim.c b/port/src/dma_shim.c
-index 432fe389425794cb10736b5b714ad437dbe26a87..e47fa1e7faefa1d38af7705a132d42af68ccf46e 100644
+index 432fe389425794cb10736b5b714ad437dbe26a87..5c3289b95bcf5862d86b9ff0540f9e5d3d510775 100644
 --- a/port/src/dma_shim.c
 +++ b/port/src/dma_shim.c
-@@ -16,4 +16,11 @@
+@@ -16,4 +16,12 @@
  #include "ultra64.h"
 +#ifdef PORT_RGDS_NATIVE
 +#include "dma.h"
++#include "native_cartridge.h"
 +#endif
  extern int fprintf(); extern void* stderr;
 +#ifdef PORT_RGDS_NATIVE
@@ -926,55 +927,17 @@ index 432fe389425794cb10736b5b714ad437dbe26a87..e47fa1e7faefa1d38af7705a132d42af
  extern void* fopen(); extern int fseek(); extern long ftell(); extern u32 fread(); extern int fclose();
 +#endif
  extern u32 fwrite(); extern int rename(); extern int remove();
-@@ -89,2 +96,43 @@ static u8* sRomImage = NULL;
+@@ -89,2 +97,5 @@ static u8* sRomImage = NULL;
  void PortDma_Init(const char* romPath) {
 +#ifdef PORT_RGDS_NATIVE
-+    /* Linux retains the in-RAM cartridge path to keep audio reads
-+     * independent of SD latency. Never publish a partial ROM image. */
-+    void* f;
-+    long length;
-+    u8* image;
-+    size_t got;
-+    int closed;
-+    extern void free(void*);
-+    if (!romPath || sRomImage) {
-+        fprintf(stderr, "[dma] invalid or repeated native ROM initialization\n");
-+        exit(1);
-+    }
-+    f = fopen(romPath, "rb");
-+    if (!f) {
-+        fprintf(stderr, "[dma] cannot open %s\n", romPath);
-+        exit(1);
-+    }
-+    if (fseek(f, 0L, SEEK_END) != 0 || (length = ftell(f)) <= 0 ||
-+        (unsigned long)length > 0x10000000UL ||
-+        fseek(f, 0L, SEEK_SET) != 0) {
-+        fclose(f);
-+        fprintf(stderr, "[dma] invalid native ROM length or seek: %s\n", romPath);
-+        exit(1);
-+    }
-+    image = malloc((size_t)length);
-+    if (!image) {
-+        fclose(f);
-+        fprintf(stderr, "[dma] cannot allocate native ROM image: %ld bytes\n", length);
-+        exit(1);
-+    }
-+    got = fread(image, (size_t)1, (size_t)length, f);
-+    closed = fclose(f);
-+    if (got != (size_t)length || closed != 0) {
-+        free(image);
-+        fprintf(stderr, "[dma] incomplete native ROM read: %s\n", romPath);
-+        exit(1);
-+    }
-+    sRomImage = image;
-+    sRomSize = (u32)length;
++    if (!rgds_cartridge_load(romPath, &sRomImage, &sRomSize)) exit(1);
 +#else
      void* f = fopen(romPath, "rb");
-@@ -103,2 +151,3 @@ void PortDma_Init(const char* romPath) {
+@@ -103,2 +114,3 @@ void PortDma_Init(const char* romPath) {
      fclose(f);
 +#endif
      fprintf(stderr, "[dma] rom image loaded: %u bytes\n", sRomSize);
-@@ -107,2 +156,12 @@ void PortDma_Init(const char* romPath) {
+@@ -107,2 +119,12 @@ void PortDma_Init(const char* romPath) {
  static void ReadRom(void* dst, uintptr_t vrom, u32 n) {
 +#ifdef PORT_RGDS_NATIVE
 +    if (vrom > sRomSize || n > sRomSize-vrom) {
@@ -987,7 +950,7 @@ index 432fe389425794cb10736b5b714ad437dbe26a87..e47fa1e7faefa1d38af7705a132d42af
 +      PortRgds_ForgetTextureRange(dst,n); }
 +#endif
      memcpy(dst, sRomImage + vrom, n);
-@@ -149,2 +208,17 @@ static void Dma_Copy(void* ram, uintptr_t vrom, u32 size) {
+@@ -149,2 +171,17 @@ static void Dma_Copy(void* ram, uintptr_t vrom, u32 size) {
  static void Dma_Copy_Impl(void* ram, uintptr_t vrom, u32 size) {
 +#ifdef PORT_RGDS_REPACKED_ASSETS
 +    extern int PortRgds_CopyMappedVrom(void*,uintptr_t,u32);
@@ -1005,11 +968,11 @@ index 432fe389425794cb10736b5b714ad437dbe26a87..e47fa1e7faefa1d38af7705a132d42af
 +    ReadRom(ram,vrom,size);
 +#else
      u32 i;
-@@ -203,2 +277,3 @@ static void Dma_Copy_Impl(void* ram, uintptr_t vrom, u32 size) {
+@@ -203,2 +240,3 @@ static void Dma_Copy_Impl(void* ram, uintptr_t vrom, u32 size) {
      ReadRom(ram, vrom, size);
 +#endif
  }
-@@ -207,2 +282,48 @@ static void Dma_Copy_Impl(void* ram, uintptr_t vrom, u32 size) {
+@@ -207,2 +245,48 @@ static void Dma_Copy_Impl(void* ram, uintptr_t vrom, u32 size) {
  
 +#ifdef PORT_RGDS_NATIVE
 +/* Use the donor's actual LP64 DmaRequest and size_t signatures. Raw
@@ -1058,11 +1021,11 @@ index 432fe389425794cb10736b5b714ad437dbe26a87..e47fa1e7faefa1d38af7705a132d42af
 +}
 +#else
  typedef struct DmaRequest {
-@@ -236,2 +357,3 @@ s32 DmaMgr_RequestSync(void* ram, uintptr_t vrom, u32 size) {
+@@ -236,2 +320,3 @@ s32 DmaMgr_RequestSync(void* ram, uintptr_t vrom, u32 size) {
  }
 +#endif
  
-@@ -243,5 +365,17 @@ s32 DmaMgr_AudioDmaHandler(OSPiHandle* pihandle, OSIoMesg* mb, s32 direction) {
+@@ -243,5 +328,17 @@ s32 DmaMgr_AudioDmaHandler(OSPiHandle* pihandle, OSIoMesg* mb, s32 direction) {
      (void)pihandle; (void)direction;
 +#ifdef PORT_RGDS_NATIVE
 +    /* Check admission before touching the destination. SRAM uses its
@@ -1080,12 +1043,12 @@ index 432fe389425794cb10736b5b714ad437dbe26a87..e47fa1e7faefa1d38af7705a132d42af
          osSendMesg(mb->hdr.retQueue, NULL, OS_MESG_NOBLOCK);
 +#endif
      }
-@@ -250,3 +384,3 @@ s32 DmaMgr_AudioDmaHandler(OSPiHandle* pihandle, OSIoMesg* mb, s32 direction) {
+@@ -250,3 +347,3 @@ s32 DmaMgr_AudioDmaHandler(OSPiHandle* pihandle, OSIoMesg* mb, s32 direction) {
  
 -#ifdef __3DS__
 +#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
  /* --- SRAM save persistence ---------------------------------------------
-@@ -257,2 +391,8 @@ s32 DmaMgr_AudioDmaHandler(OSPiHandle* pihandle, OSIoMesg* mb, s32 direction) {
+@@ -257,2 +354,8 @@ s32 DmaMgr_AudioDmaHandler(OSPiHandle* pihandle, OSIoMesg* mb, s32 direction) {
   * that shim is the only place that still has the read/write `direction`. */
 +#ifdef PORT_RGDS_NATIVE
 +/* The hosted entry point chdirs into a dedicated private directory. */
@@ -1094,11 +1057,11 @@ index 432fe389425794cb10736b5b714ad437dbe26a87..e47fa1e7faefa1d38af7705a132d42af
 +#define SRAM_BAK       "oot-native.sram.bak"
 +#else
  #define SRAM_FILE      "sdmc:/3ds/oot/save.bin"
-@@ -260,2 +400,3 @@ s32 DmaMgr_AudioDmaHandler(OSPiHandle* pihandle, OSIoMesg* mb, s32 direction) {
+@@ -260,2 +363,3 @@ s32 DmaMgr_AudioDmaHandler(OSPiHandle* pihandle, OSIoMesg* mb, s32 direction) {
  #define SRAM_BAK       "sdmc:/3ds/oot/save.bak"
 +#endif
  #define PORT_SRAM_SIZE 0x8000u
-@@ -265,2 +406,65 @@ static int sSramDirty, sSramDirtyAge;
+@@ -265,2 +369,65 @@ static int sSramDirty, sSramDirtyAge;
  
 +#ifdef PORT_RGDS_NATIVE
 +extern int PortRgds_SramLoad(void* image, unsigned len);
@@ -1164,7 +1127,7 @@ index 432fe389425794cb10736b5b714ad437dbe26a87..e47fa1e7faefa1d38af7705a132d42af
 +}
 +#else
  static void SramLoad(void) {
-@@ -282,4 +486,9 @@ static void SramFlush(void) {
+@@ -282,4 +449,9 @@ static void SramFlush(void) {
      extern void PortDbgX(const char* label, unsigned val);
 +#ifdef PORT_RGDS_NATIVE
 +    extern u64 PortRgds_MonotonicNs(void);
@@ -1174,7 +1137,7 @@ index 432fe389425794cb10736b5b714ad437dbe26a87..e47fa1e7faefa1d38af7705a132d42af
      u64 t0 = svcGetSystemTick();
 +#endif
      void* f = fopen(SRAM_TMP, "wb");
-@@ -303,3 +512,7 @@ static void SramFlush(void) {
+@@ -303,3 +475,7 @@ static void SramFlush(void) {
      /* (one line per save, always: release checklist "saving is quick" is timed from it) */
 +#ifdef PORT_RGDS_NATIVE
 +    PortDbgX("[save] written, ms", (unsigned)((PortRgds_MonotonicNs()-t0)/1000000u));
@@ -1182,11 +1145,11 @@ index 432fe389425794cb10736b5b714ad437dbe26a87..e47fa1e7faefa1d38af7705a132d42af
      PortDbgX("[save] written, ms", (unsigned)((svcGetSystemTick() - t0) / 268112u)); /* (ticks at 268.11 MHz) */
 +#endif
  }
-@@ -322,2 +535,3 @@ void PortSram_FlushNow(void) {
+@@ -322,2 +498,3 @@ void PortSram_FlushNow(void) {
  }
 +#endif
  
-@@ -326,3 +540,14 @@ s32 PortSram_Dma(OSIoMesg* mb, s32 direction) {
+@@ -326,3 +503,14 @@ s32 PortSram_Dma(OSIoMesg* mb, s32 direction) {
      if (!sSramLoaded) SramLoad();
 -    if (off < PORT_SRAM_SIZE && off + mb->size <= PORT_SRAM_SIZE) {
 +#ifdef PORT_RGDS_NATIVE

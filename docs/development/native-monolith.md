@@ -25,11 +25,13 @@ materialize the pinned source into an ignored local checkout:
     python3 tools/native_workspace.py verify
 
 Preparation applies `native-base.diff` once and checks its Git tree against
-`f70158ddd392006db6b6318ad7d7b80d3040c27a` (89 historical inputs at
-`1580acb`). The receipt records the base SHA-256. Use a fresh checkout
+`dd67c10673a820eee989bf404e55df0021bd4cb1`. The receipt records the base SHA-256. Use a fresh checkout
 and receipt when migrating from schema 1. Only `--compare-legacy` replays
-the historical series in a separate checkout. The independent
-legacy apply must produce the same Git tree. HEAD stays at the pin for the
+the historical series in a separate checkout. That checkout must reproduce
+`f70158ddd392006db6b6318ad7d7b80d3040c27a` (89 inputs at `1580acb`).
+Only `port/src/dma_shim.c` may differ: its cartridge loader now calls
+`port/native_cartridge.c`. The host and ARM64 DMA tests cover that boundary.
+HEAD stays at the pin for the
 existing structural gates. Edit donor C directly, not historical diffs; use
 `python3 tools/native_workspace.py status` to view changes from the baseline.
 No automatic export or commit of donor files yet. A future reviewed delta
