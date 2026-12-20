@@ -234,7 +234,7 @@ def main():
         flags = [s for s in flags if s]
         if not sources or len(sources) != len(set(sources)) or not all(
                 s.endswith(".c") and not Path(s).is_absolute() and
-                (ROOT/"port"/Path(s).name if s in ("native/native_dma.c","native/native_cutscene.c") else donor/s).is_file() for s in sources):
+                (ROOT/"port"/Path(s).name if s in ("native/native_dma.c","native/native_cutscene.c","native/native_soundfont.c") else donor/s).is_file() for s in sources):
             raise SystemExit("invalid native game source census")
         if "-DPORT_RGDS_REPACKED_ASSETS" not in flags or "-DPORT_RGDS_NATIVE" not in flags:
             raise SystemExit("missing native second-pass flags")

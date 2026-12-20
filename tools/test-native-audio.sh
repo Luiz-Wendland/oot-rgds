@@ -150,6 +150,8 @@ if grep -E 'osRecvMesg.*\(OSMesg\*\)&(sp4C|sp1C|specId|preloadIndex|sp20)' \
     "$donor/src/audio/internal/thread.c" "$donor/src/audio/internal/load.c"; then
     echo 'unsafe scalar queue receive remains' >&2; exit 1
 fi
+"$cc" "${flags[@]}" -ffunction-sections -fdata-sections \
+    -c "$repo/port/native_soundfont.c" -o "$tmp/soundfont.o"
 for src in thread load; do
     "$cc" "${flags[@]}" -ffunction-sections -fdata-sections \
         -c "$donor/src/audio/internal/$src.c" -o "$tmp/$src.o"
@@ -160,7 +162,7 @@ for src in font64 font64_cache; do
     "$cc" -std=c11 -O2 -Wall -Wextra -Werror -ffunction-sections -fdata-sections \
         -c "$repo/port/$src.c" -o "$tmp/$src.o"
 done
-"${cc}" -static -no-pie -Wl,--gc-sections "$tmp/queues.o" "$tmp/thread.o" "$tmp/load.o" "$tmp/font64.o" "$tmp/font64_cache.o" -o "$tmp/queues"
+"${cc}" -static -no-pie -Wl,--gc-sections "$tmp/queues.o" "$tmp/thread.o" "$tmp/load.o" "$tmp/soundfont.o" "$tmp/font64.o" "$tmp/font64_cache.o" -o "$tmp/queues"
 qemu-aarch64 "$tmp/queues"
 echo 'PASS: donor ARM64 scalar audio queue messages'
 
@@ -184,7 +186,7 @@ done
 "$cc" "${flags[@]}" -ffunction-sections -fdata-sections \
     -c "$repo/tests/native-font64-runtime.c" -o "$tmp/font-runtime.o"
 "$cc" -static -no-pie -Wl,--gc-sections,-Ttext-segment=0x20000000 \
-    "$tmp/font-runtime.o" "$tmp/load.o" "$tmp/font64.o" "$tmp/font64_cache.o" -o "$tmp/font-runtime"
+    "$tmp/font-runtime.o" "$tmp/load.o" "$tmp/soundfont.o" "$tmp/font64.o" "$tmp/font64_cache.o" -o "$tmp/font-runtime"
 qemu-aarch64 "$tmp/font-runtime"
 echo 'PASS: actual donor soundfont relocation, native bitfields, preload cancellation and cache reuse'
 
@@ -195,7 +197,7 @@ ulimit -c 0
 "$cc" "${flags[@]}" -ffunction-sections -fdata-sections \
     -c "$repo/tests/native-audio-dma.c" -o "$tmp/dma-test.o"
 "$cc" -static -no-pie -Wl,--gc-sections,-Ttext-segment=0x20000000 \
-    "$tmp/dma-test.o" "$tmp/load.o" "$tmp/font64.o" "$tmp/font64_cache.o" -o "$tmp/dma-test"
+    "$tmp/dma-test.o" "$tmp/load.o" "$tmp/soundfont.o" "$tmp/font64.o" "$tmp/font64_cache.o" -o "$tmp/dma-test"
 qemu-aarch64 "$tmp/dma-test"
 for mode in rejected missing full; do
     if qemu-aarch64 "$tmp/dma-test" "$mode" >"$tmp/dma-fault.log" 2>&1; then
