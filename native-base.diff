@@ -4569,157 +4569,33 @@ index 2451623fb2df08bf248e5554cbd0adc0170ba3ca..29d50b8a13f0476f369d5d627ab5bdf4
 +#endif
              if (gSaveContext.rupeeAccumulator <= -50) {
 diff --git a/src/code/z_play.c b/src/code/z_play.c
-index 94f321abf6dcde6ba67e7deeb17c3b63b763d084..8cc1c67bd9d1bda6099293de1915239de15f5dfe 100644
+index 94f321abf6dcde6ba67e7deeb17c3b63b763d084..7d502eac2fe474eab847ae5900a129fd5e0bc86e 100644
 --- a/src/code/z_play.c
 +++ b/src/code/z_play.c
-@@ -48,2 +48,5 @@
+@@ -48,2 +48,6 @@
  #include "play_state.h"
 +#ifdef PORT_RGDS_NATIVE
 +#include "native_scene_bounds.h"
++#include "native_play_hud.h"
 +#endif
  #include "player.h"
-@@ -290,3 +293,3 @@ void Play_Destroy(GameState* thisx) {
+@@ -290,3 +294,3 @@ void Play_Destroy(GameState* thisx) {
  
 -#ifdef __3DS__
 +#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
  extern void PortDbg(const char* str);
-@@ -1517,2 +1520,130 @@ void Play_Draw(PlayState* this) {
+@@ -1517,2 +1521,5 @@ void Play_Draw(PlayState* this) {
  #endif
 +#if defined(PORT_RGDS_NATIVE) && !defined(__3DS__)
-+    {
-+        /* Portable UI state: no stereoscopy or 3DS capture requests. */
-+        extern int gPortMenuInput, gPortInCutscene;
-+        extern int gPortTouchSafe, gPortAgonyActive, gPortTargetActive;
-+        extern short gPortTargetHp, gPortTargetMaxHp;
-+        extern volatile int gPortTouchAssignC, gPortTouchAssignSlot, gPortTouchEquip;
-+        extern unsigned gPortPlaySerial;
-+        extern void PortRgds_HudSessionEnd(void);
-+        Player* portPlayer = GET_PLAYER(this);
-+        static Actor* sPortLastTarget = NULL;
-+        static short sPortLastTargetMaxHp = 0;
-+        if (IS_PAUSED(&this->pauseCtx)) {
-+            gPortMenuInput = 2;
-+        }
-+        gPortInCutscene = gSaveContext.gameMode != GAMEMODE_NORMAL || portPlayer == NULL || Play_InCsMode(this);
-+        gPortTouchSafe = (gSaveContext.gameMode == GAMEMODE_NORMAL && portPlayer != NULL &&
-+                          !Play_InCsMode(this) && this->msgCtx.msgMode == MSGMODE_NONE &&
-+                          !IS_PAUSED(&this->pauseCtx) &&
-+                          gSaveContext.save.info.playerData.health > 0 &&
-+                          !(portPlayer->stateFlags1 & PLAYER_STATE1_DEAD) &&
-+                          this->transitionTrigger == TRANS_TRIGGER_OFF &&
-+                          this->transitionMode == TRANS_MODE_OFF);
-+        gPortAgonyActive = (gPortTouchSafe && CHECK_QUEST_ITEM(QUEST_STONE_OF_AGONY) &&
-+                            portPlayer->closestSecretDistSq < 40000.0f) ? 1 : 0;
-+        if (portPlayer != NULL && portPlayer->focusActor != NULL &&
-+            (portPlayer->focusActor->category == ACTORCAT_ENEMY ||
-+             portPlayer->focusActor->category == ACTORCAT_BOSS) &&
-+            portPlayer->focusActor->colChkInfo.health > 0) {
-+            if (portPlayer->focusActor != sPortLastTarget ||
-+                portPlayer->focusActor->colChkInfo.health > sPortLastTargetMaxHp) {
-+                sPortLastTarget = portPlayer->focusActor;
-+                sPortLastTargetMaxHp = portPlayer->focusActor->colChkInfo.health;
-+            }
-+            gPortTargetActive = 1;
-+            gPortTargetHp = portPlayer->focusActor->colChkInfo.health;
-+            gPortTargetMaxHp = sPortLastTargetMaxHp;
-+        } else {
-+            sPortLastTarget = NULL;
-+            sPortLastTargetMaxHp = 0;
-+            gPortTargetActive = 0;
-+            gPortTargetHp = 0;
-+            gPortTargetMaxHp = 0;
-+        }
-+        if (gPortTouchSafe) {
-+            if (gPortTouchAssignC >= 0 && gPortTouchAssignC < 3 &&
-+                gPortTouchAssignSlot >= 0 && gPortTouchAssignSlot < 24) {
-+                s32 c = gPortTouchAssignC;
-+                s32 slot = gPortTouchAssignSlot;
-+                u8 item = gSaveContext.save.info.inventory.items[slot];
-+                s32 ageOk = 1;
-+                if (slot == 0 || slot == 6 || slot == 12 || slot == 14 || slot == 23) {
-+                    ageOk = (gSaveContext.save.linkAge == 1);
-+                } else if (slot == 3 || slot == 4 || slot == 9 || slot == 10 || slot == 15 || slot == 16 || slot == 22) {
-+                    ageOk = (gSaveContext.save.linkAge == 0);
-+                }
-+                if (item != ITEM_NONE && ageOk) {
-+                    s32 k;
-+                    for (k = 0; k < 3; k++) {
-+                        if (k != c && gSaveContext.save.info.equips.cButtonSlots[k] == slot) {
-+                            gSaveContext.save.info.equips.buttonItems[k + 1] = gSaveContext.save.info.equips.buttonItems[c + 1];
-+                            gSaveContext.save.info.equips.cButtonSlots[k] = gSaveContext.save.info.equips.cButtonSlots[c];
-+                            if (gSaveContext.save.info.equips.buttonItems[k + 1] != ITEM_NONE) {
-+                                Interface_LoadItemIcon1(this, k + 1);
-+                            }
-+                        }
-+                    }
-+                    gSaveContext.save.info.equips.buttonItems[c + 1] = item;
-+                    gSaveContext.save.info.equips.cButtonSlots[c] = (u8)slot;
-+                    Interface_LoadItemIcon1(this, c + 1);
-+                    SFX_PLAY_CENTERED(NA_SE_SY_DECIDE);
-+                }
-+                gPortTouchAssignC = -1;
-+                gPortTouchAssignSlot = -1;
-+            }
-+            if (gPortTouchEquip >= 0) {
-+                s32 eqType = (gPortTouchEquip >> 4) & 3;
-+                s32 eqVal = gPortTouchEquip & 3;
-+                s32 owned = 0;
-+                s32 ageOk = 0;
-+                gPortTouchEquip = -1;
-+                if (eqVal >= 1 && eqVal <= 3) {
-+                    if (eqType == EQUIP_TYPE_SWORD && eqVal == EQUIP_VALUE_SWORD_BIGGORON) {
-+                        owned = CHECK_OWNED_EQUIP(EQUIP_TYPE_SWORD, EQUIP_INV_SWORD_BIGGORON) ||
-+                                CHECK_OWNED_EQUIP(EQUIP_TYPE_SWORD, EQUIP_INV_SWORD_BROKENGIANTKNIFE);
-+                    } else {
-+                        owned = CHECK_OWNED_EQUIP(eqType, eqVal - 1) != 0;
-+                    }
-+                    if (eqType == EQUIP_TYPE_SWORD) {
-+                        ageOk = (eqVal == 1) ? (gSaveContext.save.linkAge == 1) : (gSaveContext.save.linkAge == 0);
-+                    } else if (eqType == EQUIP_TYPE_SHIELD) {
-+                        ageOk = (eqVal == 1) ? (gSaveContext.save.linkAge == 1) : (eqVal == 3) ? (gSaveContext.save.linkAge == 0) : 1;
-+                    } else {
-+                        ageOk = (eqVal == 1) ? 1 : (gSaveContext.save.linkAge == 0);
-+                    }
-+                }
-+                if (owned && ageOk) {
-+                    Inventory_ChangeEquipment(eqType, eqVal);
-+                    if (eqType == EQUIP_TYPE_SWORD) {
-+                        gSaveContext.save.info.infTable[INFTABLE_INDEX_1DX] = 0;
-+                        if (eqVal == 1) {
-+                            gSaveContext.save.info.equips.buttonItems[0] = ITEM_SWORD_KOKIRI;
-+                        } else if (eqVal == 2) {
-+                            gSaveContext.save.info.equips.buttonItems[0] = ITEM_SWORD_MASTER;
-+                        } else if (gSaveContext.save.info.playerData.bgsFlag) {
-+                            gSaveContext.save.info.equips.buttonItems[0] = ITEM_SWORD_BIGGORON;
-+                            gSaveContext.save.info.playerData.swordHealth = 8;
-+                        } else if (CHECK_OWNED_EQUIP_ALT(EQUIP_TYPE_SWORD, EQUIP_INV_SWORD_BROKENGIANTKNIFE)) {
-+                            gSaveContext.save.info.equips.buttonItems[0] = ITEM_GIANTS_KNIFE;
-+                        } else {
-+                            gSaveContext.save.info.equips.buttonItems[0] = ITEM_SWORD_BIGGORON;
-+                        }
-+                        Interface_LoadItemIcon1(this, 0);
-+                    }
-+                    Player_SetEquipmentData(this, portPlayer);
-+                    SFX_PLAY_CENTERED(NA_SE_SY_DECIDE);
-+                }
-+            }
-+        }
-+        if (gSaveContext.gameMode == GAMEMODE_NORMAL) {
-+            gPortPlaySerial++;
-+        }
-+        if (gSaveContext.gameMode != GAMEMODE_NORMAL ||
-+            (!this->state.running && GameState_GetInit(&this->state) != Play_Init)) {
-+            PortRgds_HudSessionEnd();
-+        }
-+    }
++    rgds_play_hud_update(this);
 +#endif
  
-@@ -1594,3 +1725,3 @@ void Play_Draw(PlayState* this) {
+@@ -1594,3 +1601,3 @@ void Play_Draw(PlayState* this) {
  
 -#ifndef __3DS__
 +#if !defined(__3DS__) && !defined(PORT_RGDS_NATIVE)
              // PORT: skipped - the captured image is already antialiased (2x2 supersampled), and the CPU
-@@ -1732,3 +1863,6 @@ void Play_Draw(PlayState* this) {
+@@ -1732,3 +1739,6 @@ void Play_Draw(PlayState* this) {
              this->pauseBgPreRender.fbufSave = (u16*)gZBuffer;
 -#ifdef __3DS__
 +#ifdef PORT_RGDS_NATIVE
@@ -4727,12 +4603,12 @@ index 94f321abf6dcde6ba67e7deeb17c3b63b763d084..8cc1c67bd9d1bda6099293de1915239d
 +              PortRgds_RequestFrame5551(this->pauseBgPreRender.fbufSave); }
 +#elif defined(__3DS__)
              {
-@@ -1744,3 +1878,3 @@ void Play_Draw(PlayState* this) {
+@@ -1744,3 +1754,3 @@ void Play_Draw(PlayState* this) {
                  this->pauseBgPreRender.cvgSave = (u8*)gfxCtx->curFrameBuffer;
 -#ifndef __3DS__
 +#if !defined(__3DS__) && !defined(PORT_RGDS_NATIVE)
                  PreRender_DrawCoverage(&this->pauseBgPreRender, &gfxP);
-@@ -1911,5 +2045,17 @@ void* Play_LoadFile(PlayState* this, RomFile* file) {
+@@ -1911,5 +1921,17 @@ void* Play_LoadFile(PlayState* this, RomFile* file) {
  
 +#ifdef PORT_RGDS_NATIVE
 +    size = NativeScene_FileSize(file);
@@ -4750,7 +4626,7 @@ index 94f321abf6dcde6ba67e7deeb17c3b63b763d084..8cc1c67bd9d1bda6099293de1915239d
      DMA_REQUEST_SYNC(allocp, file->vromStart, size, "../z_play.c", 4694);
 +#endif
  
-@@ -1962,2 +2108,6 @@ void Play_SpawnScene(PlayState* this, s32 sceneId, s32 spawn) {
+@@ -1962,2 +1984,6 @@ void Play_SpawnScene(PlayState* this, s32 sceneId, s32 spawn) {
  
 +#ifdef PORT_RGDS_NATIVE
 +    if (sceneId<0 || sceneId>=SCENE_ID_MAX || spawn<0)

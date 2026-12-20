@@ -142,6 +142,10 @@ PY
     "$repo/port/native_cutscene.c" "$repo/tests/native-skip.c" -o "$tmp/skip-test"
 "$qemu" "$tmp/skip-test"
 echo 'PASS: START skip guard, ocarina, destination and normal stop'
+"$cc" "${flags[@]}" -I"$repo/port" -static -no-pie \
+    "$repo/port/native_play_hud.c" "$repo/tests/native-play-hud.c" -o "$tmp/play-hud-test"
+"$qemu" "$tmp/play-hud-test"
+echo 'PASS: lower panel touch guards, C-button exchange, equipment, target and session state'
 echo 'PASS: actual donor cutscene normalization, reload invalidation and retail 64DD hardware state'
 
 "$cc" -std=c11 -Wall -Wextra -Werror -static -I"$repo/port" \
