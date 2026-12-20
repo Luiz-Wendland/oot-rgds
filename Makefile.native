@@ -75,7 +75,7 @@ GAME_DECOMP := $(filter-out $(GAME_EXCLUDE), \
 # PORT shims + generated tables compile in the GAME world.
 PORT_GAME_SRCS := \
   port/src/ultra_shims.c port/src/ultra_shims2.c port/src/ultra_shims3.c \
-  port/src/dma_shim.c port/src/sched_shim.c port/src/arena_shim.c \
+  native/native_dma.c port/src/sched_shim.c port/src/arena_shim.c \
   port/src/boot_globals.c port/src/sleep_shim.c \
   port/src/syscfb_shim.c port/src/runtime_shim.c port/src/loadfragment_shim.c \
   port/src/kaleido_shim.c port/src/audio_microcode.c port/src/misc_freestanding.c \
@@ -217,6 +217,10 @@ $(BUILD)/%.o: %.c
 	else $(CC) $(CC_FLAGS) $$quote -MMD -MP -c -o "$@" "$$input"; fi
 	@case "$@" in $(BUILD)/src/overlays/*/ovl_*/*) ovl=$$(basename $$(dirname $@)); \
 	  $(OBJCOPY) --rename-section .data=ovld_$$ovl --rename-section .bss=ovlb_$$ovl $@ ;; esac
+# The request and PI ABI must use the game's freestanding LP64 headers.
+$(BUILD)/native/native_dma.o: $(NATIVE_ROOT)/port/native_dma.c
+	@mkdir -p $(dir $@)
+	$(CC) $(GAME_FLAGS) -MMD -MP -c -o $@ "$(NATIVE_ROOT)/port/native_dma.c"
 $(BUILD)/native/%.o: $(NATIVE_ROOT)/port/%.c
 	@mkdir -p $(dir $@)
 	$(CC) $(HOST_FLAGS) -MMD -MP -c -o $@ $<

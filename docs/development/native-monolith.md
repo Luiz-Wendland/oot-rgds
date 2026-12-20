@@ -25,7 +25,7 @@ materialize the pinned source into an ignored local checkout:
     python3 tools/native_workspace.py verify
 
 Preparation applies `native-base.diff` once and checks its Git tree against
-`e78072ed1819f06c425160a1f3d46c5b9771b477`. The receipt records the base SHA-256. Use a fresh checkout
+`19631a82648accb4475a3f8f2a004e4783b70e97`. The receipt records the base SHA-256. Use a fresh checkout
 and receipt when migrating from schema 1. Only `--compare-legacy` replays
 the historical series in a separate checkout. That checkout must reproduce
 `f70158ddd392006db6b6318ad7d7b80d3040c27a` (89 inputs at `1580acb`).
@@ -40,7 +40,8 @@ The normal workspace, build, tests and package do not require this fetch.
 Three paths may differ. `src/code/z_camera.c` uses the RC2 adapter from `4c7f378`.
 `port/src/gfx/gfx_pc.c` supplies a typed view to `port/rgds_tmem.h` for physical
 texture storage, validity, bank ordering, revision tracking and gather.
-The cartridge loader in `port/src/dma_shim.c` now calls
+The donor DMA shim is unchanged upstream and excluded from the native build.
+`port/native_dma.c` compiles with game headers and calls
 `port/native_cartridge.c`. The DMA adapter passes SRAM transfers to
 `port/native_sram.c`, which owns the image, delayed writes and rollback.
 `port/rgds_autosave.c` owns the filesystem lock and durable commits.

@@ -47,5 +47,17 @@ int main(int argc,char**argv) {
     CHECK(DmaMgr_DmaRomToRam(127,out,4)==-1&&out[0]==0xa1,10);
     CHECK(DmaMgr_DmaRomToRam((uintptr_t)-1,out,1)==-1&&out[0]==0xa1,11);
     CHECK(invalidations==4&&q.validCount==1,12);
+    {
+        OSIoMesg io={0};
+        io.hdr.retQueue=&q;
+        io.dramAddr=out;
+        io.devAddr=8;
+        io.size=4;
+        CHECK(DmaMgr_AudioDmaHandler(NULL,&io,OS_READ)==-1&&out[0]==0xa1&&invalidations==4,14);
+        q.validCount=0;
+        CHECK(!DmaMgr_AudioDmaHandler(NULL,&io,OS_READ)&&out[0]==8&&out[3]==11,15);
+        CHECK(invalidations==5&&q.validCount==1&&storage==NULL,16);
+        CHECK(!DmaMgr_RequestSync(NULL,0,0)&&invalidations==5,17);
+    }
     return 0;
 }

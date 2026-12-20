@@ -89,7 +89,7 @@ import sys
 Path(sys.argv[1]).write_bytes(bytes(range(128)))
 PY
 "$cc" "${flags[@]}" -DPORT_RGDS_REPACKED_ASSETS -ffunction-sections -fdata-sections \
-    -I"$repo/port" -c "$donor/port/src/dma_shim.c" -o "$tmp/native-dma.o"
+    -I"$repo/port" -c "$repo/port/native_dma.c" -o "$tmp/native-dma.o"
 "$cc" -std=c11 -O2 -Wall -Wextra -Werror -fno-pie -ffunction-sections \
     -c "$repo/port/native_cartridge.c" -o "$tmp/native-cartridge.o"
 "$cc" -std=c11 -O2 -Wall -Wextra -Werror -fno-pie -ffunction-sections -fdata-sections \
