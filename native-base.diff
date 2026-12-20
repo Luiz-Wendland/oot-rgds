@@ -563,18 +563,15 @@ index 69c48b6f939970678f6f96a76437b96cdf31b213..bf5cf94011b7586b46eab7c0b029cb1d
      if (task == NULL || task->t.data_ptr == NULL || !sPortAudioUcodeEnable) return;
 +#endif
      cmd = (const Acmd*)task->t.data_ptr;
-diff --git a/port/src/gfx/gfx_cc.h b/port/src/gfx/gfx_cc.h
-index e18d0761ff42299d0b63d2cf6c89afac478d613c..fe272bf0207000ed7b825d51d6cac8d8581e7a19 100755
---- a/port/src/gfx/gfx_cc.h
-+++ b/port/src/gfx/gfx_cc.h
-@@ -46,2 +46,3 @@ struct GfxCombineConsts {
-     uint8_t prim_lod_frac, lod_frac;
-+    uint8_t alpha_ref; /* G_SETBLENDCOLOR alpha, native threshold test */
- };
 diff --git a/port/src/gfx/gfx_pc.c b/port/src/gfx/gfx_pc.c
-index 0032ed878251a90ea870b57e3c75884ea06e88de..e6950586f8b47a53e7f00677bee032ba4047f594 100644
+index 0032ed878251a90ea870b57e3c75884ea06e88de..d827bb6ebfdc67cc9fdda396909dbf28ef61d48f 100644
 --- a/port/src/gfx/gfx_pc.c
 +++ b/port/src/gfx/gfx_pc.c
+@@ -18,3 +18,3 @@
+ #include "port_prof.h"
+-#include "gfx_cc.h"
++#include <gfx_cc.h>
+ #include "gfx_window_manager_api.h"
 @@ -22,2 +22,9 @@
  #include "gfx_screen_config.h"
 +#ifdef PORT_RGDS_NATIVE
