@@ -40,9 +40,10 @@ Do not make new public APIs just to mirror every private helper.
 1. For platform/renderer changes, edit the owning source under `port/`.
    Keep its interface narrow, preserve owner-thread and failure contracts.
 2. For donor game/shim changes, materialize the pinned checkout using
-   `tools/native_workspace.py prepare --compare-legacy`; edit its C
-   directly. The public historical patch stack stays as provenance and
-   delivery, not as the editor's working copy.
+   `python3 tools/native_workspace.py prepare`; edit its C directly.
+   Normal builds use `native-base.diff`. Use `--compare-legacy` only for
+   an independent reproduction of the 89 historical inputs and a check
+   of which donor paths changed. Test behavior separately.
 3. Add a fixture at the smallest relevant boundary and preserve existing
    integration and reference parity tests. Run the matching host test,
    then the real donor and ARM64 workflow on the branch.
@@ -74,6 +75,33 @@ It leaves the real checkout and its index unchanged. Inspect
 not a commit, upload or license/redistribution grant. Incorporating a
 reviewed delta into the public pinned series is a separate explicit
 review action; no exporter automatically updates that series.
+
+## Handheld acceptance and performance evidence
+
+Run `python3 tools/p6_workload_report.py launch.log --output report.json`
+on a complete, single-session telemetry log. Use `RGDS_DIAG_TRACE=1`
+for SDL setup diagnostics. Compare against a separate launch with
+`RGDS_DIAG_READBACK=1`; inherited `SDL_BANANA_READBACK=0` also forces
+readback in the firmware, so the handheld setup clears it by default.
+Record board, firmware, build SHA, scene, resolution and presentation
+target separately. A GBM surface proves allocation only. Check both
+physical displays and record DRM errors, including after resume.
+
+The historical `7db4f8c` Plus log has 34 complete windows, 3,400 updates,
+1,709 lower uploads, 18 HUD redraws, 245 empty queue observations and a
+240.504 ms maximum pump gap. Peak process RSS was 167.754 MiB. The log
+lacks a known steady resolution and GPU timing. Investigate queue gaps
+across suspend/menu boundaries before changing the audio buffer. Compare
+panel content and forced restores before eliding any upload. These counts
+cannot establish a regression or a performance result for the current build.
+
+Before promotion, use disposable data directories on both boards. Verify
+first launch and warm launch, touchscreen corners and upper rejection,
+menu and right-stick controls, sleep by lid and power, direct exit and
+group termination, settings round-trip, SRAM reopen and GPU governor
+restoration. Include BananaOS 0.6 and 0.7 regression checks and 0.8.0
+and 0.8.1 follow markers. A failed context check aborts presentation;
+recreating lost GPU assets is outside the current recovery path.
 
 ## Reuse in the other RG DS ports
 

@@ -34,6 +34,10 @@ def main():
     assert result["build"]["native"] == "7db4f8cb006d0eb7915e0d18dbb7ed8a2f6389b1"
     all_ = result["all_complete_windows"]
     assert all_["windows"] == 34 and all_["updates"] == 3400
+    assert result["device"]["session_sensor_peaks"]["rss_mib"]["samples"] > 0
+    assert result["device"]["panel_complete_windows"]["updates"] > 0
+    assert all_["audio"]["pump_gap_max_ms"] > 0
+    reject(raw.replace(b"[native-panel-phase]", b"[missing-panel]", 1))
     c = all_["counters"]
     assert c["p2-work"]["geometry_draws"] == 935255
     assert c["p2-work"]["triangles"] == 12640920

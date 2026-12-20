@@ -141,7 +141,14 @@ struct RgdsPadState rgds_controller_sample(struct RgdsController *c,int suspende
         out.y=axis(-SDL_GameControllerGetAxis(c->handle,SDL_CONTROLLER_AXIS_LEFTY),80);
         if(menu_direction){if(pressed(c,SDL_CONTROLLER_BUTTON_DPAD_UP))out.y=80;if(pressed(c,SDL_CONTROLLER_BUTTON_DPAD_DOWN))out.y=-80;if(pressed(c,SDL_CONTROLLER_BUTTON_DPAD_LEFT))out.x=-80;if(pressed(c,SDL_CONTROLLER_BUTTON_DPAD_RIGHT))out.x=80;}
         else {if(pressed(c,SDL_CONTROLLER_BUTTON_DPAD_UP))out.buttons|=0x0008;if(pressed(c,SDL_CONTROLLER_BUTTON_DPAD_DOWN))out.buttons|=0x0004;if(pressed(c,SDL_CONTROLLER_BUTTON_DPAD_LEFT))out.buttons|=0x0002;if(pressed(c,SDL_CONTROLLER_BUTTON_DPAD_RIGHT))out.buttons|=0x0001;}
-        out.camera_x=axis(SDL_GameControllerGetAxis(c->handle,SDL_CONTROLLER_AXIS_RIGHTX),127);out.camera_y=axis(-SDL_GameControllerGetAxis(c->handle,SDL_CONTROLLER_AXIS_RIGHTY),127);
+        if(board==RGDS_BOARD_ORIGINAL&&rgds_settings_get(RGDS_RIGHT_STICK_CAMERA)){
+            int dz=rgds_settings_get(RGDS_DEADZONE),sens=rgds_settings_get(RGDS_CAMERA_SENS);
+            int x=SDL_GameControllerGetAxis(c->handle,SDL_CONTROLLER_AXIS_RIGHTX);
+            int y=-SDL_GameControllerGetAxis(c->handle,SDL_CONTROLLER_AXIS_RIGHTY);
+            if(dz<4)dz=4;
+            out.camera_x=rgds_condition_axis(rgds_settings_get(RGDS_CAMERA_INVERT_X)?-x:x,127,dz,sens);
+            out.camera_y=rgds_condition_axis(rgds_settings_get(RGDS_CAMERA_INVERT_Y)?-y:y,127,dz,sens);
+        }
     }
     rgds_physical_filter_camera(rgds_physical_suppress_camera(c->builtin,board),&out.camera_x,&out.camera_y);
     out.buttons=rgds_physical_latch_commit(&c->latch,out.buttons);

@@ -33,6 +33,7 @@ enum RgdsOption {
     RGDS_FIX_SURFACE_HOP,
     RGDS_FIX_GRAVEDIGGING_TOUR,
     RGDS_FIX_VANISHING_PATHS,
+    RGDS_RIGHT_STICK_CAMERA, RGDS_CAMERA_INVERT_X, RGDS_CAMERA_INVERT_Y, RGDS_CAMERA_SENS,
     RGDS_OPTION_COUNT
 };
 /* Only the first six pages are tabs. Subpages belong to Controls/Advanced. */
@@ -170,6 +171,7 @@ int PortRgds_FixDaruniaDanceEnabled(void);
 int PortRgds_FixSleepingEyesEnabled(void);
 int PortRgds_FixCameraDriftEnabled(void);
 int PortRgds_FixCameraSwingEnabled(void);
+int PortRgds_RightCameraEnabled(void);
 int PortRgds_FixLedgeSwingEnabled(void);
 int PortRgds_FixVineFallEnabled(void);
 int PortRgds_FixSurfaceHopEnabled(void);

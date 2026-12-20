@@ -11,7 +11,7 @@ import re
 from pathlib import Path
 from collections import defaultdict
 
-from p2r_session_report import analyze, fields, uint, require
+from p2r_session_report import analyze, fields, uint, finite, require
 
 MATERIALS = ("opaque", "cutout", "blend", "decal", "keep")
 BATCH_BINS = ((1,1),(2,2),(3,8),(9,32),(33,128),(129,341),(342,87381))
@@ -170,6 +170,11 @@ def summarize(windows, records, coverage):
         ("p2-work", "p2-material", "p2-sampling", "p2r-alpha-pass", "p2-tex-cache"))
     return {
         "windows": len(windows), "updates": updates, "elapsed_ns": elapsed,
+        "audio": {
+            "empty_queue_observations": sum(w["empty_queue_observations"] for w in windows),
+            "rejected_frames": sum(w["rejected_frames"] for w in windows),
+            "pump_gap_max_ms": max((w["pump_gap_max_ms"] for w in windows), default=None),
+        },
         "host_swap_hz": ratio(sum(x["host_swap_requests"] for x in windows)*1e9, elapsed),
         "logic_hz": ratio(updates*1e9, elapsed),
         "host_phase_ms_per_update": {
@@ -189,6 +194,32 @@ def summarize(windows, records, coverage):
             "uploaded_texture_bytes_per_update": ratio(w["donor_tex_bytes"], updates) if w else None,
             "considered_texture_source_bytes_per_update": ratio(cache["source_bytes"], updates) if cache else None,
         }
+    }
+
+def device_evidence(raw, window_count):
+    sensors = {name: [] for name in ("rss_mib", "ram_used_mib", "gpu_resident_mib",
+                                      "cpu_game_pct", "fragment_pct", "tiler_pct")}
+    panels = []
+    pending = None
+    for line in raw.decode("utf-8").splitlines():
+        if line.startswith("[p2-sensor] "):
+            row = fields(line)
+            for name, values in sensors.items():
+                if row.get(name, "ND") != "ND":
+                    values.append(finite(row, name))
+        elif line.startswith("[native-panel-phase] "):
+            require(pending is None, "duplicate panel row")
+            row = fields(line)
+            pending = {k: uint(row, k) for k in ("updates", "hud_redraws", "uploads")}
+        elif line.startswith("[native-frame] logic="):
+            if pending is not None:
+                panels.append(pending)
+            pending = None
+    require(pending is None and len(panels) in (0, window_count), "partial panel coverage")
+    return {
+        "session_sensor_peaks": {k: {"samples": len(v), "max": max(v, default=None)}
+                                 for k, v in sensors.items()},
+        "panel_complete_windows": {k: sum(p[k] for p in panels) for k in panels[0]} if panels else None,
     }
 
 def display_evidence(raw):
@@ -231,11 +262,13 @@ def report(raw):
         "input_sha256": session["input_sha256"], "build": session["build"],
         "coverage_windows": coverage,
         "display": display_evidence(raw),
+        "device": device_evidence(raw, len(windows)),
         "all_complete_windows": summarize(windows, records, coverage),
         "known_steady_modes": {k: summarize(v, records, coverage) for k,v in sorted(known.items())},
         "unknown_resolution_steady_rates": {k: summarize(v, records, coverage) for k,v in sorted(unknown.items())},
         "mixed_or_owner_windows": [w["end_tick"] for w in mixed],
         "limits": [
+            "Sensor peaks include the whole session; unavailable samples are excluded. Queue observations do not establish ALSA underruns.",
             "Historical workload counts, not GPU time or measured savings.",
             "The dual-sampling census counts input batches/triangles; no pixel coverage is inferred.",
             "Alpha pass candidates are necessary evidence, not permission to change shader variants.",

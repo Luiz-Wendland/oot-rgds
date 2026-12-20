@@ -102,7 +102,9 @@ int rgds_platform_open(int desktop){
     const char *display_error=rgds_display_open(&display,desktop);
     if(display_error){reject(display_error);goto error;}
     int dw,dh;rgds_display_drawable(&display,&dw,&dh);
-    if(!rgds_platform_register_settings(&ui.panel)){reject("graphics settings registration");goto error;}
+    if(!rgds_platform_register_settings(&ui.panel,input_board==RGDS_BOARD_ORIGINAL)){
+        reject("graphics settings registration");goto error;
+    }
     if(!desktop&&!rgds_banana_enable_panels("/run/banana/panel-off","/sys/class/backlight")){platform_failed=quit=1;goto error;}
     if(!desktop&&!rgds_display_set_vsync())fprintf(stderr,"[platform] swap interval unavailable; native pacing must be measured\n");
     rgds_ui_init_panels(&ui);

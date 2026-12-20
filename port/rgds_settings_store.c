@@ -26,7 +26,8 @@ static const char *const keys[RGDS_OPTION_COUNT]={
     "fix_camera_drift","fix_camera_swing","fix_ledge_swing_rate","fix_vine_fall",
     "fix_camera_surface_hop",
     "fix_gravedigging_tour",
-    "fix_vanishing_paths"
+    "fix_vanishing_paths",
+    "right_stick_camera","camera_invert_x","camera_invert_y","camera_sensitivity"
 };
 static const char *const custom_keys[RGDS_IMAGE_FIELDS]={"custom_resolution","custom_fps","custom_filter_mode","custom_dithering"};
 const char *rgds_settings_default_path(void){

@@ -37,9 +37,14 @@ static void apply_filter(void){rgds_gles_set_presentation_filter(rgds_settings_g
 static void set_filter_mode(int mode){(void)mode;apply_filter();}
 static void set_filter_intensity(int level){(void)level;apply_filter();}
 
-int rgds_platform_register_settings(struct RgdsPanel *panel){
+int rgds_platform_register_settings(struct RgdsPanel *panel,int right_stick){
     if(!panel)return 0;
     bound_panel=panel;
+    if(right_stick&&
+       (!rgds_settings_register(RGDS_RIGHT_STICK_CAMERA,validate_toggle,set_noop)||
+        !rgds_settings_register(RGDS_CAMERA_INVERT_X,validate_toggle,set_noop)||
+        !rgds_settings_register(RGDS_CAMERA_INVERT_Y,validate_toggle,set_noop)||
+        !rgds_settings_register(RGDS_CAMERA_SENS,validate_sens,set_noop)))return 0;
     if(!rgds_settings_register(RGDS_RESOLUTION,validate_resolution,set_resolution)){
         fprintf(stderr,"[settings] selected render size unavailable; falling back to 320X240\n");
         rgds_settings_set(RGDS_RESOLUTION,0);

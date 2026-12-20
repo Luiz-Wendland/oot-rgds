@@ -4282,7 +4282,7 @@ index 57498533b48d73d95b6544abaac6bc351f1b1440..a09d7b91191d928452e50149e5e246f3
 +#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
          profile = overlayEntry->profile;
 diff --git a/src/code/z_camera.c b/src/code/z_camera.c
-index db03d699835291ad47621be29c248927c951397f..b4c20f38bb2360d7e88632470e18047ffac76a7f 100644
+index db03d699835291ad47621be29c248927c951397f..5ff0d9ac27f417194b09f52db1c075cddf23cdb3 100644
 --- a/src/code/z_camera.c
 +++ b/src/code/z_camera.c
 @@ -31,2 +31,8 @@
@@ -4351,12 +4351,41 @@ index db03d699835291ad47621be29c248927c951397f..b4c20f38bb2360d7e88632470e18047f
      return Camera_LERPCeilF(distTarget, camera->dist, 1.0f / camera->rUpdateRateInv, 0.2f);
 +#endif
  }
-@@ -1814,2 +1857,16 @@ s32 Camera_Normal1(Camera* camera) {
+@@ -1601,3 +1644,3 @@ s32 Camera_Noop(Camera* camera) {
+ 
+-#ifdef __3DS__
++#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
+ static Camera* sPortCamHold; /* PORT: the camera whose C-stick angle is kept (Camera_Normal1) */
+@@ -1670,3 +1713,3 @@ s32 Camera_Normal1(Camera* camera) {
+             rwData->startSwingTimer = CAM_GLOBAL_50 + CAM_GLOBAL_51;
+-#ifdef __3DS__
++#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
+             sPortCamHold = NULL; /* a new camera setting or scene starts without the C-stick angle */
+@@ -1776,3 +1819,3 @@ s32 Camera_Normal1(Camera* camera) {
+     }
+-#ifdef __3DS__
++#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
+     {
+@@ -1784,2 +1827,9 @@ s32 Camera_Normal1(Camera* camera) {
+         extern s8 gPortCamX, gPortCamY;
++#ifdef PORT_RGDS_NATIVE
++        extern int PortRgds_RightCameraEnabled(void);
++        if (!PortRgds_RightCameraEnabled()) {
++            sPortCamHold = NULL;
++        } else
++#endif
++        {
+ 
+@@ -1800,2 +1850,3 @@ s32 Camera_Normal1(Camera* camera) {
+         }
++        }
+     }
+@@ -1814,2 +1865,16 @@ s32 Camera_Normal1(Camera* camera) {
          rwData->swingYawTarget = camera->playerPosRot.rot.y - 0x7FFF;
 +#ifdef PORT_RGDS_NATIVE
 +        extern int PortRgds_FixCameraSwingEnabled(void);
 +        if (PortRgds_FixCameraSwingEnabled()
-+#ifdef __3DS__
++#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
 +            && sPortCamHold != camera
 +#endif
 +        ) {
@@ -4368,7 +4397,12 @@ index db03d699835291ad47621be29c248927c951397f..b4c20f38bb2360d7e88632470e18047f
 +        } else
 +#endif
          if (rwData->startSwingTimer > 0) {
-@@ -1855,2 +1912,12 @@ s32 Camera_Normal1(Camera* camera) {
+@@ -1819,3 +1884,3 @@ s32 Camera_Normal1(Camera* camera) {
+             rwData->swing.swingUpdateRate = camera->yawUpdateRateInv = roData->unk_0C * 2.0f;
+-#ifdef __3DS__
++#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
+             if (sPortCamHold == camera && Camera_BGCheck(camera, at, &sp88)) {
+@@ -1855,2 +1920,12 @@ s32 Camera_Normal1(Camera* camera) {
          // crit wiggle
 +#ifdef PORT_RGDS_NATIVE
 +        {
@@ -4381,16 +4415,16 @@ index db03d699835291ad47621be29c248927c951397f..b4c20f38bb2360d7e88632470e18047f
 +        }
 +#else
          if (gSaveContext.save.info.playerData.health <= 16 && ((camera->play->state.frames % 256) == 0)) {
-@@ -1859,2 +1926,3 @@ s32 Camera_Normal1(Camera* camera) {
+@@ -1859,2 +1934,3 @@ s32 Camera_Normal1(Camera* camera) {
          }
 +#endif
      } else {
-@@ -1940,3 +2008,3 @@ s32 Camera_Normal2(Camera* camera) {
+@@ -1940,3 +2016,3 @@ s32 Camera_Normal2(Camera* camera) {
                  sp88.r = 100.0f;
 -                rwData->unk_0C = OLib_VecGeoToVec3f(&sp88);
 +                rwData->unk_0C = Camera_RgdsGeoToVec3f(&sp88);
              }
-@@ -4881,3 +4949,9 @@ s32 Camera_Unique1(Camera* camera) {
+@@ -4881,3 +4957,9 @@ s32 Camera_Unique1(Camera* camera) {
  
 +#ifdef PORT_RGDS_NATIVE
 +    extern int PortRgds_FixLedgeSwingEnabled(void);
@@ -4400,12 +4434,12 @@ index db03d699835291ad47621be29c248927c951397f..b4c20f38bb2360d7e88632470e18047f
      sp8C.yaw = Camera_LERPFloorS(rwData->yawTarget, eyeNextAtOffset.yaw, 0.5f, 0x2710);
 +#endif
      *eyeNext = Camera_AddVecGeoToVec3f(at, &sp8C);
-@@ -5140,3 +5214,3 @@ s32 Camera_Unique0(Camera* camera) {
+@@ -5140,3 +5222,3 @@ s32 Camera_Unique0(Camera* camera) {
          atPlayerOffset.pitch = -bgCamRot.x;
 -        rwData->eyeAndDirection.dir = OLib_VecGeoToVec3f(&atPlayerOffset);
 +        rwData->eyeAndDirection.dir = Camera_RgdsGeoToVec3f(&atPlayerOffset);
          Math3D_LineClosestToPoint(&rwData->eyeAndDirection, &playerPosRot->pos, &camera->at);
-@@ -7521,2 +7595,7 @@ void Camera_Init(Camera* camera, View* view, CollisionContext* colCtx, PlayState
+@@ -7521,2 +7603,7 @@ void Camera_Init(Camera* camera, View* view, CollisionContext* colCtx, PlayState
  
 +#ifdef PORT_RGDS_NATIVE
 +    if (sRgdsSurfaceBlend.owner == camera) {
@@ -4413,7 +4447,7 @@ index db03d699835291ad47621be29c248927c951397f..b4c20f38bb2360d7e88632470e18047f
 +    }
 +#endif
      memset(camera, 0, sizeof(Camera));
-@@ -8080,2 +8159,42 @@ void Camera_UpdateDistortion(Camera* camera) {
+@@ -8080,2 +8167,42 @@ void Camera_UpdateDistortion(Camera* camera) {
  
 +#ifdef PORT_RGDS_NATIVE
 +/* Modify only the final view coordinates. The original eye/at, input
@@ -4456,7 +4490,7 @@ index db03d699835291ad47621be29c248927c951397f..b4c20f38bb2360d7e88632470e18047f
 +#endif
 +
  Vec3s Camera_Update(Camera* camera) {
-@@ -8097,2 +8216,11 @@ Vec3s Camera_Update(Camera* camera) {
+@@ -8097,2 +8224,11 @@ Vec3s Camera_Update(Camera* camera) {
  
 +#ifdef PORT_RGDS_NATIVE
 +    /* Clear before early returns on inactive main cameras. A subcamera
@@ -4468,7 +4502,7 @@ index db03d699835291ad47621be29c248927c951397f..b4c20f38bb2360d7e88632470e18047f
 +    }
 +#endif
      player = camera->play->cameraPtrs[CAM_ID_MAIN]->player;
-@@ -8306,2 +8434,5 @@ Vec3s Camera_Update(Camera* camera) {
+@@ -8306,2 +8442,5 @@ Vec3s Camera_Update(Camera* camera) {
      camera->play->view.fovy = viewFov;
 +#ifdef PORT_RGDS_NATIVE
 +    Camera_RgdsSurfaceView(camera, &viewEye, &viewAt);

@@ -25,11 +25,12 @@ materialize the pinned source into an ignored local checkout:
     python3 tools/native_workspace.py verify
 
 Preparation applies `native-base.diff` once and checks its Git tree against
-`dd67c10673a820eee989bf404e55df0021bd4cb1`. The receipt records the base SHA-256. Use a fresh checkout
+`9a28db010462c2b9ff32f3b1db6d436659fcb489`. The receipt records the base SHA-256. Use a fresh checkout
 and receipt when migrating from schema 1. Only `--compare-legacy` replays
 the historical series in a separate checkout. That checkout must reproduce
 `f70158ddd392006db6b6318ad7d7b80d3040c27a` (89 inputs at `1580acb`).
-Only `port/src/dma_shim.c` may differ: its cartridge loader now calls
+Two paths may differ. `src/code/z_camera.c` uses the RC2 adapter from `4c7f378`.
+The cartridge loader in `port/src/dma_shim.c` now calls
 `port/native_cartridge.c`. The host and ARM64 DMA tests cover that boundary.
 HEAD stays at the pin for the
 existing structural gates. Edit donor C directly, not historical diffs; use
