@@ -17,12 +17,16 @@ BASE = ROOT / "native-base.diff"
 HISTORY = "1580acbcffe0fd0976d8b9112d79ef7c5e7c9661"
 HISTORY_INPUTS = "abb21ca47779d47fa77f29028a405e7de8f9d61a"
 LEGACY_TREE = "f70158ddd392006db6b6318ad7d7b80d3040c27a"
-BASE_TREE = "13d5c0c22974d6ba62d12ec93d05d4b1e9b38c4a"
+BASE_TREE = "8f718cc55493b85761444341435a3ab956af6e39"
 
 REVIEWED_PATHS = [
+    "include/buffers.h",
+    "include/cutscene.h",
     "include/libc/stdint.h",
+    "include/play_state.h",
     "include/port_interp.h",
     "include/rgds_rom_payload.h",
+    "include/sram.h",
     "include/ultra64/R4300.h",
     "include/ultra64/convert.h",
     "include/ultra64/ultratypes.h",

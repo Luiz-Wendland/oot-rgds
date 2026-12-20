@@ -1,4 +1,5 @@
 #include "sram.h"
+#include "../port/native_save_session.h"
 #include "file_select_state.h"
 #include "scene.h"
 #include "play_state.h"

@@ -125,7 +125,7 @@ jobs:
           python3 tests/donor_miyoo_fixes_fixture.py donor
           python3 tests/donor_enhancements_fixture.py donor
           python3 tests/donor_mixer_and_actions_fixture.py donor
-          python3 tests/donor_autosave_patch_fixture.py donor
+          python3 tests/native_save_ownership.py donor
           python3 tests/p1_depth_reference.py donor
           python3 tests/p1_combiner_key.py donor
       - name: Verify actual donor interface ABI and Make source inventory

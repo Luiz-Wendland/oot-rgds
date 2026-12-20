@@ -177,7 +177,7 @@ test: build/shader_pool_fixture build/shader_pool_reference_fixture build/materi
 	./build/autosave_policy_fixture
 	./build/sram_store_fixture
 	./build/miyoo_fixes_fixture
-	python3 tests/donor_autosave_patch_fixture.py
+	python3 tests/native_save_ownership.py
 	python3 tests/phase1_prep_fixtures.py
 	python3 tests/tool_fixtures.py
 	python3 tests/native-overlay-gate.py

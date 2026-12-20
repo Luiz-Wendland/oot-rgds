@@ -55,7 +55,7 @@ TABLES={"gfx_rgds_gles_api":160,"gfx_rgds_window_api":64}
 REQUIRED_HEADERS={
     "native_matrix":("include/ultra64.h",),
     "native_scheduler":("include/sched.h",),
-    "native_audio_heap":("include/buffers.h",),
+    "native_audio_heap":(ROOT/"port/abi/buffers.h",),
     "native_retail_dd":("include/n64dd.h",),
     "native_system_arena":("include/libc64/malloc.h",),
     "native_syscfb":("include/sys_cfb.h",),
