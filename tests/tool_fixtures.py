@@ -212,6 +212,8 @@ with tempfile.TemporaryDirectory() as td:
     print('PASS: room for ROM-provenance ranges only; invalid or unmatched data fail closed')
     from native_build_stamp import render, write_if_changed
     native=root/'native-source';native.mkdir()
+    (native/'donor.lock').write_text('commit=fixture\n')
+    base=native/'native-base.diff';base.write_text('base\n')
     (native/'Makefile.native').write_text('all:\\n')
     (native/'port').mkdir();unit=native/'port/unit.c';unit.write_text('int x;')
     donor=root/'donor-source';donor.mkdir()
@@ -221,6 +223,11 @@ with tempfile.TemporaryDirectory() as td:
     subprocess.run(['git','-C',str(donor),'-c','user.name=Fixture','-c','user.email=fixture@example.invalid','commit','-qm','fixture'],check=True)
     plan=root/'plan.json';plan.write_text('{}')
     first=render(native,donor,plan)
+    (native/'patches').mkdir()
+    (native/'patches/0001-history.patch').write_text('unused\n')
+    assert first==render(native,donor,plan)
+    base.write_text('changed\n');assert first!=render(native,donor,plan)
+    base.write_text('base\n')
     assert first==render(native,donor,plan) and str(root) not in first
     dest=root/'stamp.c';write_if_changed(dest,first)
     before=dest.stat().st_mtime_ns;write_if_changed(dest,first)

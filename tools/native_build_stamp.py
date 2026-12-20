@@ -10,8 +10,8 @@ def git(root,*args):
     return subprocess.check_output(['git','-C',str(root),*args],stderr=subprocess.DEVNULL)
 
 def native_digest(root):
-    files=[root/'Makefile.native']
-    for folder in ('port','patches','tools'):
+    files=[root/'Makefile.native',root/'donor.lock',root/'native-base.diff']
+    for folder in ('port','tools'):
         files.extend(p for p in (root/folder).rglob('*')
                      if p.is_file() and p.suffix in ('.c','.h','.patch','.py','.sh'))
     h=hashlib.sha256()

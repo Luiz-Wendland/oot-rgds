@@ -64,7 +64,7 @@ def clean_source():
     if git("status", "--porcelain", "--untracked-files=no").strip():
         raise ValueError("use a clean committed native checkout")
     if git("ls-files", "--others", "--exclude-standard", "--",
-           "port", "patches", "tools").strip():
+           "port", "native-base.diff", "donor.lock", "tools").strip():
         raise ValueError("untracked native build inputs; use a clean detached checkout")
     return git("rev-parse", "HEAD").decode().strip()
 
