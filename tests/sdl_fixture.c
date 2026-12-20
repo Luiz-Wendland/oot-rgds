@@ -125,6 +125,21 @@ static void test_ui_owner(void){
     puts("PASS: UI owner, touch isolation and deterministic menu repeat/release");
 }
 int main(void){
+    /* Check the actual handheld environment helper without changing the
+     * desktop fixture's offscreen SDL/EGL setup. */
+    assert(unsetenv("RGDS_DIAG_READBACK")==0);
+    const char *const inherited[]={"","0","1"};
+    for(unsigned i=0;i<sizeof inherited/sizeof *inherited;i++){
+        assert(setenv("SDL_BANANA_READBACK",inherited[i],1)==0);
+        assert(rgds_display_protect_zero_copy());
+        assert(getenv("SDL_BANANA_READBACK")==NULL);
+    }
+    assert(setenv("RGDS_DIAG_READBACK","1",1)==0);
+    assert(rgds_display_protect_zero_copy());
+    assert(!strcmp(getenv("SDL_BANANA_READBACK"),"1"));
+    assert(unsetenv("RGDS_DIAG_READBACK")==0);
+    assert(rgds_display_protect_zero_copy());
+    assert(getenv("SDL_BANANA_READBACK")==NULL);
     test_ui_owner();
     rgds_settings_capabilities(RGDS_CAP(RGDS_FAST_TEXT)|RGDS_CAP(RGDS_SKIP_CS));
     struct RgdsDisplayGeometry original_geometry=rgds_display_classify_geometry(640,960);

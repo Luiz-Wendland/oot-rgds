@@ -6,6 +6,7 @@
  * perform GL, audio, or game work; the owner loop decides when to resume. */
 struct RgdsLifecycle {
     int lid_fd,lid_closed,suspended,resumed;
+    int boot_mono_valid;
     uint64_t boot_mono_delta_ns;
 };
 void rgds_lifecycle_init(struct RgdsLifecycle *s);

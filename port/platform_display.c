@@ -3,12 +3,68 @@
 #include "gfx_rgds_gles.h"
 #include "dobra_frame.h"
 #include <stdlib.h>
+#include <stdio.h>
+#include <string.h>
 #include <time.h>
 
 static uint64_t mono_ns(void){struct timespec t;if(clock_gettime(CLOCK_MONOTONIC,&t))return 0;return (uint64_t)t.tv_sec*1000000000u+(uint64_t)t.tv_nsec;}
 
+int rgds_display_protect_zero_copy(void){
+    const char *force=getenv("RGDS_DIAG_READBACK");
+    if(force&&!strcmp(force,"1")){
+        fprintf(stderr,"[platform] explicit diagnostic readback override\n");
+        return SDL_setenv("SDL_BANANA_READBACK","1",1)==0;
+    }
+    if(getenv("SDL_BANANA_READBACK")){
+        fprintf(stderr,"[platform] clearing inherited SDL_BANANA_READBACK\n");
+        return unsetenv("SDL_BANANA_READBACK")==0;
+    }
+    return 1;
+}
+
+static int egl_has_extension(const char *list,const char *name){
+    size_t n=strlen(name);
+    if(!list)return 0;
+    for(const char *p=list;(p=strstr(p,name))!=NULL;p+=n)
+        if((p==list||p[-1]==' ')&&(!p[n]||p[n]==' '))return 1;
+    return 0;
+}
+
+/* Optional, bounded diagnostics of the EGL display/surface already current
+ * on this thread. No new EGL display, no swap policy change, no damage
+ * hint, and no EGL SDK dependency. Linux EGL opaque handles / scalar ABI.
+ * Querying buffer age may acquire a back buffer; never do it by default. */
+static void probe_egl(uint64_t swaps){
+    enum { EXTENSIONS=0x3055, DRAW=0x3059, BUFFER_AGE=0x313d };
+    void *lib=SDL_LoadObject("libEGL.so.1");
+    if(!lib){fprintf(stderr,"[egl-probe] libEGL unavailable\n");return;}
+    void *(*current_display)(void)=(void *(*)(void))SDL_LoadFunction(lib,"eglGetCurrentDisplay");
+    void *(*current_surface)(int32_t)=(void *(*)(int32_t))SDL_LoadFunction(lib,"eglGetCurrentSurface");
+    const char *(*query_string)(void *,int32_t)=(const char *(*)(void *,int32_t))SDL_LoadFunction(lib,"eglQueryString");
+    unsigned int (*query_surface)(void *,void *,int32_t,int32_t *)=
+        (unsigned int (*)(void *,void *,int32_t,int32_t *))SDL_LoadFunction(lib,"eglQuerySurface");
+    void *display=current_display?current_display():NULL;
+    void *surface=current_surface?current_surface(DRAW):NULL;
+    const char *extensions=display&&surface&&query_string?query_string(display,EXTENSIONS):NULL;
+    if(!extensions){
+        fprintf(stderr,"[egl-probe] current EGL display/surface unavailable\n");
+    }else{
+        int buffer_age=egl_has_extension(extensions,"EGL_EXT_buffer_age");
+        int partial=egl_has_extension(extensions,"EGL_KHR_partial_update");
+        int damage_khr=egl_has_extension(extensions,"EGL_KHR_swap_buffers_with_damage");
+        int damage_ext=egl_has_extension(extensions,"EGL_EXT_swap_buffers_with_damage");
+        int32_t age=-1;
+        int queried=0;
+        if((buffer_age||partial)&&query_surface)
+            queried=query_surface(display,surface,BUFFER_AGE,&age)!=0;
+        fprintf(stderr,"[egl-probe] swap=%llu buffer_age=%d partial_update=%d swap_damage_khr=%d swap_damage_ext=%d age_ok=%d age=%d\n",
+            (unsigned long long)swaps,buffer_age,partial,damage_khr,damage_ext,queried,queried?(int)age:-1);
+    }
+    SDL_UnloadObject(lib);
+}
+
 void rgds_display_reset(struct RgdsDisplay *d){
-    d->swaps=0;d->pending=0;d->stats=(struct RgdsPoseHostStats){0};
+    d->swaps=0;d->pending=0;d->egl_probe=0;d->stats=(struct RgdsPoseHostStats){0};
 }
 int rgds_display_is_open(const struct RgdsDisplay *d){return d->window!=NULL;}
 struct RgdsDisplayGeometry rgds_display_classify_geometry(int w,int h){
@@ -32,6 +88,9 @@ const char *rgds_display_open(struct RgdsDisplay *d,int desktop){
     d->context=SDL_GL_CreateContext(d->window);if(!d->context)return "SDL_GL_CreateContext";
     int dw,dh;SDL_GL_GetDrawableSize(d->window,&dw,&dh);if(!desktop&&(dw!=w||dh!=h))return "unexpected drawable geometry";
     if(!rgds_gles_open(SDL_GL_GetProcAddress))return rgds_gles_error();
+    const char *probe=getenv("RGDS_EGL_PROBE");
+    d->egl_probe=probe&&!strcmp(probe,"1");
+    if(d->egl_probe)probe_egl(0);
     return NULL;
 }
 void rgds_display_close_context(struct RgdsDisplay *d){
@@ -51,6 +110,7 @@ int rgds_display_pending(const struct RgdsDisplay *d){return d->pending;}
 void rgds_display_discard(struct RgdsDisplay *d){d->pending=0;}
 void rgds_display_swap(struct RgdsDisplay *d){
     SDL_GL_SwapWindow(d->window);d->swaps++;
+    if(d->egl_probe&&d->swaps<=4)probe_egl(d->swaps);
 }
 void rgds_display_consume(struct RgdsDisplay *d,int allowed){
     if(!d->pending)return;

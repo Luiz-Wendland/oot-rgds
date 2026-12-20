@@ -66,7 +66,10 @@ def release_panel_policy(marker=Path("/run/banana/panel-off"),classdir=Path("/sy
             data=f.read(257)
     except FileNotFoundError:
         return "no-marker"
-    match=re.fullmatch(rb"/sys/class/backlight/([A-Za-z0-9._-]+)\n",data)
+    # v0.6.0 and v0.7.0 write one line; dae0cb4a adds the optional
+    # connector after v0.7.0. Match the C limits (255 bytes total,
+    # 62 connector bytes); the first line alone selects the backlight.
+    match=re.fullmatch(rb"/sys/class/backlight/([A-Za-z0-9._-]+)\n(?:([A-Za-z0-9._-]{1,62})\n)?",data)
     if len(data)>255 or not match or match[1] in (b".",b".."):
         raise ValueError("invalid BananaOS panel-off marker")
     name=match[1].decode("ascii")
@@ -87,6 +90,15 @@ def release_panel_policy(marker=Path("/run/banana/panel-off"),classdir=Path("/sy
     except OSError as exc:
         print(f"[prep-ui] backlight readback unavailable: {exc}",file=sys.stderr,flush=True)
     return name
+
+
+def protect_zero_copy():
+    """The BananaOS SDL treats even READBACK=0 as a forced fallback."""
+    if os.environ.get("RGDS_DIAG_READBACK")=="1":
+        os.environ["SDL_BANANA_READBACK"]="1"
+        print("[prep-ui] explicit diagnostic readback override",file=sys.stderr,flush=True)
+    elif os.environ.pop("SDL_BANANA_READBACK",None) is not None:
+        print("[prep-ui] clearing inherited SDL_BANANA_READBACK",file=sys.stderr,flush=True)
 
 
 def lower_panel_visible(dt=Path("/proc/device-tree"),
@@ -325,6 +337,7 @@ class StatusScreen:
                 # must not accidentally suppress physical setup output.
                 if os.environ.pop("EGL_PLATFORM",None) is not None:
                     print("[prep-ui] clearing inherited EGL_PLATFORM",file=sys.stderr,flush=True)
+                protect_zero_copy()
                 os.environ["SDL_VIDEODRIVER"]="offscreen"
                 os.environ["SDL_BANANA_PANELS"]="stack"
                 os.environ.setdefault("SDL_BANANA_TRACE","1")

@@ -74,9 +74,20 @@ def backlight():
         power.write_bytes(b"4\n")
         assert u.release_panel_policy(marker,root)=="no-marker"
         assert power.read_bytes()==b"4\n"
+        # BananaOS after v0.7.0 one_panel_dark ... follow records the dark
+        # panel's DRM connector on a second line for bananad; the
+        # released backlight still comes from the first line alone.
         for raw in (b"/sys/class/backlight/../bad\n",b"/sys/class/backlight/.\n",
-                    b"/sys/class/backlight/backlight-lower\nextra\n",b"/etc/passwd\n",
-                    b"/sys/class/backlight/backlight-lower",b"x"*300):
+                    b"/sys/class/backlight/backlight-lower\n\n",b"/etc/passwd\n",
+                    b"/sys/class/backlight/backlight-lower",b"x"*300,
+                    b"/sys/class/backlight/backlight-lower\nDSI-1",
+                    b"/sys/class/backlight/backlight-lower\nDSI 1\n",
+                    b"/sys/class/backlight/backlight-lower\nDSI/1\n",
+                    b"/sys/class/backlight/backlight-lower\nDSI-1\nDSI-2\n",
+                    b"/sys/class/backlight/backlight-lower\nHDMI-A-1 extra\n",
+                    b"/sys/class/backlight/backlight-lower\n"+b"0"*63+b"\n",
+                    b"/sys/class/backlight/"+b"a"*171+b"\n"+b"0"*62+b"\n",
+                    b"/sys/class/backlight/backlight-lower\nDSI-1\n\0"):
             marker.write_bytes(raw)
             try:u.release_panel_policy(marker,root)
             except ValueError:pass
@@ -90,8 +101,33 @@ def backlight():
         marker.write_bytes(b"/sys/class/backlight/backlight-lower\n")
         assert u.release_panel_policy(marker,root)=="backlight-lower"
         assert not marker.exists() and power.read_bytes()==b"0\n"
+        for conn in (b"DSI-1",b"DSI-2",b"HDMI-A-1",b"0"*62):
+            power.write_bytes(b"4\n")
+            marker.write_bytes(b"/sys/class/backlight/backlight-lower\n"+conn+b"\n")
+            assert u.release_panel_policy(marker,root)=="backlight-lower"
+            assert not marker.exists() and power.read_bytes()==b"0\n"
+        name="a"*170
+        (root/name).mkdir()
+        long_power=root/name/"bl_power"
+        long_power.write_bytes(b"4\n")
+        raw=b"/sys/class/backlight/"+name.encode()+b"\n"+b"0"*62+b"\n"
+        assert len(raw)==255
+        marker.write_bytes(raw)
+        assert u.release_panel_policy(marker,root)==name
+        assert not marker.exists() and long_power.read_bytes()==b"0\n"
         assert u.release_panel_policy(marker,root)=="no-marker"
-    print("PASS: stock BananaOS panel-off policy released exactly once; invalid paths untouched")
+    print("PASS: one/two-line markers, matching C bounds, invalid paths untouched")
+
+
+def zero_copy_environment():
+    for inherited in ("","0","1"):
+        with patch.dict(os.environ,{"SDL_BANANA_READBACK":inherited,"RGDS_DIAG_READBACK":"0"},clear=True):
+            u.protect_zero_copy()
+            assert "SDL_BANANA_READBACK" not in os.environ
+    with patch.dict(os.environ,{"RGDS_DIAG_READBACK":"1"},clear=True):
+        u.protect_zero_copy()
+        assert os.environ["SDL_BANANA_READBACK"]=="1"
+    print("PASS: readback requires explicit diagnostic opt-in")
 
 
 def visibility():
@@ -369,5 +405,5 @@ if __name__=="__main__":
     p.add_argument("--snapshots",type=Path,required=True)
     p.add_argument("--gles",action="store_true")
     a=p.parse_args()
-    layouts();backlight();visibility();snapshots(a.snapshots);flow()
+    layouts();backlight();zero_copy_environment();visibility();snapshots(a.snapshots);flow()
     if a.gles:gles()
