@@ -2,6 +2,9 @@
 """Storage layout, migration, save backups, log rotation, and preflight checks."""
 import ctypes
 import errno
+import fcntl
+import functools
+import stat
 import hashlib
 import json
 import os
@@ -13,6 +16,7 @@ from check_rom import DECOMPRESSED, RETAIL
 from native_local_output import cleanup_stale_temps
 
 SRAM_FILE = "oot-native.sram"
+SRAM_BYTES = 0x8000
 SRAM_BAK = "oot-native.sram.bak"
 OPTIONS_FILE = "options.txt"
 DECOMPRESSED_FILE = "baserom-decompressed.z64"
@@ -72,7 +76,7 @@ def _copy_atomic_verified(src, dst):
     fd, tmp_name = tempfile.mkstemp(prefix=f".rgds-migrate-{dst.name}-", dir=dst.parent)
     tmp_path = Path(tmp_name)
     try:
-        with src.open("rb") as fin, os.fdopen(fd, "wb") as fout:
+        with os.fdopen(fd, "wb") as fout, src.open("rb") as fin:
             while True:
                 chunk = fin.read(1024 * 1024)
                 if not chunk:
@@ -112,6 +116,43 @@ def _migrate_file(src, dst, remove_src=True):
     return True
 
 
+def _locked_storage(operation):
+    """Share the game's stable lock inode; never race a native commit."""
+    @functools.wraps(operation)
+    def locked(data_dir, **kwargs):
+        data = Path(data_dir)
+        data.mkdir(parents=True, exist_ok=True)
+        fd = os.open(data / ".oot-native.sram.lock",
+                     os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            return operation(data, **kwargs)
+        finally:
+            os.close(fd)
+    return locked
+
+
+def _image_exists(path):
+    try:
+        info = path.lstat()
+    except FileNotFoundError:
+        return False
+    if not stat.S_ISREG(info.st_mode) or info.st_size != SRAM_BYTES:
+        raise ValueError(f"Invalid SRAM image: {path.name}")
+    return True
+
+
+def _live_image(data, allow_recovery=True):
+    try:
+        return _image_exists(data / SRAM_FILE)
+    except ValueError:
+        # The native loader owns recovery. Never rotate a damaged primary.
+        if allow_recovery and _image_exists(data / SRAM_BAK):
+            return False
+        raise
+
+
+@_locked_storage
 def migrate_legacy_layout(data_dir):
     """Migrate flat oot-rgds-native/ files into cache/, saves/, config/, logs/."""
     paths = ensure_layout(data_dir)
@@ -131,14 +172,14 @@ def migrate_legacy_layout(data_dir):
     # Permanent saves: keep canonical copy in saves/ and working copy in data/ if needed
     legacy_sram = data / SRAM_FILE
     saved_sram = paths["saves"] / SRAM_FILE
-    if legacy_sram.is_file() and not saved_sram.exists():
+    if _live_image(data) and not _image_exists(saved_sram):
         _copy_atomic_verified(legacy_sram, saved_sram)
         migrated.append(SRAM_FILE)
-    elif saved_sram.is_file() and not legacy_sram.exists():
+    elif not os.path.lexists(legacy_sram) and _image_exists(saved_sram):
         _copy_atomic_verified(saved_sram, legacy_sram)
 
     legacy_bak = data / SRAM_BAK
-    if legacy_bak.is_file() and not (paths["saves"] / f"{SRAM_FILE}.bak.1").exists():
+    if not (paths["saves"] / f"{SRAM_FILE}.bak.1").exists() and _image_exists(legacy_bak):
         _copy_atomic_verified(legacy_bak, paths["saves"] / f"{SRAM_FILE}.bak.1")
         migrated.append(SRAM_BAK)
 
@@ -159,19 +200,19 @@ def migrate_legacy_layout(data_dir):
     return migrated
 
 
-def sync_saves_and_rotate_backups(data_dir):
+@_locked_storage
+def sync_saves_and_rotate_backups(data_dir, *, allow_recovery=True):
     """Sync active SRAM into saves/ and keep rotating backups when content changes."""
     paths = ensure_layout(data_dir)
     live = paths["data"] / SRAM_FILE
     canonical = paths["saves"] / SRAM_FILE
-    if not live.is_file() and canonical.is_file():
-        _copy_atomic_verified(canonical, live)
-        return False
-    if not live.is_file():
+    if not _live_image(paths["data"], allow_recovery):
+        if not os.path.lexists(live) and _image_exists(canonical):
+            _copy_atomic_verified(canonical, live)
         return False
 
     live_bytes = live.read_bytes()
-    if canonical.is_file() and canonical.read_bytes() == live_bytes:
+    if _image_exists(canonical) and canonical.read_bytes() == live_bytes:
         return False
 
     if canonical.is_file():
@@ -309,4 +350,4 @@ if __name__ == "__main__":
     p.add_argument("--sync-saves", type=Path, help="Sync live SRAM to saves/ with rotating backups")
     a = p.parse_args()
     if a.sync_saves:
-        sync_saves_and_rotate_backups(a.sync_saves)
+        sync_saves_and_rotate_backups(a.sync_saves, allow_recovery=False)

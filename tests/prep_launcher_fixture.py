@@ -80,4 +80,10 @@ exit 42
         assert proc.returncode==status,(sig,proc.returncode)
         assert (d/"events").read_text()=="flush\nsync\n"
         assert (d/"governor").read_text()=="performance\n"
+    child.write_text("#!/usr/bin/env bash\nexit 0\n")
+    (d/"prep/prep_storage.py").write_text("raise SystemExit(1)\n")
+    proc=subprocess.run(["bash","-eu","-c",tail],cwd=d,start_new_session=True,
+        env=dict(os.environ,root=td,data=td,gpu=td,rom="unused"),timeout=5,capture_output=True)
+    assert proc.returncode==1 and b"save backup sync failed" in proc.stderr
+    assert (d/"governor").read_text()=="performance\n"
 print("PASS: single panel handoff, isolated paths and group shutdown with simulated flush, sync and governor restore")

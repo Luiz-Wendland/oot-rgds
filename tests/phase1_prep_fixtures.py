@@ -128,6 +128,31 @@ def test_storage_migration_saves_logs_and_checks(td):
     assert (data / "saves/oot-native.sram.bak.3").exists()
     assert not (data / f"saves/oot-native.sram.bak.{MAX_SAVE_BACKUPS + 1}").exists()
 
+    import fcntl
+    def snapshots():
+        return {p.name: p.read_bytes() for p in (data / "saves").iterdir()}
+    before = snapshots()
+    live = data / "oot-native.sram"
+    live.write_bytes(b"truncated")
+    for operation in (migrate_legacy_layout, sync_saves_and_rotate_backups):
+        operation(data)
+        assert snapshots() == before and live.read_bytes() == b"truncated"
+    proc = subprocess.run([sys.executable, str(ROOT / "tools/prep_storage.py"),
+                           "--sync-saves", str(data)], capture_output=True)
+    assert proc.returncode and b"Invalid SRAM image" in proc.stderr and snapshots() == before
+    live.write_bytes(b"x" * 32768)
+    with (data / ".oot-native.sram.lock").open("r+") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        for operation in (migrate_legacy_layout, sync_saves_and_rotate_backups):
+            try:
+                operation(data)
+            except BlockingIOError:
+                pass
+            else:
+                raise AssertionError("ignored native SRAM lock")
+    assert snapshots() == before
+    assert sync_saves_and_rotate_backups(data)
+
     # Bounded log rotation
     logs = data / "logs"
     (logs / "launch.log").write_bytes(b"L" * 1024)

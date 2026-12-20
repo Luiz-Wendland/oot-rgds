@@ -144,7 +144,12 @@ printf '[launcher] preparation complete; starting game\n'
 if (( !interrupted )); then
     "$root/game.elf" "$@" --rom "$rom" --data-dir "$data" || status=$?
 fi
-env -u PYTHONPATH python3 -sB "$root/prep/prep_storage.py" --sync-saves "$data" >/dev/null 2>&1 || true
+if ! env -u PYTHONPATH python3 -sB "$root/prep/prep_storage.py" --sync-saves "$data" >/dev/null 2>&1; then
+    printf '[launcher] save backup sync failed; verify storage before the next launch\n' >&2
+    if (( status == 0 && !interrupted )); then status=1; fi
+else
+    printf '[launcher] save backup sync complete\n'
+fi
 if (( status == 0 )); then status=$interrupted; fi
 printf '\n[launcher] exit=%s\n' "$status"
 exit "$status"

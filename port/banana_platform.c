@@ -139,7 +139,8 @@ void rgds_platform_test_f2_chord(void){
 }
 #endif
 int rgds_platform_presentation_blocked(void){
-    return !rgds_display_is_open(&display)||quit||rgds_lifecycle_blocked(&lifecycle)||rgds_ui_is_open(&ui);
+    return !rgds_display_is_open(&display)||rgds_platform_should_quit()||
+           rgds_lifecycle_blocked(&lifecycle)||rgds_ui_is_open(&ui);
 }
 void rgds_platform_on_suspend(void){
     rgds_display_discard(&display); /* a pre-suspend backbuffer must never be presented later */
@@ -348,13 +349,13 @@ void PortRgds_ResetGameUI(void){
 }
 unsigned short PortInput_GetPad(signed char *x,signed char *y){if(x)*x=sx;if(y)*y=sy;return buttons;}
 static void wm_init(void){if(!rgds_display_is_open(&display)&&!rgds_platform_open(0))quit=1;}
-static void wm_loop(void(*run)(void)){while(!quit)run();}
+static void wm_loop(void(*run)(void)){while(!rgds_platform_should_quit())run();}
 static void wm_size(uint32_t *w,uint32_t *h){*w=320;*h=240;}
-static bool wm_start(void){return !quit;}
+static bool wm_start(void){return !rgds_platform_should_quit();}
 static void wm_begin(void){
     if(!rgds_display_finish_compose(&display,0,0,0))reject("frame composition failed");
 }
-static void wm_end(void){rgds_display_consume(&display,!quit);}
+static void wm_end(void){rgds_display_consume(&display,!rgds_platform_should_quit());}
 /* The 20 Hz loop records once, then calls these at presentation deadlines. */
 int rgds_platform_draw_pose(unsigned pose){
     if(quit)return 0;
@@ -370,7 +371,7 @@ int rgds_platform_present_pose(void){
     /* Final defense: the native clock checks ownership immediately
      * before this call. No polling or GL work is nested in this test. */
     if(rgds_platform_presentation_blocked()){rgds_display_discard(&display);return 0;}
-    wm_end();return !quit;
+    wm_end();return !rgds_platform_should_quit();
 }
 uint8_t *rgds_platform_debug_capture_stack(int *w,int *h){
     return quit?NULL:rgds_display_capture(&display,w,h);

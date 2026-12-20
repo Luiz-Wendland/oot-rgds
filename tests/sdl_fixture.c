@@ -492,8 +492,14 @@ int main(void){
     assert(rgds_platform_swap_requests()==before_probe+1);
     touch(SDL_FINGERUP,1.f,1.f);assert(rgds_platform_probe_frame());
     uint64_t last_swap=rgds_platform_swap_requests();
+    assert(rgds_gles_record_begin());a->start_frame();
+    assert(a->create_and_load_new_shader(key,0));
+    assert(rgds_gles_record_batch(v,alt,3)&&rgds_gles_record_seal());
+    assert(rgds_platform_draw_pose(3));
     assert(!rgds_platform_should_quit());
     assert(raise(SIGTERM)==0&&rgds_platform_should_quit());
+    assert(!rgds_platform_present_pose());
+    rgds_gles_record_abort();
     assert(raise(SIGINT)==0&&raise(SIGHUP)==0);
     assert(last_swap==rgds_platform_swap_requests());
     rgds_platform_close();
