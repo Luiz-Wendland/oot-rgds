@@ -17,7 +17,7 @@ BASE = ROOT / "native-base.diff"
 HISTORY = "1580acbcffe0fd0976d8b9112d79ef7c5e7c9661"
 HISTORY_INPUTS = "abb21ca47779d47fa77f29028a405e7de8f9d61a"
 LEGACY_TREE = "f70158ddd392006db6b6318ad7d7b80d3040c27a"
-BASE_TREE = "a829e4bbe425c404ea40149fd436e18a3940800e"
+BASE_TREE = "8d48b3e79c7bc910272ee0a0be09b1b79dd39ecb"
 
 REVIEWED_PATHS = [
     "include/buffers.h",
@@ -37,6 +37,7 @@ REVIEWED_PATHS = [
     "port/src/dma_shim.c",
     "port/src/gfx/gfx_pc.c",
     "port/src/gfx/gfx_pc.h",
+    "port/src/jpeg_port.c",
     "port/src/port_link_stubs.c",
     "port/src/sched_shim.c",
     "port/src/syscfb_shim.c",

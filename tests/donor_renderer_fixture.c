@@ -1143,7 +1143,22 @@ static void test_room_background(void){
     ((uint8_t*)bad_room)[4^7]=0;((uint8_t*)bad_room)[5^7]=1;
     require(PortJpeg_DecodeRoomImageInPlace(bad_room)<0,"reject malformed segment length");
     require(((uint8_t*)bad_room)[0^7]==255&&((uint8_t*)bad_room)[1^7]==216,"failed JPEG does not overwrite source");
-    require(PortJpeg_DecodeRoomImageInPlace(room_image)==1,"decode actual donor baseline JPEG");
+    /* Interrupt the scan after multiple MCUs have been decoded. */
+    size_t scan=2;
+    while(scan+4<n && jpg[scan+1]!=0xda)
+        scan+=2+256u*jpg[scan+2]+jpg[scan+3];
+    require(scan+4<n,"locate room scan");
+    scan+=2+256u*jpg[scan+2]+jpg[scan+3];
+    require(scan+16<n,"room entropy stream");
+    size_t cut=(scan+n)/2;
+    memcpy(bad_room,room_image,sizeof room_image);
+    ((uint8_t*)bad_room)[cut^7]=255;
+    ((uint8_t*)bad_room)[(cut+1)^7]=217;
+    require(PortJpeg_DecodeRoomImageInPlace(bad_room)<0,"reject premature end of scan");
+    ((uint8_t*)bad_room)[cut^7]=jpg[cut];
+    ((uint8_t*)bad_room)[(cut+1)^7]=jpg[cut+1];
+    require(!memcmp(bad_room,room_image,sizeof room_image),"partial decode leaves all guest bytes intact");
+    require(PortJpeg_DecodeRoomImageInPlace(room_image)==1,"decode native room baseline JPEG");
     require(PortJpeg_DecodeRoomImageInPlace(room_image)==0,"second visit does not decode RGBA5551");
     require(sizeof(room_bg)==40&&offsetof(uObjBg_t,imagePtr)==16,"S2DEX descriptor ABI");
     memset(&room_bg,0,sizeof room_bg);
