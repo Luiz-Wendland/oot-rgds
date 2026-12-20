@@ -112,6 +112,7 @@ POLICIES = [
      ports("audio_pump_clock.h banana_platform.h native_diag.h p2r_stall.h platform_display_types.h")
      |{"contracts/gfx_window_manager_api.h"},STD),
     ("cartridge","native_cartridge.c native_cartridge.h",set(),STD),
+    ("sram","native_sram.c native_sram.h",ports("rgds_autosave.h"),STD),
     ("arena","native_arena.c native_arena.h",set(),STD),
     ("vrom-lookup","native_vrom_lookup.c native_vrom_lookup.h",set(),STD),
     ("asset-auth","native_external_auth.c native_external_auth.h",set(),STD),

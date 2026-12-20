@@ -92,7 +92,9 @@ PY
     -I"$repo/port" -c "$donor/port/src/dma_shim.c" -o "$tmp/native-dma.o"
 "$cc" -std=c11 -O2 -Wall -Wextra -Werror -fno-pie -ffunction-sections \
     -c "$repo/port/native_cartridge.c" -o "$tmp/native-cartridge.o"
-dma_objects=("$tmp/native-dma.o" "$tmp/native-cartridge.o")
+"$cc" -std=c11 -O2 -Wall -Wextra -Werror -fno-pie -ffunction-sections -fdata-sections \
+    -c "$repo/port/native_sram.c" -o "$tmp/native-storage.o"
+dma_objects=("$tmp/native-dma.o" "$tmp/native-cartridge.o" "$tmp/native-storage.o")
 "$cc" "${flags[@]}" -ffunction-sections -fdata-sections \
     -c "$repo/tests/native-dma.c" -o "$tmp/native-dma-test.o"
 "$cc" -std=c11 -O2 -static -no-pie -Wl,--gc-sections \

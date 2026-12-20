@@ -14,7 +14,7 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[1]
 BASE = ROOT / "native-base.diff"
 LEGACY_TREE = "f70158ddd392006db6b6318ad7d7b80d3040c27a"
-BASE_TREE = "9a28db010462c2b9ff32f3b1db6d436659fcb489"
+BASE_TREE = "52c919cdea3d961ff4e00d58240c5b980dd44947"
 
 def git(path, *args, capture=False):
     cmd = ["git", "-C", str(path), *map(str, args)]

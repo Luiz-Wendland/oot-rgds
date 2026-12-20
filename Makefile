@@ -10,7 +10,9 @@ SDL_TEST_GL_DRIVER ?= libGL.so.1
 MODULES = gfx_rgds_gles rgds_shader_source rgds_texture_resources rgds_replay_record rgds_replay_state rgds_compositor rgds_render_targets rgds_panel banana_platform platform_identity platform_controller platform_evdev platform_lifecycle platform_display platform_settings platform_ui banana_audio frame_clock dobra_frame rgds_settings rgds_settings_store rgds_settings_panel perf_overlay rgds_autosave rgds_savestate
 .PHONY: all test clean target-modules host-module-census
 all: test
-test: build/cartridge_fixture
+test: build/cartridge_fixture build/native_sram_fixture
+build/native_sram_fixture: port/native_sram.c port/native_sram.h port/rgds_autosave.h tests/native_sram_fixture.c | build
+	$(CC) $(CFLAGS) $(WARN) -fsanitize=undefined -fno-sanitize-recover=undefined -Iport port/native_sram.c tests/native_sram_fixture.c -o $@
 build/cartridge_fixture: port/native_cartridge.c port/native_cartridge.h tests/cartridge_fixture.c | build
 	$(CC) $(CFLAGS) $(WARN) -Iport port/native_cartridge.c tests/cartridge_fixture.c -o $@
 # Inventory only: no compilation, assets or donor needed.
@@ -148,6 +150,7 @@ test: build/shader_pool_fixture build/shader_pool_reference_fixture build/materi
 	./build/native_arena_fixture
 	./build/native_vrom_lookup_fixture
 	./build/cartridge_fixture
+	./build/native_sram_fixture
 	./build/desktop_input_fixture build/desktop-input-test.txt
 	./build/banana_backlight_fixture
 	./build/banana_hotkeys_fixture

@@ -20,7 +20,7 @@
 extern void PortDma_Init(const char*),Locale_Init(void),Main(void*),Graph_ThreadEntry(void*);
 extern void Audio_ResetSfx(void),Audio_PortInitTables(void),Audio_Init(void),Audio_InitSound(void);
 extern void PortOverlayStatics_Init(void);
-extern int PortSram_FlushVerified(void);
+#include "native_sram.h"
 extern unsigned char gViConfigModeType;
 extern unsigned char gAudioHeap[];
 extern int PortRgds_ExitStatus(void);

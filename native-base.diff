@@ -911,7 +911,7 @@ index 69c48b6f939970678f6f96a76437b96cdf31b213..bf5cf94011b7586b46eab7c0b029cb1d
 +#endif
      cmd = (const Acmd*)task->t.data_ptr;
 diff --git a/port/src/dma_shim.c b/port/src/dma_shim.c
-index 432fe389425794cb10736b5b714ad437dbe26a87..5c3289b95bcf5862d86b9ff0540f9e5d3d510775 100644
+index 432fe389425794cb10736b5b714ad437dbe26a87..3a32233341db6fcac3ecfb9dd731ba362aaaa909 100644
 --- a/port/src/dma_shim.c
 +++ b/port/src/dma_shim.c
 @@ -16,4 +16,12 @@
@@ -1043,128 +1043,19 @@ index 432fe389425794cb10736b5b714ad437dbe26a87..5c3289b95bcf5862d86b9ff0540f9e5d
          osSendMesg(mb->hdr.retQueue, NULL, OS_MESG_NOBLOCK);
 +#endif
      }
-@@ -250,3 +347,3 @@ s32 DmaMgr_AudioDmaHandler(OSPiHandle* pihandle, OSIoMesg* mb, s32 direction) {
+@@ -250,3 +347,11 @@ s32 DmaMgr_AudioDmaHandler(OSPiHandle* pihandle, OSIoMesg* mb, s32 direction) {
  
 -#ifdef __3DS__
-+#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
- /* --- SRAM save persistence ---------------------------------------------
-@@ -257,2 +354,8 @@ s32 DmaMgr_AudioDmaHandler(OSPiHandle* pihandle, OSIoMesg* mb, s32 direction) {
-  * that shim is the only place that still has the read/write `direction`. */
 +#ifdef PORT_RGDS_NATIVE
-+/* The hosted entry point chdirs into a dedicated private directory. */
-+#define SRAM_FILE      "oot-native.sram"
-+#define SRAM_TMP       "oot-native.sram.tmp"
-+#define SRAM_BAK       "oot-native.sram.bak"
-+#else
- #define SRAM_FILE      "sdmc:/3ds/oot/save.bin"
-@@ -260,2 +363,3 @@ s32 DmaMgr_AudioDmaHandler(OSPiHandle* pihandle, OSIoMesg* mb, s32 direction) {
- #define SRAM_BAK       "sdmc:/3ds/oot/save.bak"
-+#endif
- #define PORT_SRAM_SIZE 0x8000u
-@@ -265,2 +369,65 @@ static int sSramDirty, sSramDirtyAge;
- 
-+#ifdef PORT_RGDS_NATIVE
-+extern int PortRgds_SramLoad(void* image, unsigned len);
-+extern int PortRgds_SramCommit(const void* image, unsigned len);
-+static void SramLoad(void) {
-+    int result = PortRgds_SramLoad(sSram, PORT_SRAM_SIZE);
-+    if (result < 0) {
-+        fprintf(stderr, "[save] invalid SRAM or locked save session; refusing blank save\n");
-+        exit(1);
-+    }
-+    sSramLoaded = 1;
-+    if (result == 2) {
-+        fprintf(stderr, "[save] recovered complete backup SRAM; slot checks follow\n");
-+        sSramDirty = 1;
-+        sSramDirtyAge = 0;
-+    }
-+}
-+int PortSram_FlushVerified(void) {
-+    int result;
-+    if (!sSramDirty) return 1;
-+    result = PortRgds_SramCommit(sSram, PORT_SRAM_SIZE);
-+    sSramDirtyAge = 0;
-+    if (result == 1) {
-+        sSramDirty = 0;
-+        return 1;
-+    }
-+    fprintf(stderr, "[save] SRAM commit pending (result=%d); previous backup retained\n", result);
++#include "native_sram.h"
++s32 PortSram_Dma(OSIoMesg* mb, s32 direction) {
++    u32 offset = (u32)mb->devAddr - 0x08000000u;
++    if (!rgds_sram_transfer(offset, mb->dramAddr, mb->size, direction == OS_WRITE)) exit(1);
++    if (mb->hdr.retQueue) osSendMesg(mb->hdr.retQueue, NULL, OS_MESG_NOBLOCK);
 +    return 0;
 +}
-+void PortSram_Tick(void) {
-+    if (sSramDirty && ++sSramDirtyAge >= 10) (void)PortSram_FlushVerified();
-+}
-+void PortSram_FlushNow(void) {
-+    (void)PortSram_FlushVerified();
-+}
-+/* Owner-thread transaction: only the two active slot records may change.
-+ * A failed pre-publication write rolls the in-memory cartridge back too. */
-+static u8 sAutoBefore[PORT_SRAM_SIZE];
-+static unsigned sAutoFirst, sAutoSecond, sAutoLen, sAutoMask;
-+static int sAutoActive, sAutoBad;
-+int PortSram_AutosaveBegin(unsigned first, unsigned second, unsigned len) {
-+    if (sAutoActive || !sSramLoaded || !len || first >= second ||
-+        second >= PORT_SRAM_SIZE || len > second-first || len > PORT_SRAM_SIZE-second ||
-+        !PortSram_FlushVerified()) return 0;
-+    memcpy(sAutoBefore,sSram,PORT_SRAM_SIZE);
-+    sAutoFirst=first; sAutoSecond=second; sAutoLen=len;
-+    sAutoMask=0; sAutoBad=0; sAutoActive=1;
-+    return 1;
-+}
-+int PortSram_AutosaveFinish(int serialized) {
-+    unsigned i;
-+    int result=0;
-+    if (!sAutoActive) return 0;
-+    sAutoActive=0;
-+    if (serialized && !sAutoBad && sAutoMask==3 && sSramDirty) {
-+        for(i=0;i<sAutoLen;i++) if(sSram[sAutoFirst+i]!=sSram[sAutoSecond+i]) break;
-+        if(i==sAutoLen) result=PortRgds_SramCommit(sSram,PORT_SRAM_SIZE);
-+    }
-+    if (!result) memcpy(sSram,sAutoBefore,PORT_SRAM_SIZE);
-+    sSramDirty=(result==2);
-+    sSramDirtyAge=0;
-+    return result;
-+}
-+#else
- static void SramLoad(void) {
-@@ -282,4 +449,9 @@ static void SramFlush(void) {
-     extern void PortDbgX(const char* label, unsigned val);
-+#ifdef PORT_RGDS_NATIVE
-+    extern u64 PortRgds_MonotonicNs(void);
-+    u64 t0 = PortRgds_MonotonicNs();
-+#else
-     extern u64 svcGetSystemTick(void);
-     u64 t0 = svcGetSystemTick();
-+#endif
-     void* f = fopen(SRAM_TMP, "wb");
-@@ -303,3 +475,7 @@ static void SramFlush(void) {
-     /* (one line per save, always: release checklist "saving is quick" is timed from it) */
-+#ifdef PORT_RGDS_NATIVE
-+    PortDbgX("[save] written, ms", (unsigned)((PortRgds_MonotonicNs()-t0)/1000000u));
-+#else
-     PortDbgX("[save] written, ms", (unsigned)((svcGetSystemTick() - t0) / 268112u)); /* (ticks at 268.11 MHz) */
-+#endif
- }
-@@ -322,2 +498,3 @@ void PortSram_FlushNow(void) {
- }
-+#endif
- 
-@@ -326,3 +503,14 @@ s32 PortSram_Dma(OSIoMesg* mb, s32 direction) {
-     if (!sSramLoaded) SramLoad();
--    if (off < PORT_SRAM_SIZE && off + mb->size <= PORT_SRAM_SIZE) {
-+#ifdef PORT_RGDS_NATIVE
-+    if (sAutoActive && direction == OS_WRITE) {
-+        unsigned bit=0;
-+        if (mb->size==sAutoLen) {
-+            if (off==sAutoFirst) bit=1;
-+            else if (off==sAutoSecond) bit=2;
-+        }
-+        if (!bit || (sAutoMask&bit)) sAutoBad=1;
-+        sAutoMask|=bit;
-+    }
-+#endif
-+    if (off < PORT_SRAM_SIZE && mb->size <= PORT_SRAM_SIZE - off) {
-         if (direction == OS_WRITE) {
++#elif defined(__3DS__)
+ /* --- SRAM save persistence ---------------------------------------------
 diff --git a/port/src/gfx/gfx_cc.h b/port/src/gfx/gfx_cc.h
 index e18d0761ff42299d0b63d2cf6c89afac478d613c..fe272bf0207000ed7b825d51d6cac8d8581e7a19 100755
 --- a/port/src/gfx/gfx_cc.h

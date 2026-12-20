@@ -22,7 +22,8 @@
  * opaque OSTask copies. All game/mixer submissions are on this thread. */
 extern uint32_t gPortPerfAudioUnderruns,gPortPerfAudioDrops;
 extern void Port3ds_PumpInput(void);
-extern void Audio_PortEnsureNullChannels(void),PortSram_Tick(void),PortSram_FlushNow(void);
+#include "native_sram.h"
+extern void Audio_PortEnsureNullChannels(void);
 extern void PortAudio_RunTask(OSTask *task);
 extern void gfx_handle_events(void);
 volatile unsigned char gPortProf;
