@@ -194,6 +194,10 @@ echo 'PASS: native donor libultra trig, perspective and signed skin matrix packi
 mkdir -p "$tmp/message-headers/assets/text"
 printf '%s\n' 'DEFINE_MESSAGE_FFFC(0xFFFC,0,0,0,0,0,0)' > "$tmp/message-headers/assets/text/message_data.h"
 printf '%s\n' 'DEFINE_MESSAGE(0x0500,0,0,0)' > "$tmp/message-headers/assets/text/message_data_staff.h"
+"$cc" "${flags[@]}" -I"$repo/port" -I"$tmp/message-headers" -static -no-pie \
+    "$repo/port/native_dialogue.c" "$repo/tests/native-dialogue.c" -o "$tmp/dialogue-test"
+"$qemu" "$tmp/dialogue-test"
+echo 'PASS: NTSC fallback, missing staff message, owl choices and narrow/wide reveal guards'
 python3 - "$tmp/messages.json" "$repo" <<'PY'
 import json,sys
 from pathlib import Path

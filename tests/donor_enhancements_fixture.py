@@ -26,7 +26,7 @@ assert player.count("extern int PortRgds_FastCrawlEnabled(void);") == 1
 assert player.index("void Player_Action_8084BF1C(Player* this, PlayState* play) {") < player.index("extern int PortRgds_FastClimbEnabled(void);")
 assert player.index("void Player_Action_8084C760(Player* this, PlayState* play) {") < player.index("extern int PortRgds_FastCrawlEnabled(void);")
 assert msg.count("msgCtx->textDrawPos = PortRgds_TextAdvance(") == 1
-assert msg.count("tid == 0x2066 || tid == 0x607B || tid == 0x10C2") == 2
+assert msg.count("rgds_dialogue_choice(msgCtx);") == 2
 assert "R_PAUSE_UI_ANIMS_DURATION = sRgdsPauseDuration;" in pause
 climb = between(player, "    this->skelAnime.playSpeed = phi_f2 * phi_f0;", "\n\n    if (this->av2.actionVar2 >= 0)")
 crawl = between(player, "                this->speedXZ = sControlInput->rel.stick_y * 0.03f;", "\n            }")

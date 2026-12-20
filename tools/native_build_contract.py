@@ -14,7 +14,7 @@ from pathlib import Path
 from elfmini import Elf
 
 ROOT=Path(__file__).resolve().parents[1]
-GAME_LOCAL={"native_dma","native_cutscene","native_soundfont","native_play_hud"}
+GAME_LOCAL={"native_dma","native_cutscene","native_soundfont","native_play_hud","native_dialogue"}
 PLAN_ONLY=set("native_vrom native_vrom_lookup native_texture_order native_messages".split())
 NATIVE_ONLY=set(("banana_game_loop runtime_capture runtime_audio runtime_telemetry banana_main "
     "native_cartridge native_sram native_lowmem native_arena font64 font64_cache native_printf native_diag native_external_boot "
@@ -40,6 +40,7 @@ REQUIRED_HEADERS={
     "native_cutscene":("include/cutscene.h","include/play_state.h"),
     "native_soundfont":("include/audio.h",),
     "native_play_hud":("include/play_state.h","include/player.h","include/inventory.h"),
+    "native_dialogue":("include/message.h","include/message_data_static.h"),
     "native_dma":("include/dma.h","include/ultra64.h"),
     "gfx_rgds_gles":("port/src/gfx/gfx_rendering_api.h","port/src/gfx/gfx_cc.h"),
     "banana_platform":("port/src/gfx/gfx_window_manager_api.h",),

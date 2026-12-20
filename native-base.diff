@@ -4260,122 +4260,74 @@ index 1b567bf963aeb81a06d752cd1d34e595a1bb2536..aa450bfd9cb73d7e76ddf853f34feb97
 +#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
  #include "port_minimap.h"
 diff --git a/src/code/z_message.c b/src/code/z_message.c
-index 4ac21e24d0075974da5a8ca6c77c3d43413771be..303be05c6dd55157b97470ed543ccf52a17396d1 100644
+index 4ac21e24d0075974da5a8ca6c77c3d43413771be..d8ac83f179e3ab30e18c095085974c743277ed4e 100644
 --- a/src/code/z_message.c
 +++ b/src/code/z_message.c
 @@ -10,2 +10,5 @@
  #include "message_data_static.h"
 +#ifdef PORT_RGDS_NATIVE
-+#include "native_messages.h"
++#include "native_dialogue.h"
 +#endif
  #if PLATFORM_N64
-@@ -347,2 +350,9 @@ u8 Message_ShouldAdvance(PlayState* play) {
+@@ -347,2 +350,7 @@ u8 Message_ShouldAdvance(PlayState* play) {
      Input* input = &play->state.input[0];
 +#ifdef PORT_RGDS_NATIVE
 +    if (CHECK_BTN_ALL(input->press.button, BTN_A)) {
-+        extern void PortRgds_SettingsTrace(const char*, unsigned, unsigned, unsigned, unsigned);
-+        PortRgds_SettingsTrace("A vanilla advance", play->msgCtx.textId, play->msgCtx.msgMode,
-+                               play->msgCtx.textboxEndType, play->msgCtx.textDrawPos);
++        rgds_dialogue_advance(&play->msgCtx);
 +    }
 +#endif
  
-@@ -358,2 +368,9 @@ u8 Message_ShouldAdvanceSilent(PlayState* play) {
+@@ -358,2 +366,7 @@ u8 Message_ShouldAdvanceSilent(PlayState* play) {
      Input* input = &play->state.input[0];
 +#ifdef PORT_RGDS_NATIVE
 +    if (CHECK_BTN_ALL(input->press.button, BTN_A)) {
-+        extern void PortRgds_SettingsTrace(const char*, unsigned, unsigned, unsigned, unsigned);
-+        PortRgds_SettingsTrace("A vanilla advance", play->msgCtx.textId, play->msgCtx.msgMode,
-+                               play->msgCtx.textboxEndType, play->msgCtx.textDrawPos);
++        rgds_dialogue_advance(&play->msgCtx);
 +    }
 +#endif
  
-@@ -482,2 +499,14 @@ void Message_GrowTextbox(MessageContext* msgCtx) {
+@@ -482,2 +495,5 @@ void Message_GrowTextbox(MessageContext* msgCtx) {
  void Message_FindMessageJPN(PlayState* play, u16 textId) {
 +#ifdef PORT_RGDS_NATIVE
-+    MessageTableEntry* entry = sJpnMessageEntryTablePtr;
-+    MessageTableEntry* first = entry;
-+    Font* font = &play->msgCtx.font;
-+    while (entry->textId != 0xFFFF && entry->textId != textId) entry++;
-+    if (entry->textId == 0xFFFF) {
-+        entry = first; /* original NTSC fallback */
-+    }
-+    if (!PortRgds_MessageSpan(RGDS_MSG_JPN, entry->segment, &font->msgOffset, &font->msgLength))
-+        PortRgds_MessageFault("message table span invalid", RGDS_MSG_JPN, textId);
-+    font->charTexBuf[0] = entry->typePos;
++    rgds_dialogue_lookup(&play->msgCtx.font, sJpnMessageEntryTablePtr, RGDS_MSG_JPN, textId);
 +#else
      const char* foundSeg;
-@@ -516,2 +545,3 @@ void Message_FindMessageJPN(PlayState* play, u16 textId) {
+@@ -516,2 +532,3 @@ void Message_FindMessageJPN(PlayState* play, u16 textId) {
      font->msgLength = nextSeg - foundSeg;
 +#endif
  }
-@@ -519,2 +549,14 @@ void Message_FindMessageJPN(PlayState* play, u16 textId) {
+@@ -519,2 +536,5 @@ void Message_FindMessageJPN(PlayState* play, u16 textId) {
  void Message_FindMessageNES(PlayState* play, u16 textId) {
 +#ifdef PORT_RGDS_NATIVE
-+    MessageTableEntry* entry = sNesMessageEntryTablePtr;
-+    MessageTableEntry* first = entry;
-+    Font* font = &play->msgCtx.font;
-+    while (entry->textId != 0xFFFF && entry->textId != textId) entry++;
-+    if (entry->textId == 0xFFFF) {
-+        entry = first; /* original NTSC fallback */
-+    }
-+    if (!PortRgds_MessageSpan(RGDS_MSG_NES, entry->segment, &font->msgOffset, &font->msgLength))
-+        PortRgds_MessageFault("message table span invalid", RGDS_MSG_NES, textId);
-+    font->charTexBuf[0] = entry->typePos;
++    rgds_dialogue_lookup(&play->msgCtx.font, sNesMessageEntryTablePtr, RGDS_MSG_NES, textId);
 +#else
      const char* foundSeg;
-@@ -551,2 +593,3 @@ void Message_FindMessageNES(PlayState* play, u16 textId) {
+@@ -551,2 +571,3 @@ void Message_FindMessageNES(PlayState* play, u16 textId) {
      font->msgLength = nextSeg - foundSeg;
 +#endif
  }
-@@ -626,2 +669,13 @@ void Message_FindMessagePAL(PlayState* play, u16 textId) {
+@@ -626,2 +647,5 @@ void Message_FindMessagePAL(PlayState* play, u16 textId) {
  void Message_FindCreditsMessage(PlayState* play, u16 textId) {
 +#ifdef PORT_RGDS_NATIVE
-+    MessageTableEntry* entry = sStaffMessageEntryTablePtr;
-+    Font* font = &play->msgCtx.font;
-+    while (entry->textId != 0xFFFF && entry->textId != textId) entry++;
-+    if (entry->textId == 0xFFFF) {
-+        PortRgds_MessageFault("missing staff message", RGDS_MSG_STAFF, textId);
-+    }
-+    if (!PortRgds_MessageSpan(RGDS_MSG_STAFF, entry->segment, &font->msgOffset, &font->msgLength))
-+        PortRgds_MessageFault("message table span invalid", RGDS_MSG_STAFF, textId);
-+    font->charTexBuf[0] = entry->typePos;
++    rgds_dialogue_lookup(&play->msgCtx.font, sStaffMessageEntryTablePtr, RGDS_MSG_STAFF, textId);
 +#else
      const char* foundSeg;
-@@ -648,2 +702,3 @@ void Message_FindCreditsMessage(PlayState* play, u16 textId) {
+@@ -648,2 +672,3 @@ void Message_FindCreditsMessage(PlayState* play, u16 textId) {
      }
 +#endif
  }
-@@ -1295,2 +1350,14 @@ void Message_DrawTextWide(PlayState* play, Gfx** gfxP) {
+@@ -1295,2 +1320,5 @@ void Message_DrawTextWide(PlayState* play, Gfx** gfxP) {
                      msgCtx->choiceIndex = 0;
 +#ifdef PORT_RGDS_NATIVE
-+                    {
-+                        extern int PortRgds_BetterOwlEnabled(void);
-+                        if (PortRgds_BetterOwlEnabled()) {
-+                            u16 tid = msgCtx->textId;
-+                            if (tid == 0x2066 || tid == 0x607B || tid == 0x10C2 ||
-+                                tid == 0x10C6 || tid == 0x206A) {
-+                                msgCtx->choiceIndex = 1;
-+                            }
-+                        }
-+                    }
++                    rgds_dialogue_choice(msgCtx);
 +#endif
                      Font_LoadMessageBoxIcon(font, TEXTBOX_ICON_ARROW);
-@@ -1629,2 +1696,14 @@ void Message_DrawText(PlayState* play, Gfx** gfxP) {
+@@ -1629,2 +1657,5 @@ void Message_DrawText(PlayState* play, Gfx** gfxP) {
                      msgCtx->choiceIndex = 0;
 +#ifdef PORT_RGDS_NATIVE
-+                    {
-+                        extern int PortRgds_BetterOwlEnabled(void);
-+                        if (PortRgds_BetterOwlEnabled()) {
-+                            u16 tid = msgCtx->textId;
-+                            if (tid == 0x2066 || tid == 0x607B || tid == 0x10C2 ||
-+                                tid == 0x10C6 || tid == 0x206A) {
-+                                msgCtx->choiceIndex = 1;
-+                            }
-+                        }
-+                    }
++                    rgds_dialogue_choice(msgCtx);
 +#endif
                      Font_LoadMessageBoxIcon(font, TEXTBOX_ICON_ARROW);
-@@ -1712,2 +1791,8 @@ void Message_DrawText(PlayState* play, Gfx** gfxP) {
+@@ -1712,2 +1743,8 @@ void Message_DrawText(PlayState* play, Gfx** gfxP) {
          msgCtx->textDelayTimer = msgCtx->textDelay;
 +#ifdef PORT_RGDS_NATIVE
 +        if (msgCtx->textDelay == 0 && msgCtx->msgMode == MSGMODE_TEXT_DISPLAYING && !sTextIsCredits) {
@@ -4384,7 +4336,7 @@ index 4ac21e24d0075974da5a8ca6c77c3d43413771be..303be05c6dd55157b97470ed543ccf52
 +        }
 +#endif
      } else {
-@@ -2620,2 +2705,21 @@ void Message_OpenText(PlayState* play, u16 textId) {
+@@ -2620,2 +2657,21 @@ void Message_OpenText(PlayState* play, u16 textId) {
  
 +#ifdef PORT_RGDS_NATIVE
 +    {
@@ -4406,11 +4358,11 @@ index 4ac21e24d0075974da5a8ca6c77c3d43413771be..303be05c6dd55157b97470ed543ccf52
 +    }
 +#else
      if (sTextIsCredits) {
-@@ -2713,2 +2817,3 @@ void Message_OpenText(PlayState* play, u16 textId) {
+@@ -2713,2 +2769,3 @@ void Message_OpenText(PlayState* play, u16 textId) {
      }
 +#endif
      msgCtx->textBoxProperties = font->charTexBuf[0];
-@@ -3191,3 +3296,10 @@ void Message_DrawMain(PlayState* play, Gfx** p) {
+@@ -3191,3 +3248,10 @@ void Message_DrawMain(PlayState* play, Gfx** p) {
                          msgCtx->msgMode = MSGMODE_OCARINA_CORRECT_PLAYBACK;
 +#ifdef PORT_RGDS_NATIVE
 +                        {
@@ -4421,37 +4373,14 @@ index 4ac21e24d0075974da5a8ca6c77c3d43413771be..303be05c6dd55157b97470ed543ccf52
                          msgCtx->stateTimer = 20;
 +#endif
                          if (msgCtx->ocarinaAction == OCARINA_ACTION_CHECK_NOWARP) {
-@@ -4307,2 +4419,33 @@ void Message_Update(PlayState* play) {
+@@ -4307,2 +4371,10 @@ void Message_Update(PlayState* play) {
              case MSGMODE_TEXT_DISPLAYING:
 +#ifdef PORT_RGDS_NATIVE
-+                /* Reveal only; the donor still owns page/choice/advance. */
-+                if (CHECK_BTN_ALL(input->press.button, BTN_A)) {
-+                    extern int PortRgds_FastTextEnabled(void);
-+                    extern unsigned PortRgds_RevealText(const void*, unsigned, unsigned, int);
-+                    extern void PortRgds_SettingsTrace(const char*, unsigned, unsigned, unsigned, unsigned);
-+                    unsigned reveal = 0;
-+                    PortRgds_SettingsTrace("A displaying", msgCtx->textId, msgCtx->textDrawPos,
-+                                           msgCtx->decodedTextLen, PortRgds_FastTextEnabled());
-+                    if (PortRgds_FastTextEnabled() && YREG(31) == 0 && !sTextIsCredits) {
-+#if OOT_NTSC
-+                        if (gSaveContext.language == LANGUAGE_JPN && !sTextIsCredits) {
-+                            reveal = PortRgds_RevealText(MSG_BUF_DECODED_WIDE, msgCtx->decodedTextLen, msgCtx->textDrawPos, 1);
-+                        } else
-+#endif
-+                        {
-+                            reveal = PortRgds_RevealText(MSG_BUF_DECODED, msgCtx->decodedTextLen, msgCtx->textDrawPos, 0);
-+                        }
-+                    }
-+                    if (reveal != 0) {
-+                        sTextboxSkipped = false;
-+                        msgCtx->textDrawPos = reveal;
-+                        input->press.button &= ~BTN_A;
-+                        PortRgds_SettingsTrace("A revealed", msgCtx->textId, reveal, msgCtx->decodedTextLen,
-+                                               msgCtx->textUnskippable);
-+                        break;
-+                    }
-+                    PortRgds_SettingsTrace("A unchanged", msgCtx->textId, msgCtx->textDrawPos,
-+                                           msgCtx->decodedTextLen, YREG(31));
++                if (CHECK_BTN_ALL(input->press.button, BTN_A) &&
++                    rgds_dialogue_reveal(msgCtx, sTextIsCredits, YREG(31), gSaveContext.language == LANGUAGE_JPN)) {
++                    sTextboxSkipped = false;
++                    input->press.button &= ~BTN_A;
++                    break;
 +                }
 +#endif
                  if (msgCtx->textBoxType != TEXTBOX_TYPE_NONE_BOTTOM && YREG(31) == 0 &&
