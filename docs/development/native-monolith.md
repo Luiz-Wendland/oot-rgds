@@ -25,7 +25,7 @@ materialize the pinned source into an ignored local checkout:
     python3 tools/native_workspace.py verify
 
 Preparation applies `native-base.diff` once and checks its Git tree against
-`340a6753a68c0996edf7635493d604b3e07dfaed`. The receipt records the base SHA-256. Use a fresh checkout
+`66365da94c9083b8fa6b04ea79b334e6d6c67752`. The receipt records the base SHA-256. Use a fresh checkout
 and receipt when migrating from schema 1. Only `--compare-legacy` replays
 the historical series in a separate checkout. That checkout must reproduce
 `f70158ddd392006db6b6318ad7d7b80d3040c27a` (89 inputs at `1580acb`).
@@ -37,7 +37,7 @@ fetch that commit before adding `--compare-legacy` to the prepare command:
 
 The normal workspace, build, tests and package do not require this fetch.
 
-100 paths may differ. The local cooperative OS supplies queues,
+104 paths may differ. The local cooperative OS supplies queues,
 clock, input, framebuffer and audio retrace services. The lower panel reads
 native inventory snapshots. `native_graph.c` owns the state loop, file-select
 HUD handoff and autosave boundaries; the donor still builds display lists.
@@ -57,7 +57,13 @@ are supplied by the port. `port/native_platform_abi.h` binds LP64 guest
 scalars, address conversion and interpolation before donor includes. `port/abi/`
 provides segment and panel headers; only freestanding units use its stdint.h.
 Retail 64DD entry points share the cartridge-only probe implementation. The synchronous scheduler, cartridge-only disk probe,
-audio heap and signed fixed-point matrix conversions are local C modules. Native audio packets check the guest address before truncation. The S2DEX interface uses 32-bit image addresses. The title registers the logo before submission; the sky suppresses stereo tags and the map uses the linked mark table. Seventeen pinned donor units use existing little-endian,
+audio heap and signed fixed-point matrix conversions are local C modules. Native
+audio packets check the guest address before truncation. The S2DEX interface
+uses 32-bit image addresses. The title registers the logo before submission; the
+sky suppresses stereo tags and the map uses the linked mark table. Animation DMA
+checks the entire relocated bank span before copying a frame. Gerudo material
+selection, block acceleration and scarecrow recognition are scoped to their
+respective actors. Seventeen pinned donor units use existing little-endian,
 static overlay, interpolation and audio code via `native_donor_paths.h`.
 Only those units select the donor's `__3DS__` branches, after binding native
 color layout and segment resolution. Recheck object parity before extending

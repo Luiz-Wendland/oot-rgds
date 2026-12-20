@@ -343,7 +343,8 @@ echo 'PASS: native scene dispatcher, direct/segmented alternates, adult-night fa
 
 # The physical b133a59 crash was a 0x86-byte stale VROM read during player
 # initialization. Execute the original Link-animation task, not a copy stub.
-"$cc" "${flags[@]}" -DNDEBUG -I"$repo/port" -E -P "$donor/src/code/z_skelanime.c" -o "$tmp/linkanim.i"
+donor_options src/code/z_skelanime.c
+"$cc" "${flags[@]}" "${extra[@]}" -DNDEBUG -I"$repo/port" -E -P "$donor/src/code/z_skelanime.c" -o "$tmp/linkanim.i"
 python3 "$repo/tools/native_gfx_fixups.py" lower "$tmp/linkanim.i" "$tmp/linkanim.fixed.i"
 "$cc" -std=gnu11 -O2 -fno-pie -fno-toplevel-reorder -fno-builtin -ffunction-sections -fdata-sections \
     -x cpp-output -c "$tmp/linkanim.fixed.i" -o "$tmp/linkanim.o"
@@ -351,7 +352,7 @@ python3 "$repo/tools/native_gfx_fixups.py" lower "$tmp/linkanim.i" "$tmp/linkani
 "$cc" -static -no-pie -Wl,--gc-sections,-Ttext-segment=0x20000000 \
     "$tmp/linkanim-test.o" "$tmp/linkanim.o" -o "$tmp/linkanim-test"
 "$qemu" "$tmp/linkanim-test"
-for bad in pointer end frame; do
+for bad in pointer end frame odd limbs; do
     status=0
     "$qemu" "$tmp/linkanim-test" "$bad" || status=$?
     test "$status" -ge 128

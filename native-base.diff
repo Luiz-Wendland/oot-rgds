@@ -3158,41 +3158,6 @@ index 396b93b9ce6ae9474dcf36dd0e351997e1a103d5..d8b31bec8df100d07d6674e91767fff6
      Scene_CommandAlternateHeaderList,      // SCENE_CMD_ID_ALTERNATE_HEADER_LIST
 +#endif
      Scene_CommandMiscSettings,             // SCENE_CMD_ID_MISC_SETTINGS
-diff --git a/src/code/z_skelanime.c b/src/code/z_skelanime.c
-index 4f2a366388c1bf4a5c800ed40cffef8fbac3e1fe..5c3d26ae5950718bcdf1b12756b9f95dcd03bd05 100644
---- a/src/code/z_skelanime.c
-+++ b/src/code/z_skelanime.c
-@@ -912,3 +912,29 @@ void AnimTaskQueue_AddLoadPlayerFrame(PlayState* play, LinkAnimationHeader* anim
-         osCreateMesgQueue(&task->data.loadPlayerFrame.msgQueue, &task->data.loadPlayerFrame.msg, 1);
--#ifdef __3DS__
-+#if defined(PORT_RGDS_NATIVE)
-+        /* Same native relocated frame representation as the 3DS donor.
-+         * Do not truncate the linked pointer into a 24-bit VROM offset. */
-+        {
-+            extern const void *PortRgds_MappedFileBase(uintptr_t,u32);
-+            extern void PortRgds_SceneFault(const char*,uintptr_t,uintptr_t) __attribute__((noreturn));
-+            uintptr_t groupStart=(uintptr_t)_link_animetionSegmentRomStart;
-+            uintptr_t groupEnd=(uintptr_t)_link_animetionSegmentRomEnd;
-+            uintptr_t data,base;
-+            size_t frameSize,offset,total;
-+            if (!linkAnimHeader || !frameTable || limbCount<=0 || limbCount>255 ||
-+                frame<0 || frame>=linkAnimHeader->common.frameCount ||
-+                groupEnd<=groupStart || groupEnd-groupStart>0x10000000u)
-+                PortRgds_SceneFault("invalid Link animation frame",frame,limbCount);
-+            frameSize=sizeof(Vec3s)*(size_t)limbCount+2;
-+            total=frameSize*(size_t)linkAnimHeader->common.frameCount;
-+            offset=frameSize*(size_t)frame;
-+            data=(uintptr_t)linkAnimHeader->segment;
-+            base=(uintptr_t)PortRgds_MappedFileBase(groupStart,(u32)(groupEnd-groupStart));
-+            if (!base || (data&1u) || data<base || data-base>groupEnd-groupStart ||
-+                total>groupEnd-groupStart-(data-base))
-+                PortRgds_SceneFault("Link animation data outside linked bank",data,total);
-+            memcpy(frameTable,(const void*)(data+offset),frameSize);
-+            if(osSendMesg(&task->data.loadPlayerFrame.msgQueue,NULL,OS_MESG_NOBLOCK)!=0)
-+                PortRgds_SceneFault("Link animation completion queue",data,frame);
-+        }
-+#elif defined(__3DS__)
-         /* PORT: on the N64 the animation header's `segment` field is a segment-07
 diff --git a/src/code/z_sram.c b/src/code/z_sram.c
 index f35e23600c99d130520570f539a0feb6408d3530..dc03c4bd202a0f82686295cc09424a1e7f03d636 100644
 --- a/src/code/z_sram.c
@@ -3356,41 +3321,6 @@ index 5b04ca742651e3af457a68ec0faedcfda3951301..16ac7b09fd65c00dcfa487b2d509be25
          if (sCollectedCount < 5) {
 +#endif
              PRINTF(VT_FGCOL(GREEN) T("☆☆☆☆☆ 音？ ☆☆☆☆☆ %d\n", "sound?") VT_RST, this->noteIndex);
-diff --git a/src/overlays/actors/ovl_En_Ge3/z_en_ge3.c b/src/overlays/actors/ovl_En_Ge3/z_en_ge3.c
-index f832f4b4e37dc47aa30d7fb68fce203b0a44a303..1ca5224a459a2909d721f0df65d734756160a88c 100644
---- a/src/overlays/actors/ovl_En_Ge3/z_en_ge3.c
-+++ b/src/overlays/actors/ovl_En_Ge3/z_en_ge3.c
-@@ -251,5 +251,11 @@ s32 EnGe3_OverrideLimbDraw(PlayState* play, s32 limbIndex, Gfx** dList, Vec3f* p
-             rot->x += this->headRot.y;
--#if OOT_VERSION >= PAL_1_1
-+#if OOT_VERSION >= PAL_1_1 || defined(PORT_RGDS_NATIVE)
-             FALLTHROUGH;
-         default:
-+#if defined(PORT_RGDS_NATIVE) && OOT_VERSION < PAL_1_1
-+            {
-+                extern int PortRgds_FixGerudoClothesEnabled(void);
-+                if (!PortRgds_FixGerudoClothesEnabled()) break;
-+            }
-+#endif
-             // This is a hack to fix a bug present before PAL 1.1, where the actor's clothes can change color
-diff --git a/src/overlays/actors/ovl_En_Kakasi2/z_en_kakasi2.c b/src/overlays/actors/ovl_En_Kakasi2/z_en_kakasi2.c
-index d3b163a09930bd58295c72c3f9aa260bfa1b6f20..16afb398af11154c584b4e906d12d227bcf67a63 100644
---- a/src/overlays/actors/ovl_En_Kakasi2/z_en_kakasi2.c
-+++ b/src/overlays/actors/ovl_En_Kakasi2/z_en_kakasi2.c
-@@ -156,3 +156,13 @@ void func_80A90264(EnKakasi2* this, PlayState* play) {
-         this->unk_194 = 0;
-+#ifdef PORT_RGDS_NATIVE
-+        extern int PortRgds_InstantScarecrowEnabled(void);
-+        /* Retain the original range and event flag gate. Only free play with
-+         * a learned spawn song may substitute for successful song recognition. */
-+        if (play->msgCtx.ocarinaMode == OCARINA_MODE_0B ||
-+            (PortRgds_InstantScarecrowEnabled() && gSaveContext.save.info.scarecrowSpawnSongSet &&
-+             play->msgCtx.msgMode == MSGMODE_OCARINA_PLAYING &&
-+             play->msgCtx.ocarinaAction == OCARINA_ACTION_FREE_PLAY)) {
-+#else
-         if (play->msgCtx.ocarinaMode == OCARINA_MODE_0B) {
-+#endif
-             if (this->switchFlag >= 0) {
 diff --git a/src/overlays/actors/ovl_En_Tk/z_en_tk.c b/src/overlays/actors/ovl_En_Tk/z_en_tk.c
 index a2ed4257c2a1eba0839846dfa4ca07b64526c23b..99252b5969409dd8da8164b123b5bd76572fc366 100644
 --- a/src/overlays/actors/ovl_En_Tk/z_en_tk.c
@@ -3446,31 +3376,6 @@ index a2ed4257c2a1eba0839846dfa4ca07b64526c23b..99252b5969409dd8da8164b123b5bd76
              Item_DropCollectible(play, &rewardPos, rewardParams[this->currentReward]);
 +#endif
          }
-diff --git a/src/overlays/actors/ovl_Obj_Oshihiki/z_obj_oshihiki.c b/src/overlays/actors/ovl_Obj_Oshihiki/z_obj_oshihiki.c
-index b328e2b6c1506ae78d6e6821cd9879d6133996a6..362934c922671149633b0d39b051de6a2310062a 100644
---- a/src/overlays/actors/ovl_Obj_Oshihiki/z_obj_oshihiki.c
-+++ b/src/overlays/actors/ovl_Obj_Oshihiki/z_obj_oshihiki.c
-@@ -559,2 +559,16 @@ void ObjOshihiki_Push(ObjOshihiki* this, PlayState* play) {
-
-+#ifdef PORT_RGDS_NATIVE
-+    {
-+        extern int PortRgds_FastBlockPushEnabled(void);
-+        if (PortRgds_FastBlockPushEnabled()) {
-+            this->pushSpeed += 1.0f;
-+            this->stateFlags |= PUSHBLOCK_PUSH;
-+            this->pushSpeed = CLAMP_MAX(this->pushSpeed, 4.0f);
-+        } else {
-+            this->pushSpeed += 0.5f;
-+            this->stateFlags |= PUSHBLOCK_PUSH;
-+            this->pushSpeed = CLAMP_MAX(this->pushSpeed, 2.0f);
-+        }
-+    }
-+#else
-     this->pushSpeed += 0.5f;
-@@ -562,2 +576,3 @@ void ObjOshihiki_Push(ObjOshihiki* this, PlayState* play) {
-     this->pushSpeed = CLAMP_MAX(this->pushSpeed, 2.0f);
-+#endif
-     stopFlag = Math_StepToF(&this->pushDist, 20.0f, this->pushSpeed);
 diff --git a/src/overlays/actors/ovl_Object_Kankyo/z_object_kankyo.c b/src/overlays/actors/ovl_Object_Kankyo/z_object_kankyo.c
 index 568f21147398a7051a63d9489234a1e83c72f08a..376d41016ebabfedfa86043554d0bbc95fe45aa3 100644
 --- a/src/overlays/actors/ovl_Object_Kankyo/z_object_kankyo.c

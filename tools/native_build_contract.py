@@ -180,6 +180,10 @@ def compiled_report(root,donor,available,expected):
     for unit,native,original in (
             ("audio/internal/seqplayer","rgds_audio_mix_player","Audio_SequencePlayerProcessSound"),
             ("audio/internal/playback","rgds_audio_envelope","Audio_AdsrUpdate"),
+            ("code/z_skelanime","PortRgds_MappedFileBase",None),
+            ("overlays/actors/ovl_En_Kakasi2/z_en_kakasi2","PortRgds_InstantScarecrowEnabled",None),
+            ("overlays/actors/ovl_Obj_Oshihiki/z_obj_oshihiki","PortRgds_FastBlockPushEnabled",None),
+            ("overlays/actors/ovl_En_Ge3/z_en_ge3","PortRgds_FixGerudoClothesEnabled",None),
             ("code/main","rgds_runtime_init","Runtime_Init"),
             ("code/z_lifemeter","rgds_health_sound","Sfx_PlaySfxCentered"),
             ("overlays/actors/ovl_En_Kz/z_en_kz","rgds_king_move","Actor_MoveXZGravity"),

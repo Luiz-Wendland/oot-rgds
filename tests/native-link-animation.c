@@ -3,6 +3,7 @@
 #include "segment_symbols.h"
 #include "segmented_address.h"
 #include <string.h>
+extern int memcmp(const void *, const void *, size_t);
 
 #define STRIDE (22*sizeof(Vec3s)+2)
 static PlayState play;
@@ -40,7 +41,9 @@ int main(int argc,char **argv){
     if(argc>1){
         if(argv[1][0]=='p')header.segment=(void*)((uintptr_t)bank-2);
         if(argv[1][0]=='e')header.segment=bank+((uintptr_t)_link_animetionSegmentRomEnd-(uintptr_t)_link_animetionSegmentRomStart)-2;
-        AnimTaskQueue_AddLoadPlayerFrame(&play,&header,argv[1][0]=='f'?4:0,22,(Vec3s*)out);
+        if(argv[1][0]=='o')header.segment=bank+1;
+        AnimTaskQueue_AddLoadPlayerFrame(&play,&header,argv[1][0]=='f'?4:0,
+            argv[1][0]=='l'?256:22,(Vec3s*)out);
         return 2;
     }
     for(f=0;f<4;f++){

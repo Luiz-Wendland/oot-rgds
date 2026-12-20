@@ -54,6 +54,7 @@ lr_fragment = one_between(pause,
 ge_fragment = one_between(ge,
     "s32 EnGe3_OverrideLimbDraw(PlayState* play, s32 limbIndex, Gfx** dList, Vec3f* pos, Vec3s* rot, void* thisx) {\n",
     "\nvoid EnGe3_PostLimbDraw")
+ge_fragment += one_between((root / "port/native_gerudo.h").read_text(),"static s32 rgds_gerudo_limb(","static inline void rgds_draw_gerudo(")
 # The copied fragments are private temporary compiler input, not checked-in assets.
 src = r'''
 #include <assert.h>
@@ -169,12 +170,12 @@ int main(void) {
     draw_lr(1); assert(left_color==color(12,34,56,78)&&right_color==color(180,210,255,220));
     draw_lr(2); assert(right_color==color(12,34,56,78)&&left_color==color(180,210,255,220));
     EnGe3 actor={{2}}; Vec3s rot={0}; Gfx* dl=(Gfx*)1;
-    enabled=0; env_color=0xDEADBEEF; EnGe3_OverrideLimbDraw(0,GERUDO_RED_LIMB_HEAD,&dl,0,&rot,&actor);
+    enabled=0; env_color=0xDEADBEEF; rgds_gerudo_limb(0,GERUDO_RED_LIMB_HEAD,&dl,0,&rot,&actor);
     assert(rot.x==2&&env_color==0xDEADBEEF);
-    enabled=1; EnGe3_OverrideLimbDraw(0,GERUDO_RED_LIMB_HEAD,&dl,0,&rot,&actor);
+    enabled=1; rgds_gerudo_limb(0,GERUDO_RED_LIMB_HEAD,&dl,0,&rot,&actor);
     assert(rot.x==4&&env_color==color(80,60,10,255));
-    EnGe3_OverrideLimbDraw(0,6,&dl,0,&rot,&actor); assert(env_color==color(140,0,0,255));
-    EnGe3_OverrideLimbDraw(0,GERUDO_RED_LIMB_VEIL,&dl,0,&rot,&actor); assert(dl==0);
+    rgds_gerudo_limb(0,6,&dl,0,&rot,&actor); assert(env_color==color(140,0,0,255));
+    rgds_gerudo_limb(0,GERUDO_RED_LIMB_VEIL,&dl,0,&rot,&actor); assert(dl==0);
     puts("PASS: all six actual donor fix fragments, synthetic state, no assets");
     return 0;
 }

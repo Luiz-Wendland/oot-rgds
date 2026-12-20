@@ -17,7 +17,7 @@ BASE = ROOT / "native-base.diff"
 HISTORY = "1580acbcffe0fd0976d8b9112d79ef7c5e7c9661"
 HISTORY_INPUTS = "abb21ca47779d47fa77f29028a405e7de8f9d61a"
 LEGACY_TREE = "f70158ddd392006db6b6318ad7d7b80d3040c27a"
-BASE_TREE = "340a6753a68c0996edf7635493d604b3e07dfaed"
+BASE_TREE = "66365da94c9083b8fa6b04ea79b334e6d6c67752"
 
 REVIEWED_PATHS = [
     "include/buffers.h",
@@ -79,6 +79,7 @@ REVIEWED_PATHS = [
     "src/code/z_play.c",
     "src/code/z_room.c",
     "src/code/z_scene.c",
+    "src/code/z_skelanime.c",
     "src/code/z_skin_matrix.c",
     "src/code/z_sram.c",
     "src/code/z_view.c",
@@ -99,8 +100,10 @@ REVIEWED_PATHS = [
     "src/overlays/actors/ovl_En_Du/z_en_du.c",
     "src/overlays/actors/ovl_En_Ganon_Mant/z_en_ganon_mant.c",
     "src/overlays/actors/ovl_En_Ganon_Organ/z_en_ganon_organ.c",
+    "src/overlays/actors/ovl_En_Ge3/z_en_ge3.c",
     "src/overlays/actors/ovl_En_Holl/z_en_holl.c",
     "src/overlays/actors/ovl_En_Jsjutan/z_en_jsjutan.c",
+    "src/overlays/actors/ovl_En_Kakasi2/z_en_kakasi2.c",
     "src/overlays/actors/ovl_En_Kanban/z_en_kanban.c",
     "src/overlays/actors/ovl_En_Kz/z_en_kz.c",
     "src/overlays/actors/ovl_En_St/z_en_st.c",
@@ -108,6 +111,7 @@ REVIEWED_PATHS = [
     "src/overlays/actors/ovl_End_Title/z_end_title.c",
     "src/overlays/actors/ovl_Magic_Dark/z_magic_dark.c",
     "src/overlays/actors/ovl_Magic_Fire/z_magic_fire.c",
+    "src/overlays/actors/ovl_Obj_Oshihiki/z_obj_oshihiki.c",
     "src/overlays/actors/ovl_Obj_Switch/z_obj_switch.c",
     "src/overlays/actors/ovl_Oceff_Spot/z_oceff_spot.c",
     "src/overlays/actors/ovl_Oceff_Storm/z_oceff_storm.c",

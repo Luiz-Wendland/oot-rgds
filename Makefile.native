@@ -216,6 +216,10 @@ $(addprefix $(BUILD)/,$(DONOR_PATH_SRCS:.c=.o)): private CC_FLAGS += -include $(
 # ABI probes and the independent ROM-free census.
 BIND_src/code/z_vr_box_draw.c := -include $(NATIVE_ROOT)/port/native_sky.h
 BIND_src/overlays/gamestates/ovl_title/z_title.c := -include $(NATIVE_ROOT)/port/native_title.h
+BIND_src/code/z_skelanime.c := -include $(NATIVE_ROOT)/port/native_animation_dma.h
+BIND_src/overlays/actors/ovl_En_Kakasi2/z_en_kakasi2.c := -DRGDS_SCARECROW -include $(NATIVE_ROOT)/port/native_motion.h
+BIND_src/overlays/actors/ovl_Obj_Oshihiki/z_obj_oshihiki.c := -DRGDS_PUSH_SPEED -include $(NATIVE_ROOT)/port/native_motion.h
+BIND_src/overlays/actors/ovl_En_Ge3/z_en_ge3.c := -include $(NATIVE_ROOT)/port/native_gerudo.h
 BIND_src/code/main.c := -DRuntime_Init=rgds_runtime_init
 BIND_src/code/graph.c := -DGraph_ThreadEntry=Graph_DonorThreadEntry
 BIND_src/code/z_lifemeter.c := -DSfx_PlaySfxCentered=rgds_health_sound

@@ -17,10 +17,12 @@ def between(s, a, b):
 effects = (root / "port/native_audio.c").read_text()
 mix = between(effects, "void rgds_audio_mix_player(SequencePlayer *p) {", "\n/* Sequence envelopes")
 sc = read("src/overlays/actors/ovl_En_Kakasi2/z_en_kakasi2.c")
-assert sc.count("extern int PortRgds_InstantScarecrowEnabled(void);") == 1
+motion = (root / "port/native_motion.h").read_text()
+assert sc.count("OCARINA_MODE_0B") == 1
 assert "play->msgCtx.ocarinaMode = OCARINA_MODE_04;" in sc
 assert "GET_EVENTCHKINF(EVENTCHKINF_9C)" in sc
-scarecrow = between(sc, "#ifdef PORT_RGDS_NATIVE\n        extern int PortRgds_InstantScarecrowEnabled", "\n            if (this->switchFlag >= 0)")
+scarecrow = between(sc, "if (play->msgCtx.ocarinaMode == OCARINA_MODE_0B)", "\n            if (this->switchFlag >= 0)")
+summon_mode = between(motion,"static inline int rgds_summon_mode(","#else")
 kz = read("src/overlays/actors/ovl_En_Kz/z_en_kz.c")
 assert kz.count("Actor_MoveXZGravity(") == 1
 assert "SET_EVENTCHKINF(EVENTCHKINF_GAVE_LETTER_TO_KING_ZORA);" in kz
@@ -32,7 +34,9 @@ chest = between(pl, "#ifdef PORT_RGDS_NATIVE\n                extern int PortRgd
 msg = read("src/code/z_message.c")
 ocarina = between(msg, "#ifdef PORT_RGDS_NATIVE\n                        {\n                            extern int PortRgds_FastOcarinaEnabled", "\n                        if (msgCtx->ocarinaAction == OCARINA_ACTION_CHECK_NOWARP)")
 obj = read("src/overlays/actors/ovl_Obj_Oshihiki/z_obj_oshihiki.c")
-block = between(obj, "#ifdef PORT_RGDS_NATIVE\n    {\n        extern int PortRgds_FastBlockPushEnabled", "\n    pushDistSigned =")
+assert obj.count("CLAMP_MAX(") == 1
+block = between(obj,"    this->pushSpeed += 0.5f;", "\n    pushDistSigned =")
+block_limit = between(motion,"static inline float rgds_block_limit(","#elif")
 src = r'''
 #include "rgds_settings.h"
 #include <assert.h>
@@ -63,18 +67,20 @@ static void init_player(SequencePlayer *p){
     memset(p,0,sizeof *p);p->fadeVolume=1;p->fadeVolumeScale=0.8f;
     for(int i=0;i<16;i++)p->channels[i]=&channel;
 }
-#define OCARINA_MODE_0B 11
+enum { OCARINA_MODE_0B = 11 };
 #define MSGMODE_OCARINA_PLAYING 2
 #define OCARINA_ACTION_FREE_PLAY 1
 typedef struct {int ocarinaMode,msgMode,ocarinaAction,stateTimer;} Message;
 typedef struct {Message msgCtx;} PlayState;
 static struct {struct {struct {int scarecrowSpawnSongSet;} info;} save;} gSaveContext;
+''' + summon_mode + r'''
 static int summon(PlayState *play){
 ''' + scarecrow + r'''
         return 1;
     }
     return 0;
 }
+#undef OCARINA_MODE_0B
 typedef unsigned short u16;
 #define NA_SE_SY_HITPOINT_ALARM 99
 static int sound;
@@ -107,7 +113,7 @@ static int song_wait(void){
     return m.stateTimer;
 }
 #define PUSHBLOCK_PUSH 4
-#define CLAMP_MAX(a,b) ((a)<(b)?(a):(b))
+''' + block_limit + r'''
 typedef struct {float pushSpeed,pushDist;unsigned stateFlags;} Block;
 static int Math_StepToF(float *v,float target,float step){
     if(target-*v<=step){*v=target;return 1;}*v+=step;return 0;
