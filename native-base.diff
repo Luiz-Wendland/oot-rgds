@@ -3536,33 +3536,34 @@ index db03d699835291ad47621be29c248927c951397f..1a89945723362dbcb563edba0d9510d1
 +#endif
      View_LookAt(&camera->play->view, &viewEye, &viewAt, &viewUp);
 diff --git a/src/code/z_demo.c b/src/code/z_demo.c
-index 0506481d03ebc7d8a071c64f5f0367a07b63dc1d..1e5a4140f7fc9f96f547909142fdd9ad0213d20b 100644
+index 0506481d03ebc7d8a071c64f5f0367a07b63dc1d..1550d8d456515ee18cc43a0ac1a7ffbfadc559a9 100644
 --- a/src/code/z_demo.c
 +++ b/src/code/z_demo.c
-@@ -31,2 +31,6 @@
+@@ -31,2 +31,7 @@
  #include "save.h"
 +#ifdef PORT_RGDS_NATIVE
 +#include "message.h"
 +#include "one_point_cutscene.h"
++#include "native_cutscene.h"
 +#endif
 
-@@ -187,3 +191,3 @@ void Cutscene_DrawDebugInfo(PlayState* play, Gfx** dlist, CutsceneContext* csCtx
+@@ -187,3 +192,3 @@ void Cutscene_DrawDebugInfo(PlayState* play, Gfx** dlist, CutsceneContext* csCtx
 
 -#ifdef __3DS__
 +#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
  void Cutscene_EnsureNormalized(void* script);
-@@ -195,3 +199,3 @@ void Cutscene_InitContext(PlayState* play, CutsceneContext* csCtx) {
+@@ -195,3 +200,3 @@ void Cutscene_InitContext(PlayState* play, CutsceneContext* csCtx) {
      csCtx->timer = 0.0f;
 -#ifdef __3DS__
 +#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
      /* PORT: reset the scene-cutscene byte-order-normalization guard once per scene load,
-@@ -215,2 +219,5 @@ void Cutscene_StopManual(PlayState* play, CutsceneContext* csCtx) {
+@@ -215,2 +220,5 @@ void Cutscene_StopManual(PlayState* play, CutsceneContext* csCtx) {
  void Cutscene_UpdateManual(PlayState* play, CutsceneContext* csCtx) {
 +#ifdef PORT_RGDS_NATIVE
 +    (void)Cutscene_TrySkipOnepoint(play, csCtx);
 +#endif
      if (gSaveContext.save.cutsceneIndex < CS_INDEX_0) {
-@@ -221,2 +228,9 @@ void Cutscene_UpdateManual(PlayState* play, CutsceneContext* csCtx) {
+@@ -221,2 +229,9 @@ void Cutscene_UpdateManual(PlayState* play, CutsceneContext* csCtx) {
  void Cutscene_UpdateScripted(PlayState* play, CutsceneContext* csCtx) {
 +#ifdef PORT_RGDS_NATIVE
 +    if (CHECK_BTN_ALL(play->state.input[0].press.button, BTN_START) && csCtx->state != CS_STATE_IDLE) {
@@ -3572,7 +3573,7 @@ index 0506481d03ebc7d8a071c64f5f0367a07b63dc1d..1e5a4140f7fc9f96f547909142fdd9ad
 +    }
 +#endif
  #if DEBUG_FEATURES
-@@ -613,2 +627,21 @@ void CutsceneCmd_Destination(PlayState* play, CutsceneContext* csCtx, CsCmdDesti
+@@ -613,2 +628,21 @@ void CutsceneCmd_Destination(PlayState* play, CutsceneContext* csCtx, CsCmdDesti
 
 +#ifdef PORT_RGDS_NATIVE
 +    /* Universal cutscene skip when PortRgds_SkipCutsceneEnabled() is active.
@@ -3594,17 +3595,17 @@ index 0506481d03ebc7d8a071c64f5f0367a07b63dc1d..1e5a4140f7fc9f96f547909142fdd9ad
 +    }
 +#endif
      if ((csCtx->curFrame == cmd->startFrame) || titleDemoSkipped ||
-@@ -1401,3 +1434,3 @@ void CutsceneCmd_Destination(PlayState* play, CutsceneContext* csCtx, CsCmdDesti
+@@ -1401,3 +1435,3 @@ void CutsceneCmd_Destination(PlayState* play, CutsceneContext* csCtx, CsCmdDesti
                      play->csCtx.script = SEGMENTED_TO_VIRTUAL(gTowerBarrierCs);
 -#ifdef __3DS__
 +#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
                      Cutscene_EnsureNormalized(play->csCtx.script); /* static array */
-@@ -1834,3 +1867,3 @@ void CutsceneCmd_Text(PlayState* play, CutsceneContext* csCtx, CsCmdText* cmd) {
+@@ -1834,3 +1868,3 @@ void CutsceneCmd_Text(PlayState* play, CutsceneContext* csCtx, CsCmdText* cmd) {
 
 -#ifdef __3DS__
 +#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
  /* --- PORT: cutscene packed-field byte-order normalization -------------------------
-@@ -2147,3 +2180,7 @@ void Cutscene_ForgetNormalizedRange(void* start, void* end) {
+@@ -2147,3 +2181,7 @@ void Cutscene_ForgetNormalizedRange(void* start, void* end) {
  void Cutscene_EnsureNormalized(void* script) {
 +#ifdef PORT_RGDS_NATIVE
 +    extern char __executable_start[], _end[];
@@ -3612,7 +3613,7 @@ index 0506481d03ebc7d8a071c64f5f0367a07b63dc1d..1e5a4140f7fc9f96f547909142fdd9ad
      extern char __end__[];
 +#endif
      if (script == NULL) {
-@@ -2151,3 +2188,9 @@ void Cutscene_EnsureNormalized(void* script) {
+@@ -2151,3 +2189,9 @@ void Cutscene_EnsureNormalized(void* script) {
      }
 +#ifdef PORT_RGDS_NATIVE
 +    /* AArch64 low arena and the linked ELF are different address ranges.
@@ -3622,24 +3623,17 @@ index 0506481d03ebc7d8a071c64f5f0367a07b63dc1d..1e5a4140f7fc9f96f547909142fdd9ad
      if ((uintptr_t)script < (uintptr_t)__end__) {
 +#endif
          Cutscene_NormalizePackedFieldsOnce(script);
-@@ -2160,2 +2203,6 @@ void Cutscene_EnsureNormalized(void* script) {
-
-+#ifdef PORT_RGDS_NATIVE
-+#include "native_cutscene.h"
-+#endif
-+
- void Cutscene_ProcessScript(PlayState* play, CutsceneContext* csCtx, u8* script) {
-@@ -2169,3 +2216,3 @@ void Cutscene_ProcessScript(PlayState* play, CutsceneContext* csCtx, u8* script)
+@@ -2169,3 +2213,3 @@ void Cutscene_ProcessScript(PlayState* play, CutsceneContext* csCtx, u8* script)
 
 -#ifdef __3DS__
 +#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
      u8* csScriptStart = script; /* PORT_CS_BOUNDS */
-@@ -2185,3 +2232,3 @@ void Cutscene_ProcessScript(PlayState* play, CutsceneContext* csCtx, u8* script)
+@@ -2185,3 +2229,3 @@ void Cutscene_ProcessScript(PlayState* play, CutsceneContext* csCtx, u8* script)
 
 -#ifdef __3DS__
 +#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
      if (totalEntries < 0 || totalEntries > 100000) { /* PORT: garbage script -> stop safely */
-@@ -2191,2 +2238,8 @@ void Cutscene_ProcessScript(PlayState* play, CutsceneContext* csCtx, u8* script)
+@@ -2191,2 +2235,8 @@ void Cutscene_ProcessScript(PlayState* play, CutsceneContext* csCtx, u8* script)
 
 +#ifdef PORT_RGDS_NATIVE
 +    if (Cutscene_TrySkipScripted(play, csCtx, csScriptStart, script, totalEntries, csFrameCount)) {
@@ -3648,17 +3642,17 @@ index 0506481d03ebc7d8a071c64f5f0367a07b63dc1d..1e5a4140f7fc9f96f547909142fdd9ad
 +#endif
 +
  #if DEBUG_FEATURES
-@@ -2199,3 +2252,3 @@ void Cutscene_ProcessScript(PlayState* play, CutsceneContext* csCtx, u8* script)
+@@ -2199,3 +2249,3 @@ void Cutscene_ProcessScript(PlayState* play, CutsceneContext* csCtx, u8* script)
      for (i = 0; i < totalEntries; i++) {
 -#ifdef __3DS__
 +#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
          if (script < csScriptStart || (script - csScriptStart) > 0x40000) {
-@@ -2600,3 +2653,3 @@ void Cutscene_ProcessScript(PlayState* play, CutsceneContext* csCtx, u8* script)
+@@ -2600,3 +2650,3 @@ void Cutscene_ProcessScript(PlayState* play, CutsceneContext* csCtx, u8* script)
 
 -#ifdef __3DS__
 +#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
                  if (cmdEntries < 0 || cmdEntries > 1000) { /* PORT: garbage -> stop safely */
-@@ -2837,3 +2890,3 @@ void Cutscene_SetScript(PlayState* play, void* script) {
+@@ -2837,3 +2887,3 @@ void Cutscene_SetScript(PlayState* play, void* script) {
      }
 -#ifdef __3DS__
 +#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
