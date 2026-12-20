@@ -202,6 +202,12 @@ printf '%s\n' 'DEFINE_MESSAGE(0x0500,0,0,0)' > "$tmp/message-headers/assets/text
 "$qemu" "$tmp/dialogue-test"
 echo 'PASS: NTSC fallback, missing staff message, owl choices and narrow/wide reveal guards'
 
+# Combiner key decoding and usage policy.
+"$cc" "${flags[@]}" -I"$repo/port" -static -no-pie \
+    "$repo/tests/native-cc-key.c" -o "$tmp/cc-key-test"
+"$qemu" "$tmp/cc-key-test"
+echo 'PASS: combiner 1/2-cycle mux key, alpha liveness and shader usage'
+
 # Texture cache identity and upload-shape policy.
 "$cc" "${flags[@]}" -I"$repo/port" -static -no-pie \
     "$repo/tests/native-texture-key.c" -o "$tmp/texture-key-test"

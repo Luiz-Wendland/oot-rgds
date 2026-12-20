@@ -25,7 +25,7 @@ materialize the pinned source into an ignored local checkout:
     python3 tools/native_workspace.py verify
 
 Preparation applies `native-base.diff` once and checks its Git tree against
-`f39b1aa17e912a4183f4f044e71330050d9d410d`. The receipt records the base SHA-256. Use a fresh checkout
+`a765f43c7db3b05d880b1e79b7a45e172fad0496`. The receipt records the base SHA-256. Use a fresh checkout
 and receipt when migrating from schema 1. Only `--compare-legacy` replays
 the historical series in a separate checkout. That checkout must reproduce
 `f70158ddd392006db6b6318ad7d7b80d3040c27a` (89 inputs at `1580acb`).
@@ -56,6 +56,8 @@ admission, audio table validation and cache sizing to `port/native_audio.c`.
 revision tracking, gather, source-row staging and decoder capacity checks; the
 renderer supplies only a typed view of the current tile.
 `port/rgds_material.h` selects blender, fog, alpha and texture flags across the combiner lookup.
+`port/rgds_cc_key.h` decodes 1/2-cycle combiner mux words into the backend key
+and reports shader input usage, preserving alpha liveness and TEXEL swaps.
 `port/rgds_texture_key.h` owns texture cache identity (mirror spans, wrap masks,
 TLUT interpretation and palette slices), CI texel decoding, rectangle/LOD
 policy, stride-aware invalidation and upload compaction. `rgds_tmem.h` also

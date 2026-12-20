@@ -106,6 +106,7 @@ POLICIES = [
      STD|{"alignment.h","array_count.h","ultra64.h","audio.h"}),
     ("material","rgds_material.h",ABI,STD|{"PR/gbi.h"}),
     ("texture-key","rgds_texture_key.h",set(),STD|{"PR/gbi.h"}),
+    ("cc-key","rgds_cc_key.h",{"contracts/gfx_cc.h"},STD|{"PR/gbi.h"}),
     ("room","native_room.c",ports("native_scene_bounds.h"),{"room.h","object.h","play_state.h"}),
     ("camera","native_camera.c native_camera.h",ports("rgds_surface_blend.h"),
      STD|{"camera.h","olib.h","play_state.h","save.h"}),
