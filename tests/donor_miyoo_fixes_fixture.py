@@ -320,9 +320,10 @@ with tempfile.TemporaryDirectory(prefix="rgds-donor-progress-") as tmp:
 # 0104: actual donor camera/ledge/vine fragments.
 camera = read("src/code/z_camera.c")
 player = read("src/overlays/actors/ovl_player_actor/z_player.c")
-trig = one_between(camera, "static Vec3f Camera_RgdsGeoToVec3f(",
-                   "\n#else\n#define Camera_RgdsGeoToVec3f")
-assert code(camera).count("Camera_RgdsGeoToVec3f(") == 5
+native_camera = (root / "port/native_camera.c").read_text()
+trig = one_between(native_camera, "Vec3f Camera_RgdsGeoToVec3f(",
+                   "\nvoid rgds_camera_reset(")
+assert code(camera).count("Camera_RgdsGeoToVec3f(") == 4
 drift_start = "#ifdef PORT_RGDS_NATIVE\n    extern int PortRgds_FixCameraDriftEnabled(void);"
 drift_parts = camera.split(drift_start)
 assert len(drift_parts) == 3
@@ -465,8 +466,9 @@ with tempfile.TemporaryDirectory(prefix="rgds-donor-camera-") as tmp:
 # 0105: compile the actual presentation integration with isolated synthetic
 # camera and collision state. The shared helper is the same production header.
 camera = read("src/code/z_camera.c")
-surface = one_between(camera, "static void Camera_RgdsSurfaceView(",
-                      "\n#endif\n\nVec3s Camera_Update")
+surface = native_camera[native_camera.index("void rgds_camera_reset("):]
+assert code(camera).count("rgds_camera_reset(camera);") == 1
+assert code(camera).count("rgds_camera_before_update(camera);") == 1
 assert code(camera).count("Camera_RgdsSurfaceView(camera, &viewEye, &viewAt);") == 1
 src = r'''
 #include <assert.h>
@@ -521,6 +523,16 @@ int main(void){
     Camera_RgdsSurfaceView(&cam,&e,&a);
     Camera sub=cam;sub.camId=1;Camera_RgdsSurfaceView(&sub,&e,&a);
     assert(sRgdsSurfaceBlend.owner==&cam);
+    rgds_camera_reset(&sub);
+    assert(sRgdsSurfaceBlend.owner==&cam);
+    cam.status=0;
+    rgds_camera_before_update(&cam);
+    assert(!sRgdsSurfaceBlend.valid);
+    cam.status=CAM_STAT_ACTIVE;
+    Camera_RgdsSurfaceView(&cam,&e,&a);
+    rgds_camera_reset(&cam);
+    assert(!sRgdsSurfaceBlend.valid);
+    Camera_RgdsSurfaceView(&cam,&e,&a);
     enabled=0;Camera_RgdsSurfaceView(&cam,&e,&a);assert(!sRgdsSurfaceBlend.valid);
     puts("PASS: actual camera surface presentation hook, duplicate tick, collision rejection");
     return 0;

@@ -73,7 +73,7 @@ GAME_DECOMP := $(filter-out $(GAME_EXCLUDE), \
     $(wildcard src/libultra/gu/*.c)
 
 # PORT shims + generated tables compile in the GAME world.
-GAME_LOCAL := native_dma native_cutscene native_soundfont native_play_hud native_dialogue native_save_session
+GAME_LOCAL := native_dma native_cutscene native_soundfont native_play_hud native_dialogue native_save_session native_camera
 GAME_LOCAL_SRCS := $(addprefix native/,$(addsuffix .c,$(GAME_LOCAL)))
 PORT_GAME_SRCS := \
   port/src/ultra_shims.c port/src/ultra_shims2.c port/src/ultra_shims3.c \

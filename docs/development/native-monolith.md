@@ -25,7 +25,7 @@ materialize the pinned source into an ignored local checkout:
     python3 tools/native_workspace.py verify
 
 Preparation applies `native-base.diff` once and checks its Git tree against
-`1f1dab60795391c591252d284c8a7d86f6f139fa`. The receipt records the base SHA-256. Use a fresh checkout
+`5f8a7d92ed0007cf42687660c899d673d2d80f9f`. The receipt records the base SHA-256. Use a fresh checkout
 and receipt when migrating from schema 1. Only `--compare-legacy` replays
 the historical series in a separate checkout. That checkout must reproduce
 `f70158ddd392006db6b6318ad7d7b80d3040c27a` (89 inputs at `1580acb`).
@@ -47,7 +47,7 @@ owl choices and text reveal to `port/native_dialogue.c`.
 preload cancellation and cache ownership to `port/native_soundfont.c`.
  `src/code/z_demo.c` delegates scripted START skips to
 `port/native_cutscene.c`, built against the same game headers as the interpreter.
- `src/code/z_camera.c` uses the RC2 adapter from `4c7f378`.
+ `src/code/z_camera.c` uses `port/native_camera.c` for RC2 angle conversion and surface view history (behavior from `4c7f378`).
 `port/src/gfx/gfx_pc.c` supplies a typed view to `port/rgds_tmem.h` for physical
 texture storage, validity, bank ordering, revision tracking and gather.
 `port/rgds_clip.h` owns projected fog, clip outcodes and cloud replay
