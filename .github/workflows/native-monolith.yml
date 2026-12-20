@@ -66,6 +66,7 @@ jobs:
           mkdir -p build/p2-compose/optimized build/p2-compose/reference build/release-menu
           RGDS_MENU_PREVIEW_DIR="$PWD/build/release-menu" RGDS_P6_ALPHA_PASS_GATE=1 RGDS_P2_GPU_PROBE_GATE=1 RGDS_P2R_TRANSITION_GATE=1 RGDS_P2_ELISION_DUMP="$PWD/build/p2-compose/elision-optimized.raw" RGDS_P2_COMPOSE_DUMP_DIR="$PWD/build/p2-compose/optimized" make test
           python3 tests/menu_preview_png.py build/release-menu
+          RGDS_DIAG_GPU_TIMER=1 SDL_VIDEODRIVER=offscreen SDL_AUDIODRIVER=dummy SDL_VIDEO_GL_DRIVER=libGL.so.1 EGL_PLATFORM=surfaceless LIBGL_ALWAYS_SOFTWARE=1 ./build/sdl_fixture
           make build/gles_fixture_cc9_reference.so
           RGDS_P2_ELISION_DUMP="$PWD/build/p2-compose/elision-reference.raw" RGDS_P2_COMPOSE_DUMP_DIR="$PWD/build/p2-compose/reference" python3 tests/run_gles.py "$PWD/build/gles_fixture_cc9_reference.so"
           cmp build/p2-compose/elision-optimized.raw build/p2-compose/elision-reference.raw

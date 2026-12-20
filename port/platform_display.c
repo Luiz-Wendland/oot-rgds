@@ -76,6 +76,7 @@ static void probe_egl(uint64_t swaps){
 }
 
 void rgds_display_reset(struct RgdsDisplay *d){
+    d->gpu_timer=(struct RgdsGpuTimer){0};
     d->stacked_width=d->stacked_height=0;
     d->swaps=0;d->pending=0;d->egl_probe=0;d->stats=(struct RgdsPoseHostStats){0};
 }
@@ -102,6 +103,10 @@ const char *rgds_display_open(struct RgdsDisplay *d,int desktop){
     int dw,dh;SDL_GL_GetDrawableSize(d->window,&dw,&dh);if(!desktop&&(dw!=w||dh!=h))return "unexpected drawable geometry";
     if(!desktop){d->stacked_width=w;d->stacked_height=h;}
     if(!rgds_gles_open(SDL_GL_GetProcAddress))return rgds_gles_error();
+    const char *timing=getenv("RGDS_DIAG_GPU_TIMER");
+    if(timing&&!strcmp(timing,"1"))
+        fprintf(stderr,"[native-gpu] timer=%s\n",
+                rgds_gpu_timer_open(&d->gpu_timer,SDL_GL_GetProcAddress)?"enabled":"unavailable");
     const char *probe=getenv("RGDS_EGL_PROBE");
     d->egl_probe=probe&&!strcmp(probe,"1");
     if(d->egl_probe)probe_egl(0);
@@ -109,6 +114,7 @@ const char *rgds_display_open(struct RgdsDisplay *d,int desktop){
 }
 void rgds_display_close_context(struct RgdsDisplay *d){
     if(d->context){
+        rgds_gpu_timer_close(&d->gpu_timer);
         if(d->window)rgds_gles_close();
         SDL_GL_DeleteContext(d->context);d->context=NULL;
     }
@@ -118,6 +124,7 @@ void rgds_display_close_window(struct RgdsDisplay *d){
 }
 int rgds_display_restore_context(struct RgdsDisplay *d){
     rgds_display_discard(d);
+    if(d->gpu_timer.pending)d->gpu_timer.pending=2;
     if(!d->window||!d->context||SDL_GL_MakeCurrent(d->window,d->context)!=0)return 0;
     if(d->stacked_width){
         int w=0,h=0;
@@ -164,9 +171,13 @@ int rgds_display_finish_compose(struct RgdsDisplay *d,int measured,uint64_t star
 
 int rgds_display_draw_pose(struct RgdsDisplay *d,unsigned pose){
     if(d->pending)return 0;
+    int timing=d->gpu_timer.id&&rgds_gpu_timer_start(&d->gpu_timer);
     uint64_t start=mono_ns();
-    if(!rgds_gles_draw_recorded(pose))return 0;
-    return rgds_display_finish_compose(d,1,start,mono_ns())?1:-1;
+    int result=0;
+    if(rgds_gles_draw_recorded(pose))
+        result=rgds_display_finish_compose(d,1,start,mono_ns())?1:-1;
+    if(timing)rgds_gpu_timer_end(&d->gpu_timer,result==1);
+    return result;
 }
 int rgds_display_draw_hidden(struct RgdsDisplay *d){
     if(d->pending)return 0;

@@ -104,7 +104,8 @@ PAD = ports("banana_hotkeys.h banana_physical_input.h")
 POLICIES = [
     ("tmem","rgds_tmem.h",ports("native_texture_order.h"),STD),
     ("display","platform_display.c platform_display.h platform_display_types.h",
-     ABI|ports("dobra.h dobra_frame.h"),STD|{"SDL.h","time.h"}),
+     ABI|ports("dobra.h dobra_frame.h rgds_gpu_timer.h"),STD|{"SDL.h","time.h"}),
+    ("gpu-timer","rgds_gpu_timer.h",set(),STD),
     ("lifecycle","platform_lifecycle.c platform_lifecycle.h",set(),INPUT_OS|{"signal.h"}),
     ("controller","platform_controller.c platform_controller.h",
      PAD|ports("banana_input_remap.h rgds_settings.h"),STD|{"SDL.h"}),

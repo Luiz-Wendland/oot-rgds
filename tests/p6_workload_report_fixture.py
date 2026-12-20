@@ -7,7 +7,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/"tools"))
 from p2r_session_report import EvidenceError
-from p6_workload_report import display_evidence, report, SCHEMA
+from p6_workload_report import display_evidence, gpu_evidence, report, SCHEMA
 
 def reject(raw):
     try:
@@ -30,6 +30,11 @@ def main():
     args = p.parse_args()
     raw = args.physical.read_bytes()
     result = report(raw)
+    assert result["gpu"]["visible_pose"] is None
+    timer=b"[native-gpu] timer=enabled\n[native-gpu] scope=visible_pose samples=2 total_ns=6000000 peak_ns=4000000 rejected=1 pending=1\n"
+    assert gpu_evidence(timer)["visible_pose"]["mean_ms"]==3
+    assert gpu_evidence(b"[native-gpu] timer=unavailable\n")["visible_pose"] is None
+    reject(raw+b"\n"+timer.replace(b"samples=2",b"samples=0"))
     assert result["classification"] == "descriptive_workload_not_matched_replay"
     assert result["build"]["native"] == "7db4f8cb006d0eb7915e0d18dbb7ed8a2f6389b1"
     all_ = result["all_complete_windows"]

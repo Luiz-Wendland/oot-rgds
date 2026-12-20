@@ -2,6 +2,7 @@
 #define RGDS_PLATFORM_DISPLAY_H
 #include <SDL.h>
 #include "platform_display_types.h"
+#include "rgds_gpu_timer.h"
 
 /* One game/render owner; no SDL window, GL context or swap token is
  * stored by gameplay. Context destruction and window destruction are
@@ -11,6 +12,7 @@ struct RgdsDisplay {
     SDL_GLContext context;
     int pending,egl_probe;
     int stacked_width,stacked_height;
+    struct RgdsGpuTimer gpu_timer;
     uint64_t swaps;
     struct RgdsPoseHostStats stats;
 };

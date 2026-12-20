@@ -87,6 +87,15 @@ Record board, firmware, build SHA, scene, resolution and presentation
 target separately. A GBM surface proves allocation only. Check both
 physical displays and record DRM errors, including after resume.
 
+For a separate diagnostic pass set `RGDS_DIAG_GPU_TIMER=1`. On drivers
+advertising `GL_EXT_disjoint_timer_query`, one visible pose in every 30
+at most is sampled, from recorded drawing through composition, excluding
+swap. The owner checks availability before reading a result. A pending
+query at shutdown is discarded. Clock resets and interrupted poses are
+excluded. The session-wide mean and peak mix all modes; use one scene
+and setting per session. An unavailable extension or missing summary
+leaves timing unknown. Compare default runs separately for timer overhead.
+
 The historical `7db4f8c` Plus log has 34 complete windows, 3,400 updates,
 1,709 lower uploads, 18 HUD redraws, 245 empty queue observations and a
 240.504 ms maximum pump gap. Peak process RSS was 167.754 MiB. The log

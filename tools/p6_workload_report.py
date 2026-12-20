@@ -196,6 +196,29 @@ def summarize(windows, records, coverage):
         }
     }
 
+def gpu_evidence(raw):
+    status="unrequested_or_missing"
+    summary=None
+    for line in raw.decode("utf-8").splitlines():
+        if not line.startswith("[native-gpu] "):
+            continue
+        row=fields(line)
+        if "timer" in row:
+            require(status=="unrequested_or_missing" and row["timer"] in ("enabled","unavailable"),
+                    "invalid GPU timer session")
+            status=row["timer"]
+        else:
+            require(status=="enabled" and summary is None and row.get("scope")=="visible_pose",
+                    "unexpected GPU summary")
+            count,total,peak,rejected,pending=(uint(row,k) for k in
+                ("samples","total_ns","peak_ns","rejected","pending"))
+            require(pending<=1 and ((count==0 and total==peak==0) or
+                    (count>0 and 0<peak<=total<=peak*count)), "invalid GPU duration")
+            summary={"samples":count,"rejected":rejected,"pending":pending,
+                     "mean_ms":total/count/1e6 if count else None,
+                     "peak_ms":peak/1e6 if count else None}
+    return {"timer":status,"visible_pose":summary}
+
 def device_evidence(raw, window_count):
     sensors = {name: [] for name in ("rss_mib", "ram_used_mib", "gpu_resident_mib",
                                       "cpu_game_pct", "fragment_pct", "tiler_pct")}
@@ -262,6 +285,7 @@ def report(raw):
         "input_sha256": session["input_sha256"], "build": session["build"],
         "coverage_windows": coverage,
         "display": display_evidence(raw),
+        "gpu": gpu_evidence(raw),
         "device": device_evidence(raw, len(windows)),
         "all_complete_windows": summarize(windows, records, coverage),
         "known_steady_modes": {k: summarize(v, records, coverage) for k,v in sorted(known.items())},
@@ -269,7 +293,7 @@ def report(raw):
         "mixed_or_owner_windows": [w["end_tick"] for w in mixed],
         "limits": [
             "Sensor peaks include the whole session; unavailable samples are excluded. Queue observations do not establish ALSA underruns.",
-            "Historical workload counts, not GPU time or measured savings.",
+            "Only optional visible-pose GPU queries measure GPU elapsed time. They exclude swap and hidden poses, and can perturb timing.",
             "The dual-sampling census counts input batches/triangles; no pixel coverage is inferred.",
             "Alpha pass candidates are necessary evidence, not permission to change shader variants.",
             "Host phase spans may include driver waits; do not add nested spans or infer utilization.",

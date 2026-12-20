@@ -425,6 +425,19 @@ int main(void){
     assert(rgds_platform_swap_requests()==old_swaps+1);
     rgds_gles_record_abort();
     puts("PASS: deferred resume restores sealed GLES record without stale or duplicate swap");
+    if(getenv("RGDS_DIAG_GPU_TIMER")&&!strcmp(getenv("RGDS_DIAG_GPU_TIMER"),"1")){
+        /* Exercise multiple query periods with actual offscreen GLES.
+         * Driver support and timing values are not fixture requirements. */
+        old_swaps=rgds_platform_swap_requests();
+        for(unsigned i=0;i<96;i++){
+            assert(rgds_gles_record_begin());a->start_frame();
+            assert(a->create_and_load_new_shader(key,0));
+            assert(rgds_gles_record_batch(v,alt,3)&&rgds_gles_record_seal());
+            assert(rgds_platform_draw_pose(3)&&rgds_platform_present_pose());
+            rgds_gles_record_abort();
+        }
+        assert(rgds_platform_swap_requests()==old_swaps+96);
+    }
 #ifdef RGDS_PLATFORM_TESTING
     /* Real pending GLES stack; inject the F2 detector's completed
      * request after drawing, before any next N64 input update.
