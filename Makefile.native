@@ -206,7 +206,7 @@ $(GROUP_RSP): $(ASSET_OBJS) $(PLAN)/plan.json $(NATIVE_ROOT)/tools/native_asset_
 endif
 $(GAME_OBJS): CC_FLAGS := $(GAME_FLAGS)
 # Local to these game objects; prerequisites must never inherit the selector.
-DONOR_PATH_SRCS := src/code/main.c src/code/graph.c port/src/ultra_shims2.c src/audio/game/general.c src/audio/internal/os.c \
+DONOR_PATH_SRCS := src/code/z_map_mark.c src/code/z_vr_box_draw.c src/code/main.c src/code/graph.c port/src/ultra_shims2.c src/audio/game/general.c src/audio/internal/os.c \
   src/audio/internal/playback.c src/audio/internal/seqplayer.c src/code/game.c \
   src/code/sys_matrix.c src/code/z_effect_soft_sprite.c src/code/z_kaleido_setup.c \
   src/code/z_skin_matrix.c src/code/z_view.c src/libultra/gu/cosf.c \
@@ -214,6 +214,8 @@ DONOR_PATH_SRCS := src/code/main.c src/code/graph.c port/src/ultra_shims2.c src/
 $(addprefix $(BUILD)/,$(DONOR_PATH_SRCS:.c=.o)): private CC_FLAGS += -include $(NATIVE_ROOT)/port/native_donor_paths.h
 # Source-specific service bindings shared by the production link, standalone
 # ABI probes and the independent ROM-free census.
+BIND_src/code/z_vr_box_draw.c := -include $(NATIVE_ROOT)/port/native_sky.h
+BIND_src/overlays/gamestates/ovl_title/z_title.c := -include $(NATIVE_ROOT)/port/native_title.h
 BIND_src/code/main.c := -DRuntime_Init=rgds_runtime_init
 BIND_src/code/graph.c := -DGraph_ThreadEntry=Graph_DonorThreadEntry
 BIND_src/code/z_lifemeter.c := -DSfx_PlaySfxCentered=rgds_health_sound

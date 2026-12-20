@@ -213,73 +213,6 @@ index fbcbc4044225ecbeb3e449d7526a5cf78b8dc142..6d20d23d7856e260f0d0fa2a29618a34
 -    { SCENE_CMD_ID_ALTERNATE_HEADER_LIST, 0, CMD_PTR(alternateHeaderList) }
 +    { SCENE_CMD_ID_ALTERNATE_HEADER_LIST, 0, RGDS_SCENE_PTR(alternateHeaderList) }
 
-diff --git a/include/ultra64/abi.h b/include/ultra64/abi.h
-index 1dda80dbca022698e127bc71a24e9cca1353176b..2068356d63bcad1f8a4638b7f9380803a9ab34e9 100644
---- a/include/ultra64/abi.h
-+++ b/include/ultra64/abi.h
-@@ -245,2 +245,12 @@ typedef short ENVMIX_STATE[40];
-
-+#ifdef PORT_RGDS_NATIVE
-+static inline u32 PortRgds_AudioAddress(__UINTPTR_TYPE__ a) {
-+    if (a >= 0x80000000ULL) __builtin_trap();
-+    return (u32)a;
-+}
-+#define RGDS_AUDIO_ADDRESS(x) PortRgds_AudioAddress((__UINTPTR_TYPE__)(x))
-+#else
-+#define RGDS_AUDIO_ADDRESS(x) ((u32)(x))
-+#endif
-+
- #define aADPCMdec(pkt, f, s)                                        \
-@@ -250,3 +260,3 @@ typedef short ENVMIX_STATE[40];
-         _a->words.w0 = _SHIFTL(A_ADPCM, 24, 8) | _SHIFTL(f, 16, 8); \
--        _a->words.w1 = (u32)(s);                                    \
-+        _a->words.w1 = RGDS_AUDIO_ADDRESS(s);                                    \
- }
-@@ -259,3 +269,3 @@ typedef short ENVMIX_STATE[40];
-                         _SHIFTL(g, 0, 16));                           \
--        _a->words.w1 = (u32)(s);                                      \
-+        _a->words.w1 = RGDS_AUDIO_ADDRESS(s);                                      \
- }
-@@ -293,3 +303,3 @@ typedef short ENVMIX_STATE[40];
-         _a->words.w0 = _SHIFTL(A_S8DEC, 24, 8) | _SHIFTL(a1, 16, 8); \
--        _a->words.w1 = (u32)(a2);                                    \
-+        _a->words.w1 = RGDS_AUDIO_ADDRESS(a2);                                    \
- }
-@@ -352,3 +362,3 @@ typedef short ENVMIX_STATE[40];
-         _a->words.w0 = (_SHIFTL(A_LOADBUFF, 24, 8) | _SHIFTL((size) >> 4, 16, 8) | _SHIFTL(dmemDest, 0, 16)); \
--        _a->words.w1 = (uintptr_t)(addrSrc);                                                                  \
-+        _a->words.w1 = RGDS_AUDIO_ADDRESS(addrSrc);                                                                  \
-     }
-@@ -370,3 +380,3 @@ typedef short ENVMIX_STATE[40];
-                         _SHIFTL(d, 0, 16));                         \
--        _a->words.w1 = (u32)(s);                                    \
-+        _a->words.w1 = RGDS_AUDIO_ADDRESS(s);                                    \
- }
-@@ -379,3 +389,3 @@ typedef short ENVMIX_STATE[40];
-                         _SHIFTL(f, 16, 8) | _SHIFTL(p, 0, 16)); \
--        _a->words.w1 = (u32)(s);                                \
-+        _a->words.w1 = RGDS_AUDIO_ADDRESS(s);                                \
- }
-@@ -395,3 +405,3 @@ typedef short ENVMIX_STATE[40];
-         _a->words.w0 = (_SHIFTL(A_SAVEBUFF, 24, 8) | _SHIFTL((size) >> 4, 16, 8) | _SHIFTL(dmemSrc, 0, 16)); \
--        _a->words.w1 = (uintptr_t)(addrDest);                                                                \
-+        _a->words.w1 = RGDS_AUDIO_ADDRESS(addrDest);                                                                \
-     }
-@@ -438,3 +448,3 @@ typedef short ENVMIX_STATE[40];
-         _a->words.w0 = _SHIFTL(A_SETLOOP, 24, 8); \
--        _a->words.w1 = (u32)(a);                  \
-+        _a->words.w1 = RGDS_AUDIO_ADDRESS(a);                  \
- }
-@@ -454,3 +464,3 @@ typedef short ENVMIX_STATE[40];
-         _a->words.w0 = _SHIFTL(A_LOADADPCM, 24, 8) | _SHIFTL(c, 0, 24); \
--        _a->words.w1 = (u32)d;                                          \
-+        _a->words.w1 = RGDS_AUDIO_ADDRESS(d);                                          \
- }
-@@ -481,3 +491,3 @@ typedef short ENVMIX_STATE[40];
-                         _SHIFTL(countOrBuf, 0, 16));                    \
--        _a->words.w1 = (u32)(addr);                                     \
-+        _a->words.w1 = RGDS_AUDIO_ADDRESS(addr);                                     \
- }
 diff --git a/include/ultra64/gbi.h b/include/ultra64/gbi.h
 index fe248cdf69e242f1f54d3a87804c75be3f37ab7f..b1f54b90f60001c6462f9e1c74347420dcf8de1a 100644
 --- a/include/ultra64/gbi.h
@@ -448,50 +381,6 @@ index fe248cdf69e242f1f54d3a87804c75be3f37ab7f..b1f54b90f60001c6462f9e1c74347420
 -    (unsigned int)(i)                       \
 +    RGDS_STATIC_ADDRESS(i)                       \
  }
-diff --git a/include/ultra64/gs2dex.h b/include/ultra64/gs2dex.h
-index 3e15c49d14e9b6d1037ace21687eb45bf601348d..b97985f0d37f3509f47a7dfe3b8891ceba1fee4c 100644
---- a/include/ultra64/gs2dex.h
-+++ b/include/ultra64/gs2dex.h
-@@ -41,3 +41,7 @@ typedef	struct	{
-
-+#ifdef PORT_RGDS_NATIVE
-+  u32   imagePtr;	/* texture source address on DRAM */
-+#else
-   u64  *imagePtr;	/* texture source address on DRAM */
-+#endif
-   u16	imageLoad;	/* which to use, LoadBlock or  LoadTile */
-@@ -80,3 +84,7 @@ typedef	struct	{
-
-+#ifdef PORT_RGDS_NATIVE
-+  u32   imagePtr;	/* texture source address on DRAM */
-+#else
-   u64  *imagePtr;	/* texture source address on DRAM */
-+#endif
-   u16	imageLoad;	/* Which to use, LoadBlock or LoadTile? */
-@@ -167,3 +175,7 @@ typedef	struct	{
-   u32	type;		/* G_OBJLT_TXTRBLOCK divided into types */
-+#ifdef PORT_RGDS_NATIVE
-+  u32   image;		/* texture source address on DRAM */
-+#else
-   u64	*image;		/* texture source address on DRAM */
-+#endif
-   u16	tmem;		/* loaded TMEM word address (8byteWORD) */
-@@ -181,3 +193,7 @@ typedef	struct	{
-   u32	type;		/* G_OBJLT_TXTRTILE divided into types */
-+#ifdef PORT_RGDS_NATIVE
-+  u32   image;		/* texture source address on DRAM */
-+#else
-   u64	*image;		/* texture source address on DRAM */
-+#endif
-   u16	tmem;		/* loaded TMEM word address (8byteWORD)*/
-@@ -195,3 +211,7 @@ typedef	struct	{
-   u32	type;		/* G_OBJLT_TLUT divided into types */
-+#ifdef PORT_RGDS_NATIVE
-+  u32   image;		/* texture source address on DRAM */
-+#else
-   u64	*image;		/* texture source address on DRAM */
-+#endif
-   u16	phead;		/* pallet number of load header (Between 256 and 511) */
 diff --git a/include/z_en_item00.h b/include/z_en_item00.h
 index 3b79a2388399655473c2caeeeb2944a7ca3ef7e5..93508463ba9240b4d8c4cea4367cf57af95a9959 100644
 --- a/include/z_en_item00.h
@@ -2676,15 +2565,6 @@ index 249ba7c2925d0fa057cbd9a131d24f30ac2f2433..30be4202f19b326c4137bf71224055b0
 -#ifdef __3DS__
 +#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
              default:
-diff --git a/src/code/z_map_mark.c b/src/code/z_map_mark.c
-index 1b567bf963aeb81a06d752cd1d34e595a1bb2536..aa450bfd9cb73d7e76ddf853f34feb97ffbcd100 100644
---- a/src/code/z_map_mark.c
-+++ b/src/code/z_map_mark.c
-@@ -149,3 +149,3 @@ void MapMark_DrawForDungeon(PlayState* play) {
-
--#ifdef __3DS__
-+#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
- #include "port_minimap.h"
 diff --git a/src/code/z_message.c b/src/code/z_message.c
 index 4ac21e24d0075974da5a8ca6c77c3d43413771be..d8ac83f179e3ab30e18c095085974c743277ed4e 100644
 --- a/src/code/z_message.c
@@ -3434,20 +3314,6 @@ index f35e23600c99d130520570f539a0feb6408d3530..dc03c4bd202a0f82686295cc09424a1e
 -        SRAM_WRITE(OS_K1_TO_PHYSICAL(0xA8000000), sramCtx->readBuff, SRAM_SIZE);
 +        SRAM_WRITE(SRAM_DEVICE_ADDR, sramCtx->readBuff, SRAM_SIZE);
          PRINTF(T("ＳＲＡＭ破壊！！！！！！\n", "SRAM destruction!!!!!!\n"));
-diff --git a/src/code/z_vr_box_draw.c b/src/code/z_vr_box_draw.c
-index 4f07b0ddd7c532cd9894e0e34b6eeeef221535db..c025be0ce6a6595c45ca184438f31c0cbda3115a 100644
---- a/src/code/z_vr_box_draw.c
-+++ b/src/code/z_vr_box_draw.c
-@@ -46,3 +46,3 @@ void Skybox_Draw(SkyboxContext* skyboxCtx, GraphicsContext* gfxCtx, s16 skyboxId
-     MATRIX_TO_MTX(sSkyboxDrawMatrix, "../z_vr_box_draw.c", 76);
--#ifdef __3DS__
-+#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
-     /* PORT: 60 fps interpolation - the sky box follows the camera eye (Zelda64Recomp sky_transform_tagging.c) */
-@@ -51,3 +51,3 @@ void Skybox_Draw(SkyboxContext* skyboxCtx, GraphicsContext* gfxCtx, s16 skyboxId
-     gSPMatrix(POLY_OPA_DISP++, sSkyboxDrawMatrix, G_MTX_NOPUSH | G_MTX_LOAD | G_MTX_MODELVIEW);
--#ifdef __3DS__
-+#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
-     gPortInterpPop(POLY_OPA_DISP++);
 diff --git a/src/overlays/actors/ovl_En_Encount1/z_en_encount1.c b/src/overlays/actors/ovl_En_Encount1/z_en_encount1.c
 index d43571b7d6077679d9bd38feee76d5aa01a4e328..8fd60bc8640aa8599222854a24648af632abd6b8 100644
 --- a/src/overlays/actors/ovl_En_Encount1/z_en_encount1.c
@@ -3850,27 +3716,6 @@ index 01dfc3a19ddb93ab87a5e9543fcc2df50172546b..f1aea320f5258b1b021e9143903393aa
 +        this->av2.appearTimer = rgds_fix_fast_farore_timer(this->av2.appearTimer,
 +            PortRgds_FastFaroreEnabled());
 +    }
-+#endif
-
-diff --git a/src/overlays/gamestates/ovl_title/z_title.c b/src/overlays/gamestates/ovl_title/z_title.c
-index 96f07bd150ec9caee0db561c9926d3f6ff004f81..188a565d32ce4c57b7b393909e7e61ac22cd191f 100644
---- a/src/overlays/gamestates/ovl_title/z_title.c
-+++ b/src/overlays/gamestates/ovl_title/z_title.c
-@@ -134,2 +134,6 @@ void ConsoleLogo_Draw(ConsoleLogoState* this) {
-     MATRIX_FINALIZE_AND_LOAD(POLY_OPA_DISP++, this->state.gfxCtx, "../z_title.c", 424);
-+#ifdef PORT_RGDS_NATIVE
-+    { extern void PortRgds_LogoWatch(const void*,int);
-+      PortRgds_LogoWatch(gNintendo64LogoDL,this->coverAlpha==0); }
-+#endif
-     gSPDisplayList(POLY_OPA_DISP++, gNintendo64LogoDL);
-@@ -219,3 +223,9 @@ void ConsoleLogo_Destroy(GameState* thisx) {
-
-+#ifdef PORT_RGDS_NATIVE
-+    { extern void PortDbg(const char*); PortDbg("logo: SRAM init enter"); }
-+#endif
-     Sram_InitSram(&this->state, &this->sramCtx);
-+#ifdef PORT_RGDS_NATIVE
-+    { extern void PortDbg(const char*); PortDbg("logo: SRAM init done"); }
 +#endif
 
 diff --git a/src/overlays/misc/ovl_kaleido_scope/z_kaleido_scope.c b/src/overlays/misc/ovl_kaleido_scope/z_kaleido_scope.c

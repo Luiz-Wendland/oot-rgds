@@ -66,6 +66,7 @@ static inline u32 rgds_physical_address(__UINTPTR_TYPE__ address) {
     return (u32)address;
 }
 #define RGDS_PHYSICAL(x) rgds_physical_address((__UINTPTR_TYPE__)(x))
+#include "native_audio_commands.h"
 #define OS_K0_TO_PHYSICAL(x) RGDS_PHYSICAL(x)
 #define OS_K1_TO_PHYSICAL(x) RGDS_PHYSICAL(x)
 #define OS_PHYSICAL_TO_K0(x) ((void *)(__UINTPTR_TYPE__)(x))

@@ -15,6 +15,8 @@ from elfmini import Elf
 
 ROOT=Path(__file__).resolve().parents[1]
 DONOR_PATHS=set("""
+src/code/z_map_mark.c
+src/code/z_vr_box_draw.c
 src/code/main.c
 src/code/graph.c
 port/src/ultra_shims2.c

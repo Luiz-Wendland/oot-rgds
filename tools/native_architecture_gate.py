@@ -102,7 +102,9 @@ STD = set("assert.h stddef.h stdint.h stdbool.h limits.h stdlib.h string.h stdar
 INPUT_OS = STD | set("dirent.h errno.h fcntl.h linux/input.h sys/ioctl.h time.h unistd.h".split())
 PAD = ports("banana_hotkeys.h banana_physical_input.h")
 POLICIES = [
-    ("platform-abi","native_platform_abi.h",set(),{"ultra64/R4300.h","ultra64/convert.h","port_interp.h"}),
+    ("platform-abi","native_platform_abi.h native_audio_commands.h",set(),{"ultra64/abi.h","ultra64/R4300.h","ultra64/convert.h","port_interp.h"}),
+    ("s2dex","abi/ultra64/gs2dex.h",set(),set()),
+    ("title-sky","native_title.h native_sky.h",set(),{"console_logo_state.h","gfx.h","sram.h"}),
     ("game-includes","abi/segment_symbols.h abi/segmented_address.h abi/port_minimap.h abi/freestanding/stdint.h",
      set(),STD|{"ultra64/ultratypes.h","versions.h","3ds_segment_consts.h","ultra64.h","stdint-gcc.h","interface.h"}),
     ("frame-record","native_frame_record.h",set(),{"gfx_pc.h"}),

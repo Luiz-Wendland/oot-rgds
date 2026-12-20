@@ -17,7 +17,7 @@ BASE = ROOT / "native-base.diff"
 HISTORY = "1580acbcffe0fd0976d8b9112d79ef7c5e7c9661"
 HISTORY_INPUTS = "abb21ca47779d47fa77f29028a405e7de8f9d61a"
 LEGACY_TREE = "f70158ddd392006db6b6318ad7d7b80d3040c27a"
-BASE_TREE = "9373b0ca8b519942fe754c7f42e7438874d893b8"
+BASE_TREE = "340a6753a68c0996edf7635493d604b3e07dfaed"
 
 REVIEWED_PATHS = [
     "include/buffers.h",
@@ -29,7 +29,9 @@ REVIEWED_PATHS = [
     "include/rgds_rom_payload.h",
     "include/sram.h",
     "include/ultra64/R4300.h",
+    "include/ultra64/abi.h",
     "include/ultra64/convert.h",
+    "include/ultra64/gs2dex.h",
     "include/ultra64/ultratypes.h",
     "port/include/port_minimap.h",
     "port/include/segment_symbols.h",
@@ -71,6 +73,7 @@ REVIEWED_PATHS = [
     "src/code/z_kaleido_setup.c",
     "src/code/z_kanfont.c",
     "src/code/z_lifemeter.c",
+    "src/code/z_map_mark.c",
     "src/code/z_message.c",
     "src/code/z_parameter.c",
     "src/code/z_play.c",
@@ -79,6 +82,7 @@ REVIEWED_PATHS = [
     "src/code/z_skin_matrix.c",
     "src/code/z_sram.c",
     "src/code/z_view.c",
+    "src/code/z_vr_box_draw.c",
     "src/libultra/gu/cosf.c",
     "src/libultra/gu/mtxutil.c",
     "src/libultra/gu/sinf.c",
@@ -114,7 +118,8 @@ REVIEWED_PATHS = [
     "src/overlays/actors/ovl_player_actor/z_player.c",
     "src/overlays/effects/ovl_Effect_Ss_Fhg_Flash/z_eff_ss_fhg_flash.c",
     "src/overlays/gamestates/ovl_file_choose/z_file_choose.c",
-    "src/overlays/gamestates/ovl_file_choose/z_file_nameset_data.c"
+    "src/overlays/gamestates/ovl_file_choose/z_file_nameset_data.c",
+    "src/overlays/gamestates/ovl_title/z_title.c"
 ]
 
 def git(path, *args, capture=False):
