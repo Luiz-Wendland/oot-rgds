@@ -9,12 +9,15 @@ import struct
 import subprocess
 import sys
 import tempfile
+import threading
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 
 from audit_package import check_package_tree, expected_members
 from native_bundle_format import ENTRY, HEADER, MAGIC
+import native_local_output
 from native_local_output import new_output
 from package_banana import prep_closure
 from prepare_native import verify_bundle, write_bundle
@@ -97,6 +100,48 @@ def test_local_output_and_stale_cleanup(td):
         f.write(b"updated")
     assert target.read_bytes() == b"updated"
     print("PASS: atomic output, stale temp cleanup, and replace flag")
+
+
+def test_recovery_waits_for_active_writer(td):
+    directory = td / "recovery-race"
+    directory.mkdir()
+    target = directory / "bundle.bin"
+    writer = new_output(target, replace=True)
+    output = writer.__enter__()
+    output.write(b"complete bundle")
+    temps = list(directory.glob(".rgds-prepare-bundle.bin-*"))
+    assert len(temps) == 1 and temps[0].is_file()
+
+    flock_entered = threading.Event()
+    recovery_done = threading.Event()
+    result = []
+    real_flock = native_local_output.fcntl.flock
+
+    def observed_flock(fd, operation):
+        if operation & native_local_output.fcntl.LOCK_EX:
+            flock_entered.set()
+        return real_flock(fd, operation)
+
+    def recover():
+        try:
+            result.append(recover_interrupted_prep(directory))
+        finally:
+            recovery_done.set()
+
+    with patch.object(native_local_output.fcntl, "flock", observed_flock):
+        thread = threading.Thread(target=recover)
+        thread.start()
+        assert flock_entered.wait(5), "recovery did not reach destination lock"
+        assert not recovery_done.is_set()
+        assert temps[0].is_file(), "recovery removed an active writer's temp"
+        writer.__exit__(None, None, None)
+        assert recovery_done.wait(5), "recovery remained blocked after publication"
+        thread.join()
+
+    assert result == [False]
+    assert target.read_bytes() == b"complete bundle"
+    assert not list(directory.glob(".rgds-prepare-bundle.bin-*"))
+    print("PASS: recovery waits for active atomic writer and preserves its publication")
 
 
 def test_storage_migration_saves_logs_and_checks(td):
@@ -317,6 +362,7 @@ def main():
     with tempfile.TemporaryDirectory() as tmp:
         td = Path(tmp)
         test_local_output_and_stale_cleanup(td)
+        test_recovery_waits_for_active_writer(td)
         test_storage_migration_saves_logs_and_checks(td)
         test_rom_and_bundle_verification(td)
         test_prep_ui_and_closure(td)

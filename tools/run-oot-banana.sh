@@ -108,11 +108,40 @@ restore_lower_panel() {
         printf '[launcher] %s optional one-panel helper failed; continuing\n' "$1"
     fi
 }
+panel_marker_valid() {
+    python3 -I -S -B - "$1" <<'PY'
+import re, sys
+try:
+    data=open(sys.argv[1],"rb").read(256)
+except FileNotFoundError:
+    sys.exit(0)  # A concurrent native release is equivalent to no marker.
+except OSError:
+    sys.exit(1)  # Match the native parser: other read/open failures are invalid.
+if len(data)>255 or b"\0" in data or not data.endswith(b"\n"):
+    sys.exit(1)
+lines=data[:-1].split(b"\n")
+if len(lines) not in (1,2):
+    sys.exit(1)
+prefix=b"/sys/class/backlight/"
+name=lines[0][len(prefix):] if lines[0].startswith(prefix) else b""
+if not name or name in (b".",b"..") or re.fullmatch(rb"[A-Za-z0-9._-]+",name) is None:
+    sys.exit(1)
+if len(lines)==2 and (not lines[1] or len(lines[1])>62 or
+        re.fullmatch(rb"[A-Za-z0-9._-]+",lines[1]) is None):
+    sys.exit(1)
+PY
+}
 printf '[launcher] launch start mode=%s\n' "${root##*/}"
 if [[ -r /etc/banana/board && "${SDL_VIDEODRIVER:-}" != dummy ]]; then
     log_backlights before-prepare
     if [[ -e /run/banana/panel-off ]]; then
         restore_lower_panel before-prepare
+        # A valid marker can still be released by the native platform after
+        # SDL opens both displays. Only malformed input is unrecoverable.
+        if [[ -e /run/banana/panel-off ]] && ! panel_marker_valid /run/banana/panel-off; then
+            printf '[launcher] invalid BananaOS panel-off marker; refusing launch\n' >&2
+            exit 2
+        fi
     fi
     log_backlights preparation-display
 fi

@@ -10,6 +10,25 @@ assert script.index("restore_lower_panel before-prepare")<script.index('python3 
 assert "restore_lower_panel after-prepare" not in script
 assert "if [[ -e /run/banana/panel-off ]]; then\n        restore_lower_panel" in script
 assert "Ocarina of Time - Prep Test.sh" in script
+marker_fn=script[script.index("panel_marker_valid() {"):script.index("printf '[launcher] launch start")]
+with tempfile.TemporaryDirectory(prefix="launcher fixture with spaces ") as td:
+    marker=Path(td)/"panel marker"
+    def marker_ok(raw,expected):
+        marker.write_bytes(raw)
+        result=subprocess.run(["bash","-eu","-c",marker_fn+'\npanel_marker_valid "$1"',"fixture",str(marker)],
+                              capture_output=True)
+        assert (result.returncode==0)==(expected==0),result.stderr
+    marker_ok(b"/sys/class/backlight/backlight-lower\n",0)
+    marker_ok(b"/sys/class/backlight/backlight-lower\nDSI-1\n",0)
+    marker_ok(b"/sys/class/backlight/backlight-lower\nDSI-1\nextra\n",1)
+    marker_ok(b"/sys/class/backlight/../escape\n",1)
+    marker_ok(b"/sys/class/backlight/backlight-lower\nDSI/1\n",1)
+    marker_ok(b"/sys/class/backlight/backlight-lower",1)
+    marker.unlink()
+    marker.mkdir()  # open succeeds even as root; reading a directory raises IsADirectoryError.
+    result=subprocess.run(["bash","-eu","-c",marker_fn+'\npanel_marker_valid "$1"',"fixture",str(marker)],
+                          capture_output=True)
+    assert result.returncode!=0,result.stderr
 fn=script[script.index("restore_lower_panel() {"):script.index("printf '[launcher] launch start")]
 with tempfile.TemporaryDirectory() as td:
     d=Path(td);helper=d/"one-panel";log=d/"calls"
@@ -28,7 +47,7 @@ with tempfile.TemporaryDirectory() as td:
 # Exercise the actual diagnostic launcher, not a duplicate of the
 # preflight. Unsafe test trees must fail before even opening launch.log.
 with tempfile.TemporaryDirectory() as td:
-    d=Path(td);ports=d/"ports";ports.mkdir()
+    d=Path(td);ports=d/"ports with spaces";ports.mkdir()
     main=ports/"oot-rgds-plus";main.mkdir()
     sentinel=main/"main.sav";sentinel.write_bytes(b"never write")
     launcher=ports/"Ocarina of Time - Prep Test.sh"
@@ -88,7 +107,7 @@ exit 42
     assert (d/"governor").read_text()=="performance\n"
 def trace_case(marker_kind,inherited,expected,child_value):
     with tempfile.TemporaryDirectory() as td:
-        d=Path(td);ports=d/"ports";rootdir=ports/"oot-rgds-plus"
+        d=Path(td);ports=d/"ports with spaces";rootdir=ports/"oot-rgds-plus"
         (rootdir/"prep").mkdir(parents=True)
         launcher=ports/"Ocarina of Time.sh"
         launcher.write_text(script);launcher.chmod(0o755)

@@ -1,5 +1,5 @@
 """Publish complete local preparation outputs on filesystems such as exFAT."""
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 import fcntl
 import os
 from pathlib import Path
@@ -19,6 +19,52 @@ def cleanup_stale_temps(directory, prefix=".rgds-prepare-"):
                 removed += 1
             except OSError:
                 pass
+    return removed
+
+
+def cleanup_stale_temps_locked(directory, prefix=".rgds-prepare-"):
+    """Remove orphan temps while holding each matching destination lock."""
+    directory = Path(directory)
+    if not directory.is_dir():
+        return 0
+    temps = [entry for entry in directory.iterdir()
+             if entry.name.startswith(prefix) and entry.is_file()]
+    lock_paths = {path.name[1:-5]: path for path in directory.glob(".*.lock")}
+    assigned = {}
+    for entry in temps:
+        matches = [target for target in lock_paths
+                   if entry.name.startswith(f"{prefix}{target}-")]
+        if matches:
+            assigned.setdefault(max(matches, key=len), []).append(entry)
+
+    # Writers hold only one destination lock. A stable order also makes this
+    # safe if that changes later, and avoids lock-order cycles with recovery.
+    removed = 0
+    with ExitStack() as locks:
+        for target in sorted(assigned):
+            lock_path = lock_paths[target]
+            lock = locks.enter_context(lock_path.open("a+b"))
+            fcntl.flock(lock, fcntl.LOCK_EX)
+        for target, entries in assigned.items():
+            for entry in entries:
+                # Recheck the name/type after waiting; the writer may already
+                # have atomically renamed it while recovery waited.
+                if entry.is_file():
+                    try:
+                        entry.unlink()
+                        removed += 1
+                    except OSError:
+                        pass
+        # Temps without a persistent lock are orphans: an active new_output()
+        # always creates/opens its lock before creating a temp.
+        assigned_names = {entry.name for entries in assigned.values() for entry in entries}
+        for entry in temps:
+            if entry.name not in assigned_names and entry.is_file():
+                try:
+                    entry.unlink()
+                    removed += 1
+                except OSError:
+                    pass
     return removed
 
 

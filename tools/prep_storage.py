@@ -13,7 +13,7 @@ import shutil
 import tempfile
 
 from check_rom import DECOMPRESSED, RETAIL
-from native_local_output import cleanup_stale_temps
+from native_local_output import cleanup_stale_temps_locked
 
 SRAM_FILE = "oot-native.sram"
 SRAM_BYTES = 0x8000
@@ -331,8 +331,8 @@ def recover_interrupted_prep(cache_dir):
     cache_dir = Path(cache_dir)
     marker = cache_dir / PREP_MARKER
     was_interrupted = marker.is_file()
-    removed = cleanup_stale_temps(cache_dir)
-    removed += cleanup_stale_temps(cache_dir.parent)
+    removed = cleanup_stale_temps_locked(cache_dir)
+    removed += cleanup_stale_temps_locked(cache_dir.parent)
     return was_interrupted or removed > 0
 
 
