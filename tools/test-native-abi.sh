@@ -307,8 +307,9 @@ echo 'PASS: actual native object list shrink/empty/reuse, aligned slots and NDEB
 
 
 # Actual first-room reservation, ping-pong requests and queue completion.
-"$cc" "${flags[@]}" -DNDEBUG -I"$repo/port" -c "$repo/port/native_room.c" -o "$tmp/native-room-request.o"
-"$cc" "${flags[@]}" -DNDEBUG -I"$repo/port" \
+"$cc" "${flags[@]}" -ffunction-sections -DNDEBUG -I"$repo/port" -c "$repo/port/native_room.c" -o "$tmp/native-room-request.o"
+donor_options "src/code/z_room.c"
+"$cc" "${flags[@]}" "${extra[@]}" -DNDEBUG -I"$repo/port" \
     -E -P "$donor/src/code/z_room.c" -o "$tmp/native-room.i"
 python3 "$repo/tools/native_gfx_fixups.py" lower "$tmp/native-room.i" "$tmp/native-room.fixed.i"
 "$cc" -std=gnu11 -O2 -fno-pie -fno-toplevel-reorder -fno-builtin -ffunction-sections -fdata-sections \

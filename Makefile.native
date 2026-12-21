@@ -220,6 +220,7 @@ BIND_src/code/z_skelanime.c := -include $(NATIVE_ROOT)/port/native_animation_dma
 BIND_src/overlays/actors/ovl_En_Kakasi2/z_en_kakasi2.c := -DRGDS_SCARECROW -include $(NATIVE_ROOT)/port/native_motion.h
 BIND_src/overlays/actors/ovl_Obj_Oshihiki/z_obj_oshihiki.c := -DRGDS_PUSH_SPEED -include $(NATIVE_ROOT)/port/native_motion.h
 BIND_src/overlays/actors/ovl_En_Ge3/z_en_ge3.c := -include $(NATIVE_ROOT)/port/native_gerudo.h
+BIND_src/code/z_room.c := -include $(NATIVE_ROOT)/port/native_room_bind.h
 BIND_src/code/z_sram.c := -include $(NATIVE_ROOT)/port/native_slot_io.h
 BIND_src/code/main.c := -DRuntime_Init=rgds_runtime_init
 BIND_src/code/graph.c := -DGraph_ThreadEntry=Graph_DonorThreadEntry

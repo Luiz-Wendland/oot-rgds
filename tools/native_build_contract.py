@@ -204,6 +204,10 @@ def compiled_report(root,donor,available,expected):
                        ("src/code/graph","Graph_DonorThreadEntry")):
         definitions={s[0] for s in Elf(build/(unit+".o")).symbols() if s[5] and s[3]==2}
         require(entry in definitions,"missing definition of "+entry+" in "+unit)
+    for name in ("Room_SetupFirstRoom", "Room_RequestNewRoom", "Room_DecodeJpeg", "Room_DrawBackground2D"):
+        for unit,binding in (("src/code/z_room",2),("native/native_room",1)):
+            require(any(s[0]==name and s[5] and s[3]==2 and s[4]==binding
+                        for s in Elf(build/(unit+".o")).symbols()), "incorrect room binding: "+unit+":"+name)
     selector=(root/"port/native_donor_paths.h").resolve()
     for name in DONOR_PATHS | DONOR_HOST:
         obj=build/Path(name).with_suffix(".o")

@@ -25,7 +25,7 @@ materialize the pinned source into an ignored local checkout:
     python3 tools/native_workspace.py verify
 
 Preparation applies `native-base.diff` once and checks its Git tree against
-`ac9cc9904379a0036e22b785b1fb60f2ebc464ff`. The receipt records the base SHA-256. Use a fresh checkout
+`4f85ea9b00af32c6177dd44c360c4ba102cb6e4b`. The receipt records the base SHA-256. Use a fresh checkout
 and receipt when migrating from schema 1. Only `--compare-legacy` replays
 the historical series in a separate checkout. That checkout must reproduce
 `f70158ddd392006db6b6318ad7d7b80d3040c27a` (89 inputs at `1580acb`).
@@ -76,8 +76,9 @@ and are excluded from the game census. `port/native_{samplebank,sequence,soundfo
 provide the writable LP64 tables using generated offsets and the game headers. `src/code/z_scene.c` delegates scene and active room
 root validation and linked asset lookup to `port/native_scene_commands.h`. `src/overlays/actors/ovl_player_actor/z_player.c`
 delegates aim inversion, putaway cooldown, movement speeds and bottle and
-Farore timing to `port/rgds_fix_rules.h`. `src/code/z_room.c` defers room requests to
-`port/native_room.c`, which publishes a room only after DMA admission.
+Farore timing to `port/rgds_fix_rules.h`. `port/native_room.c` supplies strong definitions for
+room bank sizing, DMA admission and JPEG background rendering. Only the restored
+`z_room.c` uses weak definitions; the compiled contract verifies both bindings.
  `src/code/z_sram.c` retains the game serializer;
 `port/native_save_session.c` checks the live session and coordinates rollback.
  `src/code/z_message.c` delegates bank fallback,

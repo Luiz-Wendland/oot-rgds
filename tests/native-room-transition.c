@@ -4,6 +4,19 @@
 #include "save.h"
 #include "native_scene_bounds.h"
 #include <string.h>
+#include "regs.h"
+#include "ultra64/gs2dex.h"
+
+static RegEditor registers;
+RegEditor *gRegEditor=&registers;
+static Gfx commands[32];
+static int decode_result, copies;
+int PortJpeg_DecodeRoomImageInPlace(void *data) {
+    if (data != (void*)0x20001000) __builtin_trap();
+    return decode_result;
+}
+void guS2DInitBg(uObjBg *record) { (void)record; ++copies; }
+extern void Room_DrawBackground2D(Gfx**,void*,void*,u16,u16,u8,u8,u16,u16,f32,f32);
 
 static PlayState play;
 static Spawn spawn;
@@ -49,6 +62,19 @@ void Actor_SpawnTransitionActors(PlayState* p,ActorContext* ctx){(void)p;(void)c
 #define CHECK(c,n) do{if(!(c))return n;}while(0)
 int main(int argc,char **argv){
     RoomContext *ctx=&play.roomCtx;
+    Gfx *cursor=commands;
+    uObjBg *bg=(uObjBg*)(commands+1);
+    decode_result=-1;
+    Room_DrawBackground2D(&cursor,(void*)0x20001000,NULL,320,240,G_IM_FMT_RGBA,2,0,0,1,2);
+    CHECK(cursor==commands && copies==0 && commands[0].words.w0==0,20);
+    decode_result=1;
+    Room_DrawBackground2D(&cursor,(void*)0x20001000,NULL,320,240,G_IM_FMT_RGBA,2,0,0,1,2);
+    CHECK(cursor>commands && copies==1 && bg->b.imagePtr==0x20001000,21);
+    CHECK(bg->b.frameW==1280 && bg->b.frameH==960 && bg->b.frameX==4 && bg->b.frameY==8,22);
+    cursor=commands;
+    R_ROOM_BG2D_FORCE_SCALEBG=1;
+    Room_DrawBackground2D(&cursor,(void*)0x20001000,NULL,320,240,G_IM_FMT_RGBA,2,0,0,0,0);
+    CHECK(cursor>commands && copies==1 && bg->s.scaleW==1024 && bg->s.scaleH==1024,23);
     play.roomList.count=2;play.roomList.romFiles=rooms;
     play.spawnList=&spawn;play.transitionActors.count=1;play.transitionActors.list=&door;
     door.sides[0].room=0;door.sides[1].room=1;
