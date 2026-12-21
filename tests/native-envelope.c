@@ -2,13 +2,13 @@
 #include "native_audio.h"
 
 AudioContext gAudioCtx;
-static AudioTable sequences = { {2,0,0,{0}}, {{16,12,0,0,0,0,0},{0,0,0,0,0,0,0}} };
+static RgdsAudioTable sequences = { {2,0,0,{0}}, {{16,12,0,0,0,0,0},{0,0,0,0,0,0,0}} };
 static u8 stream[] = {0xff,0xfe,0,1, 0,2,0x7f,0xff, 0xff,0xff,0,0};
 
 int main(void) {
     AdsrState a = {0};
     EnvelopePoint native = {1,32767};
-    gAudioCtx.sequenceTable = &sequences;
+    gAudioCtx.sequenceTable = (AudioTable*)&sequences;
     gAudioCtx.audioBufferParameters.numSequencePlayers = 1;
     gAudioCtx.audioBufferParameters.ticksPerUpdateScaled = 1.0f;
     gAudioCtx.seqPlayers[0].seqData = stream;

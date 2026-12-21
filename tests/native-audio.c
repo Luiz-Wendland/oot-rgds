@@ -98,25 +98,25 @@ int main(int argc, char **argv) {
         } else if (eq(mode, "table-header")) {
             rgds_audio_table_init(NULL, 0, 0);
         } else if (eq(mode, "table-rebase")) {
-            struct { AudioTable t; AudioTableEntry e[1]; } tbl;
+            union { AudioTable t; struct { AudioTableHeader header; AudioTableEntry e[1]; } storage; } tbl;
             memset(&tbl, 0, sizeof tbl);
             tbl.t.header.numEntries = 1;
-            tbl.e[0].size = 0x10; tbl.e[0].medium = MEDIUM_CART;
+            tbl.storage.e[0].size = 0x10; tbl.storage.e[0].medium = MEDIUM_CART;
             rgds_audio_table_init(&tbl.t, 0x2000, 1);
             rgds_audio_table_init(&tbl.t, 0x3000, 1);
         } else if (eq(mode, "table-alias")) {
-            struct { AudioTable t; AudioTableEntry e[2]; } tbl;
+            union { AudioTable t; struct { AudioTableHeader header; AudioTableEntry e[2]; } storage; } tbl;
             memset(&tbl, 0, sizeof tbl);
             tbl.t.header.numEntries = 2;
-            tbl.e[0].size = 0;
-            tbl.e[0].romAddr = 2; /* outside the two-entry table */
-            tbl.e[1].size = 0x10; tbl.e[1].medium = MEDIUM_CART;
+            tbl.storage.e[0].size = 0;
+            tbl.storage.e[0].romAddr = 2; /* outside the two-entry table */
+            tbl.storage.e[1].size = 0x10; tbl.storage.e[1].medium = MEDIUM_CART;
             rgds_audio_table_init(&tbl.t, 0x2000, 1);
         } else if (eq(mode, "table-overflow")) {
-            struct { AudioTable t; AudioTableEntry e[1]; } tbl;
+            union { AudioTable t; struct { AudioTableHeader header; AudioTableEntry e[1]; } storage; } tbl;
             memset(&tbl, 0, sizeof tbl);
             tbl.t.header.numEntries = 1;
-            tbl.e[0].size = 0x2000; tbl.e[0].romAddr = 0xffffff00; tbl.e[0].medium = MEDIUM_CART;
+            tbl.storage.e[0].size = 0x2000; tbl.storage.e[0].romAddr = 0xffffff00; tbl.storage.e[0].medium = MEDIUM_CART;
             rgds_audio_table_init(&tbl.t, 0x2000, 1);
         } else if (eq(mode, "alloc-zero")) {
             rgds_audio_alloc_size(FONT_TABLE, 3, 0);
@@ -169,20 +169,20 @@ int main(int argc, char **argv) {
 
     reset();
     {
-        struct { AudioTable t; AudioTableEntry e[4]; } tbl;
+        union { AudioTable t; struct { AudioTableHeader header; AudioTableEntry e[4]; } storage; } tbl;
         memset(&tbl, 0, sizeof tbl);
         tbl.t.header.numEntries = 4;
-        tbl.e[0].size = 0x100; tbl.e[0].medium = MEDIUM_CART; tbl.e[0].romAddr = 0x10;
-        tbl.e[1].size = 0; tbl.e[1].romAddr = 0;
-        tbl.e[2].size = 0x20; tbl.e[2].medium = MEDIUM_UNK; tbl.e[2].romAddr = 0xffffff00;
-        tbl.e[3].size = 0; tbl.e[3].romAddr = 2;
+        tbl.storage.e[0].size = 0x100; tbl.storage.e[0].medium = MEDIUM_CART; tbl.storage.e[0].romAddr = 0x10;
+        tbl.storage.e[1].size = 0; tbl.storage.e[1].romAddr = 0;
+        tbl.storage.e[2].size = 0x20; tbl.storage.e[2].medium = MEDIUM_UNK; tbl.storage.e[2].romAddr = 0xffffff00;
+        tbl.storage.e[3].size = 0; tbl.storage.e[3].romAddr = 2;
         rgds_audio_table_init(&tbl.t, 0x2000, 7);
         if (tbl.t.header.romAddr != 0x2000 || tbl.t.header.unkMediumParam != 7 ||
-            tbl.e[0].romAddr != 0x2010 || tbl.e[2].romAddr != 0xffffff00u) return 12;
-        tbl.e[0].size = 0x200;
+            tbl.storage.e[0].romAddr != 0x2010 || tbl.storage.e[2].romAddr != 0xffffff00u) return 12;
+        tbl.storage.e[0].size = 0x200;
         rgds_audio_table_init(&tbl.t, 0x2000, 9);
         if (tbl.t.header.romAddr != 0x2000 || tbl.t.header.unkMediumParam != 9 ||
-            tbl.e[0].size != 0x200 || tbl.e[0].romAddr != 0x2010) return 13;
+            tbl.storage.e[0].size != 0x200 || tbl.storage.e[0].romAddr != 0x2010) return 13;
     }
     if (rgds_audio_alloc_size(FONT_TABLE, 0, 0x40) != 0x140) return 14;
     if (rgds_audio_alloc_size(SEQUENCE_TABLE, 0, 0x40) != 0x40) return 15;
