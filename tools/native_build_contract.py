@@ -199,6 +199,8 @@ def compiled_report(root,donor,available,expected):
         imports={s[0] for s in consumer.symbols() if s[5]==0}
         require(native in imports and original not in imports,"incorrect service binding: "+unit)
     for unit,entry in (("native/native_graph","Graph_ThreadEntry"),
+                       ("native/native_gameplay","EnGSwitch_SilverRupeeTracker"),
+                       ("src/overlays/actors/ovl_En_G_Switch/z_en_g_switch","rgds_silver_count"),
                        ("native/native_slot_io","Sram_OpenSave"),
                        ("native/native_slot_io","Sram_EraseSave"),
                        ("src/code/z_sram","rgds_load_slot"),
