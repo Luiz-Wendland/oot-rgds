@@ -194,11 +194,16 @@ int main(void){
     virtual_button(pad,9,1);virtual_button(pad,10,1);
     virtual_button(pad,11,1);virtual_button(pad,12,1);
     virtual_button(pad,13,1);virtual_button(pad,14,1);
-    virtual_axis(pad,4,20000);virtual_axis(pad,5,20000);
-    virtual_axis(pad,0,20000);virtual_axis(pad,1,-20000);
+    /* Drive mapped axes to their extrema so SDL versions cannot round a
+     * trigger near the platform's >16384 activation threshold differently. */
+    virtual_axis(pad,4,32767);virtual_axis(pad,5,32767);
+    virtual_axis(pad,0,32767);virtual_axis(pad,1,-32768);
     rgds_platform_logic_input();
     signed char pad_x=0,pad_y=0;
     unsigned pad_buttons=PortInput_GetPad(&pad_x,&pad_y);
+    if(pad_buttons!=0xe037u)
+        fprintf(stderr,"FAIL: virtual SDL pad mask expected=0xe037 actual=0x%04x stick=(%d,%d)\n",
+                pad_buttons,(int)pad_x,(int)pad_y);
     assert(pad_buttons==0xe037u);
     assert(pad_x>0&&pad_y>0);
     virtual_button(pad,0,0);virtual_button(pad,1,0);virtual_button(pad,2,0);
