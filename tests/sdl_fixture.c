@@ -16,6 +16,7 @@
 #include <string.h>
 #include <stdlib.h>
 #include <unistd.h>
+#include <sys/wait.h>
 /* These SDL2 APIs exist in the linked library but are omitted from the
  * deliberately small local contract header. Only query device metadata;
  * the fixture never opens or sends input to host devices. */
@@ -76,6 +77,21 @@ static void isolate_host_gamecontrollers(void){
     else
         assert(SDL_setenv("SDL_GAMECONTROLLER_IGNORE_DEVICES","",1)==0);
 }
+static void handheld_joystick_hint_case(const char *override,int expected){
+    pid_t child=fork();assert(child>=0);
+    if(child==0){
+        if(override)assert(setenv("SDL_JOYSTICK_ALLOW_BACKGROUND_EVENTS",override,1)==0);
+        else assert(unsetenv("SDL_JOYSTICK_ALLOW_BACKGROUND_EVENTS")==0);
+        assert(rgds_display_prepare_handheld());
+        assert(getenv("SDL_JOYSTICK_ALLOW_BACKGROUND_EVENTS"));
+        assert(!strcmp(getenv("SDL_JOYSTICK_ALLOW_BACKGROUND_EVENTS"),expected?"1":"0"));
+        assert((SDL_GetHintBoolean(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS,SDL_FALSE)!=SDL_FALSE)==expected);
+        _exit(0);
+    }
+    int status=0;
+    assert(waitpid(child,&status,0)==child);
+    assert(WIFEXITED(status)&&WEXITSTATUS(status)==0);
+}
 static void virtual_button(SDL_Joystick *joy,int button,int down){
     assert(SDL_JoystickSetVirtualButton(joy,button,(Uint8)down)==0);
     SDL_JoystickUpdate();
@@ -84,9 +100,12 @@ static void virtual_axis(SDL_Joystick *joy,int axis,Sint16 value){
     assert(SDL_JoystickSetVirtualAxis(joy,axis,value)==0);
     SDL_JoystickUpdate();
 }
-static void mouse_click(int logical_x,int logical_y){
+static void push_mouse_click(int logical_x,int logical_y){
     SDL_Event e={0};e.button.type=SDL_MOUSEBUTTONDOWN;e.button.button=SDL_BUTTON_LEFT;
     e.button.x=logical_x*2;e.button.y=480+logical_y*2;assert(SDL_PushEvent(&e)==1);
+}
+static void mouse_click(int logical_x,int logical_y){
+    push_mouse_click(logical_x,logical_y);
     rgds_platform_menu_tick();
 }
 static int settings_tap(struct RgdsSettingsPanel *p,int x,int y){
@@ -195,6 +214,10 @@ int main(void){
     struct RgdsDisplay lost={.pending=1};
     assert(!rgds_display_restore_context(&lost));
     assert(!rgds_display_pending(&lost));
+    /* Exercise the handheld-only hint before SDL starts. Forks isolate all
+     * environment changes from the desktop/offscreen fixture that follows. */
+    handheld_joystick_hint_case(NULL,1);
+    handheld_joystick_hint_case("0",0);
     /* Check the actual handheld environment helper without changing the
      * desktop fixture's offscreen SDL/EGL setup. */
     assert(unsetenv("RGDS_DIAG_READBACK")==0);
@@ -322,6 +345,27 @@ int main(void){
     PortRgds_HudSessionBegin();
     /* The initial session seed is admitted by the real scene reset. */
     PortRgds_ResetGameUI();gPortPlaySerial++;gPortHudSerial++;
+    /* A focus-loss event must block later mouse and finger events in the
+     * same SDL batch, and remain blocked until a real focus-gained event. */
+    focus.window.event=SDL_WINDOWEVENT_FOCUS_LOST;
+    assert(SDL_PushEvent(&focus)==1);
+    push_mouse_click(20,10); /* Would open settings if routed. */
+    touch(SDL_FINGERDOWN,0.09f,0.94f);touch(SDL_FINGERUP,0.09f,0.94f);
+    rgds_platform_logic_input();
+    assert(!rgds_platform_menu_open()&&!gPortTouchOcarina);
+    push_mouse_click(20,10);
+    touch(SDL_FINGERDOWN,0.09f,0.94f);touch(SDL_FINGERUP,0.09f,0.94f);
+    rgds_platform_logic_input(); /* No gained event: still suspended. */
+    assert(!rgds_platform_menu_open()&&!gPortTouchOcarina);
+    focus.window.event=SDL_WINDOWEVENT_FOCUS_GAINED;
+    assert(SDL_PushEvent(&focus)==1);
+    push_mouse_click(20,10);
+    rgds_platform_logic_input();
+    assert(rgds_platform_menu_open());
+    mouse_click(275,219);assert(!rgds_platform_menu_open());
+    /* Keep the gameplay HUD export live across the focus/menu ticks above;
+     * touch remains gated by the real play/HUD freshness policy. */
+    gPortPlaySerial++;gPortHudSerial++;
     memset(map_bytes,0xff,sizeof map_bytes);
     gPortMinimap.tex=map_bytes;gPortMinimap.w=gPortMinimap.h=16;
     gPortMinimap.fmt=PORT_MINIMAP_I4;gPortMinimap.r=100;gPortMinimap.g=gPortMinimap.b=255;
@@ -335,13 +379,14 @@ int main(void){
     touch(SDL_FINGERDOWN,0.15f,0.94f);touch(SDL_FINGERUP,0.15f,0.94f);rgds_platform_logic_input();
     assert(gPortTouchOcarina==3&&PortInput_GetPad(NULL,NULL)==0);
     gPortPlaySerial++;gPortHudSerial++;gPortMinimap.serial++;rgds_platform_logic_input();
+    uint64_t swaps_before_game_frame=rgds_platform_swap_requests();
     struct GfxRenderingAPI *a=&gfx_rgds_gles_api;a->start_frame();uint64_t key=((uint64_t)CCS_SHADE<<12)|((uint64_t)CCS_1<<28)|((uint64_t)CCS_COMB<<44)|((uint64_t)CCS_COMBA<<60);
     assert(a->create_and_load_new_shader(key,0));float v[39]={-.8f,-.8f,0,1,0,0,0,0,1,0,0,1,0, .8f,-.8f,0,1,0,0,0,0,1,0,0,1,0, 0,.8f,0,1,0,0,0,0,1,0,0,1,0};a->draw_triangles(v,39,1);gfx_rgds_window_api.swap_buffers_begin();
     int w=0,h=0;
     uint8_t *before=rgds_platform_debug_capture_stack(&w,&h);
     assert(before&&w>0&&h>0&&h%2==0);
     gfx_rgds_window_api.swap_buffers_end();
-    assert(!rgds_platform_should_quit());assert(rgds_platform_swap_requests()==1);assert(rgds_gles_stats().top_frames==1);
+    assert(!rgds_platform_should_quit());assert(rgds_platform_swap_requests()==swaps_before_game_frame+1);assert(rgds_gles_stats().top_frames==1);
     /* Compare the actual complete lower half of the pre-swap framebuffer,
      * not just a software buffer. Upper rendering must be able to change
      * independently while fresh identical panel exports cause no uploads. */
@@ -489,16 +534,34 @@ int main(void){
     puts("PASS: touch settings toggle real overlay, persist in isolated file, no game action leakage; cutscene gate");
     /* Reference baseline: caller's environment must not affect it. */
     assert(setenv("RGDS_P2R_PRIME_MS","32",1)==0);
+    /* Rejection during priming preserves accepted PCM and does not advance
+     * the target. SDL stays paused until the target is reached, so the
+     * queue cannot drain between these submissions. */
     Port3ds_AudioInit();
     assert(Port3ds_AudioReady());
-    int16_t pcm[512*2]={0};
+    int16_t pcm[6401*2]={0};
+    Port3ds_AudioSubmitAi(pcm,512);
+    struct RgdsAudioStats as=rgds_audio_stats();
+    unsigned partial_queue=as.queued_frames;
+    assert(partial_queue>0&&partial_queue<=512&&!as.started&&as.submitted_frames==512);
+    Port3ds_AudioSubmitAi(pcm,6401);
+    as=rgds_audio_stats();
+    assert(as.queued_frames==partial_queue&&!as.started&&as.submitted_frames==512);
+    assert(as.rejected_frames==6401&&as.rejected_submissions==1);
+    Port3ds_AudioSubmitAi(pcm,512);
+    as=rgds_audio_stats();
+    assert(as.started&&as.submitted_frames==1024&&as.prime_completions==1);
+    rgds_audio_close();
+
+    Port3ds_AudioInit();
+    assert(Port3ds_AudioReady());
     Port3ds_AudioSubmitAi(pcm,512);
     int queued=Port3ds_AudioQueuedFrames();
     assert(queued>0 && queued<=256);
-    struct RgdsAudioStats as=rgds_audio_stats();
+    as=rgds_audio_stats();
     unsigned primed_queue=as.queued_frames;
     assert(as.submitted_frames==512&&primed_queue>0&&primed_queue<=512&&!as.started&&as.device_buffer_frames);
-    /* The over-capacity submission is rejected before reading pcm. */
+    /* The over-capacity submission leaves the accepted queue and counters unchanged. */
     Port3ds_AudioSubmitAi(pcm,6401);
     as=rgds_audio_stats();
     assert(as.rejected_frames==6401&&as.rejected_submissions==1&&as.queued_frames==primed_queue);

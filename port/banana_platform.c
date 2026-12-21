@@ -121,20 +121,20 @@ int rgds_platform_open(int desktop){
     memset(&panel_stats,0,sizeof panel_stats);
     const char *script=desktop?getenv("RGDS_DESKTOP_INPUT"):NULL;
     if(script){
-        if(!rgds_input_load(&desktop_script,script))return reject("invalid private desktop input script");
+        if(!rgds_input_load(&desktop_script,script)){reject("invalid private desktop input script");goto error;}
         scripted=1;
         fprintf(stderr,"[desktop] loaded %u input intervals\n",desktop_script.count);
     }
     if(!desktop&&!rgds_platform_identity_firmware_ok(input_board))
         fprintf(stderr,"[platform] warning: unrecognized BananaOS version/board; continuing\n");
     if(!desktop){
-        if(!rgds_display_prepare_handheld())return reject("configure stacked display");
+        if(!rgds_display_prepare_handheld()){reject("configure stacked display");goto error;}
         fprintf(stderr,"[physical-input] board=%s right_axes=%s\n",rgds_board_name(input_board),
             input_board==RGDS_BOARD_PLUS?"masked":"enabled (original or unknown board)");
         rgds_controller_install_mappings(input_board);
     }
     SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS,"0");SDL_SetHint(SDL_HINT_MOUSE_TOUCH_EVENTS,"0");
-    if(SDL_Init(SDL_INIT_VIDEO|SDL_INIT_GAMECONTROLLER|SDL_INIT_EVENTS)<0)return reject("SDL_Init");
+    if(SDL_Init(SDL_INIT_VIDEO|SDL_INIT_GAMECONTROLLER|SDL_INIT_EVENTS)<0){reject("SDL_Init");goto error;}
     if(handheld_input)rgds_controller_register_mappings(input_board);
     const char *display_error=rgds_display_open(&display,desktop);
     if(display_error){reject(display_error);goto error;}
@@ -306,7 +306,8 @@ static void poll_events(void){
             if(f2.down)rgds_controller_f2_event(&controller,1,0);
             rgds_f2_sync_chord(&f2,&controller);
         }else if(e.type==SDL_CONTROLLERDEVICEADDED||e.type==SDL_CONTROLLERDEVICEREMOVED)rgds_controller_scan(&controller,handheld_input,f2.down);
-        else if(e.type==SDL_MOUSEBUTTONDOWN&&e.button.button==SDL_BUTTON_LEFT&&e.button.which!=(Uint32)-1){
+        else if(e.type==SDL_MOUSEBUTTONDOWN&&e.button.button==SDL_BUTTON_LEFT&&
+                e.button.which!=(Uint32)-1&&!input_suspended){
             int w,h,ww,wh;
             rgds_display_drawable(&display,&w,&h);rgds_display_window_size(&display,&ww,&wh);
             if(rgds_ui_mouse(&ui,e.button.x,e.button.y,ww,wh,w,h,fallback_settings()))
@@ -322,6 +323,10 @@ static void poll_events(void){
                 e.type==SDL_CONTROLLERBUTTONDOWN,!rgds_ui_is_open(&ui)&&!ui.menu_input.release_pending,input_trace);
         }
         else if(e.type==SDL_FINGERDOWN||e.type==SDL_FINGERMOTION||e.type==SDL_FINGERUP){
+            /* Focus can be lost earlier in this same SDL queue batch. Drop
+             * touch input until a real FOCUS_GAINED event is consumed, but
+             * keep polling the queue so focus/lifecycle events still run. */
+            if(input_suspended)continue;
             if(handheld_input){
                 int source=rgds_evdev_touch_source(e.tfinger.touchId);
                 if(input_trace&&e.type==SDL_FINGERDOWN)

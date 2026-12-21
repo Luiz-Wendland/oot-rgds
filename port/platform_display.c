@@ -25,9 +25,12 @@ int rgds_display_protect_zero_copy(void){
 int rgds_display_prepare_handheld(void){
     const char *diag=getenv("RGDS_DIAG_TRACE");
     int trace=diag&&!strcmp(diag,"1");
+    /* Preserve an explicit process setting; otherwise SDL's default focus gate
+     * can discard joystick state updates for Banana's offscreen window. */
     if(unsetenv("EGL_PLATFORM")||!rgds_display_protect_zero_copy()||
        SDL_setenv("SDL_VIDEODRIVER","offscreen",1)||
-       SDL_setenv("SDL_BANANA_PANELS","stack",1))return 0;
+       SDL_setenv("SDL_BANANA_PANELS","stack",1)||
+       SDL_setenv("SDL_JOYSTICK_ALLOW_BACKGROUND_EVENTS","1",0))return 0;
     if(trace&&SDL_setenv("SDL_BANANA_TRACE","1",1))return 0;
     fprintf(stderr,"[native-display] stack=1 readback_requested=%d trace=%d\n",
             getenv("SDL_BANANA_READBACK")!=NULL,getenv("SDL_BANANA_TRACE")!=NULL);
@@ -99,6 +102,18 @@ const char *rgds_display_open(struct RgdsDisplay *d,int desktop){
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK,SDL_GL_CONTEXT_PROFILE_ES);SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION,3);SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION,0);SDL_GL_SetAttribute(SDL_GL_RED_SIZE,8);SDL_GL_SetAttribute(SDL_GL_GREEN_SIZE,8);SDL_GL_SetAttribute(SDL_GL_BLUE_SIZE,8);SDL_GL_SetAttribute(SDL_GL_ALPHA_SIZE,8);SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE,0);SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER,1);
     d->window=SDL_CreateWindow("OoT RGDS native (development)",SDL_WINDOWPOS_UNDEFINED,SDL_WINDOWPOS_UNDEFINED,w,h,SDL_WINDOW_OPENGL|SDL_WINDOW_SHOWN|(desktop?0:SDL_WINDOW_FULLSCREEN));
     if(!d->window)return "SDL_CreateWindow";
+    {
+        const char *input_trace=getenv("RGDS_INPUT_TRACE");
+        if(!desktop&&input_trace&&!strcmp(input_trace,"1")){
+            const char *driver=SDL_GetCurrentVideoDriver();
+            int keyboard_focus=SDL_GetKeyboardFocus()!=NULL;
+            int window_keyboard_focus=(SDL_GetWindowFlags(d->window)&SDL_WINDOW_INPUT_FOCUS)!=0;
+            int background_joystick=SDL_GetHintBoolean(
+                SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS,SDL_FALSE)!=SDL_FALSE;
+            fprintf(stderr,"[physical-sdl] video_driver=%s keyboard_focus=%d window_keyboard_focus=%d joystick_background=%d\n",
+                    driver?driver:"unavailable",keyboard_focus,window_keyboard_focus,background_joystick);
+        }
+    }
     d->context=SDL_GL_CreateContext(d->window);if(!d->context)return "SDL_GL_CreateContext";
     int dw,dh;SDL_GL_GetDrawableSize(d->window,&dw,&dh);if(!desktop&&(dw!=w||dh!=h))return "unexpected drawable geometry";
     if(!desktop){d->stacked_width=w;d->stacked_height=h;}

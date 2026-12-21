@@ -31,19 +31,34 @@ static int sample_clock_delta(uint64_t *delta){
 static void on_sigcont(int sig){(void)sig;sigcont_seen=1;}
 
 void rgds_lifecycle_init(struct RgdsLifecycle *s){
+    s->lid_fd=-1;
     s->lid_closed=s->suspended=s->resumed=0;
     sigcont_seen=0;
-    struct sigaction sa={0};
-    sa.sa_handler=on_sigcont;
-    sa.sa_flags=SA_RESTART;
-    sigemptyset(&sa.sa_mask);
-    sigaction(SIGCONT,&sa,NULL);
+    if(!s->sigcont_installed){
+        struct sigaction sa={0};
+        sa.sa_handler=on_sigcont;
+        sa.sa_flags=SA_RESTART;
+        sigemptyset(&sa.sa_mask);
+        if(!sigaction(SIGCONT,&sa,&s->previous_sigcont))s->sigcont_installed=1;
+    }
     rgds_lifecycle_rebase(s);
 }
 void rgds_lifecycle_close(struct RgdsLifecycle *s){
     if(s->lid_fd>=0)close(s->lid_fd);
     s->lid_fd=-1;s->lid_closed=s->suspended=s->resumed=0;
     s->boot_mono_valid=0;s->boot_mono_delta_ns=0;
+    if(s->sigcont_installed){
+        struct sigaction current;
+        int released=0;
+        /* Do not overwrite a handler installed by another owner after us. */
+        if(!sigaction(SIGCONT,NULL,&current)){
+            if((current.sa_flags&SA_SIGINFO)||current.sa_handler!=on_sigcont)
+                released=1;
+            else if(!sigaction(SIGCONT,&s->previous_sigcont,NULL))
+                released=1;
+        }
+        if(released)s->sigcont_installed=0;
+    }
 }
 void rgds_lifecycle_rebase(struct RgdsLifecycle *s){
     s->boot_mono_valid=sample_clock_delta(&s->boot_mono_delta_ns);

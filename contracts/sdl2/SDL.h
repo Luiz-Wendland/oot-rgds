@@ -15,6 +15,7 @@ typedef int SDL_bool;
 #define SDL_WINDOW_OPENGL 0x00000002u
 #define SDL_WINDOW_FULLSCREEN 0x00000001u
 #define SDL_WINDOW_SHOWN 0x00000004u
+#define SDL_WINDOW_INPUT_FOCUS 0x00000200u
 #define SDL_WINDOWPOS_UNDEFINED 0x1FFF0000
 #define SDL_QUIT 0x100
 #define SDL_WINDOWEVENT 0x200
@@ -36,6 +37,7 @@ typedef int SDL_bool;
 #define SDL_FINGERMOTION 0x702
 #define SDL_HINT_TOUCH_MOUSE_EVENTS "SDL_TOUCH_MOUSE_EVENTS"
 #define SDL_HINT_MOUSE_TOUCH_EVENTS "SDL_MOUSE_TOUCH_EVENTS"
+#define SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS "SDL_JOYSTICK_ALLOW_BACKGROUND_EVENTS"
 #define SDL_GL_CONTEXT_PROFILE_ES 4
 #define SDL_GL_RED_SIZE 0
 #define SDL_GL_GREEN_SIZE 1
@@ -100,6 +102,10 @@ int SDL_NumJoysticks(void);SDL_bool SDL_IsGameController(int);SDL_GameController
 int SDL_JoystickAttachVirtual(SDL_JoystickType,int,int,int);SDL_Joystick *SDL_JoystickOpen(int);void SDL_JoystickClose(SDL_Joystick *);void SDL_JoystickUpdate(void);int SDL_JoystickSetVirtualAxis(SDL_Joystick *,int,Sint16);int SDL_JoystickSetVirtualButton(SDL_Joystick *,int,Uint8);
 SDL_AudioDeviceID SDL_OpenAudioDevice(const char *,int,const SDL_AudioSpec *,SDL_AudioSpec *,int);void SDL_CloseAudioDevice(SDL_AudioDeviceID);void SDL_PauseAudioDevice(SDL_AudioDeviceID,int);Uint32 SDL_GetQueuedAudioSize(SDL_AudioDeviceID);int SDL_QueueAudio(SDL_AudioDeviceID,const void *,Uint32);void SDL_ClearQueuedAudio(SDL_AudioDeviceID);void SDL_Delay(Uint32);
 const char *SDL_GetCurrentAudioDriver(void);
+const char *SDL_GetCurrentVideoDriver(void);
+SDL_Window *SDL_GetKeyboardFocus(void);
+Uint32 SDL_GetWindowFlags(SDL_Window *);
+SDL_bool SDL_GetHintBoolean(const char *,SDL_bool);
 int SDL_GameControllerAddMapping(const char *);
 SDL_Joystick *SDL_GameControllerGetJoystick(SDL_GameController *);
 SDL_JoystickGUID SDL_JoystickGetDeviceGUID(int);

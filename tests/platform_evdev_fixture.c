@@ -7,10 +7,12 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <linux/input.h>
+#include <signal.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <string.h>
 #include <sys/ioctl.h>
+#include <sys/types.h>
 #include <unistd.h>
 
 int rgds_settings_get(enum RgdsOption option){(void)option;return 0;}
@@ -40,6 +42,8 @@ static void nonblocking_pipe(int fds[2]){
     assert(pipe(fds)==0);
     assert(fcntl(fds[0],F_SETFL,O_NONBLOCK)==0);
 }
+static void prior_sigcont(int sig){(void)sig;}
+static void replacement_sigcont(int sig){(void)sig;}
 int main(void){
     struct RgdsController c={0};
     struct RgdsF2Device f={.fd=-1};
@@ -82,6 +86,39 @@ int main(void){
     assert(!rgds_lifecycle_suspended(&s)&&rgds_lifecycle_take_resumed(&s));
     close(fd[1]);rgds_lifecycle_poll(&s);assert(s.lid_fd==-1);
     rgds_lifecycle_close(&s);
+    /* Lifecycle restores the disposition it displaced, but not a newer
+     * handler installed by another process owner while it was active. */
+    struct sigaction original,prior={0},replacement={0},current;
+    assert(sigaction(SIGCONT,NULL,&original)==0);
+    prior.sa_handler=prior_sigcont;sigemptyset(&prior.sa_mask);
+    assert(sigaction(SIGCONT,&prior,NULL)==0);
+    struct RgdsLifecycle signal_owner={.lid_fd=-1};
+    rgds_lifecycle_init(&signal_owner);
+    assert(signal_owner.sigcont_installed);
+    rgds_lifecycle_close(&signal_owner);
+    assert(sigaction(SIGCONT,NULL,&current)==0&&current.sa_handler==prior_sigcont);
+    rgds_lifecycle_init(&signal_owner);
+    replacement.sa_handler=replacement_sigcont;sigemptyset(&replacement.sa_mask);
+    assert(sigaction(SIGCONT,&replacement,NULL)==0);
+    rgds_lifecycle_close(&signal_owner);
+    assert(sigaction(SIGCONT,NULL,&current)==0&&current.sa_handler==replacement_sigcont);
+    assert(sigaction(SIGCONT,&original,NULL)==0);
+
+    /* Zero-init is the public construction contract; repeated close and
+     * re-init must not close stdin or retain a stale SIGCONT observation. */
+    struct RgdsLifecycle cycle={0};
+    rgds_lifecycle_init(&cycle);
+    assert(cycle.lid_fd==-1&&cycle.sigcont_installed);
+    rgds_lifecycle_close(&cycle);
+    rgds_lifecycle_close(&cycle);
+    rgds_lifecycle_init(&cycle);
+    assert(cycle.lid_fd==-1&&cycle.sigcont_installed);
+    assert(kill(getpid(),SIGCONT)==0);
+    rgds_lifecycle_check_resume(&cycle);
+    assert(rgds_lifecycle_take_resumed(&cycle));
+    rgds_lifecycle_check_resume(&cycle);
+    assert(!rgds_lifecycle_take_resumed(&cycle));
+    rgds_lifecycle_close(&cycle);
 
     nonblocking_pipe(fd);f.fd=fd[0];f.available=1;
     send_event(fd[1],EV_KEY,BTN_Z,1);

@@ -25,6 +25,7 @@ AudioMgr sAudioMgr;
 PadMgr gPadMgr;
 u8 D_80133418;
 static int pads, audio, requests, reject;
+static u16 input_buttons, pad_samples[3];
 static uintptr_t lastRom;
 SaveContext gSaveContext;
 u16 gEquipMasks[EQUIP_TYPE_MAX], gUpgradeCapacities[UPG_MAX][4];
@@ -38,8 +39,12 @@ void PortRgds_SettingsTrace(const char *event,unsigned a,unsigned b,unsigned c,u
 void PortRgds_InputTrace(const char *event,unsigned a,unsigned b) {
     (void)event;(void)a;(void)b;
 }
-u16 PortInput_GetPad(s8 *x, s8 *y) { *x = -42; *y = 63; return 0x8000; }
-void PadMgr_UpdateInputs(PadMgr *mgr) { pads += mgr == &gPadMgr; }
+u16 PortInput_GetPad(s8 *x, s8 *y) { *x = -42; *y = 63; return input_buttons; }
+void PadMgr_UpdateInputs(PadMgr *mgr) {
+    if (mgr == &gPadMgr && pads < (int)(sizeof pad_samples / sizeof pad_samples[0]))
+        pad_samples[pads] = mgr->pads[0].button;
+    pads += mgr == &gPadMgr;
+}
 void AudioMgr_HandleRetrace(AudioMgr *mgr) { audio += mgr == &sAudioMgr; }
 s32 DmaMgr_RequestSync(void *dest, uintptr_t rom, size_t n) {
     requests++;
@@ -68,9 +73,16 @@ int main(void) {
     }
     osSetEventMesg(OS_EVENT_SI, &q, (OSMesg)5);
     CHECK(!osContStartReadData(&q) && !osRecvMesg(&q, &msg, 0) && msg == (OSMesg)5);
+    input_buttons = 0x8000;
     Port3ds_PumpInput();
     CHECK(pads == 1 && gPadMgr.pads[0].button == 0x8000 && !gPadMgr.pads[1].button);
     CHECK(gPadMgr.pads[0].stick_x == -42 && gPadMgr.pads[0].stick_y == 63);
+    input_buttons = 0x1000;
+    Port3ds_PumpInput();
+    CHECK(pads == 2 && pad_samples[1] == 0x1000);
+    input_buttons = 0;
+    Port3ds_PumpInput();
+    CHECK(pads == 3 && pad_samples[2] == 0);
     gAudioCtx.audioResetQueueP = &q;
     gAudioCtx.specId = 7;
     Port3ds_PumpAudio();
