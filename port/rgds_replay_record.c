@@ -103,7 +103,6 @@ int rgds_record_append(struct RgdsReplayRecord *r,struct ReplayBatch *b,
         return fail("invalid prepared replay batch");
     b->first=(unsigned)r->nv;b->count=(unsigned)n;b->preview=r->target;
     b->skip_reason=batch_skip_reason(b);
-    if(!b->skip_reason&&!r->logo_open&&!r->logo_done&&!preview_pending)census_alpha_pass(b,stats);
     int logo_boundary=(r->logo_open&&r->nv==r->logo_first)||(r->logo_done&&r->nv==r->logo_end);
     if(r->nb&&!logo_boundary&&batch_equal(&r->batches[r->nb-1],b,raw_registers)){
         struct ReplayBatch *last=&r->batches[r->nb-1];
@@ -119,6 +118,9 @@ int rgds_record_append(struct RgdsReplayRecord *r,struct ReplayBatch *b,
         if(!reserve_record((void**)&r->batches,&r->cb,r->nb+1,REC_BATCH_LIMIT,sizeof *r->batches,fail))return 0;
         r->batches[r->nb++]=*b;
     }
+    /* Count only accepted input batches. In particular, a failed descriptor
+     * reservation must not publish alpha work for a batch absent from record. */
+    if(!b->skip_reason&&!r->logo_open&&!r->logo_done&&!preview_pending)census_alpha_pass(b,stats);
     stats->replay_input_batches++;
     if(b->preview)r->preview_batches++;
     /* Input-batch opportunity census. Equal generation alone is NOT

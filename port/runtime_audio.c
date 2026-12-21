@@ -18,6 +18,7 @@ void rgds_runtime_audio_rebase(struct RgdsRuntimeAudio *a,uint64_t now){
 void rgds_runtime_audio_pump(struct RgdsRuntimeAudio *a,uint64_t now,uint64_t until,int boundary,uint64_t tick,int audio_first){
     static int trace_checked,trace_enabled;
     uint64_t previous=a->audio_last_pump;
+    int gap_anchored=previous&&now>=previous;
     uint64_t late=now-a->audio_due;
     if(late>a->audio_late_peak)a->audio_late_peak=late;
     if(a->audio_last_pump){
@@ -33,9 +34,11 @@ void rgds_runtime_audio_pump(struct RgdsRuntimeAudio *a,uint64_t now,uint64_t un
         trace_checked=1;
     }
     if(trace_enabled&&queue_empty)
-        fprintf(stderr,"[native-audio-empty] tick=%llu gap_ms=%.3f\n",
+        fprintf(stderr,"[native-audio-empty] tick=%llu gap_ms=%.3f start_ns=%llu end_ns=%llu anchored=%d\n",
                 (unsigned long long)tick,
-                previous&&now>=previous?(now-previous)/1e6:0.0);
+                gap_anchored?(now-previous)/1e6:0.0,
+                (unsigned long long)(gap_anchored?previous:now),
+                (unsigned long long)now,gap_anchored);
     rgds_diag_stage(DIAG_AUDIO_TASK);Port3ds_PumpAudio();rgds_diag_stage(DIAG_WAIT);
     uint64_t end=PortRgds_MonotonicNs(),cost=end>=now?end-now:0;
     rgds_stall_note(&a->audio_pump_stall,now,end,tick,0,0);

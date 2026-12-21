@@ -60,11 +60,12 @@ static void input_trace_finish(int active,uint64_t start,uint64_t input_start,
         uint64_t update=updated&&update_start&&update_end>=update_start?update_end-update_start:0;
         uint64_t accounted=input+update;
         if(total>=32000000u){
-            fprintf(stderr,"[input-trace] logic tick=%llu total_ns=%llu input_ns=%llu update_ns=%llu gfx_record_ns=%llu residual_ns=%llu result=%d\n",
+            fprintf(stderr,"[input-trace] logic tick=%llu total_ns=%llu input_ns=%llu update_ns=%llu gfx_record_ns=%llu residual_ns=%llu result=%d start_ns=%llu end_ns=%llu\n",
                 (unsigned long long)(clock_state.logic_updates+1),
                 (unsigned long long)total,(unsigned long long)input,
                 (unsigned long long)update,(unsigned long long)input_trace_record_ns,
-                (unsigned long long)(total>accounted?total-accounted:0),result);
+                (unsigned long long)(total>accounted?total-accounted:0),result,
+                (unsigned long long)start,(unsigned long long)end);
         }
     }
     input_trace_active=0;

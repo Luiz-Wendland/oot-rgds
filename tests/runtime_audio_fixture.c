@@ -38,7 +38,13 @@ int main(void){
     expected=rgds_audio_pump_after(now,now,finish,now+1);
     rgds_runtime_audio_pump(&a,now,now+1,0,3,0);
     assert(a.audio_due==expected.due&&a.audio_pumps==3&&a.audio_gap_stall.calls==1);
-    assert(a.audio_deadline_exits==2&&observations==3&&reads==3&&pumps==3&&!stage);
+    assert(a.audio_last_pump==now&&a.audio_gap_stall.peak_tick==2);
+    now=a.audio_due;finish=now+1;
+    expected=rgds_audio_pump_after(now,now,finish,now+1);
+    rgds_runtime_audio_pump(&a,now,now+1,0,4,0);
+    assert(a.audio_due==expected.due&&a.audio_pumps==4);
+    assert(a.audio_gap_stall.calls==2&&a.audio_gap_stall.peak_tick==2);
+    assert(a.audio_deadline_exits==3&&observations==4&&reads==4&&pumps==4&&!stage);
     puts("PASS: runtime mixer deadlines, pump ordering and resume anchor");
     return 0;
 }

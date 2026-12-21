@@ -1,7 +1,9 @@
 #include "rgds_replay_record.h"
+#include "rgds_alpha_proof.h"
 #include <assert.h>
 #include <stdio.h>
 #include <stdint.h>
+#include <stdlib.h>
 
 static unsigned errors,vao_gen,vbo_gen,vao_bind,buffer_bind,attrib_enable,attrib_ptr,uploads,vao_del,vbo_del;
 static const void *uploaded;
@@ -55,6 +57,22 @@ int main(void){
     assert(append(&r,b,v,alt,0,&stats));
     assert(r.nv==6&&r.nb==1&&r.batches[0].count==6&&stats.replay_merged_batches==1);
     assert(stats.work.dual_record_batches==2&&stats.work.same_uv_batches==2);
+    /* A descriptor-limit failure is deterministic and needs only the
+     * bounded descriptor array. It must not count an unaccepted alpha batch. */
+    struct RgdsReplayRecord rejected={0};
+    struct RgdsRenderStats rejected_stats={0};
+    rejected.recording=1;
+    rejected.nb=rejected.cb=REC_BATCH_LIMIT;
+    rejected.batches=calloc(REC_BATCH_LIMIT,sizeof *rejected.batches);
+    assert(rejected.batches);
+    assert(rgds_alpha_pass_proof(b.program->key,b.program->flags,&b.cc,b.depthtest,0)!=RGDS_ALPHA_PASS_EXCLUDED);
+    assert(rgds_record_prepare_vertices(&rejected,3,fail));
+    assert(!rgds_record_append(&rejected,&b,v,alt,3,0,0,&rejected_stats,fail));
+    assert(rejected.nb==REC_BATCH_LIMIT&&rejected.nv==0);
+    assert(!rejected_stats.work.alpha_pass_examined&&!rejected_stats.work.alpha_pass_candidates&&
+           !rejected_stats.work.alpha_pass_candidate_triangles);
+    assert(!rejected_stats.replay_input_batches);
+    free(rejected.batches);free(rejected.vertices);
     /* Same slot but different generation can never merge. */
     b.tex[0].id=b.tex[1].id=52;
     assert(append(&r,b,v,alt,0,&stats)&&r.nb==2);
@@ -118,7 +136,7 @@ int main(void){
     }
     assert(rgds_batch_total(distribution.batches)==12&&distribution.triangles[6]==87723);
     rgds_record_destroy(&r,&gl);
-    assert(!r.vertices&&!r.batches&&!r.vao&&!r.vbo&&!r.cv&&!r.cb&&vao_del==1&&vbo_del==1&&errors==4);
+    assert(!r.vertices&&!r.batches&&!r.vao&&!r.vbo&&!r.cv&&!r.cb&&vao_del==1&&vbo_del==1&&errors==5);
     puts("PASS: immutable replay vertices, ordered coalescing, generation/logo/preview boundaries, seal and buffer lifetime");
     return 0;
 }
