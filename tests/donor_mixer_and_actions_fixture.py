@@ -27,7 +27,8 @@ kz = read("src/overlays/actors/ovl_En_Kz/z_en_kz.c")
 assert kz.count("Actor_MoveXZGravity(") == 1
 assert "SET_EVENTCHKINF(EVENTCHKINF_GAVE_LETTER_TO_KING_ZORA);" in kz
 gameplay = (root / "port/native_gameplay.c").read_text()
-king = gameplay[gameplay.index("void rgds_king_move("):]
+# Stop at the function's unindented closing brace, not the end of the module.
+king = between(gameplay, "void rgds_king_move(", "\n}") + "\n}"
 alarm = between(gameplay,"void rgds_health_sound(","void rgds_switch_focus(")
 pl = read("src/overlays/actors/ovl_player_actor/z_player.c")
 chest = between(pl, "#ifdef PORT_RGDS_NATIVE\n                extern int PortRgds_FastChestsEnabled", "\n                    Player_AnimPlayOnceAdjusted")
