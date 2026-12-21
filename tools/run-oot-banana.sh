@@ -62,6 +62,18 @@ if [[ -f "$log" ]] && (( $(wc -c < "$log" 2>/dev/null || echo 0) > 262144 )); th
 fi
 exec >> "$log" 2>&1
 
+# Opt-in runtime input diagnostics. The marker is deliberately local to the
+# game tree, empty, regular, and not a symlink; inherited environment remains
+# intact unless this explicit marker enables tracing.
+input_trace=0
+[[ "${RGDS_INPUT_TRACE:-}" == 1 ]] && input_trace=1
+input_trace_marker="$root/.rgds-input-trace"
+if [[ -f "$input_trace_marker" && ! -L "$input_trace_marker" && ! -s "$input_trace_marker" ]]; then
+    export RGDS_INPUT_TRACE=1
+    input_trace=1
+fi
+printf '[launcher] input_trace=%s\n' "$input_trace"
+
 if [[ ! -x "$root/game.elf" || ! -f "$root/recipe.json" ]]; then
     printf '[launcher] Missing runtime or recipe in %s\n' "$root" >&2
     exit 2

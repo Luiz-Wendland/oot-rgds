@@ -117,6 +117,7 @@ int rgds_platform_open(int desktop){
     rgds_controller_unbind(&controller);
     rgds_lifecycle_init(&lifecycle);
     const char *trace=getenv("RGDS_INPUT_TRACE");input_trace=trace&&!strcmp(trace,"1");
+    fprintf(stderr,"[physical-input] input_trace=%d\n",input_trace);
     memset(&panel_stats,0,sizeof panel_stats);
     const char *script=desktop?getenv("RGDS_DESKTOP_INPUT"):NULL;
     if(script){

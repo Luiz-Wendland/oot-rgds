@@ -86,4 +86,39 @@ exit 42
         env=dict(os.environ,root=td,data=td,gpu=td,rom="unused"),timeout=5,capture_output=True)
     assert proc.returncode==1 and b"save backup sync failed" in proc.stderr
     assert (d/"governor").read_text()=="performance\n"
-print("PASS: single panel handoff, isolated paths and group shutdown with simulated flush, sync and governor restore")
+def trace_case(marker_kind,inherited,expected,child_value):
+    with tempfile.TemporaryDirectory() as td:
+        d=Path(td);ports=d/"ports";rootdir=ports/"oot-rgds-plus"
+        (rootdir/"prep").mkdir(parents=True)
+        launcher=ports/"Ocarina of Time.sh"
+        launcher.write_text(script);launcher.chmod(0o755)
+        (rootdir/"recipe.json").write_text("{}")
+        (rootdir/"prep/prep_ui.py").write_text("pass\n")
+        (rootdir/"prep/prep_storage.py").write_text("pass\n")
+        child=rootdir/"game.elf"
+        child.write_text(
+            '#!/usr/bin/env bash\n'
+            'printf "[fixture-game] input_trace=%s\\n" "${RGDS_INPUT_TRACE-unset}"\n')
+        child.chmod(0o755)
+        marker=rootdir/".rgds-input-trace"
+        if marker_kind=="empty":
+            marker.touch()
+        elif marker_kind=="nonempty":
+            marker.write_text("not empty")
+        elif marker_kind=="symlink":
+            target=rootdir/"empty-target";target.touch();marker.symlink_to(target)
+        env=dict(os.environ,SDL_VIDEODRIVER="dummy")
+        env.pop("RGDS_INPUT_TRACE",None)
+        if inherited is not None:env["RGDS_INPUT_TRACE"]=inherited
+        result=subprocess.run(["bash",str(launcher)],cwd=d,env=env,
+                              capture_output=True,text=True)
+        assert result.returncode==0,(result.returncode,result.stdout,result.stderr)
+        log=(rootdir/"oot-rgds-native/logs/launch.log").read_text()
+        assert f"[launcher] input_trace={expected}\n" in log,log
+        assert f"[fixture-game] input_trace={child_value}\n" in log,log
+trace_case("absent",None,0,"unset")
+trace_case("empty","0",1,"1")
+trace_case("symlink","0",0,"0")
+trace_case("nonempty","0",0,"0")
+trace_case("absent","1",1,"1")
+print("PASS: single panel handoff, isolated paths, trace opt-in and group shutdown with simulated flush, sync and governor restore")
