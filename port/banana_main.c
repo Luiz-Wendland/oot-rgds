@@ -26,8 +26,21 @@ extern unsigned char gAudioHeap[];
 extern int PortRgds_ExitStatus(void);
 extern int PortRgds_AddDesktopCapture(unsigned tick);
 extern const char gRgdsBuildIdentity[];
-void PortDbg(const char *s){fprintf(stderr,"[game] %s\n",s);}
-void PortDbgX(const char *s,unsigned v){fprintf(stderr,"[game] %s %08x\n",s,v);}
+static int port_debug_trace(void){
+    static int checked,enabled;
+    if(!checked){
+        const char *trace=getenv("RGDS_INPUT_TRACE");
+        enabled=trace&&!strcmp(trace,"1");
+        checked=1;
+    }
+    return enabled;
+}
+void PortDbg(const char *s){if(port_debug_trace())fprintf(stderr,"[game] %s\n",s);}
+void PortDbgX(const char *s,unsigned v){
+    /* Keep an unexpected graph-init target visible even in normal runs. */
+    if(port_debug_trace()||(s&&!strcmp(s,"graph: unknown next init")))
+        fprintf(stderr,"[game] %s %08x\n",s?s:"(null)",v);
+}
 
 static int panel_probe(void){
     rgds_diag_stage(DIAG_PROBE);

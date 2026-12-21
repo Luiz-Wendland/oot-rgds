@@ -149,10 +149,11 @@ void rgds_runtime_report_update(struct RgdsFrameClock *clock,struct RgdsRuntimeA
     report_sensor(clock);
     if(clock->logic_updates%100==0){
         struct RgdsPerfStats perf=rgds_perf_overlay_stats();
-        fprintf(stderr,"[perf-overlay] enabled=%d samples=%llu sample_cpu_ms_total=%.3f sample_wall_ms_total=%.3f sample_wall_peak_ms=%.3f uploads=%llu draws=%llu\n",
-            rgds_perf_overlay_enabled(),(unsigned long long)perf.samples,perf.sample_cpu_ns/1e6,
-            perf.sample_wall_ns/1e6,perf.sample_wall_peak_ns/1e6,
-            (unsigned long long)perf.texture_uploads,(unsigned long long)perf.composition_draws);
+        if(rgds_perf_overlay_enabled())
+            fprintf(stderr,"[perf-overlay] enabled=%d samples=%llu sample_cpu_ms_total=%.3f sample_wall_ms_total=%.3f sample_wall_peak_ms=%.3f uploads=%llu draws=%llu\n",
+                rgds_perf_overlay_enabled(),(unsigned long long)perf.samples,perf.sample_cpu_ns/1e6,
+                perf.sample_wall_ns/1e6,perf.sample_wall_peak_ns/1e6,
+                (unsigned long long)perf.texture_uploads,(unsigned long long)perf.composition_draws);
         double p95=0,p99=0;rgds_frame_clock_percentiles(clock,&p95,&p99);
         double sp95=0,sp99=0;rgds_frame_clock_swap_percentiles(clock,&sp95,&sp99);
         uint64_t at=PortRgds_MonotonicNs(),draws=clock->canonical_draws+clock->interpolated_draws;

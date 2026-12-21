@@ -16,6 +16,9 @@ struct RgdsPlatformUi {
     struct RgdsUiNavigation menu_input;
     int64_t settings_contact;
     int button_drawn,needs_present;
+    int exit_confirm,exit_drawn,exit_restore_pending;
+    int64_t exit_contact;
+    int exit_contact_choice,exit_contact_dragged;
 };
 struct RgdsUiTouchResult {int accepted,opened,swallowed;};
 void rgds_ui_begin(struct RgdsPlatformUi *u);
@@ -25,6 +28,10 @@ void rgds_ui_cancel_touch(struct RgdsPlatformUi *u);
 void rgds_ui_reset_input(struct RgdsPlatformUi *u);
 int rgds_ui_is_open(const struct RgdsPlatformUi *u);
 int rgds_ui_open(struct RgdsPlatformUi *u);
+void rgds_ui_request_exit(struct RgdsPlatformUi *u);
+int rgds_ui_exit_confirmed(const struct RgdsPlatformUi *u);
+void rgds_ui_exit_cancel(struct RgdsPlatformUi *u);
+int rgds_ui_exit_button(struct RgdsPlatformUi *u,unsigned edge);
 unsigned rgds_ui_menu_edges(struct RgdsUiNavigation *n,unsigned buttons,
                              unsigned raw,int hotkey_held,uint64_t now);
 void rgds_ui_menu_navigate(struct RgdsPlatformUi *u,unsigned edge);

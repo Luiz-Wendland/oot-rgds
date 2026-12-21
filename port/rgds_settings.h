@@ -45,13 +45,21 @@ enum RgdsCategory {
     RGDS_CAT_FIX_GAMEPLAY, RGDS_CAT_FIX_VISUAL, RGDS_CAT_FIX_CAMERA,
     RGDS_CAT_COUNT
 };
-enum RgdsPreset { RGDS_PRESET_ORIGINAL, RGDS_PRESET_RECOMMENDED, RGDS_PRESET_CUSTOM, RGDS_PRESET_COUNT };
+enum RgdsPreset {
+    RGDS_PRESET_ORIGINAL, RGDS_PRESET_RECOMMENDED, RGDS_PRESET_CUSTOM,
+    RGDS_PRESET_PERFORMANCE, RGDS_PRESET_QUALITY, RGDS_PRESET_COUNT
+};
 enum { RGDS_IMAGE_FIELDS=4 };
 /* UI actions are not persisted option IDs. */
 enum RgdsMenuRowAction {
     RGDS_ROW_ORIGINAL=RGDS_OPTION_COUNT, RGDS_ROW_RECOMMENDED, RGDS_ROW_CUSTOM,
     RGDS_ROW_MAPPING, RGDS_ROW_RESTORE_CONTROLS, RGDS_ROW_EXTRAS,
-    RGDS_ROW_FIX_GAMEPLAY, RGDS_ROW_FIX_VISUAL, RGDS_ROW_FIX_CAMERA
+    RGDS_ROW_FIX_GAMEPLAY, RGDS_ROW_FIX_VISUAL, RGDS_ROW_FIX_CAMERA,
+    RGDS_ROW_PERFORMANCE, RGDS_ROW_QUALITY
+};
+enum RgdsSettingsFeedback {
+    RGDS_SETTINGS_FEEDBACK_NONE, RGDS_SETTINGS_FEEDBACK_REJECTED,
+    RGDS_SETTINGS_FEEDBACK_SAVE_FAILED, RGDS_SETTINGS_FEEDBACK_SAVED
 };
 /* Low-word compatibility for existing callers. Never shift by >=64.
  * The actual capability set is indexed independently of integer width. */
@@ -80,6 +88,10 @@ int rgds_settings_get(enum RgdsOption option);
 int rgds_settings_set(enum RgdsOption option,int value);
 int rgds_settings_size(int preset,int *w,int *h);
 unsigned rgds_settings_fps(int preset);
+/* Platform supplies its probed model-specific render-size mask (bit N =
+ * size index N). Omit the call to retain the all-modes host/test default. */
+void rgds_settings_set_resolution_mask(uint32_t mask);
+int rgds_settings_resolution_available(int preset);
 /* Legacy low-word replacement/query; upper entries are cleared on replacement.
  * New code uses the full set and per-option availability. */
 void rgds_settings_capabilities(uint64_t caps);

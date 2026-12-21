@@ -89,11 +89,32 @@ int main(void){
     }
     for(unsigned i=0;i<SLOTS;i++)rgds_arena_free(&a,slots[i]);
     rgds_arena_stats(&a,&max,&avail,&used);assert(max==start&&avail==start&&!used);
+    /* Long-lived transition churn: vary grow/shrink sizes, inject a failed
+     * oversized realloc after each cycle, and prove the live allocation
+     * remains intact and the arena fully coalesces before the next cycle. */
+    for(unsigned step=0;step<12000;step++){
+        unsigned initial=1+(step*37u)%2048u;
+        unsigned grown=initial+1+(step*83u)%8192u;
+        unsigned shrunk=1+(step*19u)%initial;
+        unsigned char value=(unsigned char)(step*29u);
+        p=rgds_arena_alloc(&a,initial);assert(p);
+        memset(p,value,initial);
+        unsigned char *grown_p=rgds_arena_realloc(&a,p,grown);assert(grown_p);
+        filled(grown_p,initial,value);
+        memset(grown_p,value,grown);
+        unsigned char *small_p=rgds_arena_realloc(&a,grown_p,shrunk);assert(small_p);
+        filled(small_p,shrunk,value);
+        assert(!rgds_arena_realloc(&a,small_p,UINT_MAX));
+        filled(small_p,shrunk,value);
+        rgds_arena_free(&a,small_p);
+        rgds_arena_stats(&a,&max,&avail,&used);
+        assert(max==start&&avail==start&&!used);
+    }
     rgds_arena_reset(&a);assert(!a.first&&!a.capacity&&!rgds_arena_alloc(&a,1));
     rgds_arena_stats(&a,&max,&avail,&used);assert(!max&&!avail&&!used);
     assert(rgds_arena_init(&a,storage,CAP,NULL));
     p=rgds_arena_alloc(&a,128);assert(p);rgds_arena_free(&a,p);
     rgds_arena_reset(&a);free(storage);
-    puts("PASS: native arena isolation, texture hook ordering, realloc/rollback and 12000 deterministic mixed operations");
+    puts("PASS: native arena isolation, texture hook ordering, realloc/rollback, 12000 mixed operations and 12000 transition cycles");
     return 0;
 }

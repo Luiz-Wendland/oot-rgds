@@ -9,6 +9,8 @@
 /* Existing settings callback ABI is context-free. Bind the persistent
  * platform panel once per open, before registering its consumers. */
 static struct RgdsPanel *bound_panel;
+static int prepared_resolution_request=-1,prepared_resolution_effective=0;
+static int effective_resolution=0;
 #ifdef RGDS_PRIVATE_AUTOSAVE
 static int validate_autosave_interval(int seconds){return seconds>=30&&seconds<=3600;}
 #endif
@@ -26,10 +28,34 @@ static void set_top_hud(int mode){gPortHudTop=mode;}
 static void set_enemy_hp(int enabled){bound_panel->show_enemy_hp=enabled;}
 static void set_map_zoom(int zoom){bound_panel->map_zoom=zoom;bound_panel->map_dirty=1;}
 static int validate_resolution(int preset){
-    int w,h;
-    return rgds_settings_size(preset,&w,&h)&&rgds_gles_prepare_resolution(preset,w,h);
+    int w,h,requested=preset,effective=preset;
+    if(!rgds_settings_size(preset,&w,&h))return 0;
+    /* Registration validates the loaded preference. If that mode is
+     * unavailable or cannot be prepared, keep the preference but prepare
+     * 320x240 as the effective session mode. Changed user choices do not
+     * fall back silently: they must prepare the requested supported mode. */
+    int initial=preset==rgds_settings_get(RGDS_RESOLUTION);
+    int prepared=rgds_settings_resolution_available(preset)&&
+        rgds_gles_prepare_resolution(preset,w,h);
+    if(!prepared){
+        if(!initial||preset==0||!rgds_settings_resolution_available(0)||
+           !rgds_settings_size(0,&w,&h)||!rgds_gles_prepare_resolution(0,w,h)){
+            return 0;
+        }
+        effective=0;
+    }
+    prepared_resolution_request=requested;prepared_resolution_effective=effective;
+    return 1;
 }
-static void set_resolution(int preset){rgds_gles_select_resolution(preset);}
+static void set_resolution(int preset){
+    if(preset!=prepared_resolution_request){
+        fprintf(stderr,"[settings] resolution commit has no prepared target: requested=%d prepared=%d\n",
+            preset,prepared_resolution_request);return;
+    }
+    rgds_gles_select_resolution(prepared_resolution_effective);
+    effective_resolution=prepared_resolution_effective;
+}
+int rgds_platform_effective_resolution(void){return effective_resolution;}
 static void set_dither(int enabled){rgds_gles_set_dither_enabled(enabled);}
 static int validate_filter_mode(int mode){return mode>=0&&mode<=2;}
 static int validate_filter_intensity(int level){return level>=0&&level<=4;}
@@ -45,13 +71,7 @@ int rgds_platform_register_settings(struct RgdsPanel *panel,int right_stick){
         !rgds_settings_register(RGDS_CAMERA_INVERT_X,validate_toggle,set_noop)||
         !rgds_settings_register(RGDS_CAMERA_INVERT_Y,validate_toggle,set_noop)||
         !rgds_settings_register(RGDS_CAMERA_SENS,validate_sens,set_noop)))return 0;
-    if(!rgds_settings_register(RGDS_RESOLUTION,validate_resolution,set_resolution)){
-        fprintf(stderr,"[settings] selected render size unavailable; falling back to 320X240\n");
-        rgds_settings_set(RGDS_RESOLUTION,0);
-        if(!rgds_settings_save(rgds_settings_default_path()))
-            fprintf(stderr,"[settings] could not persist 320X240 fallback\n");
-        if(!rgds_settings_register(RGDS_RESOLUTION,validate_resolution,set_resolution))return 0;
-    }
+    if(!rgds_settings_register(RGDS_RESOLUTION,validate_resolution,set_resolution))return 0;
 #ifdef RGDS_PRIVATE_AUTOSAVE
     if(!rgds_settings_register(RGDS_AUTOSAVE,validate_toggle,set_noop)||
        !rgds_settings_register(RGDS_AUTOSAVE_INTERVAL,validate_autosave_interval,set_noop)||

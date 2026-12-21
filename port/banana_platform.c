@@ -139,6 +139,11 @@ int rgds_platform_open(int desktop){
     const char *display_error=rgds_display_open(&display,desktop);
     if(display_error){reject(display_error);goto error;}
     int dw,dh;rgds_display_drawable(&display,&dw,&dh);
+    if(desktop)rgds_settings_set_resolution_mask(UINT32_C(0x0f));
+    else if(input_board==RGDS_BOARD_ORIGINAL)rgds_settings_set_resolution_mask(UINT32_C(0x07));
+    else if(input_board==RGDS_BOARD_PLUS)rgds_settings_set_resolution_mask(UINT32_C(0x0f));
+    /* Unknown handheld firmware retains the settings module's prior/default
+     * capability contract; do not infer a board from display dimensions. */
     if(!rgds_platform_register_settings(&ui.panel,input_board==RGDS_BOARD_ORIGINAL)){
         reject("graphics settings registration");goto error;
     }
@@ -175,6 +180,8 @@ void rgds_platform_poll_presentation_state(void){
 }
 #ifdef RGDS_PLATFORM_TESTING
 void rgds_platform_test_pending_resume(void){rgds_lifecycle_mark_resumed(&lifecycle);}
+void rgds_platform_test_request_exit(void){rgds_ui_request_exit(&ui);}
+int rgds_platform_test_settings_feedback(void){return ui.settings.menu.error;}
 void rgds_platform_test_f2_chord(void){
     /* Inject the existing detector's output, not a different menu
      * path. Real evdev/SDL chord recognition still needs a device. */
@@ -220,9 +227,10 @@ int rgds_platform_restore_after_resume(int present_now){
         return reject("panel restore failed after resume");
     int w,h;rgds_display_drawable(&display,&w,&h);
     rgds_ui_draw_restore(&ui,fallback_settings());
+    rgds_gles_set_menu_visible(ui.settings.menu.open||ui.exit_confirm);
     if(!rgds_gles_bottom(rgds_ui_pixels(&ui)))return reject("bottom restore failed after resume");
     if(present_now){
-        if(rgds_gles_compose(w,h)){rgds_display_swap(&display);}
+        if(rgds_gles_compose(w,h)){rgds_display_swap(&display);ui.exit_restore_pending=0;}
         else return reject("compose failed after resume");
     }else if(rgds_ui_is_open(&ui))ui.needs_present=1;
     rgds_audio_set_paused(rgds_ui_is_open(&ui));
@@ -244,9 +252,31 @@ void rgds_platform_menu_tick(void){
         return;
     }
     unsigned actions=rgds_controller_take_actions(&controller);
+    if(ui.exit_confirm){
+        unsigned edge=rgds_ui_menu_edges(&ui.menu_input,
+            rgds_controller_menu_buttons(&controller,0),
+            rgds_controller_menu_buttons(&controller,1),
+            rgds_controller_hotkey_held(&controller),mono_ns());
+        (void)rgds_ui_exit_button(&ui,edge);
+        if(rgds_ui_exit_confirmed(&ui)){quit=1;return;}
+        rgds_controller_clear_latch(&controller);
+        if(ui.exit_confirm){
+            int changed=rgds_ui_draw(&ui,fallback_settings());
+            if(changed&&!rgds_gles_bottom(rgds_ui_pixels(&ui))){reject("exit confirmation bottom upload failed");return;}
+            if(changed||ui.needs_present){
+                int w,h;rgds_display_discard(&display);rgds_display_drawable(&display,&w,&h);
+                rgds_gles_set_menu_visible(1);
+                if(rgds_gles_compose(w,h)){
+                    rgds_display_swap(&display);ui.needs_present=0;ui.exit_restore_pending=0;
+                }
+                else reject("exit confirmation presentation failed");
+            }
+            ui.touch.queued=0;return;
+        }
+    }
     if(input_trace&&actions)
         fprintf(stderr,"[physical-exit] origin=controller-hotkey actions=%u context=menu\n",actions);
-    if(actions&RGDS_HOTKEY_QUIT){rgds_gles_set_menu_visible(0);quit=1;return;}
+    if(actions&RGDS_HOTKEY_QUIT){rgds_ui_request_exit(&ui);}
     if(actions&RGDS_HOTKEY_SETTINGS)open_settings();
     if(rgds_ui_is_open(&ui)&&rgds_controller_present(&controller)&&!input_suspended){
         unsigned now_btns=rgds_controller_menu_buttons(&controller,0);
@@ -267,8 +297,10 @@ void rgds_platform_menu_tick(void){
          * a prior native-pose token available for a second swap. */
         rgds_display_discard(&display);
         int w,h;rgds_display_drawable(&display,&w,&h);
-        rgds_gles_set_menu_visible(rgds_ui_is_open(&ui));
-        if(rgds_gles_compose(w,h)){rgds_display_swap(&display);ui.needs_present=0;}
+        rgds_gles_set_menu_visible(ui.settings.menu.open||ui.exit_confirm);
+        if(rgds_gles_compose(w,h)){
+            rgds_display_swap(&display);ui.needs_present=0;ui.exit_restore_pending=0;
+        }
         else reject("menu presentation failed");
     }
     ui.touch.queued=0;
@@ -358,6 +390,10 @@ int rgds_platform_probe_frame(void){
 }
 void rgds_platform_logic_input(void){
     poll_events();rgds_controller_scan(&controller,handheld_input,f2.down);rgds_f2_poll(&f2,&controller,handheld_input,input_suspended);trace_f2_state("logic-tick");rgds_lifecycle_poll(&lifecycle);rgds_lifecycle_check_resume(&lifecycle);buttons=0;sx=sy=gPortCamX=gPortCamY=0;
+    if(rgds_ui_exit_confirmed(&ui)){quit=1;return;}
+    if(ui.exit_restore_pending){
+        rgds_controller_clear_latch(&controller);rgds_ui_clear_game_requests();return;
+    }
     /* Logic entry can itself discover a new suspend/resume. In this
      * state the owner must restore the context before any HUD upload,
      * touch action, map setting write or game input commit. The native
@@ -388,7 +424,19 @@ void rgds_platform_logic_input(void){
     if(input_trace&&actions)
         fprintf(stderr,"[physical-exit] origin=controller-hotkey actions=%u context=logic\n",actions);
     int hotkey_owned=rgds_controller_hotkey_held(&controller)||actions!=0;
-    if(actions&RGDS_HOTKEY_QUIT){quit=1;buttons=0;}
+    if(actions&RGDS_HOTKEY_QUIT){rgds_ui_request_exit(&ui);buttons=0;}
+    if(ui.exit_confirm){
+        unsigned edge=rgds_ui_menu_edges(&ui.menu_input,
+            rgds_controller_menu_buttons(&controller,0),
+            rgds_controller_menu_buttons(&controller,1),
+            rgds_controller_hotkey_held(&controller),mono_ns());
+        (void)rgds_ui_exit_button(&ui,edge);
+        if(rgds_ui_exit_confirmed(&ui))quit=1;
+        buttons=0;sx=sy=gPortCamX=gPortCamY=0;
+        rgds_controller_clear_latch(&controller);
+        if(quit)return;
+        return;
+    }
     if(actions&RGDS_HOTKEY_SETTINGS)open_settings();
     if(ui.menu_input.release_pending&&!rgds_ui_is_open(&ui)){
         hotkey_owned=1;rgds_controller_clear_latch(&controller);

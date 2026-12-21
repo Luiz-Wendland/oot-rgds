@@ -16,7 +16,7 @@ import native_romfree_auth as portable
 from prepare_rom import OUTPUT_SIZE, normalize
 
 
-def verify_recipe(recipe, runtime, page_size):
+def verify_recipe(recipe, runtime, page_size, *, check_portable_trust=True):
     # Require all reservations of this exact ELF, even if an input recipe
     # lies about the absence of unresolved regions or deletes its own rows.
     if recipe.get("format") not in (1, 2) or recipe.get("unresolved") != []:
@@ -32,7 +32,7 @@ def verify_recipe(recipe, runtime, page_size):
     if actual != sorted(expected, key=lambda row: row[1]):
         raise ValueError("recipe does not cover all runtime reservations exactly once")
     verify_reservations(elf, sections, loads, page_size)
-    if recipe["format"] == 2:
+    if recipe["format"] == 2 and check_portable_trust:
         portable.verify_trust(elf, recipe, page_size)
     return elf, digest, entries
 
@@ -69,7 +69,10 @@ def verify_bundle(bundle_path, recipe, runtime, page_size):
     if page_size not in PAGE_SIZES:
         return False, "page_size_mismatch"
     try:
-        elf, runtime_digest, entries = verify_recipe(recipe, runtime, page_size)
+        # The portable branch below needs the trust result itself. Avoid
+        # verifying the same ELF/manifest pair twice on a valid-cache launch.
+        elf, runtime_digest, entries = verify_recipe(
+            recipe, runtime, page_size, check_portable_trust=recipe.get("format") != 2)
     except (OSError, ValueError, KeyError, TypeError) as exc:
         return False, f"recipe_mismatch: {exc}"
 

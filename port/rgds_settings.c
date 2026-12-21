@@ -9,10 +9,13 @@
 #include <stdlib.h>
 
 static const char *const sizes[]={"320x240","480x360","640x480","1024x768"};
+static const char *const unavailable_sizes[]={
+    "320x240 (N/A)","480x360 (N/A)","640x480 (N/A)","1024x768 (N/A)"
+};
 static const int widths[]={320,480,640,1024},heights[]={240,360,480,768};
 
 #define DEFAULT_SETTINGS { .value={ \
-    [RGDS_RESOLUTION]=0,[RGDS_DITHER]=1,[RGDS_TOP_HUD]=2,[RGDS_FPS]=2, \
+    [RGDS_RESOLUTION]=1,[RGDS_DITHER]=1,[RGDS_TOP_HUD]=2,[RGDS_FPS]=2, \
     [RGDS_ENEMY_HP]=0,[RGDS_MAP_ZOOM]=0, \
     [RGDS_VOL_MASTER]=100,[RGDS_VOL_MUSIC]=100,[RGDS_VOL_SFX]=100, \
     [RGDS_DEADZONE]=0,[RGDS_SENSITIVITY]=100, \
@@ -24,7 +27,7 @@ static const int widths[]={320,480,640,1024},heights[]={240,360,480,768};
     [RGDS_REMAP_BACK]=RGDS_ACT_L,[RGDS_REMAP_RT]=RGDS_ACT_CDOWN,[RGDS_REMAP_LT]=RGDS_ACT_NONE, \
     [RGDS_AUTOSAVE]=0,[RGDS_AUTOSAVE_INTERVAL]=120,[RGDS_AUTOSAVE_ON_EXIT]=0, \
     [RGDS_FILTER_MODE]=0,[RGDS_FILTER_INTENSITY]=2 \
-}, .active_preset=RGDS_PRESET_RECOMMENDED, .custom_image={0,2,0,1} }
+}, .active_preset=RGDS_PRESET_RECOMMENDED, .custom_image={1,2,0,1} }
 
 static struct RgdsSettings live=DEFAULT_SETTINGS;
 
@@ -48,6 +51,7 @@ static int step_value(int k){
     return 1;
 }
 static struct RgdsCapabilities available;
+static uint32_t resolution_mask=UINT32_C(0x0f);
 static RgdsSettingsValidateOption validators[RGDS_OPTION_COUNT];
 static RgdsSettingsCommitOption consumers[RGDS_OPTION_COUNT];
 
@@ -57,15 +61,19 @@ int rgds_settings_value_valid(int k,int v){return k>=0&&k<RGDS_OPTION_COUNT&&v>=
  * an image profile; all other preferences are independent. */
 const int rgds_settings_image_keys[RGDS_IMAGE_FIELDS]={RGDS_RESOLUTION,RGDS_FPS,RGDS_FILTER_MODE,RGDS_DITHER};
 static const int original_image[RGDS_IMAGE_FIELDS]={0,0,0,1};
-static const int recommended_image[RGDS_IMAGE_FIELDS]={0,2,0,1};
-static const char *const preset_names[RGDS_PRESET_COUNT]={"Original","Recommended","My setup"};
+static const int recommended_image[RGDS_IMAGE_FIELDS]={1,2,0,1};
+static const int performance_image[RGDS_IMAGE_FIELDS]={0,2,0,1};
+static const int quality_image[RGDS_IMAGE_FIELDS]={2,1,0,1};
+static const char *const preset_names[RGDS_PRESET_COUNT]={"Original","Balanced","Custom","Performance","Quality"};
 static int image_field(int k){
     for(int i=0;i<RGDS_IMAGE_FIELDS;i++)if(rgds_settings_image_keys[i]==k)return i;
     return -1;
 }
 static const int *preset_image(const struct RgdsSettings *s,int preset){
     return preset==RGDS_PRESET_ORIGINAL?original_image:
-           preset==RGDS_PRESET_RECOMMENDED?recommended_image:s->custom_image;
+           preset==RGDS_PRESET_RECOMMENDED?recommended_image:
+           preset==RGDS_PRESET_PERFORMANCE?performance_image:
+           preset==RGDS_PRESET_QUALITY?quality_image:s->custom_image;
 }
 int rgds_settings_image_matches(const struct RgdsSettings *s,int preset){
     const int *image=preset_image(s,preset);
@@ -101,6 +109,8 @@ int rgds_settings_register(enum RgdsOption k,RgdsSettingsValidateOption validate
 }
 int rgds_settings_validate_candidate(const struct RgdsSettings *s,void *ctx){
     (void)ctx;if(!s||!rgds_settings_valid_image_state(s))return 0;
+    if(s->value[RGDS_RESOLUTION]!=live.value[RGDS_RESOLUTION]&&
+       !rgds_settings_resolution_available(s->value[RGDS_RESOLUTION]))return 0;
     for(int k=0;k<RGDS_OPTION_COUNT;k++){
         if(!rgds_settings_value_valid(k,s->value[k]))return 0;
         if(s->value[k]!=live.value[k]&&(!rgds_settings_option_available(k)||
@@ -113,6 +123,11 @@ void rgds_settings_vanilla(struct RgdsSettings *s){
     rgds_settings_defaults(s);select_image(s,RGDS_PRESET_ORIGINAL);
 }
 int rgds_settings_size(int p,int *w,int *h){if(!rgds_settings_value_valid(RGDS_RESOLUTION,p)||!w||!h)return 0;*w=widths[p];*h=heights[p];return 1;}
+void rgds_settings_set_resolution_mask(uint32_t mask){resolution_mask=mask&UINT32_C(0x0f);}
+int rgds_settings_resolution_available(int preset){
+    return rgds_settings_value_valid(RGDS_RESOLUTION,preset)&&
+        !!(resolution_mask&(UINT32_C(1)<<(unsigned)preset));
+}
 unsigned rgds_settings_fps(int preset){
     static const unsigned rates[]={20,30,60};
     return rgds_settings_value_valid(RGDS_FPS,preset)?rates[preset]:60;
@@ -218,7 +233,7 @@ static const char *const categories[RGDS_CAT_COUNT]={
 };
 /* Curated pages: no duplicated All list, empty Saves tab, or hidden engine
  * diagnostics. Old option IDs/keys remain readable and writable. */
-static const int presets_page[]={RGDS_ROW_ORIGINAL,RGDS_ROW_RECOMMENDED,RGDS_ROW_CUSTOM,-1};
+static const int presets_page[]={RGDS_ROW_PERFORMANCE,RGDS_ROW_RECOMMENDED,RGDS_ROW_QUALITY,RGDS_ROW_ORIGINAL,RGDS_ROW_CUSTOM,-1};
 static const int display_page[]={RGDS_RESOLUTION,RGDS_FPS,RGDS_FILTER_MODE,RGDS_FILTER_INTENSITY,RGDS_DITHER,-1};
 static const int controls_page[]={RGDS_DEADZONE,RGDS_ROW_MAPPING,RGDS_SENSITIVITY,RGDS_INVERT_AIM_Y,
     RGDS_RIGHT_STICK_CAMERA,RGDS_CAMERA_INVERT_X,RGDS_CAMERA_INVERT_Y,RGDS_CAMERA_SENS,RGDS_ROW_RESTORE_CONTROLS,-1};
@@ -318,7 +333,9 @@ static const char *const help[RGDS_OPTION_COUNT]={
 };
 static char detail_bufs[RGDS_OPTION_COUNT][16];
 static const char *format_detail(int k,int v,int slot){
-    if(k==RGDS_RESOLUTION)return sizes[v];
+    if(k==RGDS_RESOLUTION){
+        return rgds_settings_resolution_available(v)?sizes[v]:unavailable_sizes[v];
+    }
     if(k==RGDS_FPS)return fps_caps[v];
     if(k==RGDS_OVERLAY)return overlay_modes[v];
     if(k==RGDS_TOP_HUD)return hud_modes[v];
@@ -354,6 +371,15 @@ static int action_page(int k){
     }
 }
 static int preset_action(int k){return k>=RGDS_ROW_ORIGINAL&&k<=RGDS_ROW_CUSTOM;}
+static int image_action(int k){return preset_action(k)||k==RGDS_ROW_PERFORMANCE||k==RGDS_ROW_QUALITY;}
+static int action_preset(int k){
+    if(k==RGDS_ROW_ORIGINAL)return RGDS_PRESET_ORIGINAL;
+    if(k==RGDS_ROW_RECOMMENDED)return RGDS_PRESET_RECOMMENDED;
+    if(k==RGDS_ROW_CUSTOM)return RGDS_PRESET_CUSTOM;
+    if(k==RGDS_ROW_PERFORMANCE)return RGDS_PRESET_PERFORMANCE;
+    if(k==RGDS_ROW_QUALITY)return RGDS_PRESET_QUALITY;
+    return -1;
+}
 static int image_available(void){
     for(int i=0;i<RGDS_IMAGE_FIELDS;i++)if(!rgds_settings_option_available(rgds_settings_image_keys[i]))return 0;
     return 1;
@@ -373,11 +399,28 @@ static int page_available(int cat){
 static int row_available(const struct RgdsSettingsMenu *m,int k){
     if(k<RGDS_OPTION_COUNT)return rgds_settings_option_available(k)&&
         (k!=RGDS_FILTER_INTENSITY||m->draft.value[RGDS_FILTER_MODE]!=0);
-    if(preset_action(k))return image_available();
+    if(image_action(k)){
+        int preset=k==RGDS_ROW_PERFORMANCE?RGDS_PRESET_PERFORMANCE:
+            k==RGDS_ROW_QUALITY?RGDS_PRESET_QUALITY:
+            k==RGDS_ROW_ORIGINAL?RGDS_PRESET_ORIGINAL:
+            k==RGDS_ROW_RECOMMENDED?RGDS_PRESET_RECOMMENDED:RGDS_PRESET_CUSTOM;
+        return image_available()&&rgds_settings_resolution_available(preset_image(&m->draft,preset)[0]);
+    }
     if(k==RGDS_ROW_RESTORE_CONTROLS)return controls_available();
     int page=action_page(k);return page>=0&&page_available(page);
 }
+static int visible_preset_index(const struct RgdsSettingsMenu *m,int preset){
+    int index=0;
+    for(const int *k=presets_page;*k>=0;k++){
+        if(!row_available(m,*k))continue;
+        if(action_preset(*k)==preset)return index;
+        index++;
+    }
+    return 0;
+}
 static const char *action_label(int k){
+    if(k==RGDS_ROW_PERFORMANCE)return "Performance";
+    if(k==RGDS_ROW_QUALITY)return "Quality";
     if(preset_action(k))return preset_names[k-RGDS_ROW_ORIGINAL];
     if(k==RGDS_ROW_RESTORE_CONTROLS)return "Restore controls";
     return rgds_settings_category_name(action_page(k));
@@ -388,6 +431,8 @@ static int has_custom(const struct RgdsSettings *s){
 }
 static const char *action_detail(const struct RgdsSettingsMenu *m,int k){
     (void)m;static char personal[24];
+    if(k==RGDS_ROW_PERFORMANCE)return "320x240/60";
+    if(k==RGDS_ROW_QUALITY)return "640x480/30";
     if(preset_action(k)){
         int profile=k-RGDS_ROW_ORIGINAL;
         if(profile==RGDS_PRESET_CUSTOM){
@@ -395,12 +440,13 @@ static const char *action_detail(const struct RgdsSettingsMenu *m,int k){
             snprintf(personal,sizeof personal,"%s/%u",sizes[live.custom_image[0]],rgds_settings_fps(live.custom_image[1]));
             return personal;
         }
-        return profile==RGDS_PRESET_ORIGINAL?"20 FPS":"60 FPS";
+        return profile==RGDS_PRESET_ORIGINAL?"320x240/20":"480x360/60";
     }
     return k==RGDS_ROW_RESTORE_CONTROLS?"Restore":k==RGDS_ROW_MAPPING?"Configure":">";
 }
 void rgds_settings_menu_open(struct RgdsSettingsMenu *m){
-    *m=(struct RgdsSettingsMenu){.open=1,.category=RGDS_CAT_PRESETS,.selected=live.active_preset,.draft=live};
+    *m=(struct RgdsSettingsMenu){.open=1,.category=RGDS_CAT_PRESETS,.draft=live};
+    m->selected=visible_preset_index(m,live.active_preset);
 }
 int rgds_settings_menu_rows(const struct RgdsSettingsMenu *m,struct RgdsSettingsRow *rows,int capacity){
     if(!m||!m->open||!rows||capacity<=0||m->category<0||m->category>=RGDS_CAT_COUNT)return 0;
@@ -458,6 +504,14 @@ int rgds_settings_menu_slider_at(const struct RgdsSettingsMenu *m,int x,int y){
     return index>=0&&index<n&&numeric_option(rows[index].option);
 }
 static int step_option(int k,int cur,int dir){
+    if(k==RGDS_RESOLUTION){
+        int next=cur;
+        for(int tries=0;tries<4;tries++){
+            next=(next+(dir>0?1:3))%4;
+            if(rgds_settings_resolution_available(next))return next;
+        }
+        return cur;
+    }
     int lo=min_value(k),hi=max_value(k),st=step_value(k);
     int span=(hi-lo)/st+1,idx=(cur-lo)/st;
     if(numeric_option(k))return clamp_int(lo+(idx+(dir>0?1:(cur-lo)%st?0:-1))*st,lo,hi);
@@ -484,6 +538,13 @@ static void edit_menu_value(struct RgdsSettingsMenu *m,int k,int v){
         memcpy(m->draft.custom_image,live.custom_image,sizeof live.custom_image);
 }
 static void activate_row(struct RgdsSettingsMenu *m,int k,int dir){
+    if(k==RGDS_ROW_PERFORMANCE||k==RGDS_ROW_QUALITY){
+        const int *image=k==RGDS_ROW_PERFORMANCE?performance_image:quality_image;
+        memcpy(m->draft.custom_image,live.custom_image,sizeof live.custom_image);
+        for(int i=0;i<RGDS_IMAGE_FIELDS;i++)m->draft.value[rgds_settings_image_keys[i]]=image[i];
+        select_image(&m->draft,k==RGDS_ROW_PERFORMANCE?RGDS_PRESET_PERFORMANCE:RGDS_PRESET_QUALITY);
+        mark_dirty(m);return;
+    }
     if(preset_action(k)){
         int profile=k-RGDS_ROW_ORIGINAL;
         if(profile==RGDS_PRESET_CUSTOM&&!has_custom(&live)){select_category(m,RGDS_CAT_DISPLAY);return;}
@@ -521,15 +582,16 @@ static void confirm_mapping(struct RgdsSettingsMenu *m){
 }
 static int apply_menu(struct RgdsSettingsMenu *m,const char *path,RgdsSettingsApply apply,void *ctx){
     if(!m->dirty){m->open=0;m->error=0;return 1;}
-    if(!apply||!apply(&m->draft,ctx)){m->error=1;return 1;}
-    if(!rgds_settings_store_save(path,&m->draft)){m->error=2;fprintf(stderr,"[settings-menu] save failed; live unchanged\n");return 1;}
+    if(!apply||!apply(&m->draft,ctx)){m->error=RGDS_SETTINGS_FEEDBACK_REJECTED;return 1;}
+    if(!rgds_settings_store_save(path,&m->draft)){m->error=RGDS_SETTINGS_FEEDBACK_SAVE_FAILED;fprintf(stderr,"[settings-menu] save failed; live unchanged\n");return 1;}
     struct RgdsSettings previous=live;
     live=m->draft;m->dirty=0;
     for(int k=0;k<RGDS_OPTION_COUNT;k++)if(consumers[k]&&previous.value[k]!=live.value[k])consumers[k](live.value[k]);
     fprintf(stderr,"[settings-menu] applied preset=%s fast_text=%d skip_cutscenes=%d capabilities=%02llx\n",
         preset_names[live.active_preset],PortRgds_FastTextEnabled(),PortRgds_SkipCutsceneEnabled(),
         (unsigned long long)rgds_settings_available());
-    m->error=0;m->open=0;return 1;
+    /* Keep the panel open so the positive status is observable. */
+    m->error=RGDS_SETTINGS_FEEDBACK_SAVED;return 1;
 }
 static int back_menu(struct RgdsSettingsMenu *m){
     if(m->restore_pending)m->restore_pending=0;
@@ -726,8 +788,8 @@ void rgds_settings_menu_draw(const struct RgdsSettingsMenu *m,const struct RgdsS
         if(selected)rounded(p,ctx,5,y,279,15,5,MENU_SEL);
         p->text(ctx,10,y+1,r->label,selected?0xffffff:MENU_TEXT,1);
         if(k<RGDS_OPTION_COUNT&&r->value!=live.value[k])p->text(ctx,158,y+1,"*",MENU_ACCENT,1);
-        if(preset_action(k)){
-            if(k-RGDS_ROW_ORIGINAL==view.draft.active_preset)p->text(ctx,145,y+1,"*",MENU_ACCENT,1);
+        if(image_action(k)){
+            if(action_preset(k)==view.draft.active_preset)p->text(ctx,145,y+1,"*",MENU_ACCENT,1);
             p->text(ctx,282-rgds_menu_text_width(r->detail),y+1,r->detail,MENU_TEXT,1);
         }else if(k>=RGDS_OPTION_COUNT||remap_option(k)){
             rounded(p,ctx,168,y+1,116,14,7,MENU_TRACK);
@@ -762,14 +824,18 @@ void rgds_settings_menu_draw(const struct RgdsSettingsMenu *m,const struct RgdsS
     if(n>0){
         int k=rows[view.selected].option;
         if(k<RGDS_OPTION_COUNT)draw_help(p,ctx,help[k]);
-        else if(k==RGDS_ROW_ORIGINAL)draw_help(p,ctx,"Original presentation: 320x240, 20 FPS. Other preferences stay unchanged.");
-        else if(k==RGDS_ROW_RECOMMENDED)draw_help(p,ctx,"Recommended: 320x240, 60 FPS target. Other preferences stay unchanged.");
+        else if(k==RGDS_ROW_ORIGINAL)draw_help(p,ctx,"Original: 320x240/20. Other preferences stay unchanged.");
+        else if(k==RGDS_ROW_PERFORMANCE)draw_help(p,ctx,"Performance: 320x240/60. Other preferences stay unchanged.");
+        else if(k==RGDS_ROW_RECOMMENDED)draw_help(p,ctx,"Balanced: 480x360/60 recommended. Other preferences stay unchanged.");
+        else if(k==RGDS_ROW_QUALITY)draw_help(p,ctx,"Quality: 640x480/30. Other preferences stay unchanged.");
         else if(k==RGDS_ROW_CUSTOM){
             draw_help(p,ctx,has_custom(&live)?"Recall your last applied custom image settings.":"Change Image and apply to remember your own setup.");
         }else if(k==RGDS_ROW_RESTORE_CONTROLS)draw_help(p,ctx,"Stage factory button mapping, deadzone, sensitivity and aim.");
         else draw_help(p,ctx,"Open submenu. B returns without discarding staged changes.");
     }
-    if(view.error)p->text(ctx,10,202,view.error==1?"Apply rejected":"Save failed - retry",MENU_WARN,1);
+    if(view.error==RGDS_SETTINGS_FEEDBACK_REJECTED)p->text(ctx,10,202,"Apply rejected",MENU_WARN,1);
+    else if(view.error==RGDS_SETTINGS_FEEDBACK_SAVE_FAILED)p->text(ctx,10,202,"Save failed - retry",MENU_WARN,1);
+    else if(view.error==RGDS_SETTINGS_FEEDBACK_SAVED)p->text(ctx,10,202,"Settings saved",MENU_ACCENT,1);
     else if(view.dirty)p->text(ctx,10,202,"* Unsaved changes - Start applies",MENU_ACCENT,1);
     else p->text(ctx,10,202,"D-pad: navigate   A: edit",MENU_DIM,1);
     rounded(p,ctx,4,RGDS_MENU_FOOTER_Y,102,23,11,MENU_TRACK);

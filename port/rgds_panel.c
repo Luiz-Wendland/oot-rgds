@@ -92,6 +92,7 @@ int rgds_touch_stacked(struct RgdsTouch *t,int event,int64_t contact,int x,int y
 static unsigned session_epoch;
 static struct {
     int open,valid;
+    unsigned save_notice_ticks;
     PortHudInfo hud;
     unsigned icon_mask;
     uint8_t icon_bytes[6][4096];
@@ -105,6 +106,9 @@ void PortRgds_HudSessionBegin(void){
 }
 void PortRgds_HudSessionEnd(void){
     if(session.open){memset(&session,0,sizeof session);session_epoch++;}
+}
+void rgds_panel_autosave_result(int durable){
+    if(durable&&session.open)session.save_notice_ticks=40; /* 2 seconds at 20 Hz */
 }
 static void age(unsigned *last,unsigned *value,unsigned now){if(now!=*last){*last=now;*value=0;}else if(*value<1000)(*value)++;}
 void rgds_panel_init(struct RgdsPanel *p){
@@ -269,6 +273,8 @@ static void handle_gear_tap(struct RgdsPanel *p,int x,int y){
 }
 
 uint16_t rgds_panel_poll(struct RgdsPanel *p,struct RgdsTouch *t,uint16_t physical){
+    if(p->tap_feedback_ticks>0)p->tap_feedback_ticks--;
+    if(session.open&&session.save_notice_ticks>0)session.save_notice_ticks--;
     if(p->session_epoch!=session_epoch){
         rgds_panel_init(p);rgds_touch_reset(t);clear_touch_requests();gPortFloorReq=-1;
     }
@@ -319,7 +325,17 @@ uint16_t rgds_panel_poll(struct RgdsPanel *p,struct RgdsTouch *t,uint16_t physic
     int paused=p->paused&&p->floor_age>=4&&p->floor_count>0;
     set_floor_count(p,(p->floor_age<4||paused)?p->floor_snapshot.numFloors:0);
     if(p->floor_view>=0&&floor_index(p,p->floor_view)<0)floor_select(p,-1);
-    if(t->queued&&!t->moved&&p->page==PANEL_PAGE_MAP)floor_tap(p,t->tap_x,t->tap_y);
+    if(t->queued&&!t->moved&&p->page==PANEL_PAGE_MAP){
+        int floor_before=p->floor_view;
+        floor_tap(p,t->tap_x,t->tap_y);
+        /* Floor selection is intentionally available over a paused map,
+         * before the normal action gate below. Acknowledge only a real
+         * selection change, without changing its existing input policy. */
+        if(p->floor_view!=floor_before){
+            p->tap_feedback_x=t->tap_x;p->tap_feedback_y=t->tap_y;
+            p->tap_feedback_ticks=2;
+        }
+    }
     if(p->paused){
         rgds_touch_reset(t);p->held_pad=-1;clear_touch_requests();
         p->previous_pad=physical;return physical;
@@ -332,6 +348,14 @@ uint16_t rgds_panel_poll(struct RgdsPanel *p,struct RgdsTouch *t,uint16_t physic
     int tap_valid=was_queued&&!t->moved;
     t->queued=0;p->held_pad=held;
     if(tap_valid&&!phys_busy){
+        /* Feedback is deliberately downstream of the same release, drag and
+         * physical-input gates as actions. It is presentation-only. */
+        if(down>=0||
+           (tap_x>=MAP_X&&tap_x<MAP_X+MAP_W&&tap_y>=MAP_Y&&tap_y<MAP_Y+MAP_H&&
+            (p->page==PANEL_PAGE_MAP||p->page==PANEL_PAGE_ITEMS||p->page==PANEL_PAGE_GEAR))){
+            p->tap_feedback_x=tap_x;p->tap_feedback_y=tap_y;
+            p->tap_feedback_ticks=2;
+        }
         if(down>=PAD_TAB_MAP&&down<=PAD_TAB_QUEST){
             int new_page=pads[down].page;
             if(p->page!=new_page){
@@ -659,7 +683,10 @@ static void draw_items_page(struct RgdsPanel *p){
             else rect(p,cx+8,cy+8,12,12,ok?180:80,ok?170:80,ok?100:80);
             if(p->hud.invAmmo[slot]>=0){
                 char b[8];snprintf(b,sizeof b,"%d",p->hud.invAmmo[slot]);
-                text(p,cx+2,cy+19,b,p->hud.invAmmo[slot]?130:255,p->hud.invAmmo[slot]?245:90,p->hud.invAmmo[slot]?130:70);
+                /* A tiny dark chip keeps the count readable over both icon
+                 * art and disabled-item hatching without changing the grid. */
+                rect(p,cx+1,cy+19,19,8,22,22,20);
+                text(p,cx+3,cy+20,b,p->hud.invAmmo[slot]?150:255,p->hud.invAmmo[slot]?250:110,p->hud.invAmmo[slot]?160:80);
             }
             for(int cb=0;cb<3;cb++){
                 if(p->hud.cItem[cb]!=0xFF&&p->hud.cSlots[cb]==slot){
@@ -776,6 +803,11 @@ static int hud_changed(struct RgdsPanel *p,const uint8_t *icons[6]){
         p->drawn_page!=p->page||p->drawn_selected_slot!=p->selected_item_slot||
         p->drawn_map_zoom!=p->map_zoom||p->drawn_show_enemy_hp!=p->show_enemy_hp||
         p->drawn_page_notice!=p->page_notice||
+        p->drawn_tap_feedback_ticks!=p->tap_feedback_ticks||
+        (p->tap_feedback_ticks&&
+         (p->drawn_tap_feedback_x!=p->tap_feedback_x||
+          p->drawn_tap_feedback_y!=p->tap_feedback_y))||
+        p->drawn_save_notice!=(session.save_notice_ticks!=0)||
         memcmp(&p->hud_drawn,&p->hud,sizeof p->hud);
     for(unsigned i=0;i<6;i++){
         int same=i<3?p->hud.cItem[i]==p->hud_drawn.cItem[i]:
@@ -836,6 +868,10 @@ static int hud_changed(struct RgdsPanel *p,const uint8_t *icons[6]){
     p->drawn_page=p->page;p->drawn_selected_slot=p->selected_item_slot;
     p->drawn_map_zoom=p->map_zoom;p->drawn_show_enemy_hp=p->show_enemy_hp;
     p->drawn_page_notice=p->page_notice;
+    p->drawn_tap_feedback_ticks=p->tap_feedback_ticks;
+    p->drawn_tap_feedback_x=p->tap_feedback_x;
+    p->drawn_tap_feedback_y=p->tap_feedback_y;
+    p->drawn_save_notice=session.save_notice_ticks!=0;
     memcpy(&p->hud_drawn,&p->hud,sizeof p->hud);
     return changed;
 }
@@ -1006,6 +1042,27 @@ int rgds_panel_draw(struct RgdsPanel *p){
             else if(p->page==PANEL_PAGE_GEAR)draw_gear_page(p);
             else draw_quest_page(p);
             p->map_dirty=0;
+        }
+        if(session.save_notice_ticks){
+            /* Keep the minimap unobstructed; this spare lower-left gutter
+             * sits below the owned counters and above the Ocarina pad. */
+            rect(p,5,161,52,13,22,24,28);
+            box_outline(p,5,161,52,13,90,112,92);
+            text_center(p,31,164,"SAVED",150,220,160,0,46);
+        }
+        if(p->tap_feedback_ticks){
+            int x=p->tap_feedback_x,y=p->tap_feedback_y;
+            int d=p->tap_feedback_ticks==2?3:2;
+            /* Alpha-blended outline acknowledges map/grid touches while
+             * preserving the sampled minimap pixels beneath the pulse. */
+            for(int i=-d;i<=d;i++){
+                pixel(p,x+i,y-d,255,235,190,112);
+                pixel(p,x+i,y+d,255,235,190,112);
+                if(i>-d&&i<d){
+                    pixel(p,x-d,y+i,255,235,190,112);
+                    pixel(p,x+d,y+i,255,235,190,112);
+                }
+            }
         }
     }else{
         stone(p,0,0,320,240,40,42,46,6);

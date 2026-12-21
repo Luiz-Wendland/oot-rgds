@@ -1,6 +1,8 @@
 #include "platform_ui.h"
 #include "dobra_frame.h"
 #include <stdio.h>
+#define RGDS_MENU_FONT_BITMAP
+#include "rgds_menu_font.h"
 
 extern int gPortInCutscene,gPortMenuInput;
 
@@ -27,6 +29,8 @@ static int button_visible(const struct RgdsPlatformUi *u,int fallback){return !u
 void rgds_ui_clear_navigation(struct RgdsUiNavigation *n){n->armed=0;n->previous=0;n->repeat_at=0;}
 void rgds_ui_begin(struct RgdsPlatformUi *u){
     u->button_drawn=0;u->settings_contact=-1;u->needs_present=0;
+    u->exit_confirm=0;u->exit_drawn=-1;u->exit_restore_pending=0;
+    u->exit_contact=-1;u->exit_contact_choice=0;u->exit_contact_dragged=0;
     rgds_ui_clear_navigation(&u->menu_input);u->menu_input.release_pending=0;
 }
 void rgds_ui_init_panels(struct RgdsPlatformUi *u){
@@ -34,9 +38,41 @@ void rgds_ui_init_panels(struct RgdsPlatformUi *u){
     u->panel.show_enemy_hp=rgds_settings_get(RGDS_ENEMY_HP);
     u->panel.map_zoom=rgds_settings_get(RGDS_MAP_ZOOM);
 }
-void rgds_ui_cancel_touch(struct RgdsPlatformUi *u){rgds_touch_reset(&u->touch);rgds_settings_panel_cancel_touch(&u->settings);}
+void rgds_ui_cancel_touch(struct RgdsPlatformUi *u){
+    rgds_touch_reset(&u->touch);rgds_settings_panel_cancel_touch(&u->settings);
+    u->exit_contact=-1;u->exit_contact_choice=0;u->exit_contact_dragged=0;
+}
 void rgds_ui_reset_input(struct RgdsPlatformUi *u){rgds_ui_cancel_touch(u);u->settings_contact=-1;rgds_ui_clear_navigation(&u->menu_input);}
-int rgds_ui_is_open(const struct RgdsPlatformUi *u){return u->settings.menu.open;}
+int rgds_ui_is_open(const struct RgdsPlatformUi *u){
+    return u->settings.menu.open||u->exit_confirm||u->exit_restore_pending;
+}
+void rgds_ui_request_exit(struct RgdsPlatformUi *u){
+    u->exit_confirm=1;u->exit_drawn=-1;u->needs_present=1;u->exit_contact=-1;
+    u->exit_contact_choice=0;u->exit_contact_dragged=0;rgds_ui_reset_input(u);
+    u->exit_restore_pending=0;
+    fprintf(stderr,"[platform-exit] confirmation requested; no save-state claim\n");
+}
+int rgds_ui_exit_confirmed(const struct RgdsPlatformUi *u){return u->exit_confirm==3;}
+void rgds_ui_exit_cancel(struct RgdsPlatformUi *u){
+    u->exit_confirm=0;u->exit_drawn=-1;u->needs_present=1;
+    u->exit_restore_pending=1;
+    u->exit_contact=-1;u->exit_contact_choice=0;u->exit_contact_dragged=0;
+    u->settings.visible=0;rgds_ui_reset_input(u);
+}
+int rgds_ui_exit_button(struct RgdsPlatformUi *u,unsigned edge){
+    if(!u->exit_confirm)return 0;
+    if(edge&128u){rgds_ui_exit_cancel(u);return 1;}
+    /* menu_buttons bits: left=1<<2, right=1<<3, A=1<<6, B=1<<7.
+     * YES is left; CANCEL is right and is the default. */
+    if(edge&4u){u->exit_confirm=2;u->exit_drawn=-1;u->needs_present=1;return 1;}
+    if(edge&8u){u->exit_confirm=1;u->exit_drawn=-1;u->needs_present=1;return 1;}
+    if(edge&64u){
+        if(u->exit_confirm==2)u->exit_confirm=3;
+        else {rgds_ui_exit_cancel(u);return 1;}
+        u->exit_drawn=-1;u->needs_present=1;return 1;
+    }
+    return 0;
+}
 int rgds_ui_open(struct RgdsPlatformUi *u){
     if(u->settings.menu.open)return 0;
     rgds_settings_menu_open(&u->settings.menu);
@@ -82,6 +118,13 @@ int rgds_ui_mouse(struct RgdsPlatformUi *u,int x,int y,int ww,int wh,int w,int h
     if(ww>0&&wh>0&&x>=0&&x<ww&&y>=0&&y<wh&&
        dobra_layout(w,h,w,h/2,&layer,&layer,&layout)&&
        dobra_touch_map(layout.lower,x*w/ww,y*h/wh,320,240,0,&lx,&ly)){
+         if(u->exit_confirm){
+             if(ly>=136&&ly<=164&&lx>=48&&lx<=147)u->exit_confirm=3;
+             else if(ly>=136&&ly<=164&&lx>=176&&lx<=275)rgds_ui_exit_cancel(u);
+             else return 0;
+             u->exit_drawn=-1;
+             u->needs_present=1;return 1;
+         }
         if(button_visible(u,fallback)&&settings_button_hit(lx,ly))return rgds_ui_open(u);
         if(u->settings.menu.open){
             rgds_touch_bottom(&u->touch,RGDS_TOUCH_DOWN,-2,lx,ly);
@@ -93,6 +136,29 @@ int rgds_ui_mouse(struct RgdsPlatformUi *u,int x,int y,int ww,int wh,int w,int h
 struct RgdsUiTouchResult rgds_ui_finger(struct RgdsPlatformUi *u,int event,int64_t contact,
                                        double nx,double ny,int w,int h,int fallback){
     struct RgdsUiTouchResult r={0};int x,y;
+    if(u->exit_confirm){
+        int choice=0,lx=0,ly=0;
+        if(dobra_touch_pixel((DobraRect){0,0,w,h},nx,ny,&x,&y)){
+            DobraLayout layout;const DobraLayer layer={1,320,240,0};
+            if(dobra_layout(w,h,w,h/2,&layer,&layer,&layout)&&
+               dobra_touch_map(layout.lower,x,y,320,240,0,&lx,&ly)){
+                if(ly>=136&&ly<=164&&lx>=48&&lx<=147)choice=1;
+                else if(ly>=136&&ly<=164&&lx>=176&&lx<=275)choice=2;
+            }
+        }
+        if(event==RGDS_TOUCH_DOWN){
+            u->exit_contact=contact;u->exit_contact_choice=choice;u->exit_contact_dragged=0;
+        }else if(event==RGDS_TOUCH_MOVE&&u->exit_contact==contact){
+            u->exit_contact_dragged=1;
+        }else if(event==RGDS_TOUCH_UP&&u->exit_contact==contact){
+            if(!u->exit_contact_dragged&&choice&&choice==u->exit_contact_choice){
+                if(choice==1)u->exit_confirm=3;else rgds_ui_exit_cancel(u);
+                u->exit_drawn=-1;u->needs_present=1;
+            }
+            u->exit_contact=-1;u->exit_contact_choice=0;u->exit_contact_dragged=0;
+        }
+        r.accepted=1;r.swallowed=1;return r;
+    }
     if(u->settings_contact==contact){
         if(event==RGDS_TOUCH_UP)u->settings_contact=-1;
         r.swallowed=1;return r;
@@ -140,9 +206,40 @@ int rgds_ui_draw(struct RgdsPlatformUi *u,int fallback){
     int changed=rgds_settings_panel_draw(&u->settings,u->panel.rgba,game_changed);
     if(button_visible(u,fallback)!=u->button_drawn){changed=1;u->button_drawn=button_visible(u,fallback);}
     if(u->button_drawn)settings_button_pixels(u->settings.rgba);
+    if(u->exit_confirm&&u->exit_drawn!=u->exit_confirm){
+        uint8_t *rgba=u->settings.rgba;
+        for(int y=136;y<=164;y++)for(int x=48;x<=147;x++){
+            uint8_t *p=rgba+((size_t)y*320+x)*4;
+            p[0]=u->exit_confirm==2?110:42;p[1]=u->exit_confirm==2?88:56;p[2]=u->exit_confirm==2?45:65;p[3]=255;
+        }
+        for(int y=136;y<=164;y++)for(int x=176;x<=275;x++){
+            uint8_t *p=rgba+((size_t)y*320+x)*4;
+            p[0]=u->exit_confirm==1?110:42;p[1]=u->exit_confirm==1?88:56;p[2]=u->exit_confirm==1?45:65;p[3]=255;
+        }
+        /* Paint tiny alpha-font text locally; this deliberately avoids
+         * coupling the modal to settings-menu implementation details. */
+        const char *lines[]={"EXIT GAME?","Unsaved progress/settings may be lost.",
+                             "LEFT/RIGHT select; A confirms; B cancels","YES","CANCEL"};
+        const int ys[]={52,76,100,145,145};
+        for(unsigned line=0;line<5;line++){
+            int x=line==3?72:line==4?190:18;
+            unsigned color=0xf2edd8;
+            for(const char *s=lines[line];*s;s++){
+                unsigned g=rgds_menu_char((unsigned char)*s),gw=rgds_menu_width[g],off=rgds_menu_offset[g];
+                for(unsigned gy=0;gy<RGDS_MENU_FONT_HGT;gy++)for(unsigned gx=0;gx<gw;gx++){
+                    unsigned a=rgds_menu_alpha[off+gy*gw+gx];if(!a)continue;
+                    uint8_t *p=rgba+((size_t)(ys[line]+(int)gy)*320+x+(int)gx)*4;
+                    p[0]=(uint8_t)(color>>16);p[1]=(uint8_t)(color>>8);p[2]=(uint8_t)color;p[3]=255;
+                }
+                x+=(int)gw;
+            }
+        }
+        u->exit_drawn=u->exit_confirm;changed=1;
+    }
     return changed;
 }
 void rgds_ui_draw_restore(struct RgdsPlatformUi *u,int fallback){
+    if(u->exit_confirm){u->exit_drawn=-1;(void)rgds_ui_draw(u,fallback);return;}
     (void)rgds_panel_draw(&u->panel);(void)rgds_settings_panel_draw(&u->settings,u->panel.rgba,1);
     u->button_drawn=button_visible(u,fallback);
     if(u->button_drawn)settings_button_pixels(u->settings.rgba);

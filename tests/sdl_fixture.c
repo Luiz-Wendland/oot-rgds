@@ -1,5 +1,7 @@
 #define _POSIX_C_SOURCE 200809L
 #include <signal.h>
+void rgds_platform_test_request_exit(void);
+int rgds_platform_test_settings_feedback(void);
 #include "rgds_panel.h"
 #include "rgds_settings.h"
 #include "rgds_settings_panel.h"
@@ -115,6 +117,9 @@ static int settings_tap(struct RgdsSettingsPanel *p,int x,int y){
     rgds_touch_bottom(&t,RGDS_TOUCH_UP,1,x,y);
     return rgds_settings_panel_input(p,&t,"options.txt");
 }
+static int accept_settings_candidate(const struct RgdsSettings *candidate,void *ctx){
+    (void)candidate;(void)ctx;return 1;
+}
 /* Actual production lower-panel painter. Capture no game assets or save data. */
 static void preview_menu(const char *name,struct RgdsSettingsPanel *p){
     static uint8_t bg[320*240*4],snapshot[320*240*4];
@@ -208,9 +213,57 @@ static void test_ui_owner(void){
     assert(!r.swallowed&&r.accepted);
     r=rgds_ui_finger(&u,RGDS_TOUCH_UP,777,.5,.75,640,960,0);
     assert(!r.swallowed&&r.accepted&&u.settings_contact==-1&&!u.touch.held);
+    rgds_ui_request_exit(&u);
+    assert(u.exit_confirm==1&&!rgds_ui_exit_confirmed(&u)); /* cancel is default */
+    assert(rgds_ui_draw(&u,0));
+    assert(!rgds_ui_draw(&u,0)); /* no repeated upload while modal is idle */
+    struct RgdsUiNavigation exit_keys={0};
+    assert(!rgds_ui_menu_edges(&exit_keys,0,0,0,1)); /* release opening chord */
+    assert(rgds_ui_exit_button(&u,rgds_ui_menu_edges(&exit_keys,8,8,0,2))&&u.exit_confirm==1); /* right selects CANCEL */
+    assert(!rgds_ui_menu_edges(&exit_keys,8,8,0,3)); /* held right cannot repeat */
+    assert(!rgds_ui_menu_edges(&exit_keys,0,0,0,4));
+    assert(rgds_ui_exit_button(&u,rgds_ui_menu_edges(&exit_keys,4,4,0,5))&&u.exit_confirm==2); /* left selects YES */
+    assert(!rgds_ui_exit_confirmed(&u));
+    assert(!rgds_ui_menu_edges(&exit_keys,4,4,0,6)); /* held left cannot repeat */
+    assert(!rgds_ui_menu_edges(&exit_keys,0,0,0,7));
+    assert(rgds_ui_exit_button(&u,rgds_ui_menu_edges(&exit_keys,64,64,0,8))&&rgds_ui_exit_confirmed(&u));
+    rgds_ui_exit_cancel(&u);
+    rgds_ui_request_exit(&u);
+    r=rgds_ui_finger(&u,RGDS_TOUCH_DOWN,901,.28,.8125,640,960,0);
+    assert(r.swallowed&&u.exit_confirm==1);
+    r=rgds_ui_finger(&u,RGDS_TOUCH_UP,901,.28,.8125,640,960,0);
+    assert(r.swallowed&&rgds_ui_exit_confirmed(&u)); /* touch YES */
+    rgds_ui_exit_cancel(&u);
+    rgds_ui_request_exit(&u);
+    r=rgds_ui_finger(&u,RGDS_TOUCH_DOWN,902,.7,.8125,640,960,0);
+    r=rgds_ui_finger(&u,RGDS_TOUCH_UP,902,.7,.8125,640,960,0);
+    assert(r.swallowed&&!u.exit_confirm); /* touch CANCEL */
+    rgds_ui_request_exit(&u);
+    (void)rgds_ui_finger(&u,RGDS_TOUCH_DOWN,903,.28,.8125,640,960,0);
+    (void)rgds_ui_finger(&u,RGDS_TOUCH_MOVE,903,.30,.82,640,960,0);
+    r=rgds_ui_finger(&u,RGDS_TOUCH_UP,903,.30,.82,640,960,0);
+    assert(r.swallowed&&u.exit_confirm==1); /* drag does not activate */
+    r=rgds_ui_finger(&u,RGDS_TOUCH_UP,904,.28,.8125,640,960,0);
+    assert(r.swallowed&&u.exit_confirm==1); /* orphan release is ignored */
+    (void)rgds_ui_finger(&u,RGDS_TOUCH_DOWN,905,.28,.8125,640,960,0);
+    rgds_ui_cancel_touch(&u); /* focus/lid cancellation retires the contact */
+    r=rgds_ui_finger(&u,RGDS_TOUCH_UP,905,.28,.8125,640,960,0);
+    assert(r.swallowed&&u.exit_confirm==1);
+    rgds_ui_exit_cancel(&u);rgds_ui_request_exit(&u);
+    assert(rgds_ui_exit_button(&u,64)&&!u.exit_confirm); /* A on default CANCEL cancels */
+    rgds_ui_request_exit(&u);
+    assert(rgds_ui_exit_button(&u,128)&&!u.exit_confirm); /* B always cancels */
+    u.exit_confirm=3;u.exit_drawn=3;u.exit_restore_pending=1;
+    rgds_ui_begin(&u);
+    assert(!u.exit_confirm&&u.exit_drawn==-1&&!u.exit_restore_pending&&u.exit_contact==-1);
     puts("PASS: UI owner, touch isolation and deterministic menu repeat/release");
 }
 int main(void){
+    rgds_settings_set_resolution_mask(0x07);
+    assert(rgds_settings_resolution_available(0)&&rgds_settings_resolution_available(1)&&
+           rgds_settings_resolution_available(2)&&!rgds_settings_resolution_available(3));
+    rgds_settings_set_resolution_mask(0x0f);
+    for(int mode=0;mode<4;mode++)assert(rgds_settings_resolution_available(mode));
     struct RgdsDisplay lost={.pending=1};
     assert(!rgds_display_restore_context(&lost));
     assert(!rgds_display_pending(&lost));
@@ -245,6 +298,7 @@ int main(void){
     assert(rgds_platform_install_shutdown());
     isolate_host_gamecontrollers();
     assert(rgds_platform_open(1));
+    for(int mode=0;mode<4;mode++)assert(rgds_settings_resolution_available(mode));
     struct RgdsDisplayGeometry actual=rgds_platform_display_geometry();
     assert(actual.stacked_4_3&&actual.width==640&&actual.height==960);
     /* A virtual SDL game controller traverses discovery, SDL event delivery,
@@ -362,7 +416,14 @@ int main(void){
     push_mouse_click(20,10);
     rgds_platform_logic_input();
     assert(rgds_platform_menu_open());
-    mouse_click(275,219);assert(!rgds_platform_menu_open());
+    mouse_click(275,219); /* Clean draft: Apply is a no-op and closes without claiming a save. */
+    assert(!rgds_platform_menu_open());
+    uint64_t before_exit_cancel=rgds_platform_swap_requests();
+    rgds_platform_test_request_exit();
+    assert(rgds_platform_menu_open());
+    touch(SDL_FINGERDOWN,.70f,.8125f);touch(SDL_FINGERUP,.70f,.8125f); /* CANCEL */
+    rgds_platform_menu_tick();
+    assert(!rgds_platform_menu_open()&&rgds_platform_swap_requests()==before_exit_cancel+1);
     /* Keep the gameplay HUD export live across the focus/menu ticks above;
      * touch remains gated by the real play/HUD freshness policy. */
     gPortPlaySerial++;gPortHudSerial++;
@@ -379,6 +440,11 @@ int main(void){
     touch(SDL_FINGERDOWN,0.15f,0.94f);touch(SDL_FINGERUP,0.15f,0.94f);rgds_platform_logic_input();
     assert(gPortTouchOcarina==3&&PortInput_GetPad(NULL,NULL)==0);
     gPortPlaySerial++;gPortHudSerial++;gPortMinimap.serial++;rgds_platform_logic_input();
+    /* The first tick after scene/HUD ownership can legitimately publish the
+     * map cache. Let that boundary settle before measuring unchanged exports. */
+    uint64_t settle_uploads=rgds_platform_panel_stats().uploads;
+    gPortPlaySerial++;gPortHudSerial++;gPortMinimap.serial++;rgds_platform_logic_input();
+    assert(rgds_platform_panel_stats().uploads-settle_uploads<=1);
     uint64_t swaps_before_game_frame=rgds_platform_swap_requests();
     struct GfxRenderingAPI *a=&gfx_rgds_gles_api;a->start_frame();uint64_t key=((uint64_t)CCS_SHADE<<12)|((uint64_t)CCS_1<<28)|((uint64_t)CCS_COMB<<44)|((uint64_t)CCS_COMBA<<60);
     assert(a->create_and_load_new_shader(key,0));float v[39]={-.8f,-.8f,0,1,0,0,0,0,1,0,0,1,0, .8f,-.8f,0,1,0,0,0,0,1,0,0,1,0, 0,.8f,0,1,0,0,0,0,1,0,0,1,0};a->draw_triangles(v,39,1);gfx_rgds_window_api.swap_buffers_begin();
@@ -451,19 +517,23 @@ int main(void){
     rgds_platform_on_suspend();assert(rgds_platform_on_resume());
     assert(rgds_platform_menu_open());
     mouse_click(RGDS_MENU_TAB_X(RGDS_CAT_DISPLAY)+20,RGDS_MENU_TAB_Y+8); /* Display tab */
-    assert(rgds_settings_get(RGDS_RESOLUTION)==0);
-    mouse_click(270,54); /* Next resolution: 320x240 -> 480x360 */
-    mouse_click(270,104); /* Dithering toggle control */
-    mouse_click(275,219);assert(!rgds_platform_menu_open());
     assert(rgds_settings_get(RGDS_RESOLUTION)==1);
+    mouse_click(270,54); /* Next resolution: 480x360 -> 640x480 */
+    mouse_click(270,104); /* Dithering toggle control */
+    mouse_click(275,219);
+    assert(rgds_platform_menu_open()&&rgds_platform_test_settings_feedback()==RGDS_SETTINGS_FEEDBACK_SAVED);
+    mouse_click(40,219);assert(!rgds_platform_menu_open());
+    assert(rgds_settings_get(RGDS_RESOLUTION)==2);
     assert(rgds_settings_get(RGDS_DITHER)==0);
     FILE *platform_opts=fopen("options.txt","r");assert(platform_opts);
     char platform_buf[256];size_t platform_n=fread(platform_buf,1,sizeof(platform_buf)-1,platform_opts);
-    platform_buf[platform_n]=0;assert(!fclose(platform_opts)&&strstr(platform_buf,"resolution=1")&&
+    platform_buf[platform_n]=0;assert(!fclose(platform_opts)&&strstr(platform_buf,"resolution=2")&&
         strstr(platform_buf,"dithering=0"));
     assert(!unlink("options.txt"));
     static struct RgdsSettingsPanel settings;
     rgds_settings_panel_reset(&settings);
+    /* Deterministic starting point for the cycling top-HUD row below. */
+    assert(rgds_settings_set(RGDS_TOP_HUD,1));gPortHudTop=1;
     assert(!settings_tap(&settings,30,130)&&!settings.menu.open);
     rgds_settings_menu_open(&settings.menu);
     assert(settings_tap(&settings,RGDS_MENU_TAB_X(RGDS_CAT_GAME)+20,RGDS_MENU_TAB_Y+8)); /* Game */
@@ -502,7 +572,9 @@ int main(void){
         rgds_settings_menu_open(&settings.menu);
         assert(settings_tap(&settings,RGDS_MENU_TAB_X(RGDS_CAT_ADVANCED)+20,RGDS_MENU_TAB_Y+8)); /* Advanced */
         assert(settings_tap(&settings,270,60));
-        assert(settings_tap(&settings,275,219)&&!settings.menu.open);
+        assert(settings_tap(&settings,275,219)&&settings.menu.open&&
+               settings.menu.error==RGDS_SETTINGS_FEEDBACK_SAVED);
+        assert(settings_tap(&settings,40,219)&&!settings.menu.open);
         assert(rgds_settings_get(RGDS_OVERLAY)==mode&&rgds_perf_overlay_mode()==mode&&rgds_perf_overlay_enabled()==(mode!=0));
         assert(PortInput_GetPad(NULL,NULL)==0&&gPortTouchOcarina==0&&gPortTouchPage==-1);
         FILE *opts=fopen("options.txt","r");assert(opts);
@@ -513,18 +585,32 @@ int main(void){
     }
     rgds_settings_menu_open(&settings.menu);
     assert(settings_tap(&settings,RGDS_MENU_TAB_X(RGDS_CAT_GAME)+20,RGDS_MENU_TAB_Y+8)); /* Game */
-    assert(settings_tap(&settings,270,RGDS_MENU_LIST_Y+7)&&gPortHudTop==2); /* row 0: Upper HUD */
+    assert(settings_tap(&settings,270,RGDS_MENU_LIST_Y+7)&&gPortHudTop==1); /* draft is isolated */
+    assert(settings.menu.draft.value[RGDS_TOP_HUD]==2);
+    assert(settings_tap(&settings,275,219)&&settings.menu.open&&gPortHudTop==2);
+    assert(settings.menu.error==RGDS_SETTINGS_FEEDBACK_SAVED);
     assert(settings_tap(&settings,40,219)&&!settings.menu.open&&gPortHudTop==2);
     rgds_settings_menu_open(&settings.menu);
     assert(settings_tap(&settings,RGDS_MENU_TAB_X(RGDS_CAT_GAME)+20,RGDS_MENU_TAB_Y+8));
     assert(settings_tap(&settings,270,RGDS_MENU_LIST_Y+7));
-    assert(settings_tap(&settings,275,219)&&!settings.menu.open);
+    assert(settings_tap(&settings,275,219)&&settings.menu.open&&
+           settings.menu.error==RGDS_SETTINGS_FEEDBACK_SAVED);
+    assert(settings_tap(&settings,40,219)&&!settings.menu.open);
+    rgds_settings_menu_open(&settings.menu);
+    assert(settings_tap(&settings,RGDS_MENU_TAB_X(RGDS_CAT_GAME)+20,RGDS_MENU_TAB_Y+8));
+    assert(settings_tap(&settings,270,RGDS_MENU_LIST_Y+7));
+    assert(rgds_settings_menu_tap(&settings.menu,275,219,
+        "/definitely-not-created/options.txt",accept_settings_candidate,NULL));
+    assert(settings.menu.open&&settings.menu.error==RGDS_SETTINGS_FEEDBACK_SAVE_FAILED);
+    assert(settings_tap(&settings,40,219)&&!settings.menu.open);
     assert(rgds_settings_get(RGDS_TOP_HUD)==0&&gPortHudTop==0);
     assert(rgds_settings_load("options.txt")&&rgds_settings_get(RGDS_TOP_HUD)==0);
     rgds_settings_menu_open(&settings.menu);
     assert(settings_tap(&settings,RGDS_MENU_TAB_X(RGDS_CAT_GAME)+20,RGDS_MENU_TAB_Y+8));
     assert(settings_tap(&settings,270,RGDS_MENU_LIST_Y+7));
-    assert(settings_tap(&settings,275,219)&&!settings.menu.open);
+    assert(settings_tap(&settings,275,219)&&settings.menu.open&&
+           settings.menu.error==RGDS_SETTINGS_FEEDBACK_SAVED);
+    assert(settings_tap(&settings,40,219)&&!settings.menu.open);
     assert(rgds_settings_get(RGDS_TOP_HUD)==1&&gPortHudTop==1);
     assert(!unlink("options.txt")&&!chdir(cwd)&&!rmdir(temp));
     gPortPlaySerial++;gPortHudSerial++;gPortInCutscene=1;
@@ -716,6 +802,8 @@ int main(void){
     assert(rgds_gles_record_batch(v,alt,3)&&rgds_gles_record_seal());
     assert(rgds_platform_draw_pose(3));
     assert(!rgds_platform_should_quit());
+    rgds_platform_test_request_exit();
+    assert(!rgds_platform_should_quit()); /* modal cannot mask external stop */
     assert(raise(SIGTERM)==0&&rgds_platform_should_quit());
     assert(!rgds_platform_present_pose());
     rgds_gles_record_abort();

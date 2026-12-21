@@ -78,7 +78,9 @@ int rgds_settings_store_load(const char *path,struct RgdsSettings *out){
     else if(legacy_overlay>=0)next.value[RGDS_OVERLAY]=legacy_overlay?2:0;
     int complete_custom=custom_mask==(1<<RGDS_IMAGE_FIELDS)-1;
     if(!complete_custom)rgds_settings_remember_image(&next);
-    if(rgds_settings_image_matches(&next,RGDS_PRESET_ORIGINAL))next.active_preset=RGDS_PRESET_ORIGINAL;
+    if(saved_preset>=RGDS_PRESET_PERFORMANCE&&saved_preset<=RGDS_PRESET_QUALITY&&
+       rgds_settings_image_matches(&next,saved_preset))next.active_preset=saved_preset;
+    else if(rgds_settings_image_matches(&next,RGDS_PRESET_ORIGINAL))next.active_preset=RGDS_PRESET_ORIGINAL;
     else if(rgds_settings_image_matches(&next,RGDS_PRESET_RECOMMENDED))next.active_preset=RGDS_PRESET_RECOMMENDED;
     else if(complete_custom&&saved_preset==RGDS_PRESET_CUSTOM&&rgds_settings_image_matches(&next,saved_preset))
         next.active_preset=saved_preset;

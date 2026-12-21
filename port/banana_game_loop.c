@@ -14,7 +14,9 @@
 #include "runtime_audio.h"
 #include "runtime_telemetry.h"
 #include "rgds_settings.h"
+#include "platform_settings.h"
 #include "rgds_autosave.h"
+#include "rgds_panel.h"
 #include "native_diag.h"
 #include "runtime_capture.h"
 #include "logic_trace_timing.h"
@@ -133,6 +135,7 @@ int PortRgds_AutosaveSchedule(unsigned session,int slot,int mode,int player,
 void PortRgds_AutosaveComplete(int result){
 #ifdef RGDS_PRIVATE_AUTOSAVE
     (void)rgds_autosave_finish(&autosave_state,result==RGDS_SRAM_DURABLE);
+    rgds_panel_autosave_result(result==RGDS_SRAM_DURABLE);
     fprintf(stderr,"[autosave] persistence result=%d\n",result);
 #else
     (void)result;
@@ -303,7 +306,7 @@ static int logic_record(void *data){
         rgds_frame_clock_configure(&clock_state,rate);
         fprintf(stderr,"[native-frame] presentation_target=%u logic_target=20\n",rate);
     }
-    int resolution=rgds_settings_get(RGDS_RESOLUTION);
+    int resolution=rgds_platform_effective_resolution();
     if(resolution!=last_resolution||last_mode_rate!=(int)rate||
        last_mode_epoch!=clock_state.presentation_epoch){
         int w=0,h=0;

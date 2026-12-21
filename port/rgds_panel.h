@@ -36,6 +36,10 @@ struct RgdsPanel {
     int map_zoom, drawn_map_zoom, map_zoom_dirty;
     int show_enemy_hp, drawn_show_enemy_hp;
     int touch_lockout;
+    /* Brief visual acknowledgement of an accepted tap; never drives input. */
+    int tap_feedback_ticks,tap_feedback_x,tap_feedback_y,drawn_tap_feedback_ticks;
+    int drawn_tap_feedback_x,drawn_tap_feedback_y;
+    int drawn_save_notice;
     int last_link_age;
     int page_notice; /* 0 = none, 1 = age restricted */
     int drawn_page_notice;
@@ -62,6 +66,9 @@ struct RgdsPanel {
  * or when leaving normal play. Both run on the game owner thread. */
 void PortRgds_HudSessionBegin(void);
 void PortRgds_HudSessionEnd(void);
+/* Notify the owned lower panel after the canonical SRAM commit completes.
+ * Only a durable commit is displayed; non-durable results are ignored. */
+void rgds_panel_autosave_result(int durable);
 /* Reset scene data. A confirmed session retains only owned HUD bytes and
  * scalar values; maps and all input are retired. */
 void rgds_panel_init(struct RgdsPanel *p);

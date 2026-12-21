@@ -319,6 +319,24 @@ int main(void){test_integrated_audio_clock();struct RgdsFrameClock c;struct Fake
         }
     }
     puts("PASS: evenly spaced 20/30/60 Hz deadlines, no repeated poses, canonical depth render retained in 30 Hz mode");
+    /* Resolution is deliberately not a clock input: exercise the two
+     * requested display/rate pairs across a live transition and verify
+     * that only presentation history/cadence is re-anchored. */
+    struct Fake display_transition={.now=1000,.record_cost=1000000,.draw_cost=1000000};
+    rgds_frame_clock_init(&c,display_transition.now);
+    rgds_frame_clock_configure(&c,60); /* 480x360 */
+    for(int i=0;i<10;i++)assert(rgds_frame_clock_step(&c,&o,&display_transition));
+    assert(display_transition.updates==10&&display_transition.presents==30);
+    uint64_t transition_epoch=c.presentation_epoch;
+    rgds_frame_clock_resolution_changed(&c);
+    rgds_frame_clock_configure(&c,30); /* 640x480 */
+    assert(c.presentation_epoch==transition_epoch+2&&c.half_cadence==0);
+    assert(!c.interval_count&&!c.swap_interval_count&&!c.swap_lead_valid);
+    unsigned transition_swaps=display_transition.presents;
+    for(int i=0;i<10;i++)assert(rgds_frame_clock_step(&c,&o,&display_transition));
+    assert(display_transition.updates==20&&display_transition.presents-transition_swaps==15);
+    assert(c.canonical_draws==20&&c.logic_updates==20);
+    puts("PASS: synthetic 480x360/60 to 640x480/30 transition resets presentation history without changing 20 Hz logic");
     struct Fake paused={.now=1000,.record_cost=1000000,.draw_cost=1000000};
     rgds_frame_clock_init(&c,paused.now);
     rgds_frame_clock_configure(&c,30);

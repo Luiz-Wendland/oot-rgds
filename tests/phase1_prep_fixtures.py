@@ -18,6 +18,7 @@ sys.path.insert(0, str(ROOT / "tools"))
 from audit_package import check_package_tree, expected_members
 from native_bundle_format import ENTRY, HEADER, MAGIC
 import native_local_output
+import prepare_native
 from native_local_output import new_output
 from package_banana import prep_closure
 from prepare_native import verify_bundle, write_bundle
@@ -223,6 +224,27 @@ def test_storage_migration_saves_logs_and_checks(td):
     print("PASS: migration, rotating save backups, bounded logs, space check, interrupted prep recovery")
 
 
+def test_migration_with_only_active_sram(td):
+    data = td / "sram-only"
+    data.mkdir()
+    cache = data / "cache"
+    cache.mkdir()
+    cached_rom = cache / "baserom-decompressed.z64"
+    cached_rom.write_bytes(b"existing synthetic cache")
+    active = bytes(range(256)) * 128
+    (data / "oot-native.sram").write_bytes(active)
+
+    migrated = migrate_legacy_layout(data)
+
+    assert "oot-native.sram" in migrated
+    assert (data / "saves/oot-native.sram").read_bytes() == active
+    assert (data / "oot-native.sram").read_bytes() == active
+    assert not (data / "saves/oot-native.sram.bak.1").exists()
+    assert cached_rom.read_bytes() == b"existing synthetic cache"
+    assert not (data / "cache/external-data.bin").exists()
+    print("PASS: active-only SRAM migration preserves existing cache without inventing a backup")
+
+
 def test_rom_and_bundle_verification(td):
     # ROM inspection errors
     missing = td / "missing.z64"
@@ -313,6 +335,23 @@ def test_rom_and_bundle_verification(td):
     make_synthetic_elf(elf_path, [(".rgds_payload_vrom_0", 0x20001000, len(payload_bytes))])
     ok, reason = verify_bundle(bundle_path, recipe, elf_path, 4096)
     assert not ok
+
+    # A valid portable-cache check must authenticate the ELF/manifest once,
+    # not once in verify_recipe and again before reading the cache.
+    portable_bundle = td / "portable.bin"
+    row = {"address": 0x20000000, "size": 4, "sha256": "00" * 32}
+    recipe2 = {"format": 2, "ranges": [row]}
+    manifest = b"synthetic manifest"
+    identity = b"I" * 32
+    portable_bundle.write_bytes(bytes(HEADER.size + ENTRY.size + row["size"] + len(manifest)))
+    with patch.object(prepare_native, "verify_recipe",
+                      return_value=(object(), b"R" * 32, [row])) as recipe_check, \
+         patch.object(prepare_native.portable, "verify_trust",
+                      return_value=(identity, manifest)) as trust_check, \
+         patch.object(prepare_native.portable, "verify_cache"):
+        ok, reason = verify_bundle(portable_bundle, recipe2, elf_path, 4096)
+    assert ok, reason
+    assert recipe_check.call_count == 1 and trust_check.call_count == 1
     print("PASS: ROM error classification and bundle corruption/truncation/ELF mismatch detection")
 
 
