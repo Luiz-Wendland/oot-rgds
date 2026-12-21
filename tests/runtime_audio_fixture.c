@@ -6,7 +6,8 @@
 
 static uint64_t finish;
 static unsigned stage,observations,pumps,reads;
-void rgds_audio_observe_queue(void){assert(stage==0);observations++;stage=1;}
+static int queue_empty=1;
+int rgds_audio_observe_queue(void){assert(stage==0);observations++;stage=1;return queue_empty;}
 void rgds_diag_stage(enum RgdsDiagStage s){
     if(s==DIAG_AUDIO_TASK){assert(stage==1);stage=2;}
     else{assert(s==DIAG_WAIT&&stage==3);stage=4;}
@@ -20,6 +21,7 @@ int main(void){
     assert(a.audio_due==start&&!a.audio_last_pump);
     finish=start+10;
     rgds_runtime_audio_pump(&a,start,UINT64_MAX,1,1,1);
+    queue_empty=0;
     assert(a.audio_due==start+period&&a.audio_pumps==1&&a.audio_boundary_pumps==1);
     assert(a.audio_pump_ns==10&&a.audio_pump_peak==10&&!a.audio_gap_stall.calls);
     uint64_t now=start+period+200;

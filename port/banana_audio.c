@@ -141,14 +141,15 @@ int Port3ds_AudioQueuedFrames(void){if(!dev)return 0;unsigned q=SDL_GetQueuedAud
 /* One explicit observation just before a scheduled mixer call.
  * Only active (started, unpaused) queues contribute to the distribution.
  * This is neither an ALSA xrun count nor end-to-end device latency. */
-void rgds_audio_observe_queue(void){
-    if(!dev||!started||paused)return;
+int rgds_audio_observe_queue(void){
+    if(!dev||!started||paused)return 0;
     unsigned q=SDL_GetQueuedAudioSize(dev)/FRAME_BYTES;
     if(!queue_window.samples||q<queue_window.min_frames)queue_window.min_frames=q;
     if(q>queue_window.max_frames)queue_window.max_frames=q;
     queue_window.samples++;
     if(q<LOW_QUEUE_FRAMES)queue_window.low_samples++;
     if(!q)queue_window.empty_samples++;
+    return q==0;
 }
 struct RgdsAudioQueueWindow rgds_audio_take_queue_window(void){
     struct RgdsAudioQueueWindow out=queue_window;

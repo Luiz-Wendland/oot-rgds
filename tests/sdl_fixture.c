@@ -480,7 +480,7 @@ int main(void){
     assert(rgds_audio_stats().started);
     for(int i=0;i<100 && rgds_audio_stats().queued_frames>0;i++)SDL_Delay(10);
     assert(rgds_audio_stats().queued_frames==0&&Port3ds_AudioQueuedFrames()==0);
-    rgds_audio_observe_queue();
+    assert(rgds_audio_observe_queue()==1);
     struct RgdsAudioQueueWindow qw=rgds_audio_take_queue_window();
     assert(qw.samples==1&&qw.empty_samples==1&&qw.low_samples==1&&!qw.min_frames&&!qw.max_frames);
     assert(!rgds_audio_take_queue_window().samples);
@@ -502,7 +502,7 @@ int main(void){
         }
         assert(rgds_audio_stats().prime_completions==1);
         rgds_audio_set_paused(1);
-        rgds_audio_observe_queue();assert(!rgds_audio_take_queue_window().samples);
+        assert(rgds_audio_observe_queue()==0);assert(!rgds_audio_take_queue_window().samples);
         Port3ds_AudioSubmitAi(pcm,512);assert(rgds_audio_stats().submitted_frames==target);
         rgds_audio_resync();assert(!rgds_audio_stats().started&&!rgds_audio_stats().queued_frames);
         rgds_audio_set_paused(0);

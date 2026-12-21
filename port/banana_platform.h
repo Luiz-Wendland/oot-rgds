@@ -63,7 +63,7 @@ struct RgdsAudioQueueWindow {
     uint64_t samples,low_samples,empty_samples;
     unsigned min_frames,max_frames;
 };
-void rgds_audio_observe_queue(void);
+int rgds_audio_observe_queue(void);
 struct RgdsAudioQueueWindow rgds_audio_take_queue_window(void);
 struct RgdsAudioStats rgds_audio_stats(void);
 void rgds_audio_set_paused(int paused);

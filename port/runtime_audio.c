@@ -1,6 +1,9 @@
 #include "runtime_audio.h"
 #include "banana_platform.h"
 #include "native_diag.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
 
 extern void Port3ds_PumpAudio(void);
 extern uint64_t PortRgds_MonotonicNs(void);
@@ -13,6 +16,8 @@ void rgds_runtime_audio_rebase(struct RgdsRuntimeAudio *a,uint64_t now){
  * donor update, audio task, GL draw or swap. The existing mixer and AI
  * buffer ownership are unchanged. */
 void rgds_runtime_audio_pump(struct RgdsRuntimeAudio *a,uint64_t now,uint64_t until,int boundary,uint64_t tick,int audio_first){
+    static int trace_checked,trace_enabled;
+    uint64_t previous=a->audio_last_pump;
     uint64_t late=now-a->audio_due;
     if(late>a->audio_late_peak)a->audio_late_peak=late;
     if(a->audio_last_pump){
@@ -21,7 +26,16 @@ void rgds_runtime_audio_pump(struct RgdsRuntimeAudio *a,uint64_t now,uint64_t un
             a->audio_gap_peak=now-a->audio_last_pump;
     }
     a->audio_last_pump=now;
-    rgds_audio_observe_queue();
+    int queue_empty=rgds_audio_observe_queue();
+    if(!trace_checked){
+        const char *trace=getenv("RGDS_INPUT_TRACE");
+        trace_enabled=trace&&!strcmp(trace,"1");
+        trace_checked=1;
+    }
+    if(trace_enabled&&queue_empty)
+        fprintf(stderr,"[native-audio-empty] tick=%llu gap_ms=%.3f\n",
+                (unsigned long long)tick,
+                previous&&now>=previous?(now-previous)/1e6:0.0);
     rgds_diag_stage(DIAG_AUDIO_TASK);Port3ds_PumpAudio();rgds_diag_stage(DIAG_WAIT);
     uint64_t end=PortRgds_MonotonicNs(),cost=end>=now?end-now:0;
     rgds_stall_note(&a->audio_pump_stall,now,end,tick,0,0);
