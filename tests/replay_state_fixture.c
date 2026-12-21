@@ -5,7 +5,7 @@
 
 /* Model the GL observations made by one ordered replay scope. Inactive
  * samplers must not destroy the actual unit bindings. */
-static unsigned uses,uniforms,binds,samplers,viewports,scissors,depthfuncs,depthmasks,offsets,blends;
+static unsigned uses,uniforms,binds,activations,samplers,viewports,scissors,depthfuncs,depthmasks,offsets,blends;
 static GLuint active,program,tex[2],samp[2];
 static int rect[4],sc[4],last_pose,last_dither,last_dither_width;
 static GLenum last_depth,last_src,last_dst;
@@ -13,7 +13,7 @@ static void use(GLuint id){uses++;program=id;}
 static void ui(GLint loc,GLint v){uniforms++;if(loc==1)last_pose=v;if(loc==2)last_dither=v;if(loc==3)last_dither_width=v;}
 static void uf(GLint loc,GLfloat v){(void)loc;(void)v;uniforms++;}
 static void u4(GLint loc,GLfloat a,GLfloat b,GLfloat c,GLfloat d){(void)loc;(void)a;(void)b;(void)c;(void)d;uniforms++;}
-static void act(GLenum e){assert(e==GL_TEXTURE0||e==GL_TEXTURE0+1);active=e-GL_TEXTURE0;}
+static void act(GLenum e){assert(e==GL_TEXTURE0||e==GL_TEXTURE0+1);active=e-GL_TEXTURE0;activations++;}
 static void bind(GLenum e,GLuint id){assert(e==GL_TEXTURE_2D);tex[active]=id;binds++;}
 static void sampler(GLuint u,GLuint id){assert(u<2);samp[u]=id;samplers++;}
 static void vp(GLint x,GLint y,GLsizei w,GLsizei h){rect[0]=x;rect[1]=y;rect[2]=w;rect[3]=h;viewports++;}
@@ -66,13 +66,31 @@ int main(void){
     rgds_replay_apply(&ctx,&changed,&again,2,&upper,&scope,a,GPU_PROBE_EXACT);
     assert(uses==3&&binds==1&&samplers==2&&samp[0]==108);
     assert(stats.replay_texture_bind_skips==2);
+    struct ReplayBatch two_units=changed;
+    two_units.tex[1]=(struct Tex){.id=31,.w=4,.h=4,.cms=1,.cmt=1};
+    rgds_replay_apply(&ctx,&two_units,&changed,2,&upper,&scope,a,GPU_PROBE_EXACT);
+    assert(active==1&&tex[0]==21&&tex[1]==31&&activations==2);
+    struct ReplayBatch return_unit=two_units;
+    return_unit.tex[0].id=22;return_unit.tex[1].id=0;
+    rgds_replay_apply(&ctx,&return_unit,&two_units,2,&upper,&scope,a,GPU_PROBE_EXACT);
+    assert(active==0&&tex[0]==22&&tex[1]==31&&activations==3);
+    /* DEC target entry/exit may force unit zero. Invalidate only that
+     * observation; returning to unit one must issue ActiveTexture again. */
+    rgds_replay_invalidate_active_texture(&scope);
+    act(GL_TEXTURE0);
+    struct ReplayBatch dec_return=return_unit;
+    dec_return.tex[1].id=32;
+    rgds_replay_apply(&ctx,&dec_return,&return_unit,2,&upper,&scope,a,GPU_PROBE_EXACT);
+    assert(active==1&&tex[0]==22&&tex[1]==32&&activations==5&&binds==4);
     /* New target/pose: discard all per-program and texture observations. */
+    unsigned binds_before_reset=binds,activations_before_reset=activations;
     memset(&scope,0,sizeof scope);ctx.dither_disabled=1;
     rgds_replay_apply(&ctx,&first,NULL,3,NULL,&scope,a,GPU_PROBE_EXACT);
-    assert(uses==4&&binds==2&&samplers==3&&last_pose==0&&last_dither==31&&last_dither_width==0);
+    assert(uses==4&&binds==binds_before_reset+1&&samplers==4&&
+           activations==activations_before_reset+1&&last_pose==0&&last_dither==31&&last_dither_width==0);
     assert(viewports==2&&rect[0]==1&&rect[1]==2&&rect[2]==319&&rect[3]==238);
     assert(scissors==2&&sc[2]==320&&sc[3]==240);
     assert(depthfuncs==2&&depthmasks==2&&offsets==2&&blends==4);
-    puts("PASS: scoped uniform revisits, inactive sampler continuity, independent wrap updates and new-pass reset");
+    puts("PASS: scoped uniform revisits, inactive samplers, active-unit suppression, DEC invalidation and pass reset");
     return 0;
 }

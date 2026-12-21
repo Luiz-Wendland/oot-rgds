@@ -13,7 +13,12 @@
 struct ReplayScope {
     const struct ReplayBatch *by_program[RGDS_SHADER_INDEX_LIMIT];
     const struct Tex *tex[2];
+    unsigned active_texture;
+    int active_texture_known;
 };
+static inline void rgds_replay_invalidate_active_texture(struct ReplayScope *scope){
+    scope->active_texture_known=0;
+}
 
 /* Borrowed state for exactly one target pass. No copy of context/programs
  * or record. The owner resets ReplayScope at every existing pass boundary. */

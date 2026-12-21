@@ -649,7 +649,12 @@ static int submit_replay_batch(const struct ReplayBatch *b,const struct ReplayBa
     if(!p)return 0;
     uint32_t target_flags=b->program->flags;
     if(mode==GPU_PROBE_DEC_MAIN)target_flags&=~RGDS_SHADER_OPT_DECAL_COMPARE;
+    int decal_was_active=targets.decal_active;
+    GLuint decal_was_original=targets.decal_original;
     if(!select_decal_target(target_flags,upper,b->preview))return 0;
+    if(decal_was_active!=targets.decal_active||
+       (decal_was_active&&targets.decal_active&&decal_was_original!=targets.decal_original))
+        rgds_replay_invalidate_active_texture(scope);
 #ifdef RGDS_HOST_SHADER_AUDIT
     audit_filter(p,b->tex[0].filter,b->tex[1].filter);
 #endif

@@ -21,6 +21,13 @@ static int replay_same_wrap(const struct Tex *a,const struct Tex *b){
     return a->id==b->id&&rgds_texture_wrap(a->cms)==rgds_texture_wrap(b->cms)&&rgds_texture_wrap(a->cmt)==rgds_texture_wrap(b->cmt);
 }
 #define REPLAY_GL(expr) do{expr;ctx->stats->replay_batch_state_calls++;}while(0)
+static inline void bind_scoped(const struct RgdsReplayContext *ctx,struct ReplayScope *scope,unsigned unit,GLuint t){
+    if(!scope->active_texture_known||scope->active_texture!=unit){
+        REPLAY_GL(ctx->gl->ActiveTexture(GL_TEXTURE0+unit));
+        scope->active_texture=unit;scope->active_texture_known=1;
+    }
+    REPLAY_GL(ctx->gl->BindTexture(GL_TEXTURE_2D,t));
+}
 static void replay_rect(const struct RgdsReplayContext *ctx,const int r[4],const struct UpperTarget *upper,int scissor_test){
     int x=r[0],y=r[1],w=r[2],h=r[3];
     if(upper){
@@ -100,7 +107,7 @@ void rgds_replay_apply(const struct RgdsReplayContext *ctx,const struct ReplayBa
         }else{
             const struct Tex *last=scope->tex[u];
             if(!last||now->id!=last->id){
-                bind(ctx,u,now->id);ctx->stats->replay_batch_state_calls+=2;
+                bind_scoped(ctx,scope,u,now->id);
             }else if(old_need)ctx->stats->replay_texture_bind_skips++;
             if(!last||rgds_texture_wrap(now->cms)!=rgds_texture_wrap(last->cms)||rgds_texture_wrap(now->cmt)!=rgds_texture_wrap(last->cmt)){
                 REPLAY_GL(bind_sampler(ctx,u,now->cms,now->cmt));
