@@ -31,17 +31,20 @@ with tempfile.TemporaryDirectory(prefix="launcher fixture with spaces ") as td:
     assert result.returncode!=0,result.stderr
 fn=script[script.index("restore_lower_panel() {"):script.index("printf '[launcher] launch start")]
 with tempfile.TemporaryDirectory() as td:
-    d=Path(td);helper=d/"one-panel";log=d/"calls"
-    helper.write_text('one_panel_dark(){ printf "dark %s\\n" "$1" >> "$CALLS"; return "${DARK_RC:-0}"; }\none_panel_restore(){ printf "restore\\n" >> "$CALLS"; }\n')
-    env=dict(os.environ,CALLS=str(log),BANANA_SECOND="1")
+    d=Path(td);helper=d/"one-panel";log=d/"calls";power=d/"bl_power"
+    helper.write_text('one_panel_dark(){ printf "dark %s <%s>\\n" "$1" "$2" >> "$CALLS"; printf "4\\n" > "$POWER"; if [ "$2" = follow ]; then printf "follow\\n" >> "$CALLS"; fi; return "${DARK_RC:-0}"; }\none_panel_restore(){ printf "restore\\n" >> "$CALLS"; printf "0\\n" > "$POWER"; }\n')
+    env=dict(os.environ,CALLS=str(log),POWER=str(power),BANANA_SECOND="1")
     def run(extra,second="1"):
-        subprocess.run(["bash","-eu","-c",fn+'\nrestore_lower_panel before-prepare "$1"',"fixture",str(helper)],env=dict(env,BANANA_SECOND=second,**extra),check=True)
+        result=subprocess.run(["bash","-eu","-c",fn+'\nrestore_lower_panel before-prepare "$1"',"fixture",str(helper)],env=dict(env,BANANA_SECOND=second,**extra),capture_output=True,text=True)
+        assert result.returncode==0,(result.returncode,result.stdout,result.stderr)
+        assert not result.stderr,result.stderr
+        assert power.read_text()=="0\n",power.read_text()
     run({})
-    assert log.read_text()=="dark top\nrestore\n"
+    assert log.read_text()=="dark top <>\nrestore\n"
     log.unlink()
     run({},second="0");assert not log.exists()
     run({"DARK_RC":"1"})
-    assert log.read_text()=="dark top\nrestore\n"
+    assert log.read_text()=="dark top <>\nrestore\n"
     log.unlink();helper.unlink()
     run({});assert not log.exists()
 # Exercise the actual diagnostic launcher, not a duplicate of the

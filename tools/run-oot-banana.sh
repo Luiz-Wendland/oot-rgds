@@ -101,7 +101,7 @@ restore_lower_panel() {
         . "$helper" || exit 1
         declare -F one_panel_dark >/dev/null && declare -F one_panel_restore >/dev/null || exit 1
         dark_rc=0
-        one_panel_dark top || dark_rc=$?
+        one_panel_dark top '' || dark_rc=$?
         one_panel_restore || exit 1
         exit "$dark_rc"
     ); then
