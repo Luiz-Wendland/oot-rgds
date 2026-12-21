@@ -25,7 +25,7 @@ materialize the pinned source into an ignored local checkout:
     python3 tools/native_workspace.py verify
 
 Preparation applies `native-base.diff` once and checks its Git tree against
-`6a5f6f5dedcb66128fcae62c485fcd27695ecb78`. The receipt records the base SHA-256. Use a fresh checkout
+`211bc7b86cad753052688082ae22f8198848004a`. The receipt records the base SHA-256. Use a fresh checkout
 and receipt when migrating from schema 1. Only `--compare-legacy` replays
 the historical series in a separate checkout. That checkout must reproduce
 `f70158ddd392006db6b6318ad7d7b80d3040c27a` (89 inputs at `1580acb`).
@@ -95,7 +95,15 @@ It also owns START-skip eligibility for one-point cutscenes and destination comm
 `src/audio/internal/load.c` delegates sample DMA slot policy, synchronous PI
 admission, audio table validation and cache sizing to `port/native_audio.c`.
 `port/native_audio.c` also owns AudioCmd scalar/pointer packing, full-ring
-rejection and 32-bit queue payload decoding; `thread.c` keeps only dispatch.
+rejection and queue payload decoding. Pristine `thread.c` uses a force-included
+`native_audio_thread.h`: weak command producers are overridden by the native
+strong definitions and receives use the compiler's destination object size.
+Known four-byte destinations receive scalar values, pointer-sized destinations
+retain the complete message, and unknown sizes fault rather than risking an
+overwrite. The native synchronous frame drain faults on missing completions;
+the diagnostic counts frame completions already drained in the current task.
+The binding depends on compiler object-size inference and must be
+validated with the actual target toolchain and the receive fixture.
 `port/rgds_tmem.h` owns physical texture storage, validity, bank ordering,
 revision tracking, gather, source-row staging and decoder capacity checks; the
 renderer supplies only a typed view of the current tile.

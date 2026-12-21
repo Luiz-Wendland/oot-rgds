@@ -148,10 +148,13 @@ PY
 
 # The scalar receive bug is independent of ROM extraction. Compile the actual
 # patched donor functions and exercise their word decoding under AArch64 QEMU.
-if grep -E 'osRecvMesg.*\(OSMesg\*\)&(sp4C|sp1C|specId|preloadIndex|sp20)' \
-    "$donor/src/audio/internal/thread.c" "$donor/src/audio/internal/load.c"; then
-    echo 'unsafe scalar queue receive remains' >&2; exit 1
+if grep -E 'osRecvMesg.*\(OSMesg\*\)&(preloadIndex|sp20)' "$donor/src/audio/internal/load.c"; then
+    echo 'unsafe load scalar queue receive remains' >&2; exit 1
 fi
+donor_options src/audio/internal/thread.c
+[[ " ${extra[*]} " == *" -include $repo/port/native_audio_thread.h "* ]] || {
+    echo 'missing native audio thread binding' >&2; exit 1;
+}
 "$cc" "${flags[@]}" -ffunction-sections -fdata-sections \
     -c "$repo/port/native_soundfont.c" -o "$tmp/soundfont.o"
 "$cc" "${flags[@]}" -ffunction-sections -fdata-sections \
@@ -167,9 +170,15 @@ for src in font64 font64_cache; do
     "$cc" -std=c11 -O2 -Wall -Wextra -Werror -ffunction-sections -fdata-sections \
         -c "$repo/port/$src.c" -o "$tmp/$src.o"
 done
-"${cc}" -static -no-pie -Wl,--gc-sections "$tmp/queues.o" "$tmp/thread.o" "$tmp/load.o" "$tmp/native_audio.o" "$tmp/soundfont.o" "$tmp/font64.o" "$tmp/font64_cache.o" -o "$tmp/queues"
+donor_options src/audio/internal/thread.c
+"$cc" "${flags[@]}" "${extra[@]}" -c "$repo/tests/native-audio-receive.c" -o "$tmp/receive.o"
+"${cc}" -static -no-pie -Wl,--gc-sections "$tmp/receive.o" "$tmp/queues.o" "$tmp/thread.o" "$tmp/load.o" "$tmp/native_audio.o" "$tmp/soundfont.o" "$tmp/font64.o" "$tmp/font64_cache.o" -o "$tmp/queues"
 qemu-aarch64 "$tmp/queues"
-echo 'PASS: donor ARM64 scalar audio queue messages'
+status=0
+qemu-aarch64 "$tmp/queues" missing >"$tmp/frame.log" 2>&1 || status=$?
+test "$status" -ge 128
+grep -Fq '[native-audio] FRAME vrom=00000000 size=00000002:' "$tmp/frame.log"
+echo 'PASS: donor ARM64 scalar and pointer queue messages and missing frame fault'
 
 # Decode synthetic N64 data with the reused bounded decoder, then compile its
 # exact native layouts against the pinned donor headers.

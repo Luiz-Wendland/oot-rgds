@@ -182,6 +182,7 @@ def compiled_report(root,donor,available,expected):
     for unit,native,original in (
             ("audio/internal/seqplayer","rgds_audio_mix_player","Audio_SequencePlayerProcessSound"),
             ("audio/internal/playback","rgds_audio_envelope","Audio_AdsrUpdate"),
+            ("audio/internal/thread","rgds_audio_recv_mesg","osRecvMesg"),
             ("code/z_skelanime","PortRgds_MappedFileBase",None),
             ("overlays/actors/ovl_En_Kakasi2/z_en_kakasi2","PortRgds_InstantScarecrowEnabled",None),
             ("overlays/actors/ovl_Obj_Oshihiki/z_obj_oshihiki","PortRgds_FastBlockPushEnabled",None),
@@ -216,6 +217,14 @@ def compiled_report(root,donor,available,expected):
     for unit,binding in (("src/code/z_scene",2),("native/native_scene",1)):
         names={s[0] for s in Elf(build/(unit+".o")).symbols() if s[5] and s[3]==2 and s[4]==binding}
         require(set("Object_SpawnPersistent Object_InitContext Object_UpdateEntries Object_IsLoaded func_800981B8 func_800982FC Scene_ExecuteCommands Scene_CommandObjectList Scene_CommandCutsceneData".split()) <= names,"incorrect scene binding: "+unit)
+    for unit,binding in (("src/audio/internal/thread",2),("native/native_audio",1)):
+        names={s[0] for s in Elf(build/(unit+".o")).symbols() if s[5] and s[3]==2 and s[4]==binding}
+        require(set("AudioThread_QueueCmd AudioThread_QueueCmdF32 AudioThread_QueueCmdS32 AudioThread_QueueCmdS8 AudioThread_QueueCmdU16".split()) <= names,
+                "incorrect audio command binding: "+unit)
+    thread_obj=build/"src/audio/internal/thread.o"
+    targets,deps=dep_paths(thread_obj.with_suffix(".d").read_text(),donor)
+    require(targets==[thread_obj.resolve()] and (root/"port/native_audio_thread.h").resolve() in deps,
+            "missing audio thread force include")
     selector=(root/"port/native_donor_paths.h").resolve()
     for name in DONOR_PATHS | DONOR_HOST:
         obj=build/Path(name).with_suffix(".o")

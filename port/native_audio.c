@@ -296,3 +296,86 @@ void rgds_audio_queue_cmd(AudioCmd *cmd, u8 *writePos, u8 *readPos,
     (*writePos)++;
     if (*writePos == *readPos) (*writePos)--;
 }
+
+/* Native audio-thread transport. The donor's src/audio/internal/thread.c
+ * stays pristine: port/native_audio_thread.h is force-included there,
+ * demotes its packers to weak symbols and routes receives through
+ * rgds_audio_recv_mesg below. Prototypes mirror the donor definitions. */
+void AudioThread_QueueCmd(u32 opArgs, void **data);
+void AudioThread_QueueCmdF32(u32 opArgs, f32 data);
+void AudioThread_QueueCmdS32(u32 opArgs, s32 data);
+void AudioThread_QueueCmdS8(u32 opArgs, s8 data);
+void AudioThread_QueueCmdU16(u32 opArgs, u16 data);
+
+/* The guest AudioCmd packs a 32-bit payload where the donor API hands a
+ * pointer-sized slot. Scalar callers pass a 4-byte value; never copy it
+ * as a void** on LP64. Ring admission stays the donor's. */
+static void rgds_audio_queue_cmd_slot(u32 opArgs, const void *data, s32 scalar) {
+    rgds_audio_queue_cmd(&gAudioCtx.threadCmdBuf[gAudioCtx.threadCmdWritePos & 0xFF],
+                         &gAudioCtx.threadCmdWritePos, &gAudioCtx.threadCmdReadPos,
+                         opArgs, data, scalar);
+}
+
+void AudioThread_QueueCmd(u32 opArgs, void **data) {
+    rgds_audio_queue_cmd_slot(opArgs, data, 0);
+}
+
+void AudioThread_QueueCmdF32(u32 opArgs, f32 data) {
+    rgds_audio_queue_cmd_slot(opArgs, &data, 1);
+}
+
+void AudioThread_QueueCmdS32(u32 opArgs, s32 data) {
+    rgds_audio_queue_cmd_slot(opArgs, &data, 1);
+}
+
+void AudioThread_QueueCmdS8(u32 opArgs, s8 data) {
+    /* asSbyte reads the union's first byte: the little-endian low byte,
+     * not the guest's big-endian << 0x18 placement. */
+    u32 uData = (u8)data;
+    rgds_audio_queue_cmd_slot(opArgs, &uData, 1);
+}
+
+void AudioThread_QueueCmdU16(u32 opArgs, u16 data) {
+    /* asUShort reads the union's first two bytes. */
+    u32 uData = data;
+    rgds_audio_queue_cmd_slot(opArgs, &uData, 1);
+}
+
+/* The pristine donor receives into both 32-bit guest scalars and native
+ * OSMesg objects. Receive into a temporary and copy the destination width.
+ * A blocking frame drain with no completion left means an accepted PI
+ * request never completed: fault instead of waiting. */
+s32 rgds_audio_recv_mesg(OSMesgQueue *queue, OSMesg *msg, s32 flags, size_t size) {
+    static u32 frame;
+    static s32 drained;
+    static s32 haveFrame;
+    s32 frameQueue = queue == &gAudioCtx.curAudioFrameDmaQueue;
+    OSMesg value;
+    s32 ret;
+    if (frameQueue && (!haveFrame || frame != gAudioCtx.totalTaskCount)) {
+        frame = gAudioCtx.totalTaskCount;
+        drained = 0;
+        haveFrame = 1;
+    }
+    if (msg && size != sizeof(u32) && size != sizeof(OSMesg))
+        PortRgds_AudioDmaFault("RECV", 0, 0, "unknown audio receive destination size");
+    ret = osRecvMesg(queue, &value, flags);
+    if (ret != 0) {
+        if (frameQueue && flags == OS_MESG_BLOCK) {
+            s32 missing = gAudioCtx.curAudioFrameDmaCount - drained;
+            PortRgds_AudioDmaFault("FRAME", 0, missing > 0 ? (u32)missing : 0,
+                                   "missing frame PI completions");
+        }
+        return ret;
+    }
+    if (frameQueue && flags == OS_MESG_NOBLOCK) drained++;
+    if (msg) {
+        if (size == sizeof(u32)) {
+            u32 payload = (u32)(uintptr_t)value;
+            __builtin_memcpy(msg, &payload, sizeof(payload));
+        } else {
+            __builtin_memcpy(msg, &value, sizeof(value));
+        }
+    }
+    return 0;
+}

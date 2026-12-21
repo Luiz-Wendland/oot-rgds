@@ -236,6 +236,7 @@ BIND_src/overlays/actors/ovl_En_Zo/z_en_zo.c := -DRGDS_ZORA_HINT -include $(NATI
 BIND_src/overlays/actors/ovl_En_Dnt_Demo/z_en_dnt_demo.c := -DRGDS_FOREST_STAGE -include $(NATIVE_ROOT)/port/native_actor_flags.h
 BIND_src/audio/internal/seqplayer.c := -DAudio_SequencePlayerProcessSound=rgds_audio_mix_player
 BIND_src/audio/internal/playback.c := -DAudio_AdsrUpdate=rgds_audio_envelope
+BIND_src/audio/internal/thread.c := -include $(NATIVE_ROOT)/port/native_audio_thread.h
 BOUND_SRCS := $(sort $(foreach src,$(GAME_DECOMP),$(if $(BIND_$(src)),$(src))))
 $(foreach src,$(BOUND_SRCS),$(eval $(BUILD)/$(src:.c=.o): private CC_FLAGS += $(BIND_$(src))))
 .PHONY: native-service-bindings
