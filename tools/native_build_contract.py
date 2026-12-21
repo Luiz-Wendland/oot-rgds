@@ -15,6 +15,7 @@ from elfmini import Elf
 
 ROOT=Path(__file__).resolve().parents[1]
 DONOR_PATHS=set("""
+src/code/z_map_exp.c
 src/code/z_map_mark.c
 src/code/z_vr_box_draw.c
 src/code/main.c
@@ -34,7 +35,7 @@ src/libultra/gu/cosf.c
 src/libultra/gu/sinf.c
 """.split())
 AUDIO_TABLES={"native_samplebank_table","native_sequence_table","native_soundfont_table"}
-GAME_LOCAL={"native_slot_io","native_os","native_graph","native_panel_state","native_font","native_gameplay"}|AUDIO_TABLES|set("native_matrix native_retail_dd native_audio_heap native_scheduler".split())|{"native_system_arena","native_syscfb","native_dma","native_cutscene","native_soundfont","native_play_hud","native_dialogue","native_save_session","native_camera","native_room","native_scene","native_audio"}
+GAME_LOCAL={"native_slot_io","native_os","native_graph","native_panel_state","native_font","native_gameplay"}|AUDIO_TABLES|set("native_matrix native_retail_dd native_audio_heap native_scheduler".split())|{"native_system_arena","native_syscfb","native_dma","native_cutscene","native_soundfont","native_play_hud","native_dialogue","native_save_session","native_camera","native_camera_normal1","native_camera_unique1","native_camera_drift","native_camera_surface_bind","native_room","native_scene","native_audio","native_water_spawn","native_map_upper_bind"}
 PLAN_ONLY=set("native_vrom native_vrom_lookup native_texture_order native_messages".split())
 NATIVE_ONLY=set(("native_room_jpeg native_depth banana_game_loop runtime_capture runtime_audio runtime_telemetry banana_main "
     "native_cartridge native_sram native_lowmem native_arena font64 font64_cache native_printf native_diag native_external_boot "
@@ -76,10 +77,16 @@ REQUIRED_HEADERS={
     "native_slot_io":("include/save.h","include/sram.h","include/ss_sram.h"),
     "native_save_session":("include/play_state.h","include/sram.h","include/save.h"),
     "native_camera":("include/play_state.h","include/camera.h","include/olib.h"),
+    "native_camera_normal1":("include/play_state.h","include/camera.h","include/olib.h","include/save.h","include/player.h"),
+    "native_camera_unique1":("include/play_state.h","include/camera.h","include/olib.h","include/save.h","include/player.h"),
+    "native_camera_drift":("include/camera.h","include/olib.h"),
+    "native_camera_surface_bind":("include/camera.h","include/play_state.h"),
     "native_scene":("include/play_state.h","include/scene.h","include/object.h"),
     "native_room":("include/play_state.h","include/room.h","include/object.h"),
     "native_audio":("include/audio.h",),
+    "native_map_upper_bind":(ROOT/"port/abi/port_minimap.h","include/play_state.h","include/map.h","include/save.h"),
     "native_dma":("include/dma.h","include/ultra64.h"),
+    "native_water_spawn":("include/play_state.h","include/player.h","src/overlays/actors/ovl_En_Encount1/z_en_encount1.h",ROOT/"port/rgds_fix_rules.h",ROOT/"port/rgds_settings.h"),
     "gfx_rgds_gles":("port/src/gfx/gfx_rendering_api.h",ROOT/"port/abi/gfx_cc.h"),
     "banana_platform":("port/src/gfx/gfx_window_manager_api.h",),
     "rgds_panel":(ROOT/"port/abi/port_minimap.h",),
@@ -221,10 +228,22 @@ def compiled_report(root,donor,available,expected):
         names={s[0] for s in Elf(build/(unit+".o")).symbols() if s[5] and s[3]==2 and s[4]==binding}
         require(set("AudioThread_QueueCmd AudioThread_QueueCmdF32 AudioThread_QueueCmdS32 AudioThread_QueueCmdS8 AudioThread_QueueCmdU16".split()) <= names,
                 "incorrect audio command binding: "+unit)
+    for unit,binding in (("src/overlays/actors/ovl_En_Encount1/z_en_encount1",2),("native/native_water_spawn",1)):
+        require(any(s[0]=="EnEncount1_SpawnStalchildOrWolfos" and s[5] and s[3]==2 and s[4]==binding
+                    for s in Elf(build/(unit+".o")).symbols()),
+                "incorrect water spawn binding: "+unit)
+    for unit,binding in (("src/code/z_map_exp",2),("native/native_map_upper_bind",1)):
+        require(any(s[0]=="Minimap_Draw" and s[5] and s[3]==2 and s[4]==binding
+                    for s in Elf(build/(unit+".o")).symbols()),
+                "incorrect map upper binding: "+unit+":Minimap_Draw")
     thread_obj=build/"src/audio/internal/thread.o"
     targets,deps=dep_paths(thread_obj.with_suffix(".d").read_text(),donor)
     require(targets==[thread_obj.resolve()] and (root/"port/native_audio_thread.h").resolve() in deps,
             "missing audio thread force include")
+    water_obj=build/"src/overlays/actors/ovl_En_Encount1/z_en_encount1.o"
+    targets,deps=dep_paths(water_obj.with_suffix(".d").read_text(),donor)
+    require(targets==[water_obj.resolve()] and (root/"port/native_water_spawn.h").resolve() in deps,
+            "missing water spawn force include")
     selector=(root/"port/native_donor_paths.h").resolve()
     for name in DONOR_PATHS | DONOR_HOST:
         obj=build/Path(name).with_suffix(".o")

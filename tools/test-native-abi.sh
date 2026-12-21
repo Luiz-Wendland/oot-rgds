@@ -54,6 +54,7 @@ echo 'PASS: actual donor ARM64 Gfx relocations, SceneCmd overlays, S2DEX, Acmd a
 # the real native Main translation unit, without ROM or extracted assets.
 source "$repo/tools/native-donor-options.sh"
 source "$repo/tools/test-native-dampe.sh"
+python3 "$repo/tests/donor_miyoo_fixes_fixture.py" "$donor"
 donor_options src/code/main.c
 mkdir -p "$tmp/plan/generated"
 cp "$donor/port/include/3ds_segment_consts.h" "$tmp/plan/generated/3ds_segment_consts.h"
@@ -364,3 +365,7 @@ for bad in pointer end frame odd limbs; do
     test "$status" -ge 128
 done
 echo 'PASS: real native Link animation 0x86-byte frames copied from relocated pointers and completion consumed'
+
+# Water spawn binding on AArch64/QEMU: run the full differential, provenance,
+# weak/strong ELF binding, and negative-control suite with this toolchain.
+AARCH64_CC="$cc" QEMU_AARCH64="$qemu" bash "$repo/tools/test-water-terra.sh" "$donor"
