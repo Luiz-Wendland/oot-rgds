@@ -208,6 +208,26 @@ int main(void){
     assert(PortInput_GetPad(NULL,NULL)==0x1000u); /* Start down */
     virtual_button(pad,6,0);rgds_platform_logic_input();
     assert(PortInput_GetPad(NULL,NULL)==0); /* Start up */
+    /* Focus suspends delivery. A release observed while unfocused must not
+     * leak on resume, and a fresh Start press must still reach game input. */
+    SDL_Event focus={0};
+    focus.type=SDL_WINDOWEVENT;focus.window.type=SDL_WINDOWEVENT;
+    focus.window.event=SDL_WINDOWEVENT_FOCUS_LOST;
+    assert(SDL_PushEvent(&focus)==1);
+    rgds_platform_logic_input();
+    assert(PortInput_GetPad(NULL,NULL)==0);
+    virtual_button(pad,6,1);rgds_platform_logic_input();
+    assert(PortInput_GetPad(NULL,NULL)==0); /* Held input stays suspended. */
+    virtual_button(pad,6,0);rgds_platform_logic_input();
+    assert(PortInput_GetPad(NULL,NULL)==0); /* Release cannot leak. */
+    focus.window.event=SDL_WINDOWEVENT_FOCUS_GAINED;
+    assert(SDL_PushEvent(&focus)==1);
+    rgds_platform_logic_input();
+    assert(PortInput_GetPad(NULL,NULL)==0); /* No stale Start after resume. */
+    virtual_button(pad,6,1);rgds_platform_logic_input();
+    assert(PortInput_GetPad(NULL,NULL)==0x1000u); /* Fresh Start arrives. */
+    virtual_button(pad,6,0);rgds_platform_logic_input();
+    assert(PortInput_GetPad(NULL,NULL)==0);
 
     /* RT and D-pad-down share N64 C-down (0x0004). Prove the trigger
      * independently while every button and the other trigger are neutral. */
