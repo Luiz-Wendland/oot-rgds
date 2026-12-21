@@ -110,9 +110,11 @@ unsigned rgds_controller_menu_buttons(const struct RgdsController *c,int raw){
 
 void rgds_controller_button_event(struct RgdsController *c,int32_t instance,
                                   unsigned key,int down,int allow_latch,int trace){
+    if(trace)fprintf(stderr,"[physical-button] instance=%d sdl=%u down=%d selected=%d latch_active=%d latch_instance=%d instance_match=%d allow_latch=%d builtin=%d\n",
+                     (int)instance,key,down,c->handle!=NULL,c->latch.active,
+                     (int)c->latch.instance,c->latch.active&&instance==c->latch.instance,
+                     allow_latch,c->builtin);
     if(!c->latch.active||instance!=c->latch.instance)return;
-    if(trace)fprintf(stderr,"[physical-button] instance=%d sdl=%u down=%d\n",
-                     (int)instance,key,down);
     if(c->builtin){
         rgds_hotkeys_event(&c->hotkeys,key,down,SDL_CONTROLLER_BUTTON_GUIDE,SDL_CONTROLLER_BUTTON_START);
         if(key==SDL_CONTROLLER_BUTTON_GUIDE&&down)rgds_physical_latch_reset(&c->latch);

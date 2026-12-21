@@ -34,6 +34,7 @@ s32 Cutscene_TrySkipOnepoint(PlayState* play, CutsceneContext* csCtx) {
     }
     OnePointCutscene_EndCutscene(play, play->activeCamId);
     play->state.input[0].press.button &= ~BTN_START;
+    PortRgds_SettingsTrace("START consumed onepoint", play->sceneId, 0, 0, 0);
     PortRgds_SettingsTrace("START onepoint", activeCam->csId, activeCam->timer,
                            play->activeCamId, play->sceneId);
     return true;
@@ -102,6 +103,7 @@ s32 Cutscene_TrySkipScripted(PlayState* play, CutsceneContext* csCtx, u8* csScri
                 return false;
             }
             play->state.input[0].press.button &= ~BTN_START;
+            PortRgds_SettingsTrace("START consumed scripted", play->sceneId, 0, 0, 0);
         }
 
         for (i = 0; i < totalEntries; i++) {

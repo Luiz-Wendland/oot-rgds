@@ -796,3 +796,33 @@ before any external redistribution:
 - `port/native_water_spawn.c` (copies `EnEncount1_SpawnStalchildOrWolfos`, required by `tools/test-water-terra.sh` negative controls against temporary `depthInWater` negation)
 
 Physical RG DS Plus device validation remains separate and pending.
+
+### 2026-12-21 provenance review of `f432a74`
+
+The donor remains pinned at `2e5f586466b95fd64eb82914a1fc5e83e3de3f94`.
+Review of that pin found no general authorization for redistribution:
+the donor's [permanent pinned `THIRD_PARTY_NOTICES.md`](https://github.com/Andresac90/OOT-64-3DS-Port/blob/2e5f586466b95fd64eb82914a1fc5e83e3de3f94/THIRD_PARTY_NOTICES.md)
+and this repository's [local notices](../../THIRD_PARTY_NOTICES.md) identify
+the unresolved terms. The `f432a74` extraction moves code; it does not grant
+rights. In particular, none of the following functions is cleared for
+redistribution:
+
+| Complete donor-derived function | Local implementation | Evidence in this tree |
+|---|---|---|
+| `Camera_Normal1` | `port/native_camera_normal1.c` | `port/native_camera_bind.h`; batch-1 entry in the ledger above |
+| `Camera_Unique1` | `port/native_camera_unique1.c` | `port/native_camera_bind.h`; batch-1 entry in the ledger above |
+| `Minimap_Draw` | `port/native_map_upper_bind.c` | `port/native_map_upper_bind.h` and `tools/native_build_contract.py` symbol-binding checks |
+| `EnEncount1_SpawnStalchildOrWolfos` | `port/native_water_spawn.c` | `port/native_water_spawn.h`, `tests/native-water-spawn.c`, and `tools/test-water-terra.sh` |
+
+Attribution and notices are insufficient to establish permission. The
+preferred future direction is to replace these complete-function copies with
+the smallest feasible deltas, starting with water, then map, then cameras;
+this is a recommendation, not an implementation or rights determination.
+Minimal patches do not by themselves resolve copyright or redistribution
+rights.
+
+Any future implementation change is separate from this review decision. It
+must repeat source/tree parity, the full applicable CI gates, delta sealing,
+and physical validation of the newly produced artifact before acceptance.
+The current ledger of 17 files and the CI result for `b9e949f` remain the
+baseline; this review does not change either.

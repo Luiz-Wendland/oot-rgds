@@ -32,6 +32,9 @@ u8 gEquipShifts[EQUIP_TYPE_MAX], gUpgradeShifts[UPG_MAX], gItemSlots[56];
 u32 gUpgradeMasks[UPG_MAX];
 
 uint64_t PortRgds_MonotonicNs(void) { return now; }
+void PortRgds_SettingsTrace(const char *event,unsigned a,unsigned b,unsigned c,unsigned d) {
+    (void)event;(void)a;(void)b;(void)c;(void)d;
+}
 u16 PortInput_GetPad(s8 *x, s8 *y) { *x = -42; *y = 63; return 0x8000; }
 void PadMgr_UpdateInputs(PadMgr *mgr) { pads += mgr == &gPadMgr; }
 void AudioMgr_HandleRetrace(AudioMgr *mgr) { audio += mgr == &sAudioMgr; }

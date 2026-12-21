@@ -28,11 +28,14 @@ static struct RgdsDisplay display;
 static struct RgdsController controller;
 static int handheld_input,input_suspended,input_trace;
 static int input_board;
+static struct RgdsInputScript desktop_script;
+static int scripted;
 static struct RgdsPlatformUi ui;
 static uint16_t buttons;
 static signed char sx,sy;
 static int quit,platform_failed,probe_active;
 static volatile sig_atomic_t stop_requested;
+static int stop_reported;
 static void request_stop(int signo){stop_requested=signo;}
 
 /* Install before SDL so its default quit handling preserves these handlers.
@@ -55,11 +58,44 @@ static void open_settings(void){
 static struct RgdsPanelStats panel_stats;
 static void poll_events(void);
 static uint64_t mono_ns(void){struct timespec t;if(clock_gettime(CLOCK_MONOTONIC,&t))return 0;return (uint64_t)t.tv_sec*1000000000u+(uint64_t)t.tv_nsec;}
+static void trace_axis_event(const SDL_Event *e){
+    static int have[2][SDL_CONTROLLER_AXIS_MAX];
+    static int32_t instance[2][SDL_CONTROLLER_AXIS_MAX];
+    static Sint16 previous[2][SDL_CONTROLLER_AXIS_MAX];
+    int joy=e->type==SDL_JOYAXISMOTION;
+    unsigned axis=joy?e->jaxis.axis:e->caxis.axis;
+    int32_t id=joy?(int32_t)e->jaxis.which:(int32_t)e->caxis.which;
+    Sint16 value=joy?e->jaxis.value:e->caxis.value;
+    if(axis>=SDL_CONTROLLER_AXIS_MAX)return;
+    int report=!have[joy][axis]||instance[joy][axis]!=id||
+        (value<0)!=(previous[joy][axis]<0)||value==0||previous[joy][axis]==0||
+        abs((int)value-(int)previous[joy][axis])>=2048;
+    if(report)fprintf(stderr,"[physical-axis] source=%s instance=%d axis=%u value=%d previous=%d focus_suspended=%d probe=%d scripted=%d\n",
+        joy?"joy":"controller",(int)id,axis,(int)value,
+        have[joy][axis]&&instance[joy][axis]==id?(int)previous[joy][axis]:0,
+        input_suspended,probe_active,scripted);
+    have[joy][axis]=1;instance[joy][axis]=id;previous[joy][axis]=value;
+}
+static void trace_sample(const char *stage,unsigned mask,int x,int y,int cx,int cy){
+    static int have,old_x,old_y,old_cx,old_cy;
+    static unsigned old_mask;
+    if(input_trace&&(!have||mask!=old_mask||x!=old_x||y!=old_y||cx!=old_cx||cy!=old_cy)){
+        fprintf(stderr,"[physical-sample] stage=%s mask=%04x stick=%d,%d camera=%d,%d\n",
+                stage,mask,x,y,cx,cy);
+        have=1;old_mask=mask;old_x=x;old_y=y;old_cx=cx;old_cy=cy;
+    }
+}
+static void trace_f2_state(const char *stage){
+    static int have,available,down,fd;
+    if(input_trace&&(!have||available!=f2.available||down!=f2.down||fd!=f2.fd)){
+        fprintf(stderr,"[physical-evdev] stage=%s device=F2-Home-Back available=%d down=%d fd=%d\n",
+                stage,f2.available,f2.down,f2.fd);
+        have=1;available=f2.available;down=f2.down;fd=f2.fd;
+    }
+}
 struct RgdsPanelStats rgds_platform_panel_stats(void){return panel_stats;}
 struct RgdsPoseHostStats rgds_platform_pose_host_stats(void){return display.stats;}
 struct RgdsDisplayGeometry rgds_platform_display_geometry(void){return rgds_display_geometry(&display);}
-static struct RgdsInputScript desktop_script;
-static int scripted;
 /* These symbols used to live in 3ds_main.c. The donor game exports their
  * values directly. They do not replace game-side handling. */
 int gPortInCutscene,gPortMenuInput;
@@ -113,7 +149,13 @@ int rgds_platform_open(int desktop){
 error:rgds_platform_close();return 0;
 }
 void rgds_platform_close(void){rgds_display_discard(&display);rgds_audio_close();rgds_gles_set_menu_visible(0);rgds_f2_close(&f2);rgds_lifecycle_close(&lifecycle);rgds_display_close_context(&display);rgds_controller_close(&controller,f2.down);rgds_display_close_window(&display);SDL_Quit();}
-int rgds_platform_should_quit(void){return quit||stop_requested;}
+int rgds_platform_should_quit(void){
+    if(input_trace&&stop_requested&&!stop_reported){
+        fprintf(stderr,"[physical-exit] origin=signal signo=%d\n",(int)stop_requested);
+        stop_reported=1;
+    }
+    return quit||stop_requested;
+}
 int rgds_platform_failed(void){return platform_failed;}
 int rgds_platform_is_suspended(void){return rgds_display_is_open(&display)&&!quit&&(rgds_lifecycle_suspended(&lifecycle));}
 int rgds_platform_take_resumed(void){return rgds_lifecycle_take_resumed(&lifecycle);}
@@ -127,6 +169,7 @@ void rgds_platform_poll_presentation_state(void){
      * application, GL work or direct swap. The sealed record still
      * finishes its mandatory canonical in the clock. */
     rgds_f2_poll(&f2,&controller,handheld_input,input_suspended);
+    trace_f2_state("presentation");
     if(rgds_controller_take_settings(&controller))open_settings();
 }
 #ifdef RGDS_PLATFORM_TESTING
@@ -143,6 +186,7 @@ int rgds_platform_presentation_blocked(void){
            rgds_lifecycle_blocked(&lifecycle)||rgds_ui_is_open(&ui);
 }
 void rgds_platform_on_suspend(void){
+    if(input_trace)fprintf(stderr,"[physical-suspend] transition=suspend source=lifecycle\n");
     rgds_display_discard(&display); /* a pre-suspend backbuffer must never be presented later */
     buttons=0;sx=sy=gPortCamX=gPortCamY=0;
     rgds_ui_reset_input(&ui);
@@ -154,11 +198,12 @@ void rgds_platform_on_suspend(void){
 }
 int rgds_platform_suspend_tick(void){
     if(!rgds_display_is_open(&display)||quit)return 0;
-    poll_events();rgds_f2_poll(&f2,&controller,handheld_input,input_suspended);rgds_lifecycle_poll(&lifecycle);rgds_lifecycle_check_resume(&lifecycle);
+    poll_events();rgds_f2_poll(&f2,&controller,handheld_input,input_suspended);trace_f2_state("suspend-tick");rgds_lifecycle_poll(&lifecycle);rgds_lifecycle_check_resume(&lifecycle);
     return !quit;
 }
 int rgds_platform_restore_after_resume(int present_now){
     if(!rgds_display_is_open(&display)||quit)return 0;
+    if(input_trace)fprintf(stderr,"[physical-suspend] transition=resume source=lifecycle\n");
     rgds_display_discard(&display); /* resume owns a fresh complete composition */
     (void)rgds_lifecycle_take_resumed(&lifecycle);
     buttons=0;sx=sy=gPortCamX=gPortCamY=0;
@@ -190,11 +235,16 @@ int rgds_platform_menu_open(void){
 }
 void rgds_platform_menu_tick(void){
     if(!rgds_display_is_open(&display)||quit)return;
-    poll_events();rgds_f2_poll(&f2,&controller,handheld_input,input_suspended);rgds_controller_scan(&controller,handheld_input,f2.down);rgds_lifecycle_poll(&lifecycle);rgds_lifecycle_check_resume(&lifecycle);
+    poll_events();rgds_f2_poll(&f2,&controller,handheld_input,input_suspended);trace_f2_state("menu-tick");rgds_controller_scan(&controller,handheld_input,f2.down);rgds_lifecycle_poll(&lifecycle);rgds_lifecycle_check_resume(&lifecycle);
     if(quit){rgds_gles_set_menu_visible(0);return;}
     /* The owner loop handles resume before any more menu input or swaps. */
-    if(rgds_lifecycle_blocked(&lifecycle))return;
+    if(rgds_lifecycle_blocked(&lifecycle)){
+        if(input_trace)fprintf(stderr,"[physical-block] reason=menu-lifecycle-blocked\n");
+        return;
+    }
     unsigned actions=rgds_controller_take_actions(&controller);
+    if(input_trace&&actions)
+        fprintf(stderr,"[physical-exit] origin=controller-hotkey actions=%u context=menu\n",actions);
     if(actions&RGDS_HOTKEY_QUIT){rgds_gles_set_menu_visible(0);quit=1;return;}
     if(actions&RGDS_HOTKEY_SETTINGS)open_settings();
     if(rgds_ui_is_open(&ui)&&rgds_controller_present(&controller)&&!input_suspended){
@@ -227,12 +277,30 @@ uint64_t rgds_platform_swap_requests(void){return display.swaps;}
 static void poll_events(void){
     SDL_Event e;
     while(SDL_PollEvent(&e)){
-        if(e.type==SDL_QUIT){fprintf(stderr,"[platform] SDL_QUIT received\n");quit=1;}
+        if(input_trace&&(e.type==SDL_CONTROLLERBUTTONDOWN||e.type==SDL_CONTROLLERBUTTONUP||
+                         e.type==SDL_JOYBUTTONDOWN||e.type==SDL_JOYBUTTONUP)){
+            int ce=e.type==SDL_CONTROLLERBUTTONDOWN||e.type==SDL_CONTROLLERBUTTONUP;
+            int32_t id=ce?(int32_t)e.cbutton.which:(int32_t)e.jbutton.which;
+            unsigned key=ce?e.cbutton.button:e.jbutton.button;
+            fprintf(stderr,"[physical-event] kind=%s instance=%d button=%u down=%d focus_suspended=%d probe=%d scripted=%d menu=%d release_pending=%d selected_instance=%d latch_active=%d\n",
+                ce?"controller":"joy",(int)id,key,
+                e.type==SDL_CONTROLLERBUTTONDOWN||e.type==SDL_JOYBUTTONDOWN,
+                input_suspended,probe_active,scripted,rgds_ui_is_open(&ui),
+                ui.menu_input.release_pending,(int)controller.latch.instance,controller.latch.active);
+        }else if(input_trace&&(e.type==SDL_CONTROLLERAXISMOTION||e.type==SDL_JOYAXISMOTION)){
+            trace_axis_event(&e);
+        }
+        if(e.type==SDL_QUIT){
+            if(input_trace)fprintf(stderr,"[physical-exit] origin=SDL_QUIT\n");
+            fprintf(stderr,"[platform] SDL_QUIT received\n");quit=1;
+        }
         else if(e.type==SDL_WINDOWEVENT&&e.window.event==SDL_WINDOWEVENT_FOCUS_LOST){
+            if(input_trace)fprintf(stderr,"[physical-focus] transition=lost suspended_before=%d\n",input_suspended);
             fprintf(stderr,"[platform] focus lost; clearing input\n");rgds_ui_reset_input(&ui);buttons=0;sx=sy=0;
             input_suspended=1;rgds_controller_clear_latch(&controller);rgds_controller_clear_hotkeys(&controller);
             if(f2.down)rgds_controller_f2_event(&controller,1,0);
         }else if(e.type==SDL_WINDOWEVENT&&e.window.event==SDL_WINDOWEVENT_FOCUS_GAINED){
+            if(input_trace)fprintf(stderr,"[physical-focus] transition=gained suspended_before=%d\n",input_suspended);
             input_suspended=0;rgds_controller_clear_latch(&controller);rgds_controller_clear_hotkeys(&controller);
             if(f2.down)rgds_controller_f2_event(&controller,1,0);
             rgds_f2_sync_chord(&f2,&controller);
@@ -283,20 +351,36 @@ int rgds_platform_probe_frame(void){
     return 1;
 }
 void rgds_platform_logic_input(void){
-    poll_events();rgds_controller_scan(&controller,handheld_input,f2.down);rgds_f2_poll(&f2,&controller,handheld_input,input_suspended);rgds_lifecycle_poll(&lifecycle);rgds_lifecycle_check_resume(&lifecycle);buttons=0;sx=sy=gPortCamX=gPortCamY=0;
+    poll_events();rgds_controller_scan(&controller,handheld_input,f2.down);rgds_f2_poll(&f2,&controller,handheld_input,input_suspended);trace_f2_state("logic-tick");rgds_lifecycle_poll(&lifecycle);rgds_lifecycle_check_resume(&lifecycle);buttons=0;sx=sy=gPortCamX=gPortCamY=0;
     /* Logic entry can itself discover a new suspend/resume. In this
      * state the owner must restore the context before any HUD upload,
      * touch action, map setting write or game input commit. The native
      * loop calls pause_for_suspend immediately after this function. */
     if(quit||rgds_lifecycle_blocked(&lifecycle)){
+        if(input_trace)fprintf(stderr,"[physical-block] reason=%s present=%d focus_suspended=%d\n",
+            quit?"platform-quit":"lifecycle-blocked",rgds_controller_present(&controller),input_suspended);
         rgds_controller_clear_latch(&controller);
         rgds_ui_cancel_touch(&ui);ui.settings_contact=-1;
         rgds_ui_clear_game_requests();
         return;
     }
     struct RgdsPadState state=rgds_controller_sample(&controller,input_suspended,input_board,gPortMenuInput>0);
+    if(input_trace){
+        const char *reason=!rgds_controller_present(&controller)?"no-controller":
+            input_suspended?"focus-suspended":
+            rgds_controller_hotkey_held(&controller)?"hotkey-held":"none";
+        static char old_reason[32];
+        if(strcmp(old_reason,reason)){
+            fprintf(stderr,"[physical-block] reason=%s present=%d focus_suspended=%d hotkey=%d\n",
+                reason,rgds_controller_present(&controller),input_suspended,
+                rgds_controller_hotkey_held(&controller));
+            snprintf(old_reason,sizeof old_reason,"%s",reason);
+        }
+    }
     buttons=state.buttons;sx=state.x;sy=state.y;gPortCamX=state.camera_x;gPortCamY=state.camera_y;
     unsigned actions=rgds_controller_take_actions(&controller);
+    if(input_trace&&actions)
+        fprintf(stderr,"[physical-exit] origin=controller-hotkey actions=%u context=logic\n",actions);
     int hotkey_owned=rgds_controller_hotkey_held(&controller)||actions!=0;
     if(actions&RGDS_HOTKEY_QUIT){quit=1;buttons=0;}
     if(actions&RGDS_HOTKEY_SETTINGS)open_settings();
@@ -328,6 +412,7 @@ void rgds_platform_logic_input(void){
     int owned=rgds_ui_owns_tick(&ui,hotkey_owned);
     if(owned)buttons=0,sx=sy=gPortCamX=gPortCamY=0;
     buttons=rgds_ui_poll_game(&ui,buttons,owned);
+    trace_sample("logical-delivery",buttons,sx,sy,gPortCamX,gPortCamY);
     rgds_ui_persist_map_zoom(&ui);
     int changed=rgds_ui_draw(&ui,fallback_settings());
     uint64_t drawn=mono_ns();

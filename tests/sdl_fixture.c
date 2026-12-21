@@ -31,6 +31,29 @@ void Port_GetHudInfo(PortHudInfo *h){memset(h,0,sizeof *h);h->valid=1;h->touchSa
 const unsigned char *Port_GetItemIcon(int id){(void)id;return NULL;}
 static unsigned char map_bytes[128];
 static void touch(Uint32 type,float x,float y){SDL_Event e={0};e.tfinger.type=type;e.tfinger.touchId=1;e.tfinger.fingerId=0x123456789LL;e.tfinger.x=x;e.tfinger.y=y;assert(SDL_PushEvent(&e)==1);}
+static SDL_Joystick *virtual_gamepad(void){
+    int index=SDL_JoystickAttachVirtual(SDL_JOYSTICK_TYPE_GAMECONTROLLER,6,15,1);
+    assert(index>=0);
+    SDL_Joystick *joy=SDL_JoystickOpen(index);assert(joy);
+    char guid[33],mapping[512];
+    SDL_JoystickGetGUIDString(SDL_JoystickGetGUID(joy),guid,sizeof guid);
+    int n=snprintf(mapping,sizeof mapping,
+        "%s,RGDS SDL fixture,a:b0,b:b1,x:b2,y:b3,back:b4,guide:b5,start:b6,"
+        "leftshoulder:b7,rightshoulder:b8,dpup:h0.1,dpdown:h0.4,dpleft:h0.8,dpright:h0.2,"
+        "leftx:a0,lefty:a1,rightx:a2,righty:a3,lefttrigger:+a4,righttrigger:+a5",guid);
+    assert(n>0&&(size_t)n<sizeof mapping);
+    assert(SDL_GameControllerAddMapping(mapping)>=0);
+    SDL_JoystickClose(joy);
+    return SDL_JoystickOpen(index);
+}
+static void virtual_button(SDL_Joystick *joy,int button,int down){
+    assert(SDL_JoystickSetVirtualButton(joy,button,(Uint8)down)==0);
+    SDL_JoystickUpdate();
+}
+static void virtual_axis(SDL_Joystick *joy,int axis,Sint16 value){
+    assert(SDL_JoystickSetVirtualAxis(joy,axis,value)==0);
+    SDL_JoystickUpdate();
+}
 static void mouse_click(int logical_x,int logical_y){
     SDL_Event e={0};e.button.type=SDL_MOUSEBUTTONDOWN;e.button.button=SDL_BUTTON_LEFT;
     e.button.x=logical_x*2;e.button.y=480+logical_y*2;assert(SDL_PushEvent(&e)==1);
@@ -157,6 +180,36 @@ int main(void){
     assert(rgds_platform_open(1));
     struct RgdsDisplayGeometry actual=rgds_platform_display_geometry();
     assert(actual.stacked_4_3&&actual.width==640&&actual.height==960);
+    /* A virtual SDL game controller traverses discovery, SDL event delivery,
+     * the platform logic tick and the public game-pad ABI. */
+    SDL_Joystick *pad=virtual_gamepad();assert(pad);
+    rgds_platform_logic_input();
+    virtual_button(pad,6,1);rgds_platform_logic_input();
+    assert(PortInput_GetPad(NULL,NULL)==0x1000u); /* Start down */
+    virtual_button(pad,6,0);rgds_platform_logic_input();
+    assert(PortInput_GetPad(NULL,NULL)==0); /* Start up */
+    virtual_button(pad,0,1);virtual_button(pad,1,1);
+    virtual_button(pad,2,1);virtual_button(pad,3,1);
+    virtual_button(pad,4,1);virtual_button(pad,7,1);virtual_button(pad,8,1);
+    virtual_button(pad,9,1);virtual_button(pad,10,1);
+    virtual_button(pad,11,1);virtual_button(pad,12,1);
+    virtual_button(pad,13,1);virtual_button(pad,14,1);
+    virtual_axis(pad,4,20000);virtual_axis(pad,5,20000);
+    virtual_axis(pad,0,20000);virtual_axis(pad,1,-20000);
+    rgds_platform_logic_input();
+    signed char pad_x=0,pad_y=0;
+    unsigned pad_buttons=PortInput_GetPad(&pad_x,&pad_y);
+    assert(pad_buttons==0xe037u);
+    assert(pad_x>0&&pad_y>0);
+    virtual_button(pad,0,0);virtual_button(pad,1,0);virtual_button(pad,2,0);
+    virtual_button(pad,3,0);virtual_button(pad,4,0);virtual_button(pad,7,0);
+    virtual_button(pad,8,0);virtual_button(pad,9,0);virtual_button(pad,10,0);
+    virtual_button(pad,11,0);virtual_button(pad,12,0);virtual_button(pad,13,0);
+    virtual_button(pad,14,0);virtual_axis(pad,4,0);virtual_axis(pad,5,0);
+    virtual_axis(pad,0,0);virtual_axis(pad,1,0);
+    rgds_platform_logic_input();assert(PortInput_GetPad(&pad_x,&pad_y)==0&&!pad_x&&!pad_y);
+    SDL_JoystickClose(pad);
+    puts("PASS: virtual SDL gamepad Start press/release, mapped buttons, triggers and stick axes reach platform logic input");
     struct RgdsDisplay token={.pending=1,.swaps=17};
     rgds_display_consume(&token,0);
     assert(!rgds_display_pending(&token)&&token.swaps==17);

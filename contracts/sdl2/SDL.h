@@ -21,6 +21,8 @@ typedef int SDL_bool;
 #define SDL_MOUSEBUTTONDOWN 0x401
 #define SDL_MOUSEBUTTONUP 0x402
 #define SDL_BUTTON_LEFT 1
+#define SDL_JOYAXISMOTION 0x600
+#define SDL_CONTROLLERAXISMOTION 0x650
 #define SDL_WINDOWEVENT_FOCUS_GAINED 12
 #define SDL_WINDOWEVENT_FOCUS_LOST 13
 #define SDL_JOYBUTTONDOWN 0x603
@@ -53,6 +55,7 @@ typedef int SDL_bool;
 #define SDL_CONTROLLER_AXIS_RIGHTY 3
 #define SDL_CONTROLLER_AXIS_TRIGGERLEFT 4
 #define SDL_CONTROLLER_AXIS_TRIGGERRIGHT 5
+#define SDL_CONTROLLER_AXIS_MAX 6
 #define SDL_CONTROLLER_BUTTON_A 0
 #define SDL_CONTROLLER_BUTTON_B 1
 #define SDL_CONTROLLER_BUTTON_X 2
@@ -66,6 +69,10 @@ typedef int SDL_bool;
 #define SDL_CONTROLLER_BUTTON_DPAD_DOWN 12
 #define SDL_CONTROLLER_BUTTON_DPAD_LEFT 13
 #define SDL_CONTROLLER_BUTTON_DPAD_RIGHT 14
+typedef enum SDL_JoystickType {
+    SDL_JOYSTICK_TYPE_UNKNOWN,
+    SDL_JOYSTICK_TYPE_GAMECONTROLLER
+} SDL_JoystickType;
 typedef struct SDL_Window SDL_Window;
 typedef struct _SDL_GameController SDL_GameController;
 typedef struct _SDL_Joystick SDL_Joystick;
@@ -79,15 +86,18 @@ typedef struct SDL_AudioSpec { int freq;SDL_AudioFormat format;Uint8 channels,si
 typedef struct SDL_DisplayMode { Uint32 format;int w,h,refresh_rate;void *driverdata; } SDL_DisplayMode;
 typedef struct SDL_TouchFingerEvent { Uint32 type,timestamp;Sint64 touchId,fingerId;float x,y,dx,dy,pressure;Uint32 windowID; } SDL_TouchFingerEvent;
 typedef struct SDL_WindowEvent { Uint32 type,timestamp,windowID;Uint8 event,padding1,padding2,padding3;Sint32 data1,data2; } SDL_WindowEvent;
+typedef struct SDL_JoyAxisEvent { Uint32 type,timestamp;SDL_JoystickID which;Uint8 axis,padding1,padding2,padding3;Sint16 value;Uint16 padding4; } SDL_JoyAxisEvent;
+typedef struct SDL_ControllerAxisEvent { Uint32 type,timestamp;SDL_JoystickID which;Uint8 axis,padding1,padding2,padding3;Sint16 value;Uint16 padding4; } SDL_ControllerAxisEvent;
 typedef struct SDL_ControllerButtonEvent { Uint32 type,timestamp;SDL_JoystickID which;Uint8 button,state,padding1,padding2; } SDL_ControllerButtonEvent;
 typedef struct SDL_JoyButtonEvent { Uint32 type,timestamp;SDL_JoystickID which;Uint8 button,state,padding1,padding2; } SDL_JoyButtonEvent;
 typedef struct SDL_MouseButtonEvent { Uint32 type,timestamp,windowID,which;Uint8 button,state,clicks,padding1;Sint32 x,y; } SDL_MouseButtonEvent;
-typedef union SDL_Event { Uint32 type;SDL_TouchFingerEvent tfinger;SDL_WindowEvent window;SDL_ControllerButtonEvent cbutton;SDL_JoyButtonEvent jbutton;SDL_MouseButtonEvent button;Uint8 padding[56]; } SDL_Event;
+typedef union SDL_Event { Uint32 type;SDL_TouchFingerEvent tfinger;SDL_WindowEvent window;SDL_JoyAxisEvent jaxis;SDL_ControllerAxisEvent caxis;SDL_ControllerButtonEvent cbutton;SDL_JoyButtonEvent jbutton;SDL_MouseButtonEvent button;Uint8 padding[56]; } SDL_Event;
 int SDL_Init(Uint32);int SDL_InitSubSystem(Uint32);void SDL_QuitSubSystem(Uint32);void SDL_Quit(void);const char *SDL_GetError(void);int SDL_setenv(const char *,const char *,int);SDL_bool SDL_SetHint(const char *,const char *);
 SDL_Window *SDL_GL_GetCurrentWindow(void);
 SDL_GLContext SDL_GL_GetCurrentContext(void);
 int SDL_GetCurrentDisplayMode(int,SDL_DisplayMode *);int SDL_GL_SetAttribute(int,int);SDL_Window *SDL_CreateWindow(const char *,int,int,int,int,Uint32);void SDL_DestroyWindow(SDL_Window *);SDL_GLContext SDL_GL_CreateContext(SDL_Window *);int SDL_GL_MakeCurrent(SDL_Window *,SDL_GLContext);void SDL_GL_DeleteContext(SDL_GLContext);void *SDL_GL_GetProcAddress(const char *);int SDL_GL_SetSwapInterval(int);void SDL_GL_SwapWindow(SDL_Window *);void SDL_GL_GetDrawableSize(SDL_Window *,int *,int *);void SDL_GetWindowSize(SDL_Window *,int *,int *);int SDL_PollEvent(SDL_Event *);int SDL_PushEvent(SDL_Event *);
 int SDL_NumJoysticks(void);SDL_bool SDL_IsGameController(int);SDL_GameController *SDL_GameControllerOpen(int);void SDL_GameControllerClose(SDL_GameController *);SDL_bool SDL_GameControllerGetAttached(SDL_GameController *);Uint8 SDL_GameControllerGetButton(SDL_GameController *,int);Sint16 SDL_GameControllerGetAxis(SDL_GameController *,int);
+int SDL_JoystickAttachVirtual(SDL_JoystickType,int,int,int);SDL_Joystick *SDL_JoystickOpen(int);void SDL_JoystickClose(SDL_Joystick *);void SDL_JoystickUpdate(void);int SDL_JoystickSetVirtualAxis(SDL_Joystick *,int,Sint16);int SDL_JoystickSetVirtualButton(SDL_Joystick *,int,Uint8);
 SDL_AudioDeviceID SDL_OpenAudioDevice(const char *,int,const SDL_AudioSpec *,SDL_AudioSpec *,int);void SDL_CloseAudioDevice(SDL_AudioDeviceID);void SDL_PauseAudioDevice(SDL_AudioDeviceID,int);Uint32 SDL_GetQueuedAudioSize(SDL_AudioDeviceID);int SDL_QueueAudio(SDL_AudioDeviceID,const void *,Uint32);void SDL_ClearQueuedAudio(SDL_AudioDeviceID);void SDL_Delay(Uint32);
 const char *SDL_GetCurrentAudioDriver(void);
 int SDL_GameControllerAddMapping(const char *);
