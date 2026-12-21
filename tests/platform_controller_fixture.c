@@ -8,6 +8,17 @@
  * discovery/axis delivery still use the existing integration fixtures. */
 static int remap_a=RGDS_ACT_A,remap_back=RGDS_ACT_Z;
 static int remap_l=RGDS_ACT_L,remap_r=RGDS_ACT_R;
+static uint32_t sampled_buttons;
+static Sint16 sampled_axes[SDL_CONTROLLER_AXIS_MAX];
+Uint8 SDL_GameControllerGetButton(SDL_GameController *controller,SDL_GameControllerButton button){
+    (void)controller;
+    return button>=0&&button<SDL_CONTROLLER_BUTTON_MAX?
+        (Uint8)((sampled_buttons>>button)&1u):0;
+}
+Sint16 SDL_GameControllerGetAxis(SDL_GameController *controller,SDL_GameControllerAxis axis){
+    (void)controller;
+    return axis>=0&&axis<SDL_CONTROLLER_AXIS_MAX?sampled_axes[axis]:0;
+}
 int rgds_settings_get(enum RgdsOption opt){
     return opt==RGDS_REMAP_A?remap_a:opt==RGDS_REMAP_B?RGDS_ACT_B:
         opt==RGDS_REMAP_BACK?remap_back:opt==RGDS_REMAP_L?remap_l:
@@ -65,8 +76,11 @@ int main(void){
     event(&c,SDL_CONTROLLER_BUTTON_B,1,0);
     event(&c,SDL_CONTROLLER_BUTTON_B,0,0);
     assert(commit(&c)==0);
+    remap_a=RGDS_ACT_A;
     event(&c,SDL_CONTROLLER_BUTTON_A,1,1);
     event(&c,SDL_CONTROLLER_BUTTON_GUIDE,1,1);
+    c.handle=(SDL_GameController *)(uintptr_t)1;
+    sampled_buttons=UINT32_C(1)<<SDL_CONTROLLER_BUTTON_A;
     assert(rgds_controller_hotkey_held(&c)&&commit(&c)==0);
     event(&c,SDL_CONTROLLER_BUTTON_START,1,1);
     assert(!rgds_controller_take_settings(&c));
@@ -76,13 +90,44 @@ int main(void){
     event(&c,SDL_CONTROLLER_BUTTON_START,0,1);
     event(&c,SDL_CONTROLLER_BUTTON_A,0,1);
     assert(!rgds_controller_hotkey_held(&c));
+    sampled_buttons=UINT32_C(1)<<SDL_CONTROLLER_BUTTON_A;
+    event(&c,SDL_CONTROLLER_BUTTON_A,1,1);
+    assert(commit(&c)==RGDS_PHYSICAL_A);
+    event(&c,SDL_CONTROLLER_BUTTON_A,0,1);
+    sampled_buttons=0;
+    assert(commit(&c)==0);
+
+    /* F2 neutralizes sampled input while held and restores A on release. */
+    sampled_buttons=UINT32_C(1)<<SDL_CONTROLLER_BUTTON_A;
     rgds_controller_f2_event(&c,1,1);
     assert(rgds_controller_take_settings(&c));
     assert(!rgds_controller_take_settings(&c));
+    assert(rgds_controller_hotkey_held(&c)&&commit(&c)==0);
     rgds_controller_f2_event(&c,0,0);
+    assert(!rgds_controller_hotkey_held(&c)&&commit(&c)==RGDS_PHYSICAL_A);
+    sampled_buttons=0;
+    assert(commit(&c)==0);
+
+    /* F2+Start stays blocked through partial release; a fresh press works. */
+    sampled_buttons=UINT32_C(1)<<SDL_CONTROLLER_BUTTON_START;
+    rgds_controller_f2_event(&c,1,1);
+    assert(rgds_controller_take_settings(&c)&&commit(&c)==0);
+    rgds_controller_f2_event(&c,0,1);
+    assert(!rgds_controller_hotkey_held(&c)&&commit(&c)==0);
+    sampled_buttons=0;
+    event(&c,SDL_CONTROLLER_BUTTON_START,0,1);
+    assert(commit(&c)==0);
+    sampled_buttons=UINT32_C(1)<<SDL_CONTROLLER_BUTTON_START;
+    event(&c,SDL_CONTROLLER_BUTTON_START,1,1);
+    assert(commit(&c)==RGDS_PHYSICAL_START);
+    sampled_buttons=0;
+    event(&c,SDL_CONTROLLER_BUTTON_START,0,1);
+    assert(commit(&c)==0);
+
     event(&c,SDL_CONTROLLER_BUTTON_B,1,1);
     rgds_controller_clear_latch(&c);
     assert(commit(&c)==0);
+    c.handle=NULL;
     rgds_controller_close(&c,1);
     assert(rgds_controller_hotkey_held(&c)&&!c.latch.active);
     rgds_controller_close(&c,0);
