@@ -78,7 +78,7 @@ REQUIRED_HEADERS={
     "native_save_session":("include/play_state.h","include/sram.h","include/save.h"),
     "native_camera":("include/play_state.h","include/camera.h","include/olib.h"),
     "native_camera_normal1":("include/play_state.h","include/camera.h","include/olib.h","include/save.h","include/player.h"),
-    "native_camera_unique1":("include/play_state.h","include/camera.h","include/olib.h","include/save.h","include/player.h"),
+    "native_camera_unique1":("include/play_state.h","include/camera.h","include/olib.h","include/player.h"),
     "native_camera_drift":("include/camera.h","include/olib.h"),
     "native_camera_surface_bind":("include/camera.h","include/play_state.h"),
     "native_scene":("include/play_state.h","include/scene.h","include/object.h"),
