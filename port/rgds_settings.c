@@ -847,11 +847,15 @@ unsigned PortRgds_RevealText(const void *decoded,unsigned end,unsigned current,i
 
 void PortRgds_SettingsTrace(const char *event,unsigned a,unsigned b,unsigned c,unsigned d){
     const char *trace=getenv("RGDS_SETTINGS_TRACE");
-    const char *input_trace=getenv("RGDS_INPUT_TRACE");
-    if(input_trace&&strcmp(input_trace,"1")==0&&strcmp(event,"N64 pad")==0)
-        fprintf(stderr,"[input-trace] n64-pad buttons=%04x start=%u\n",a,b);
-    else if(input_trace&&strcmp(input_trace,"1")==0&&strncmp(event,"START consumed ",15)==0)
-        fprintf(stderr,"[input-trace] %s scene=%u\n",event,a);
     if((trace&&strcmp(trace,"1")==0)||strcmp(event,"A revealed")==0||strcmp(event,"START accepted")==0)
         fprintf(stderr,"[settings-game] %s a=%u b=%u c=%u d=%u\n",event,a,b,c,d);
+}
+
+void PortRgds_InputTrace(const char *event,unsigned a,unsigned b){
+    const char *trace=getenv("RGDS_INPUT_TRACE");
+    if(!trace||strcmp(trace,"1")!=0)return;
+    if(strcmp(event,"N64 pad")==0)
+        fprintf(stderr,"[input-trace] n64-pad buttons=%04x start=%u\n",a,b);
+    else if(strncmp(event,"START consumed ",15)==0)
+        fprintf(stderr,"[input-trace] %s scene=%u\n",event,a);
 }

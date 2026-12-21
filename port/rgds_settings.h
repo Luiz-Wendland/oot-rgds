@@ -117,6 +117,7 @@ typedef void (*RgdsSettingsCommitOption)(int value);
 int rgds_settings_register(enum RgdsOption option,RgdsSettingsValidateOption validate,RgdsSettingsCommitOption commit);
 int rgds_settings_validate_candidate(const struct RgdsSettings *candidate,void *ctx);
 void PortRgds_SettingsTrace(const char *,unsigned,unsigned,unsigned,unsigned);
+void PortRgds_InputTrace(const char *,unsigned,unsigned);
 void rgds_settings_menu_open(struct RgdsSettingsMenu *m);
 int rgds_settings_menu_rows(const struct RgdsSettingsMenu *m,struct RgdsSettingsRow *rows,int capacity);
 /* Touch scroll and numeric slider gestures use the same geometry as taps. */

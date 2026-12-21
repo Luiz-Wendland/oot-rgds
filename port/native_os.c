@@ -16,7 +16,7 @@ extern void PadMgr_UpdateInputs(PadMgr *);
 extern void AudioMgr_HandleRetrace(AudioMgr *);
 extern AudioMgr sAudioMgr;
 extern u8 D_80133418;
-extern void PortRgds_SettingsTrace(const char *, unsigned, unsigned, unsigned, unsigned);
+extern void PortRgds_InputTrace(const char *, unsigned, unsigned);
 
 void osCreateMesgQueue(OSMesgQueue *q, OSMesg *storage, s32 capacity) {
     q->first = q->validCount = 0;
@@ -145,8 +145,8 @@ void osContGetReadData(OSContPad *pads) {
     buttons = PortInput_GetPad(&pads->stick_x, &pads->stick_y);
     pads->button = buttons;
     if (buttons != previous_buttons)
-        PortRgds_SettingsTrace("N64 pad", buttons,
-                               (buttons & RGDS_N64_BUTTON_START) != 0, 0, 0);
+        PortRgds_InputTrace("N64 pad", buttons,
+                            (buttons & RGDS_N64_BUTTON_START) != 0);
     previous_buttons = buttons;
 }
 s32 osContStartQuery(OSMesgQueue *q) { (void)q; return 0; }

@@ -15,6 +15,7 @@
 s32 Cutscene_TrySkipOnepoint(PlayState* play, CutsceneContext* csCtx) {
     extern int PortRgds_SkipCutsceneEnabled(void);
     extern void PortRgds_SettingsTrace(const char*, unsigned, unsigned, unsigned, unsigned);
+    extern void PortRgds_InputTrace(const char*, unsigned, unsigned);
     Camera* activeCam;
     Player* player;
 
@@ -34,7 +35,7 @@ s32 Cutscene_TrySkipOnepoint(PlayState* play, CutsceneContext* csCtx) {
     }
     OnePointCutscene_EndCutscene(play, play->activeCamId);
     play->state.input[0].press.button &= ~BTN_START;
-    PortRgds_SettingsTrace("START consumed onepoint", play->sceneId, 0, 0, 0);
+    PortRgds_InputTrace("START consumed onepoint", play->sceneId, 0);
     PortRgds_SettingsTrace("START onepoint", activeCam->csId, activeCam->timer,
                            play->activeCamId, play->sceneId);
     return true;
@@ -72,6 +73,7 @@ s32 Cutscene_TrySkipScripted(PlayState* play, CutsceneContext* csCtx, u8* csScri
                                     u8* scriptBody, s32 totalEntries, s32 csFrameCount) {
     extern int PortRgds_SkipCutsceneEnabled(void);
     extern void PortRgds_SettingsTrace(const char*, unsigned, unsigned, unsigned, unsigned);
+    extern void PortRgds_InputTrace(const char*, unsigned, unsigned);
     u16 origFrame = csCtx->curFrame;
     s32 pass;
     s32 hasDest = false;
@@ -103,7 +105,7 @@ s32 Cutscene_TrySkipScripted(PlayState* play, CutsceneContext* csCtx, u8* csScri
                 return false;
             }
             play->state.input[0].press.button &= ~BTN_START;
-            PortRgds_SettingsTrace("START consumed scripted", play->sceneId, 0, 0, 0);
+            PortRgds_InputTrace("START consumed scripted", play->sceneId, 0);
         }
 
         for (i = 0; i < totalEntries; i++) {

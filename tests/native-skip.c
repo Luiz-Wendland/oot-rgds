@@ -18,6 +18,7 @@ static Player player;
 
 int PortRgds_SkipCutsceneEnabled(void) { return enabled; }
 void PortRgds_SettingsTrace(const char *s, unsigned a, unsigned b, unsigned c, unsigned d) { traces++; }
+void PortRgds_InputTrace(const char *s, unsigned a, unsigned b) { (void)s; (void)a; (void)b; }
 void *MemCpy(void *out, const void *in, s32 n) { return __builtin_memcpy(out,in,n); }
 void CutsceneCmd_Destination(PlayState *p, CutsceneContext *c, CsCmdDestination *d) {
     if (p == &play && c == &ctx && c->curFrame == 60 && d->destination == 5) destinations++;
