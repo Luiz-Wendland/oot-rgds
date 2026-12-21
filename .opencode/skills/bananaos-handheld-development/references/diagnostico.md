@@ -43,6 +43,56 @@ preserve logs de execuções separadas.
   em `[native-display]` indica presença da variável, não validação de
   hardware nem prova de que uma leitura ocorreu.
 
+### SDL Banana: confirmar a rota de apresentação
+
+O patch público SDL2 BananaLinux `0002-banana-zero-copy-panels.patch`
+(commit `c2d91a2ccc60c0635d1de1171a0ef874fece658b`) adiciona estes sinais,
+quando `SDL_BANANA_TRACE=1`:
+
+- `[bananapanels] EGL on GBM: 0 (ok)` e
+  `[bananapanels] config: 0 (ok)` confirmam que EGL carregou sobre o device
+  GBM e escolheu o config XRGB8888. `[bananapanels] gbm surface WxH ...`
+  confirma a criação da superfície; é evidência de alocação, não de scanout
+  bem-sucedido.
+- `[bananapanels] zero-copy given up, read-back` confirma fallback após
+  falha na inicialização EGL/configuração. `BP_GBM_Device()` também pode
+  retornar NULL sem uma mensagem explícita (por exemplo, biblioteca/símbolos
+  ausentes); nesse caso não conclua que zero-copy está ativo.
+- `[bananapanels] SETCRTC ... failed` ou `[bananapanels] flip ... failed`
+  são erros de publicação. A ausência desses erros não prova que ambos os
+  painéis exibiram corretamente cada frame: o patch não loga confirmação
+  por frame de `BP_GBM_Present()`.
+- `RGDS_DIAG_READBACK=1` causa o log
+  `[platform] explicit diagnostic readback override`; o patch então não tenta
+  usar GBM. O patch trata qualquer `SDL_BANANA_READBACK` presente como força
+  de readback, inclusive `0` ou valor vazio. A preparação handheld remove
+  valores herdados e registra
+  `[platform] clearing inherited SDL_BANANA_READBACK`.
+
+Para a próxima medição, a tentativa padrão é `RGDS_DIAG_TRACE=1` sem
+`RGDS_DIAG_READBACK=1`. Use conjuntamente `[native-display] stack=1
+readback_requested=0`, os logs SDL acima e `[platform] stacked drawable WxH`
+(também há `[p2r-mode] ... resolution=WxH ... preset=...`). `readback_requested=0`
+sozinho não comprova GBM. O log explícito de fallback comprova readback; se
+não houver nem sequência positiva EGL/config/surface nem fallback, classifique
+a rota como **desconhecida**, não como zero-copy.
+
+`SDL_BANANA_PANELS=stack` faz o patch calcular a janela empilhada como
+`max(larguras dos painéis) × soma(alturas dos painéis)`; o patch zero-copy cria
+a superfície GBM com `window->w × window->h`. `[platform] stacked drawable`
+registra o drawable consultado via SDL, que o port também valida contra a
+geometria solicitada. `[p2r-mode] resolution` é o preset/resolução interna
+do render superior: não é a geometria do drawable nem prova do tamanho físico
+de cada painel. Registre ambos separadamente; não deduza o drawable 640×480
+do preset 640×480.
+
+No caminho zero-copy, o swap EGL ocorre antes de `BP_GBM_Present()`, que
+solicita page flips nos dois CRTCs. `SDL_GL_SetSwapInterval(1)` pode afetar
+bloqueio/pacing do swap EGL, mas não define diretamente a cadência DRM. Os
+logs existentes não separam duração do swap EGL da espera por eventos DRM;
+`swap_ns` do runtime mede a chamada de swap do SDL e não deve ser rotulado
+como tempo de GPU ou como medição isolada do bloqueio DRM.
+
 ## Marcadores de input: nomes e condições
 
 As condições abaixo são as do código atual; ausência de uma linha não prova

@@ -270,6 +270,29 @@ int main(void){test_integrated_audio_clock();struct RgdsFrameClock c;struct Fake
     assert(c.logic_updates==100&&c.canonical_draws==100&&c.interpolated_draws==200&&c.dropped_intermediates==0);
     assert(c.timing.overrun_updates==0&&c.swap_lead_ns==400000);
     puts("PASS: measured 0.4ms swap cost no longer accumulates phase drift in deterministic timing fixture");
+    /* A 4.5 ms synthetic swap exceeds the documented 4 ms lead cap.
+     * Keep the cap, complete every canonical, and then return to nominal
+     * swaps. Do not require a particular overrun/elapsed-time outcome:
+     * this guards bounded scheduling and recovery, not the bad delay. */
+    struct Integrated bounded={.now=1000,.due=1000,.draw_cost=1000000,.swap_cost=4500000};
+    const struct RgdsFrameOps bounded_ops={integrated_now,integrated_wait,integrated_logic,
+        integrated_draw,integrated_present,NULL,integrated_discard,integrated_hidden};
+    const struct RgdsFrameRuntimeOps bounded_runtime={.service_audio=integrated_service,
+        .budget_admission=1,.presentation_blocked=integrated_owner,.prepare_canonical=integrated_prepare};
+    rgds_frame_clock_init(&bounded.c,bounded.now);rgds_frame_clock_configure(&bounded.c,60);
+    for(int i=0;i<30;i++){
+        assert(rgds_frame_clock_step_runtime(&bounded.c,&bounded_ops,&bounded_runtime,&bounded));
+        integrated_check(&bounded);
+    }
+    assert(bounded.c.swap_lead_ns==4000000&&bounded.c.canonical_draws==30);
+    bounded.swap_cost=400000;
+    for(int i=0;i<70;i++){
+        assert(rgds_frame_clock_step_runtime(&bounded.c,&bounded_ops,&bounded_runtime,&bounded));
+        integrated_check(&bounded);
+    }
+    assert(bounded.ticks==100&&bounded.c.canonical_draws==100&&bounded.presents==300);
+    assert(bounded.pumps>0&&bounded.peak_gap<35000000);
+    puts("PASS: 4 ms lead cap under 4.5 ms swaps, canonical/audio accounting, no catch-up, and nominal-swap recovery");
     /* Capture policy is independent of overload: even a 40ms recording
      * still suppresses both intermediate poses for correctness. */
     struct Fake capture={.now=1000,.record_cost=40000000,.draw_cost=1000000,.capture=1};
