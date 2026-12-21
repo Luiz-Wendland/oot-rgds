@@ -34,7 +34,7 @@ src/libultra/gu/cosf.c
 src/libultra/gu/sinf.c
 """.split())
 AUDIO_TABLES={"native_samplebank_table","native_sequence_table","native_soundfont_table"}
-GAME_LOCAL={"native_slot_io","native_os","native_graph","native_panel_state","native_font","native_gameplay"}|AUDIO_TABLES|set("native_matrix native_retail_dd native_audio_heap native_scheduler".split())|{"native_system_arena","native_syscfb","native_dma","native_cutscene","native_soundfont","native_play_hud","native_dialogue","native_save_session","native_camera","native_room","native_audio"}
+GAME_LOCAL={"native_slot_io","native_os","native_graph","native_panel_state","native_font","native_gameplay"}|AUDIO_TABLES|set("native_matrix native_retail_dd native_audio_heap native_scheduler".split())|{"native_system_arena","native_syscfb","native_dma","native_cutscene","native_soundfont","native_play_hud","native_dialogue","native_save_session","native_camera","native_room","native_scene","native_audio"}
 PLAN_ONLY=set("native_vrom native_vrom_lookup native_texture_order native_messages".split())
 NATIVE_ONLY=set(("native_room_jpeg native_depth banana_game_loop runtime_capture runtime_audio runtime_telemetry banana_main "
     "native_cartridge native_sram native_lowmem native_arena font64 font64_cache native_printf native_diag native_external_boot "
@@ -76,6 +76,7 @@ REQUIRED_HEADERS={
     "native_slot_io":("include/save.h","include/sram.h","include/ss_sram.h"),
     "native_save_session":("include/play_state.h","include/sram.h","include/save.h"),
     "native_camera":("include/play_state.h","include/camera.h","include/olib.h"),
+    "native_scene":("include/play_state.h","include/scene.h","include/object.h"),
     "native_room":("include/play_state.h","include/room.h","include/object.h"),
     "native_audio":("include/audio.h",),
     "native_dma":("include/dma.h","include/ultra64.h"),
@@ -212,6 +213,9 @@ def compiled_report(root,donor,available,expected):
         for unit,binding in (("src/code/z_room",2),("native/native_room",1)):
             require(any(s[0]==name and s[5] and s[3]==2 and s[4]==binding
                         for s in Elf(build/(unit+".o")).symbols()), "incorrect room binding: "+unit+":"+name)
+    for unit,binding in (("src/code/z_scene",2),("native/native_scene",1)):
+        names={s[0] for s in Elf(build/(unit+".o")).symbols() if s[5] and s[3]==2 and s[4]==binding}
+        require(set("Object_SpawnPersistent Object_InitContext Object_UpdateEntries Object_IsLoaded func_800981B8 func_800982FC Scene_ExecuteCommands Scene_CommandObjectList Scene_CommandCutsceneData".split()) <= names,"incorrect scene binding: "+unit)
     selector=(root/"port/native_donor_paths.h").resolve()
     for name in DONOR_PATHS | DONOR_HOST:
         obj=build/Path(name).with_suffix(".o")

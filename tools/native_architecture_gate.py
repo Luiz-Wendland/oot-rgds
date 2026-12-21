@@ -124,6 +124,8 @@ POLICIES = [
     ("material","rgds_material.h",ABI,STD|{"PR/gbi.h"}),
     ("texture-key","rgds_texture_key.h",set(),STD|{"PR/gbi.h"}),
     ("cc-key","rgds_cc_key.h",{"contracts/gfx_cc.h"},STD|{"PR/gbi.h"}),
+    ("scene","native_scene.c native_scene_bind.h native_scene_commands.h",ports("native_scene_bounds.h native_cutscene.h"),
+     set("cutscene.h object.h play_state.h scene.h avoid_ub.h array_count.h versions.h segmented_address.h save.h".split())),
     ("room","native_room.c native_room_bind.h",ports("native_scene_bounds.h"),{"save.h","segmented_address.h","regs.h","ultra64/gs2dex.h","room.h","object.h","play_state.h"}),
     ("camera","native_camera.c native_camera.h",ports("rgds_surface_blend.h"),
      STD|{"camera.h","olib.h","play_state.h","save.h"}),

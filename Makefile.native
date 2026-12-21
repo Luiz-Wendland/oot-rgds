@@ -77,7 +77,7 @@ GAME_DECOMP := $(filter-out $(GAME_EXCLUDE), \
     $(filter-out src/libultra/gu/mtxutil.c,$(wildcard src/libultra/gu/*.c))
 
 # PORT shims + generated tables compile in the GAME world.
-GAME_LOCAL := native_slot_io native_graph native_os native_panel_state native_font native_gameplay native_matrix native_retail_dd native_audio_heap native_scheduler native_system_arena native_syscfb $(AUDIO_TABLE_MODULES) native_dma native_cutscene native_soundfont native_play_hud native_dialogue native_save_session native_camera native_room native_audio
+GAME_LOCAL := native_slot_io native_graph native_os native_panel_state native_font native_gameplay native_matrix native_retail_dd native_audio_heap native_scheduler native_system_arena native_syscfb $(AUDIO_TABLE_MODULES) native_dma native_cutscene native_soundfont native_play_hud native_dialogue native_save_session native_camera native_room native_scene native_audio
 GAME_LOCAL_SRCS := $(addprefix native/,$(addsuffix .c,$(GAME_LOCAL)))
 PORT_GAME_SRCS := \
   port/src/ultra_shims2.c port/src/ultra_shims3.c \
@@ -223,6 +223,7 @@ BIND_src/overlays/actors/ovl_En_Ge3/z_en_ge3.c := -include $(NATIVE_ROOT)/port/n
 BIND_src/code/z_en_item00.c := -include $(NATIVE_ROOT)/port/native_dampe.h
 BIND_src/overlays/actors/ovl_En_G_Switch/z_en_g_switch.c := -include $(NATIVE_ROOT)/port/native_silver_bind.h
 BIND_src/overlays/actors/ovl_En_Tk/z_en_tk.c := -DRGDS_DAMPE_DROP -include $(NATIVE_ROOT)/port/native_dampe.h
+BIND_src/code/z_scene.c := -include $(NATIVE_ROOT)/port/native_scene_bind.h
 BIND_src/code/z_room.c := -include $(NATIVE_ROOT)/port/native_room_bind.h
 BIND_src/code/z_sram.c := -include $(NATIVE_ROOT)/port/native_slot_io.h
 BIND_src/code/main.c := -DRuntime_Init=rgds_runtime_init

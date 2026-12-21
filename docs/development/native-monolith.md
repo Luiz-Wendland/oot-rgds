@@ -25,7 +25,7 @@ materialize the pinned source into an ignored local checkout:
     python3 tools/native_workspace.py verify
 
 Preparation applies `native-base.diff` once and checks its Git tree against
-`cdbc65c7ba4e16ee8658ff4b1367fc0fd486b969`. The receipt records the base SHA-256. Use a fresh checkout
+`6a5f6f5dedcb66128fcae62c485fcd27695ecb78`. The receipt records the base SHA-256. Use a fresh checkout
 and receipt when migrating from schema 1. Only `--compare-legacy` replays
 the historical series in a separate checkout. That checkout must reproduce
 `f70158ddd392006db6b6318ad7d7b80d3040c27a` (89 inputs at `1580acb`).
@@ -74,12 +74,12 @@ this list or updating the pin. The renderer and hosted code are excluded. `nativ
 Storage is identified by asset includes; private compilation places these in
 `.rgds_payload_inline`, while ROM-free builds reserve the reviewed storage. The three donor audio table sources stay untouched
 and are excluded from the game census. `port/native_{samplebank,sequence,soundfont}_table.c`
-provide the writable LP64 tables using generated offsets and the game headers. `src/code/z_scene.c` delegates scene and active room
+provide the writable LP64 tables using generated offsets and the game headers. `port/native_scene.c` owns object bank admission and delegates scene and active room
 root validation and linked asset lookup to `port/native_scene_commands.h`. `src/overlays/actors/ovl_player_actor/z_player.c`
 delegates aim inversion, putaway cooldown, movement speeds and bottle and
 Farore timing to `port/rgds_fix_rules.h`. `port/native_room.c` supplies strong definitions for
-room bank sizing, DMA admission and JPEG background rendering. Only the restored
-`z_room.c` uses weak definitions; the compiled contract verifies both bindings.
+room bank sizing, DMA admission and JPEG background rendering. The restored
+`z_scene.c` and `z_room.c` use weak definitions; the compiled contract verifies both bindings.
  `src/code/z_sram.c` retains the game serializer;
 `port/native_save_session.c` checks the live session and coordinates rollback.
  `src/code/z_message.c` delegates bank fallback,

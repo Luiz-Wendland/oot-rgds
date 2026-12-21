@@ -293,11 +293,14 @@ echo 'PASS: real NTSC ordered font initialization, actual kanji DMA, bounded JPN
 
 # Execute actual native object-list handlers with NDEBUG. No original assets.
 "$cc" "${flags[@]}" -DNDEBUG -I"$repo/port" -ffunction-sections -fdata-sections \
+    -c "$repo/port/native_scene.c" -o "$tmp/scene-native.o"
+donor_options src/code/z_scene.c
+"$cc" "${flags[@]}" "${extra[@]}" -DNDEBUG -I"$repo/port" -ffunction-sections -fdata-sections \
     -c "$donor/src/code/z_scene.c" -o "$tmp/scene-object.o"
 "$cc" "${flags[@]}" -I"$repo/port" -ffunction-sections -fdata-sections \
     -c "$repo/tests/native-scene-objects.c" -o "$tmp/scene-object-test.o"
 "$cc" -static -no-pie -Wl,--gc-sections,-Ttext-segment=0x20000000 \
-    "$tmp/scene-object-test.o" "$tmp/scene-object.o" -o "$tmp/scene-object-test"
+    "$tmp/scene-object-test.o" "$tmp/scene-object.o" "$tmp/scene-native.o" -o "$tmp/scene-object-test"
 "$qemu" "$tmp/scene-object-test"
 for bad in capacity invalid span; do
     status=0
