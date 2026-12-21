@@ -166,6 +166,30 @@ provam síntese.
   em áudio, `anchored=0` significa que não há intervalo anterior comparável.
   Não compare relógios diferentes sem conversão.
 
+### Comparação física entre resoluções
+
+Compare uma resolução por execução, no mesmo build, trecho/cena, alvo de
+apresentação, preset e estado de menus; descarte janelas de transição e não
+misture gameplay, menu, probe ou outros modos num mesmo agregado. Registre
+resolução efetiva e `host_swap_hz` separadamente: este último é cadência de
+swaps observada pelo host, **não** FPS nem medição do scanout físico.
+
+Faça execuções padrão separadas do diagnóstico de timer. `RGDS_DIAG_GPU_TIMER=1`
+amostra, no máximo, uma pose visível em 30, desde o desenho registrado até a
+composição, sem incluir swap. É um timer amostral de pose, não um contador de
+swaps; extensão indisponível, query pendente descartada ou resumo ausente
+significam tempo desconhecido. Rode o census de lotes (`RGDS_P6_BATCH_CENSUS=1`)
+em **outras execuções**: é diagnóstico, percorre descritores no seal e adiciona
+custo; não o combine com timer nem use esses resultados como benchmark padrão.
+
+No Panfrost, trate profiling/counters como evidência auxiliar: podem não estar
+disponíveis ou ativos, e contadores de engine são estimativas, não medição
+direta de scanout ou prova isolada de gargalo. Timer queries também dependem do
+suporte do driver e podem ter custo/efeitos de sincronização; não escolha um
+passe para otimizar só pela tabela bruta de queries. Uma conclusão de
+desempenho exige comparação física pareada, sem traces/census, e métricas
+identificadas pelo que realmente medem.
+
 Ordene tudo por tempo monotônico quando disponível; anote relógio de parede
 apenas para localizar logs externos. Procure a primeira camada em que o estado
 esperado desaparece e altere uma variável por vez, com execução de controle.

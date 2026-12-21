@@ -17,6 +17,7 @@
 #include "rgds_autosave.h"
 #include "native_diag.h"
 #include "runtime_capture.h"
+#include "logic_trace_timing.h"
 
 /* Actual donor scheduler/Graph_Update boundary. No emulator, no 3DS
  * opaque OSTask copies. All game/mixer submissions are on this thread. */
@@ -37,10 +38,10 @@ static unsigned audio_tasks;
 static struct RgdsCaptureState captures;
 static int input_trace_active;
 static uint64_t input_trace_record_ns;
-/* Input tracing is sampled once at entry. Without it, this adds no clock
- * reads; graphics recording is nested in update and not subtracted again
- * from residual. Input measures rgds_platform_logic_input only. Residual
- * is unclassified setup/checks and trace overhead, not a separate phase. */
+static struct RgdsLogicTracePhases input_trace_phases;
+/* Input tracing is sampled once at entry. Without it, phase instrumentation
+ * adds no clock reads. The measured intervals are disjoint; gfx recording
+ * remains nested in update and is informational, not subtracted again. */
 static int input_trace_enabled(void){
     static int checked,enabled;
     if(!checked){
@@ -58,13 +59,19 @@ static void input_trace_finish(int active,uint64_t start,uint64_t input_start,
         uint64_t total=start&&end>=start?end-start:0;
         uint64_t input=input_start&&input_end>=input_start?input_end-input_start:0;
         uint64_t update=updated&&update_start&&update_end>=update_start?update_end-update_start:0;
-        uint64_t accounted=input+update;
+        uint64_t residual=rgds_logic_trace_residual(total,input,update);
+        uint64_t unclassified=rgds_logic_trace_unclassified(residual,&input_trace_phases);
         if(total>=32000000u){
-            fprintf(stderr,"[input-trace] logic tick=%llu total_ns=%llu input_ns=%llu update_ns=%llu gfx_record_ns=%llu residual_ns=%llu result=%d start_ns=%llu end_ns=%llu\n",
+            fprintf(stderr,"[input-trace] logic tick=%llu total_ns=%llu input_ns=%llu pause_menu_ns=%llu reconfigure_ns=%llu padmgr_ns=%llu null_audio_ns=%llu sram_ns=%llu update_ns=%llu gfx_record_ns=%llu residual_ns=%llu unclassified_ns=%llu result=%d start_ns=%llu end_ns=%llu\n",
                 (unsigned long long)(clock_state.logic_updates+1),
                 (unsigned long long)total,(unsigned long long)input,
+                (unsigned long long)input_trace_phases.pause_ns,
+                (unsigned long long)input_trace_phases.reconfigure_ns,
+                (unsigned long long)input_trace_phases.pad_ns,
+                (unsigned long long)input_trace_phases.null_audio_ns,
+                (unsigned long long)input_trace_phases.sram_ns,
                 (unsigned long long)update,(unsigned long long)input_trace_record_ns,
-                (unsigned long long)(total>accounted?total-accounted:0),result,
+                (unsigned long long)residual,(unsigned long long)unclassified,result,
                 (unsigned long long)start,(unsigned long long)end);
         }
     }
@@ -275,6 +282,7 @@ static int logic_record(void *data){
     uint64_t input_start=trace_start,input_end=trace_start;
     uint64_t update_start=trace_start,update_end=trace_start;
     input_trace_active=trace;input_trace_record_ns=0;
+    if(trace)memset(&input_trace_phases,0,sizeof input_trace_phases);
     if(rgds_capture_pending(&captures)){
         fprintf(stderr,"[native-game] unfulfilled canonical capture\n");failed=1;
         input_trace_finish(trace,trace_start,input_start,input_end,update_start,update_end,0,0);return 0;
@@ -283,9 +291,13 @@ static int logic_record(void *data){
     if(trace)input_start=PortRgds_MonotonicNs();
     rgds_platform_logic_input();
     if(trace)input_end=PortRgds_MonotonicNs();
-    if(PortRgds_ShouldQuit()||!pause_for_suspend(1)||!pause_for_settings()){
+    uint64_t phase_start=trace?PortRgds_MonotonicNs():0;
+    int pause_ok=!(PortRgds_ShouldQuit()||!pause_for_suspend(1)||!pause_for_settings());
+    if(trace)input_trace_phases.pause_ns=rgds_logic_trace_elapsed(phase_start,PortRgds_MonotonicNs());
+    if(!pause_ok){
         input_trace_finish(trace,trace_start,input_start,input_end,0,0,0,0);return 0;
     }
+    phase_start=trace?PortRgds_MonotonicNs():0;
     unsigned rate=rgds_settings_fps(rgds_settings_get(RGDS_FPS));
     if(rate!=clock_state.present_hz){
         rgds_frame_clock_configure(&clock_state,rate);
@@ -304,9 +316,16 @@ static int logic_record(void *data){
         last_resolution=resolution;last_mode_rate=(int)rate;
         last_mode_epoch=clock_state.presentation_epoch;
     }
+    if(trace)input_trace_phases.reconfigure_ns=rgds_logic_trace_elapsed(phase_start,PortRgds_MonotonicNs());
+    phase_start=trace?PortRgds_MonotonicNs():0;
     Port3ds_PumpInput();
+    if(trace)input_trace_phases.pad_ns=rgds_logic_trace_elapsed(phase_start,PortRgds_MonotonicNs());
+    phase_start=trace?PortRgds_MonotonicNs():0;
     Audio_PortEnsureNullChannels();
+    if(trace)input_trace_phases.null_audio_ns=rgds_logic_trace_elapsed(phase_start,PortRgds_MonotonicNs());
+    phase_start=trace?PortRgds_MonotonicNs():0;
     PortSram_Tick();
+    if(trace)input_trace_phases.sram_ns=rgds_logic_trace_elapsed(phase_start,PortRgds_MonotonicNs());
     if(trace)update_start=PortRgds_MonotonicNs();
     rgds_diag_stage(DIAG_UPDATE);in_update=1;t->update(t->data);in_update=0;
     if(trace)update_end=PortRgds_MonotonicNs();

@@ -10,6 +10,7 @@
 #include "rgds_replay_state.h"
 #include "rgds_compositor.h"
 #include "rgds_render_targets.h"
+#include "record_trace_timing.h"
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
@@ -37,6 +38,8 @@ static struct {
     struct RgdsRenderStats stats;
     struct RgdsStallSpan shader_stall;
     int material_trace;
+    int record_trace_enabled,record_trace_active;
+    uint64_t record_trace_start_ns,record_trace_begin_end_ns;
     /* Diagnostic, fixed for a context lifetime. These disable only
      * GLES invalidate hints, never shader equations or target sizes. */
     int raw_registers;
@@ -101,6 +104,17 @@ struct RgdsStallSpan rgds_gles_take_shader_stall_window(void){
     return out;
 }
 static int check(const char *where){GLenum e=gl.GetError();return e==GL_NO_ERROR&&!s.error[0]?1:fail("%s: GLES error 0x%x",where,e);}
+static uint64_t record_trace_now(void){
+    struct timespec t;
+    if(clock_gettime(CLOCK_MONOTONIC,&t)||t.tv_sec<=0||t.tv_nsec<0||
+       t.tv_nsec>=1000000000L)return 0;
+    if((uint64_t)t.tv_sec>(UINT64_MAX-(uint64_t)t.tv_nsec)/1000000000u)return 0;
+    return (uint64_t)t.tv_sec*1000000000u+(uint64_t)t.tv_nsec;
+}
+static void record_trace_clear(void){
+    s.record_trace_active=0;
+    s.record_trace_start_ns=s.record_trace_begin_end_ns=0;
+}
 static const struct RgdsComposeServices compose_services={&gl,&s.stats,fail,check};
 static const struct RgdsTargetServices target_services={&gl,&s.stats,fail,check};
 static GLuint shader(GLenum kind,const char *src){GLuint sh=gl.CreateShader(kind);GLint ok=0;if(!sh){fail("CreateShader");return 0;}gl.ShaderSource(sh,1,&src,NULL);gl.CompileShader(sh);gl.GetShaderiv(sh,GL_COMPILE_STATUS,&ok);if(!ok){char log[768]={0};gl.GetShaderInfoLog(sh,sizeof log,NULL,log);fail("shader compile: %s",log);gl.DeleteShader(sh);return 0;}return sh;}
@@ -511,10 +525,21 @@ static void start(void){start_impl(0,NULL);}
 /* These entry points run on the context owner. Record failure is explicit:
  * never count a copied image or an incomplete record as a rendered pose. */
 int rgds_gles_record_begin(void){
+    if(s.record_trace_enabled)record_trace_clear();
+    uint64_t trace_start=s.record_trace_enabled?record_trace_now():0;
     if(!s.ready||s.frame||rec.recording||s.error[0])return 0;
-    replay_reset(1);rgds_record_begin(&rec,s.vanishing_paths);return 1;
+    replay_reset(1);rgds_record_begin(&rec,s.vanishing_paths);
+    if(s.record_trace_enabled){
+        uint64_t trace_end=record_trace_now();
+        if(trace_start&&trace_end>=trace_start){
+            s.record_trace_active=1;s.record_trace_start_ns=trace_start;
+            s.record_trace_begin_end_ns=trace_end;
+        }
+    }
+    return 1;
 }
 void rgds_gles_record_abort(void){
+    if(s.record_trace_enabled)record_trace_clear();
     end_decal_target();s.frame=0;replay_reset(0);
     /* The game-owned destination must never survive a rejected record. */
     targets.preview.dst=NULL;targets.preview.complete=0;
@@ -572,12 +597,26 @@ int rgds_gles_record_batch(const float *v,const float *alt,size_t n){
     return rgds_record_append(&rec,b,v,alt,n,targets.preview.dst!=NULL,s.raw_registers,&s.stats,fail);
 }
 int rgds_gles_record_seal(void){
+    int trace_active=s.record_trace_enabled&&s.record_trace_active;
+    uint64_t trace_start=trace_active?s.record_trace_start_ns:0;
+    uint64_t begin_end_ns=trace_active?s.record_trace_begin_end_ns:0;
+    uint64_t seal_start=trace_active?record_trace_now():0;
     if(targets.preview.dst&&!rec.preview_batches)fail("requested preview has no recorded draws");
     if(!rec.recording||!s.frame||!rec.nv||s.error[0]){rgds_gles_record_abort();return 0;}
     rgds_record_upload(&rec,&gl,&s.stats);
     s.frame=0;
     if(!check("seal donor replay")){rgds_gles_record_abort();return 0;}
     rgds_record_publish_sealed(&rec,&s.stats);
+    uint64_t seal_end=trace_active?record_trace_now():0;
+    if(trace_active)record_trace_clear();
+    struct RgdsRecordTraceTiming timing;
+    if(trace_active&&rgds_record_trace_timing(trace_start,begin_end_ns,seal_start,seal_end,&timing)){
+        fprintf(stderr,"[rgds-record-trace] start_ns=%llu end_ns=%llu begin_ns=%llu seal_ns=%llu mixed_ns=%llu\n",
+            (unsigned long long)trace_start,(unsigned long long)seal_end,
+            (unsigned long long)timing.begin_ns,
+            (unsigned long long)timing.seal_ns,
+            (unsigned long long)timing.mixed_ns);
+    }
     return 1;
 }
 /* A probe never changes the immutable record, pinning, merge/elision
@@ -1006,7 +1045,7 @@ int rgds_gles_probe_top(void){
     targets.present_top=targets.top;
     return check("display probe");
 }
-int rgds_gles_open(RgdsGetProc get){if(s.ready||!get)return 0;memset(&s,0,sizeof s);memset(&shaders,0,sizeof shaders);memset(&targets,0,sizeof targets);memset(&compositor,0,sizeof compositor);memset(&textures,0,sizeof textures);rgds_textures_reset_selection(&textures);s.dither_mode=3;
+int rgds_gles_open(RgdsGetProc get){if(s.ready||!get)return 0;memset(&s,0,sizeof s);const char *record_trace=getenv("RGDS_INPUT_TRACE");s.record_trace_enabled=record_trace&&strcmp(record_trace,"1")==0;memset(&shaders,0,sizeof shaders);memset(&targets,0,sizeof targets);memset(&compositor,0,sizeof compositor);memset(&textures,0,sizeof textures);rgds_textures_reset_selection(&textures);s.dither_mode=3;
 #define LOAD(ret,name,args) do{void *p=get("gl" #name);if(!p)return fail("missing GLES function gl%s",#name);_Static_assert(sizeof p==sizeof gl.name,"proc pointer ABI");memcpy(&gl.name,&p,sizeof p);}while(0);
 RGDS_GL_FUNCTIONS(LOAD)
 #undef LOAD
@@ -1051,6 +1090,7 @@ RGDS_GL_FUNCTIONS(LOAD)
 error:rgds_gles_close();return 0;
 }
 void rgds_gles_close(void){
+    record_trace_clear();
 #ifdef RGDS_HOST_SHADER_AUDIT
     audit_close();
 #endif
@@ -1070,6 +1110,7 @@ void rgds_gles_close(void){
     rgds_targets_close_canonical(&targets,&target_services);
     rgds_compositor_close_bottom(&compositor,&gl);
     s.ready=0;
+    s.record_trace_enabled=0;
     s.vs=s.stream=s.vao=0;
     s.current=NULL;s.frame=s.depth_ready=s.depth_cached=s.depth_requested=0;
 }

@@ -87,6 +87,28 @@ Record board, firmware, build SHA, scene, resolution and presentation
 target separately. A GBM surface proves allocation only. Check both
 physical displays and record DRM errors, including after resume.
 
+### Reading intermediate-pose suppressions
+
+`[native-frame] suppressed` is cumulative within one runtime session, not a
+per-window delta. For a report window, subtract its value at the starting
+tick from the value at the ending tick. Pair those boundary frame records
+with the `[p2r-runtime]` record at the same ending tick: its `owner_skips`
+is already a window delta and is a subset of suppressed intermediates.
+Thus `canonical_only` suppressions for that window are
+`Δsuppressed - owner_skips`; do not add `owner_skips` to `Δsuppressed`.
+Start a new calculation after a new launch/session; do not difference
+cumulative counters across separate sessions. Resume does not by itself
+make these suppression counters per-window.
+
+Example (synthetic): if `suppressed` is 12 at tick 800 and 27 at tick 900,
+and `[p2r-runtime] end_tick=900` reports `owner_skips=4`, then the window
+has 15 suppressed poses: 4 owner skips and 11 `canonical_only` suppressions.
+The parser checks that owner skips do not exceed the suppressed delta.
+`canonical_only` covers a pending frame capture or equipment preview; it
+does not identify which one. `preview_clears` is renderer work, not a count
+of pending-preview ticks. Ownership may also suppress poses, so preview
+activity alone does not attribute the whole remainder.
+
 ### Local input trace (commit `47858db`)
 
 For one diagnostic launch, create an **empty regular file, not a symlink**,
@@ -109,9 +131,44 @@ not establish an SDL failure. Review logs for local paths and other private
 details before sharing; do not publish an unreviewed log. Trace runs are
 diagnostic, not performance measurements.
 
-When emitted, `[input-trace] logic` retains its existing fields and adds
-`start_ns`/`end_ns` from the existing monotonic samples delimiting that
-logic trace. Its `tick` is the next candidate update (`completed_updates+1`).
+When emitted, `[input-trace] logic` is printed only when the measured
+`total_ns` is at least 32,000,000 ns (32 ms). Its `tick` is the next candidate
+update (`completed_updates+1`), and `start_ns`/`end_ns` delimit that logic
+trace using the monotonic clock. Duration values are nanoseconds. The current
+field names are `total_ns`, `input_ns`, `pause_menu_ns`, `reconfigure_ns`,
+`padmgr_ns`, `null_audio_ns`, `sram_ns`, `update_ns`, `gfx_record_ns`, and
+`residual_ns`; `result` is the update result.
+
+`total_ns` is the enclosing interval. `input_ns`, the named phase durations,
+and `update_ns` are measured top-level intervals within it. `gfx_record_ns`
+is nested inside `update_ns`, measured around `gfx_rgds_record_frame`; it is
+informational and must not be added to `update_ns` or subtracted a second time
+when accounting for `total_ns`. `residual_ns` is the legacy remainder:
+`max(total_ns - (input_ns + pause_menu_ns + reconfigure_ns + padmgr_ns +
+null_audio_ns + sram_ns + update_ns), 0)`. The planned `unclassified_ns`
+keeps that same top-level accounting meaning: time in the trace not covered
+by those measured intervals. It is not a separate phase and must not subtract
+the nested `gfx_record_ns` again. Keep `residual_ns` for compatibility; do not
+silently redefine it when adding or clarifying fields.
+
+These are inclusive group durations: `total_ns` includes all work in the
+trace, and `update_ns` includes the graphics recording nested within the game
+update. They are host CPU-side elapsed times, not GPU execution or scanout
+times. A trace below 32 ms is omitted, not emitted with zero durations.
+
+With `RGDS_INPUT_TRACE=1`, a successfully sealed record whose measured
+record interval is at least 32 ms also emits `[rgds-record-trace]`:
+`start_ns`, `end_ns`, `begin_ns`, `seal_ns`, and `mixed_ns`. The timestamps
+are `CLOCK_MONOTONIC` nanoseconds. `begin_ns` spans record begin;
+`seal_ns` spans record sealing/publication; `mixed_ns` is the interval
+between the end of begin and the start of seal. The record trace covers
+`start_ns..end_ns` and should be matched to an `[input-trace] logic` interval
+that contains it; it has no separate tick field. Its begin/mixed/seal
+durations partition that record interval. `mixed_ns` is not a measurement
+of `gfx_run`: it includes the intervening recording work and any other
+work in that interval, so do not label it or interpret it as a standalone
+`gfx_run` duration.
+
 `[native-audio-empty]` likewise retains `tick` and `gap_ms`, adding monotonic
 `start_ns`/`end_ns` and `anchored`. Its tick is the number of updates already
 completed when the pump starts; with no prior pump anchor (including directly

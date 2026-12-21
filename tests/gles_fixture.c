@@ -5,6 +5,7 @@
 #include "gl_dispatch.h"
 #include "rgds_shader_index.h"
 #include "rgds_alpha_pass_lab.h"
+#include "record_trace_timing.h"
 #include <assert.h>
 #include <math.h>
 #include <stdio.h>
@@ -20,6 +21,29 @@ static void vertices(float out[39],float size,float dx,float z,float u,float v,f
 }
 static void expect_px(int x,int y,int r,int g,int b){uint8_t p[4];assert(rgds_gles_read_top(x,y,p));if(abs(p[0]-r)>2||abs(p[1]-g)>2||abs(p[2]-b)>2){fprintf(stderr,"pixel %d,%d = %u,%u,%u expected %d,%d,%d\n",x,y,p[0],p[1],p[2],r,g,b);abort();}}
 static void expect_default(RgdsGetProc get,int x,int y,int r,int g,int b){void *p=get("glReadPixels");void(*read_px)(GLint,GLint,GLsizei,GLsizei,GLenum,GLenum,void*);memcpy(&read_px,&p,sizeof p);uint8_t c[4];read_px(x,y,1,1,GL_RGBA,GL_UNSIGNED_BYTE,c);if(abs(c[0]-r)>2||abs(c[1]-g)>2||abs(c[2]-b)>2){fprintf(stderr,"composed %d,%d = %u,%u,%u expected %d,%d,%d\n",x,y,c[0],c[1],c[2],r,g,b);abort();}}
+
+static void test_record_trace_timing(void){
+    const uint64_t start=100;
+    struct RgdsRecordTraceTiming t;
+    assert(rgds_record_trace_timing(start,start+4000000u,start+28000000u,
+                                    start+32000000u,&t));
+    assert(t.begin_ns==4000000u&&t.mixed_ns==24000000u&&
+           t.seal_ns==4000000u&&t.total_ns==32000000u);
+    assert(t.begin_ns+t.mixed_ns+t.seal_ns==t.total_ns);
+    assert(!rgds_record_trace_timing(start,start+4000000u,start+28000000u,
+                                     start+31999999u,&t));
+    assert(!rgds_record_trace_timing(start,start+4000000u,start+3000000u,
+                                     start+32000000u,&t));
+    assert(!rgds_record_trace_timing(0,start+4000000u,start+28000000u,
+                                     start+32000000u,&t));
+    assert(!rgds_record_trace_timing(start,0,start+28000000u,
+                                     start+32000000u,&t));
+    assert(!rgds_record_trace_timing(start,start+4000000u,0,
+                                     start+32000000u,&t));
+    assert(!rgds_record_trace_timing(start,start+4000000u,start+28000000u,
+                                     0,&t));
+    puts("PASS: pure record trace timing threshold, ordering, zero timestamps and phase conservation");
+}
 
 /* Two repeated same-state batches, then a changed uniform. Primitive
  * order/count and actual pixels must survive differential state and merging.
@@ -3484,7 +3508,7 @@ int run_fixture(RgdsGetProc get){
     assert(rgds_gles_compose(320,480));expect_default(get,5,440,255,0,0);
     puts("PASS: compact Simple overlay, real GLES resize, no stale detailed pixels, unchanged lower screen");
     test_p2_panel_dirty(get);
-    test_replay_state();test_p2_effective_batches();test_replay_texture_restore();test_ordered_blend_merge();test_record_state_deferral();test_two_tile_samplers();test_filter_fixed5();test_p195_mid_texel();test_p2_byte_textures();test_p2_filter_bounds();test_p2_single_texel();test_p2_strip_filter();test_p2_live_samplers();test_texture_lifetime();test_upper_options(get);test_vanishing_paths(get);test_p195_decal_reference_gap();test_p195_decal_target_order();test_p2_fbo_lifetime(get);test_depth_snapshot_codes(get);test_decal_write_depth();test_p195_affine_uv();test_p195_effects();test_p2_byte_color();test_p195_shade_pattern();test_p195_read_target_isolation(get);test_p2_lazy_canonical(get);test_p2_hidden_canonical(get);test_p2_decal_early_reject();test_screen_linear_fog();test_combiner_intermediate_alpha();test_cc8_reference();test_cc9_reference();test_p2_cc9_specialization();test_p195_cycle0_alpha();test_alpha_compare_policy();test_alpha_coverage_dither(get);test_blend_plan();test_p195_blend_rdp5();test_p2_byte_alpha();test_p2_fog_weights();test_p2r_quantized_registers();test_p2_depth_only(get);test_p2_draw_variants();test_p2_elide_no_effect();test_p2_shader_index();test_p2_scoped_replay(get);test_p2_work_census();test_p2_deferred_alpha_samples();test_p2_safe_elisions(get);rgds_gles_close();assert(texture_names==0&&framebuffer_names==0);test_texture_allocation_failures();test_experimental_retired_pool();assert(framebuffer_names==0);puts("PASS: native target, combiner, fog, both 3-point halves, depth, alpha cutout, independent top/bottom composition and native pose replay");return 0;
+    test_record_trace_timing();test_replay_state();test_p2_effective_batches();test_replay_texture_restore();test_ordered_blend_merge();test_record_state_deferral();test_two_tile_samplers();test_filter_fixed5();test_p195_mid_texel();test_p2_byte_textures();test_p2_filter_bounds();test_p2_single_texel();test_p2_strip_filter();test_p2_live_samplers();test_texture_lifetime();test_upper_options(get);test_vanishing_paths(get);test_p195_decal_reference_gap();test_p195_decal_target_order();test_p2_fbo_lifetime(get);test_depth_snapshot_codes(get);test_decal_write_depth();test_p195_affine_uv();test_p195_effects();test_p2_byte_color();test_p195_shade_pattern();test_p195_read_target_isolation(get);test_p2_lazy_canonical(get);test_p2_hidden_canonical(get);test_p2_decal_early_reject();test_screen_linear_fog();test_combiner_intermediate_alpha();test_cc8_reference();test_cc9_reference();test_p2_cc9_specialization();test_p195_cycle0_alpha();test_alpha_compare_policy();test_alpha_coverage_dither(get);test_blend_plan();test_p195_blend_rdp5();test_p2_byte_alpha();test_p2_fog_weights();test_p2r_quantized_registers();test_p2_depth_only(get);test_p2_draw_variants();test_p2_elide_no_effect();test_p2_shader_index();test_p2_scoped_replay(get);test_p2_work_census();test_p2_deferred_alpha_samples();test_p2_safe_elisions(get);rgds_gles_close();assert(texture_names==0&&framebuffer_names==0);test_texture_allocation_failures();test_experimental_retired_pool();assert(framebuffer_names==0);puts("PASS: native target, combiner, fog, both 3-point halves, depth, alpha cutout, independent top/bottom composition and native pose replay");return 0;
 }
 
 /* Run on a pbuffer whose actual size equals w/h, not a smaller viewport
