@@ -16,6 +16,11 @@
 #include <string.h>
 #include <stdlib.h>
 #include <unistd.h>
+/* These SDL2 APIs exist in the linked library but are omitted from the
+ * deliberately small local contract header. Only query device metadata;
+ * the fixture never opens or sends input to host devices. */
+extern Uint16 SDL_JoystickGetDeviceVendor(int device_index);
+extern Uint16 SDL_JoystickGetDeviceProduct(int device_index);
 PortMinimap gPortMinimap;
 PortFloorMap gPortFloorMap;
 int gPortMinimapOnBottom=1,gPortHudKeys=-1,gPortHudNavi,gPortHudTop=1;
@@ -47,6 +52,29 @@ static SDL_Joystick *virtual_gamepad(int *device_index){
     assert(SDL_GameControllerAddMapping(mapping)>=0);
     SDL_JoystickClose(joy);
     return SDL_JoystickOpen(index);
+}
+static void isolate_host_gamecontrollers(void){
+    /* The platform picks the first SDL game controller. SDL device order is
+     * host-dependent, so hide every controller already present before the
+     * platform initializes. The test's subsequently attached virtual pad
+     * remains eligible and is the only controller the platform can select. */
+    assert(SDL_Init(SDL_INIT_GAMECONTROLLER|SDL_INIT_EVENTS)==0);
+    char ignored[4096]={0};size_t used=0;
+    int count=SDL_NumJoysticks();
+    for(int i=0;i<count;i++){
+        Uint16 vendor=SDL_JoystickGetDeviceVendor(i);
+        Uint16 product=SDL_JoystickGetDeviceProduct(i);
+        if(!vendor&&!product)continue; /* Do not mask SDL's later virtual pad. */
+        int n=snprintf(ignored+used,sizeof ignored-used,"%s0x%04x/0x%04x",
+                       used?",":"",vendor,product);
+        assert(n>0&&(size_t)n<sizeof ignored-used);
+        used+=(size_t)n;
+    }
+    SDL_Quit();
+    if(used)
+        assert(SDL_setenv("SDL_GAMECONTROLLER_IGNORE_DEVICES",ignored,1)==0);
+    else
+        assert(SDL_setenv("SDL_GAMECONTROLLER_IGNORE_DEVICES","",1)==0);
 }
 static void virtual_button(SDL_Joystick *joy,int button,int down){
     assert(SDL_JoystickSetVirtualButton(joy,button,(Uint8)down)==0);
@@ -192,6 +220,7 @@ int main(void){
     assert(!invalid.stacked_4_3&&!invalid.panel_width&&!invalid.panel_height);
     assert(!rgds_platform_display_geometry().stacked_4_3);
     assert(rgds_platform_install_shutdown());
+    isolate_host_gamecontrollers();
     assert(rgds_platform_open(1));
     struct RgdsDisplayGeometry actual=rgds_platform_display_geometry();
     assert(actual.stacked_4_3&&actual.width==640&&actual.height==960);

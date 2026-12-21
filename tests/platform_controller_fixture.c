@@ -10,12 +10,18 @@ static int remap_a=RGDS_ACT_A,remap_back=RGDS_ACT_Z;
 static int remap_l=RGDS_ACT_L,remap_r=RGDS_ACT_R;
 static uint32_t sampled_buttons;
 static Sint16 sampled_axes[SDL_CONTROLLER_AXIS_MAX];
-Uint8 SDL_GameControllerGetButton(SDL_GameController *controller,SDL_GameControllerButton button){
+#ifdef TEST_SDL_H
+typedef int RgdsFixtureControllerButton;
+typedef int RgdsFixtureControllerAxis;
+#else
+typedef SDL_GameControllerButton RgdsFixtureControllerButton;
+typedef SDL_GameControllerAxis RgdsFixtureControllerAxis;
+#endif
+Uint8 SDL_GameControllerGetButton(SDL_GameController *controller,RgdsFixtureControllerButton button){
     (void)controller;
-    return button>=0&&button<SDL_CONTROLLER_BUTTON_MAX?
-        (Uint8)((sampled_buttons>>button)&1u):0;
+    return button>=0&&button<32?(Uint8)((sampled_buttons>>button)&1u):0;
 }
-Sint16 SDL_GameControllerGetAxis(SDL_GameController *controller,SDL_GameControllerAxis axis){
+Sint16 SDL_GameControllerGetAxis(SDL_GameController *controller,RgdsFixtureControllerAxis axis){
     (void)controller;
     return axis>=0&&axis<SDL_CONTROLLER_AXIS_MAX?sampled_axes[axis]:0;
 }
