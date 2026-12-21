@@ -150,7 +150,8 @@ void rgds_ui_draw_restore(struct RgdsPlatformUi *u,int fallback){
 int rgds_ui_reset_scene(struct RgdsPlatformUi *u,int fallback){
     gPortMinimap.tex=NULL;gPortHudIconSeg=NULL;gPortInCutscene=0;gPortMenuInput=0;
     rgds_ui_clear_game_requests();gPortFloorMap.numFloors=0;gPortFloorMap.mapSlot=-1;gPortFloorMap.tex=NULL;
-    rgds_panel_init(&u->panel);rgds_touch_reset(&u->touch);rgds_settings_panel_reset(&u->settings);
+    rgds_ui_reset_input(u);u->menu_input.release_pending=0;
+    rgds_panel_init(&u->panel);rgds_settings_panel_reset(&u->settings);
     int game_changed=rgds_panel_draw(&u->panel);
     if(!rgds_settings_panel_draw(&u->settings,u->panel.rgba,game_changed))return 0;
     u->button_drawn=button_visible(u,fallback);

@@ -148,6 +148,19 @@ static void test_ui_owner(void){
     rgds_ui_release_gate(n,0,1);assert(n->release_pending);
     rgds_ui_release_gate(n,0,0);assert(!n->release_pending);
     rgds_ui_reset_input(&u);assert(!n->armed&&!u.touch.held);
+    /* Isolate scene reset from the earlier menu gesture and contact. */
+    u.settings.menu.open=0;
+    rgds_ui_cancel_touch(&u);u.settings_contact=-1;
+    rgds_ui_reset_input(&u);
+    assert(!rgds_ui_is_open(&u)&&!u.touch.held&&u.settings_contact==-1&&!n->armed);
+    /* A scene reset must retire a stale swallowed SETTINGS contact ID too. */
+    u.settings_contact=777;
+    (void)rgds_ui_reset_scene(&u,0);
+    assert(u.settings_contact==-1&&!u.touch.held&&!n->armed);
+    r=rgds_ui_finger(&u,RGDS_TOUCH_DOWN,777,.5,.75,640,960,0);
+    assert(!r.swallowed&&r.accepted);
+    r=rgds_ui_finger(&u,RGDS_TOUCH_UP,777,.5,.75,640,960,0);
+    assert(!r.swallowed&&r.accepted&&u.settings_contact==-1&&!u.touch.held);
     puts("PASS: UI owner, touch isolation and deterministic menu repeat/release");
 }
 int main(void){

@@ -4,12 +4,33 @@
 #include "platform_controller.h"
 #include "rgds_settings.h"
 #include <assert.h>
+#include <errno.h>
 #include <fcntl.h>
 #include <linux/input.h>
+#include <stdarg.h>
 #include <stdio.h>
+#include <string.h>
+#include <sys/ioctl.h>
 #include <unistd.h>
 
 int rgds_settings_get(enum RgdsOption option){(void)option;return 0;}
+static int mock_f2_down,mock_key_queries,mock_key_query_fail;
+int ioctl(int fd,unsigned long request,...){
+    (void)fd;
+    enum { KEY_WORDS=(KEY_MAX+sizeof(unsigned long)*8)/(sizeof(unsigned long)*8) };
+    if(request==EVIOCGKEY(sizeof(unsigned long)*KEY_WORDS)){
+        va_list args;va_start(args,request);
+        unsigned long *state=va_arg(args,unsigned long *);
+        va_end(args);
+        mock_key_queries++;
+        if(mock_key_query_fail){errno=EIO;return -1;}
+        memset(state,0,sizeof(unsigned long)*KEY_WORDS);
+        if(mock_f2_down)
+            state[BTN_Z/(sizeof(unsigned long)*8)]|=1ul<<(BTN_Z%(sizeof(unsigned long)*8));
+        return 0;
+    }
+    errno=ENOTTY;return -1;
+}
 static void send_event(int fd,unsigned type,unsigned code,int value){
     struct input_event e={0};
     e.type=type;e.code=code;e.value=value;
@@ -74,8 +95,49 @@ int main(void){
     rgds_f2_poll(&f,&c,1,0);assert(f.down);
     send_event(fd[1],EV_KEY,BTN_Z,0);
     rgds_f2_poll(&f,&c,1,0);assert(!f.down&&!rgds_controller_hotkey_held(&c));
+    /* Lost-event recovery must not replay settings for a chord already seen. */
+    f.down=1;f.chord_seen=1;
+    rgds_controller_f2_event(&c,1,0);
+    rgds_f2_resync(&f,&c,1,1,1);
+    assert(!rgds_controller_take_settings(&c)&&f.chord_seen);
+    /* But a chord that becomes true across the lost-event gap is still seen. */
+    f.down=0;f.chord_seen=0;
+    rgds_f2_resync(&f,&c,1,1,1);
+    assert(rgds_controller_take_settings(&c)&&f.chord_seen);
+    /* Releasing F2 does not leak a held Start; Start release clears the gate. */
+    rgds_f2_resync(&f,&c,0,1,1);
+    assert(!rgds_controller_hotkey_held(&c)&&
+           rgds_hotkeys_blocks(&c.hotkeys,SDL_CONTROLLER_BUTTON_START));
+    rgds_f2_resync(&f,&c,0,0,1);
+    assert(!rgds_hotkeys_blocks(&c.hotkeys,SDL_CONTROLLER_BUTTON_START));
+    /* SYN_DROPPED spans reads: discard every event through SYN_REPORT,
+     * then trust the queried kernel state rather than stale queued keys. */
+    int queries=mock_key_queries;
+    send_event(fd[1],EV_SYN,SYN_DROPPED,0);
+    rgds_f2_poll(&f,&c,1,0);
+    assert(f.sync_dropping&&!f.down&&mock_key_queries==queries);
+    send_event(fd[1],EV_KEY,BTN_Z,0); /* stale release, must be ignored */
+    rgds_f2_poll(&f,&c,1,0);
+    assert(f.sync_dropping&&!f.down&&mock_key_queries==queries);
+    mock_key_query_fail=1;
+    send_event(fd[1],EV_SYN,SYN_REPORT,0);
+    rgds_f2_poll(&f,&c,1,0);
+    assert(f.sync_dropping&&!f.down&&mock_key_queries==queries+1);
+    mock_key_query_fail=0;mock_f2_down=1;
+    send_event(fd[1],EV_KEY,BTN_Z,0); /* stale release before sync boundary */
+    send_event(fd[1],EV_SYN,SYN_REPORT,0);
+    rgds_f2_poll(&f,&c,1,0);
+    assert(!f.sync_dropping&&f.down&&rgds_controller_hotkey_held(&c));
+    assert(mock_key_queries==queries+2);
+    send_event(fd[1],EV_KEY,BTN_Z,0);
+    rgds_f2_poll(&f,&c,1,0);
+    assert(!f.down&&!rgds_controller_hotkey_held(&c));
+    mock_f2_down=0;
+    send_event(fd[1],EV_SYN,SYN_DROPPED,0);
+    rgds_f2_poll(&f,&c,1,0);
+    assert(f.sync_dropping);
     close(fd[1]);rgds_f2_poll(&f,&c,1,0);
-    assert(f.fd==-1&&!f.available&&!f.down);
+    assert(f.fd==-1&&!f.available&&!f.down&&!f.sync_dropping);
     rgds_f2_close(&f);
     assert(rgds_evdev_touch_source(-1)==RGDS_TOUCH_SOURCE_UNKNOWN);
     assert(rgds_evdev_touch_source(INT64_MAX)==RGDS_TOUCH_SOURCE_UNKNOWN);

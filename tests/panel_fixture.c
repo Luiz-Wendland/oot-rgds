@@ -21,6 +21,11 @@ void Port_GetHudInfo(PortHudInfo *out){*out=hud;}
 const unsigned char *Port_GetItemIcon(int id){return id==7||id==0x44?item:NULL;}
 static void update(void){gPortPlaySerial++;gPortHudSerial++;gPortMinimap.serial++;}
 static void tap(struct RgdsTouch *t,int x,int y){assert(rgds_touch_bottom(t,RGDS_TOUCH_DOWN,1,x,y));assert(rgds_touch_bottom(t,RGDS_TOUCH_UP,1,x,y));}
+static void drag_before_poll(struct RgdsTouch *t,int x0,int y0,int x1,int y1){
+    assert(rgds_touch_bottom(t,RGDS_TOUCH_DOWN,1,x0,y0));
+    assert(rgds_touch_bottom(t,RGDS_TOUCH_MOVE,1,x1,y1));
+    assert(rgds_touch_bottom(t,RGDS_TOUCH_UP,1,x1,y1));
+}
 static uint8_t *at(int x,int y){return panel.rgba+(y*320+x)*4;}
 static int grain(int x,int y){uint32_t h=(uint32_t)x*374761393u+(uint32_t)y*668265263u;h=(h^(h>>13))*1274126177u;return (int)((h>>24)&15u)-8;}
 static int parchment_red(int x,int y){int e=x-66;if(253-x<e)e=253-x;if(y-34<e)e=y-34;if(203-y<e)e=203-y;return 206-(e<10?(10-e)*7:0)+grain(x>>1,y>>1)*2;}
@@ -135,6 +140,8 @@ int main(void){
     assert(panel.floor_count==2&&panel.floor_view==-1);
     assert(rgds_panel_draw(&panel));assert(at(73,103)[0]==150+grain(73,103)*10/8);
     assert(panel.map_base_builds==map_builds+1); /* changed floor inset */
+    drag_before_poll(&t,82,109,170,180);assert(rgds_panel_poll(&panel,&t,0)==0);
+    assert(panel.floor_view==-1&&gPortFloorReq==-1);
     tap(&t,82,109);assert(rgds_panel_poll(&panel,&t,0x4000)==0x4000);
     assert(panel.floor_view==3&&gPortFloorReq==3);
     assert(rgds_panel_draw(&panel));assert(at(130,90)[0]==parchment_red(130,90)); /* wait for new export */
@@ -248,8 +255,12 @@ int main(void){
     update();tap(&t,235,44);rgds_panel_poll(&panel,&t,0);
     assert(panel.map_zoom==1&&panel.map_zoom_dirty==1);
     assert(rgds_panel_draw(&panel));
+    drag_before_poll(&t,135,222,182,222);rgds_panel_poll(&panel,&t,0);
+    assert(panel.page==PANEL_PAGE_MAP);
     /* Items page: select child-allowed Bomb (slot 2) and assign to C-Down (index 1). */
     update();tap(&t,135,222);rgds_panel_poll(&panel,&t,0);assert(panel.page==PANEL_PAGE_ITEMS&&rgds_panel_draw(&panel));
+    drag_before_poll(&t,71+2*30+14,40+14,280,80);rgds_panel_poll(&panel,&t,0);
+    assert(panel.selected_item_slot==-1&&gPortTouchAssignC==-1);
     update();tap(&t,71+2*30+14,40+14);rgds_panel_poll(&panel,&t,0);assert(panel.selected_item_slot==2);
     update();tap(&t,280,80);rgds_panel_poll(&panel,&t,0);
     assert(gPortTouchAssignC==1&&gPortTouchAssignSlot==2&&panel.selected_item_slot==-1);
@@ -259,6 +270,8 @@ int main(void){
     assert(panel.selected_item_slot==-1&&panel.page_notice==1);
     /* Gear page: equip owned Kokiri Shield (type 1, val 1), reject Adult Hover Boots (type 3, val 3) as child. */
     update();tap(&t,182,222);rgds_panel_poll(&panel,&t,0);assert(panel.page==PANEL_PAGE_GEAR&&rgds_panel_draw(&panel));
+    drag_before_poll(&t,128+10,40+38+10,280,80);rgds_panel_poll(&panel,&t,0);
+    assert(gPortTouchEquip==-1);
     update();tap(&t,128+2*40+10,40+3*38+10);rgds_panel_poll(&panel,&t,0);
     assert(gPortTouchEquip==-1&&panel.page_notice==1);
     update();tap(&t,128+0*40+10,40+1*38+10);rgds_panel_poll(&panel,&t,0);

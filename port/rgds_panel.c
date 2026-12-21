@@ -319,7 +319,7 @@ uint16_t rgds_panel_poll(struct RgdsPanel *p,struct RgdsTouch *t,uint16_t physic
     int paused=p->paused&&p->floor_age>=4&&p->floor_count>0;
     set_floor_count(p,(p->floor_age<4||paused)?p->floor_snapshot.numFloors:0);
     if(p->floor_view>=0&&floor_index(p,p->floor_view)<0)floor_select(p,-1);
-    if(t->queued&&p->page==PANEL_PAGE_MAP)floor_tap(p,t->tap_x,t->tap_y);
+    if(t->queued&&!t->moved&&p->page==PANEL_PAGE_MAP)floor_tap(p,t->tap_x,t->tap_y);
     if(p->paused){
         rgds_touch_reset(t);p->held_pad=-1;clear_touch_requests();
         p->previous_pad=physical;return physical;
@@ -329,8 +329,9 @@ uint16_t rgds_panel_poll(struct RgdsPanel *p,struct RgdsTouch *t,uint16_t physic
     int held=t->held?hit(t->x,t->y):-1;
     int tap_x=t->tap_x,tap_y=t->tap_y;
     int was_queued=t->queued;
+    int tap_valid=was_queued&&!t->moved;
     t->queued=0;p->held_pad=held;
-    if(was_queued&&!phys_busy){
+    if(tap_valid&&!phys_busy){
         if(down>=PAD_TAB_MAP&&down<=PAD_TAB_QUEST){
             int new_page=pads[down].page;
             if(p->page!=new_page){
@@ -353,12 +354,12 @@ uint16_t rgds_panel_poll(struct RgdsPanel *p,struct RgdsTouch *t,uint16_t physic
             else if(p->page==PANEL_PAGE_GEAR)handle_gear_tap(p,tap_x,tap_y);
         }
     }
-    if(!phys_busy){
+    if(tap_valid&&!phys_busy){
         if(down==PAD_OCARINA)gPortTouchOcarina=3;
         if(down==PAD_BOOTS)gPortTouchBoots=3;
     }
     if(held>=0&&held<PAD_TAB_MAP)physical|=pads[held].button;
-    if(down>=0&&down<PAD_TAB_MAP&&!(p->page==PANEL_PAGE_ITEMS&&p->selected_item_slot>=0&&down>=PAD_LEFT&&down<=PAD_RIGHT))
+    if(tap_valid&&down>=0&&down<PAD_TAB_MAP&&!(p->page==PANEL_PAGE_ITEMS&&p->selected_item_slot>=0&&down>=PAD_LEFT&&down<=PAD_RIGHT))
         physical|=pads[down].button;
     p->previous_pad=physical;
     return physical;
