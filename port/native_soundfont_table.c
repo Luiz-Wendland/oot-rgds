@@ -8,7 +8,7 @@
  * GNU C allows static initialization of a top-level flexible-array object. */
 _Static_assert(sizeof(AudioTableEntry) == 16, "audio entry ABI");
 _Static_assert(__builtin_offsetof(AudioTable, entries) == sizeof(AudioTableHeader), "audio table contiguity");
-AudioTable gSoundFontTable = {
+RgdsAudioTable rgds_gSoundFontTable __asm__("gSoundFontTable") = {
     {
 #define DEFINE_SOUNDFONT(name, medium, cachePolicy, sampleBankNormal, sampleBankDD, nInstruments, nDrums, nSfx) 1 +
 #include "assets/audio/soundfont_table.h"

@@ -18,6 +18,7 @@ import zipfile
 from elfmini import Elf
 from native_asset_pack import PIN
 from native_build_stamp import native_digest, render
+from native_workspace import BASE_NAME
 from native_external_layout import image, verify
 from native_local_output import new_output
 from native_overlay_gate import (
@@ -64,7 +65,7 @@ def clean_source():
     if git("status", "--porcelain", "--untracked-files=no").strip():
         raise ValueError("use a clean committed native checkout")
     if git("ls-files", "--others", "--exclude-standard", "--",
-           "port", "native-base.diff", "donor.lock", "tools").strip():
+           "port", BASE_NAME, "donor.lock", "tools").strip():
         raise ValueError("untracked native build inputs; use a clean detached checkout")
     return git("rev-parse", "HEAD").decode().strip()
 

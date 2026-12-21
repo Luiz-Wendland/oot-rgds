@@ -1,25 +1,3 @@
-diff --git a/include/audio.h b/include/audio.h
-index 94450c693ecccb77bdc5bb5421bf1eaf7d145843..8060242657e3cf84848edb5b32147d5434f70dc9 100644
---- a/include/audio.h
-+++ b/include/audio.h
-@@ -22,3 +22,3 @@ typedef void (*AudioCustomUpdateFunction)(void);
-
--#define AUDIO_MK_CMD(b0,b1,b2,b3) ((((b0) & 0xFF) << 0x18) | (((b1) & 0xFF) << 0x10) | (((b2) & 0xFF) << 0x8) | (((b3) & 0xFF) << 0))
-+#define AUDIO_MK_CMD(b0,b1,b2,b3) (((u32)((b0) & 0xFF) << 24) | ((u32)((b1) & 0xFF) << 16) | ((u32)((b2) & 0xFF) << 8) | (u32)((b3) & 0xFF))
-
-@@ -66,3 +66,3 @@ typedef void (*AudioCustomUpdateFunction)(void);
-
--#ifdef __3DS__
-+#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
- // PORT (2026-10-01): "is this pointer relocated?" - on the N64 relocated pointers are KSEG0 (>= 0x80000000) and
-@@ -872,3 +872,7 @@ typedef struct AudioTable {
-     /* 0x00 */ AudioTableHeader header;
-+#ifdef PORT_RGDS_NATIVE
-+    AudioTableEntry entries[]; // GNU C static flexible-array initialization
-+#else
-     /* 0x10 */ AudioTableEntry entries[1]; // (dynamic size)
-+#endif
- } AudioTable; // size >= 0x20
 diff --git a/include/scene.h b/include/scene.h
 index fbcbc4044225ecbeb3e449d7526a5cf78b8dc142..6d20d23d7856e260f0d0fa2a29618a34f5e2dc24 100644
 --- a/include/scene.h

@@ -13,13 +13,14 @@ import subprocess
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
-BASE = ROOT / "native-base.diff"
+BASE_NAME = "native-base.diff"
 HISTORY = "1580acbcffe0fd0976d8b9112d79ef7c5e7c9661"
 HISTORY_INPUTS = "abb21ca47779d47fa77f29028a405e7de8f9d61a"
 LEGACY_TREE = "f70158ddd392006db6b6318ad7d7b80d3040c27a"
-BASE_TREE = "9b26937eceb81774e7d86443b0acf4a1b0df3082"
+BASE_TREE = "ac9cc9904379a0036e22b785b1fb60f2ebc464ff"
 
 REVIEWED_PATHS = [
+    "include/audio.h",
     "include/buffers.h",
     "include/cutscene.h",
     "include/interface.h",
@@ -123,7 +124,7 @@ REVIEWED_PATHS = [
     "src/overlays/effects/ovl_Effect_Ss_Fhg_Flash/z_eff_ss_fhg_flash.c",
     "src/overlays/gamestates/ovl_file_choose/z_file_choose.c",
     "src/overlays/gamestates/ovl_file_choose/z_file_nameset_data.c",
-    "src/overlays/gamestates/ovl_title/z_title.c"
+    "src/overlays/gamestates/ovl_title/z_title.c",
 ]
 
 def git(path, *args, capture=False):
@@ -132,9 +133,9 @@ def git(path, *args, capture=False):
         return subprocess.check_output(cmd, text=True).strip()
     subprocess.run(cmd, check=True)
 
-def pin():
+def pin(root=None):
     return dict(line.split("=", 1) for line in
-                (ROOT / "donor.lock").read_text().splitlines() if "=" in line)["commit"]
+                ((root or ROOT) / "donor.lock").read_text().splitlines() if "=" in line)["commit"]
 
 def historic_inputs(directory):
     """Only the optional audit reads Git history. Never fetch implicitly."""
@@ -163,12 +164,39 @@ def ensure_donor(path):
         if p.exists() or p.is_symlink():
             raise ValueError("source workspace refuses private inputs: " + name)
 
+def baseline_input(path, tree, root=None):
+    """Only a reviewed tree identical to the pinned donor can omit the delta."""
+    if git(path, "rev-parse", "HEAD", capture=True) != pin(root):
+        raise ValueError("wrong donor revision")
+    base = (root or ROOT) / BASE_NAME
+    if base.is_symlink():
+        raise ValueError("refusing symlinked baseline")
+    if tree == git(path, "rev-parse", "HEAD^{tree}", capture=True):
+        if base.exists():
+            raise ValueError("unexpected delta for pristine donor")
+        return None
+    if not base.is_file() or not base.stat().st_size:
+        raise ValueError("reviewed donor tree still requires its delta")
+    return base
+
+def materialize(path):
+    base = baseline_input(path, BASE_TREE)
+    if git(path, "status", "--porcelain", "--untracked-files=no", capture=True):
+        raise ValueError("tracked donor files changed before materialization")
+    if base is not None:
+        git(path, "apply", "--index", base)
+    tree = git(path, "write-tree", capture=True)
+    if tree != BASE_TREE:
+        raise ValueError("unexpected native base tree: " + tree)
+    return tree
+
 def manifest(path, tree):
+    base = baseline_input(path, tree)
     return {
         "schema": 2,
         "donor_commit": pin(),
         "baseline_tree": tree,
-        "base_sha256": hashlib.sha256(BASE.read_bytes()).hexdigest(),
+        "base_sha256": hashlib.sha256(base.read_bytes()).hexdigest() if base else None,
     }
 
 def verify_legacy(path, expected):
@@ -200,10 +228,7 @@ def prepare(path, receipt, compare):
     if compare and subprocess.run(["git","-C",str(ROOT),"cat-file","-e",HISTORY+"^{commit}"],
                                   stderr=subprocess.DEVNULL).returncode:
         raise ValueError("optional comparison needs local history: git fetch --no-tags --depth=1 origin "+HISTORY)
-    git(path, "apply", "--index", BASE)
-    tree = git(path, "write-tree", capture=True)
-    if tree != BASE_TREE:
-        raise ValueError("unexpected native base tree: " + tree)
+    tree = materialize(path)
     if compare:
         (ROOT / "build").mkdir(exist_ok=True)
         verify_legacy(path, tree)

@@ -5,12 +5,16 @@ import hashlib
 import json
 import subprocess
 from pathlib import Path
+from native_workspace import BASE_NAME, BASE_TREE, baseline_input
 
 def git(root,*args):
     return subprocess.check_output(['git','-C',str(root),*args],stderr=subprocess.DEVNULL)
 
 def native_digest(root):
-    files=[root/'Makefile.native',root/'donor.lock',root/'native-base.diff']
+    files=[root/'Makefile.native',root/'donor.lock']
+    base=root/BASE_NAME
+    if base.is_file():
+        files.append(base)
     for folder in ('port','tools'):
         files.extend(p for p in (root/folder).rglob('*')
                      if p.is_file() and p.suffix in ('.c','.h','.patch','.py','.sh'))
@@ -23,6 +27,7 @@ def native_digest(root):
     return h.hexdigest()
 
 def render(root,donor,plan=None):
+    baseline_input(donor, BASE_TREE, root)
     try:
         native=git(root,'rev-parse','HEAD').decode().strip()
     except subprocess.CalledProcessError:

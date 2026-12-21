@@ -9,7 +9,7 @@
  * GNU C allows static initialization of a top-level flexible-array object. */
 _Static_assert(sizeof(AudioTableEntry) == 16, "audio entry ABI");
 _Static_assert(__builtin_offsetof(AudioTable, entries) == sizeof(AudioTableHeader), "audio table contiguity");
-AudioTable gSequenceTable = {
+RgdsAudioTable rgds_gSequenceTable __asm__("gSequenceTable") = {
     {
 #define DEFINE_SEQUENCE(name, seqId, storageMedium, cachePolicy, seqFlags) 1 +
 #define DEFINE_SEQUENCE_PTR(seqIdReal, seqId, storageMediumReal, cachePolicyReal, seqFlags) 1 +

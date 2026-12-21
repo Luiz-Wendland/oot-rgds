@@ -117,7 +117,7 @@ POLICIES = [
     ("combiner-abi","abi/gfx_cc.h",set(),STD),
     ("cpu-depth","native_depth.c",set(),STD),
     ("system-memory","native_syscfb.c native_system_arena.c",ports("native_lowmem.h"),STD|{"sys_cfb.h","libc64/malloc.h"}),
-    ("audio-tables","native_samplebank_table.c native_sequence_table.c native_soundfont_table.c",set(),
+    ("audio-tables","abi/audio.h native_samplebank_table.c native_sequence_table.c native_soundfont_table.c",set(),
      set("audio.h attributes.h versions.h rgds_audio_constants.h tables/sequence_table.h assets/audio/samplebank_table.h assets/audio/soundfont_table.h".split())),
     ("audio-load","native_audio.c native_audio.h",ports("font64_cache.h font64.h"),
      STD|{"alignment.h","array_count.h","ultra64.h","audio.h"}),
