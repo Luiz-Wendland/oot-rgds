@@ -1,7 +1,12 @@
 /* Game-side dialogue policy. The interpreter owns page changes and input. */
 #include "native_dialogue.h"
+#include "play_state.h"
 
 #include "rgds_settings.h"
+
+extern MessageTableEntry *sJpnMessageEntryTablePtr;
+extern MessageTableEntry *sNesMessageEntryTablePtr;
+extern MessageTableEntry *sStaffMessageEntryTablePtr;
 
 void rgds_dialogue_lookup(Font *font, const MessageTableEntry *table, unsigned bank, u16 id) {
     const MessageTableEntry *entry = table;
@@ -45,4 +50,16 @@ int rgds_dialogue_reveal(MessageContext *ctx, int credits, int blocked, int wide
     ctx->textDrawPos = reveal;
     PortRgds_SettingsTrace("A revealed", ctx->textId, reveal, ctx->decodedTextLen, ctx->textUnskippable);
     return 1;
+}
+
+void Message_FindMessageJPN(PlayState *play, u16 textId) {
+    rgds_dialogue_lookup(&play->msgCtx.font, sJpnMessageEntryTablePtr, RGDS_MSG_JPN, textId);
+}
+
+void Message_FindMessageNES(PlayState *play, u16 textId) {
+    rgds_dialogue_lookup(&play->msgCtx.font, sNesMessageEntryTablePtr, RGDS_MSG_NES, textId);
+}
+
+void Message_FindCreditsMessage(PlayState *play, u16 textId) {
+    rgds_dialogue_lookup(&play->msgCtx.font, sStaffMessageEntryTablePtr, RGDS_MSG_STAFF, textId);
 }

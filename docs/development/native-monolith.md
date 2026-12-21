@@ -25,7 +25,7 @@ materialize the pinned source into an ignored local checkout:
     python3 tools/native_workspace.py verify
 
 Preparation applies `native-base.diff` once and checks its Git tree against
-`211bc7b86cad753052688082ae22f8198848004a`. The receipt records the base SHA-256. Use a fresh checkout
+`97f23445d370e9279d7ff03d760adc7039143870`. The receipt records the base SHA-256. Use a fresh checkout
 and receipt when migrating from schema 1. Only `--compare-legacy` replays
 the historical series in a separate checkout. That checkout must reproduce
 `f70158ddd392006db6b6318ad7d7b80d3040c27a` (89 inputs at `1580acb`).
@@ -37,7 +37,7 @@ fetch that commit before adding `--compare-legacy` to the prepare command:
 
 The normal workspace, build, tests and package do not require this fetch.
 
-109 paths may differ. Dampé's optional heart prize uses a live item update
+17 minimal-delta donor files remain in `native-base.diff` (see P0 closure update below). Dampé's optional heart prize uses a live item update
 callback as its identity; the actor and save layouts are unchanged. The local cooperative OS supplies queues,
 clock, input, framebuffer and audio retrace services. The lower panel reads
 native inventory snapshots. `native_graph.c` owns the state loop, file-select
@@ -746,3 +746,53 @@ ABI change, additional architecture phase or physical game validation.
 No assets, ROMs, compiled files or new player archive are uploaded by
 this job; no test is removed or relaxed. Require all three jobs green
 before calling the automated acceptance complete.
+
+## P0 closure update (2026-12-21)
+
+After consolidating the donor overrides onto `experimental/native-monolith`,
+`native-base.diff` contains exactly **17 minimal-delta files** (down from 20 at
+`02882a4` and 109 historically):
+
+- **Batch 1 (`f432a74` / `17435e4`, 20 -> 17 files, 3/3 CI green on run `50847383175`):**
+  - Removed `src/code/z_camera.c` (20 hunks) via `port/native_camera_{normal1,unique1,drift,surface_bind}.c`, `native_camera_bind.h`, and `camera-table-types.h`.
+  - Removed `src/overlays/actors/ovl_En_Encount1/z_en_encount1.c` (2 hunks) via `port/native_water_spawn.{c,h}` and `tools/test-water-terra.sh`.
+  - Removed `src/code/z_map_exp.c` (14 hunks) via `port/native_map_upper_bind.{c,h}`.
+- **Batch 2 (7 additional logical sites removed with zero donor duplication):**
+  - `src/code/z_player_lib.c` (2 `__3DS__` guards via `DONOR_PATH_SRCS`).
+  - `src/code/z_message.c` (`Message_FindMessageJPN`, `Message_FindMessageNES`, `Message_FindCreditsMessage` weak/strong wrappers delegating to `rgds_dialogue_lookup()`).
+  - `src/code/z_play.c` (`Play_LoadFile` weak/strong wrapper in `port/native_play_load.c`).
+  - `src/overlays/misc/ovl_kaleido_scope/z_kaleido_scope.c` (site #1 `KaleidoScope_ProcessPlayerPreRender` via `port/native_kaleido_preview_bind.h` + `port/native_kaleido_preview_adapter.c` + `port/native_kaleido.c`; `z_kaleido_equipment.c:689` untouched).
+
+### Remaining 17 minimal-delta files in `native-base.diff`
+
+| File | Reason retained |
+|---|---|
+| `include/scene.h` | Struct layout / alignment changes cannot use `#include_next` without duplicating 581 donor lines. |
+| `include/ultra64/gbi.h` | Core GBI macro definitions shared across donor and port rendering. |
+| `port/src/audio_microcode.c` | Audio ABI/microcode glue required by target build. |
+| `port/src/gfx/gfx_pc.c` | Renderer integration delta (`+657/-173`). |
+| `src/audio/internal/heap.c` | Held separately in `stash@{0}` (`wip-heap-water-before-batch1-20261221`). |
+| `src/audio/internal/load.c` | NO-GO: `SampleBankRelocInfo` is file-private and elimination requires ~35.7% donor duplication. |
+| `src/audio/internal/synthesis.c` | Minimal 1-line delta. |
+| `src/code/z_actor.c` | Mid-function hooks without clean link seams. |
+| `src/code/z_demo.c` | Mid-function cutscene hook without a clean link seam. |
+| `src/code/z_message.c` | 13 remaining mid-function hooks inside large message routines. |
+| `src/code/z_parameter.c` | Mid-function HUD/interface hooks without clean link seams. |
+| `src/code/z_play.c` | 7 remaining mid-function hooks inside `Play_Draw` / `Play_SpawnScene` / `Play_Destroy`. |
+| `src/code/z_player_lib.c` | 4 remaining hooks (sleeping eyes, hookshot/bow reticles, preview request). |
+| `src/overlays/actors/ovl_Object_Kankyo/z_object_kankyo.c` | Mid-function environment hook. |
+| `src/overlays/actors/ovl_Object_Kankyo/z_object_kankyo.h` | Companion declaration for `z_object_kankyo.c`. |
+| `src/overlays/actors/ovl_player_actor/z_player.c` | Mid-function player hooks (vine fall, two-handed idle, etc.). |
+| `src/overlays/misc/ovl_kaleido_scope/z_kaleido_scope.c` | Sites #2–#8 (mid-function pause/save/L-R color hooks without safe seams). |
+
+### Provenance note
+
+The following `port/` modules contain donor-derived code adapted from the pinned
+donor commit `2e5f586466b95fd64eb82914a1fc5e83e3de3f94` and should be reviewed
+before any external redistribution:
+
+- `port/native_camera_normal1.c`, `port/native_camera_unique1.c`
+- `port/native_map_upper_bind.c` (adapted from `src/code/z_map_exp.c:416-652`)
+- `port/native_water_spawn.c` (copies `EnEncount1_SpawnStalchildOrWolfos`, required by `tools/test-water-terra.sh` negative controls against temporary `depthInWater` negation)
+
+Physical RG DS Plus device validation remains separate and pending.
