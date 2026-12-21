@@ -8,6 +8,8 @@
 #include <stdint.h>
 #include <string.h>
 
+#define RGDS_N64_BUTTON_START 0x1000u
+
 extern uint64_t PortRgds_MonotonicNs(void);
 extern u16 PortInput_GetPad(s8 *, s8 *);
 extern void PadMgr_UpdateInputs(PadMgr *);
@@ -143,7 +145,8 @@ void osContGetReadData(OSContPad *pads) {
     buttons = PortInput_GetPad(&pads->stick_x, &pads->stick_y);
     pads->button = buttons;
     if (buttons != previous_buttons)
-        PortRgds_SettingsTrace("N64 pad", buttons, (buttons & BTN_START) != 0, 0, 0);
+        PortRgds_SettingsTrace("N64 pad", buttons,
+                               (buttons & RGDS_N64_BUTTON_START) != 0, 0, 0);
     previous_buttons = buttons;
 }
 s32 osContStartQuery(OSMesgQueue *q) { (void)q; return 0; }
