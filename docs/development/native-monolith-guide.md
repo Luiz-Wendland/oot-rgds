@@ -109,6 +109,18 @@ not establish an SDL failure. Review logs for local paths and other private
 details before sharing; do not publish an unreviewed log. Trace runs are
 diagnostic, not performance measurements.
 
+When emitted, `[input-trace] logic` retains its existing fields and adds
+`start_ns`/`end_ns` from the existing monotonic samples delimiting that
+logic trace. Its `tick` is the next candidate update (`completed_updates+1`).
+`[native-audio-empty]` likewise retains `tick` and `gap_ms`, adding monotonic
+`start_ns`/`end_ns` and `anchored`. Its tick is the number of updates already
+completed when the pump starts; with no prior pump anchor (including directly
+after resume/rebase), `anchored=0`, `start_ns=end_ns` at the current pump
+sample, and `gap_ms=0`. Otherwise the timestamps delimit the pump-to-pump
+gap. These fields correlate diagnostic events in one monotonic-clock session;
+they do not turn logical ticks into elapsed-time counters. Existing parsers
+may ignore the appended key/value fields.
+
 The SDL regression detaches the live GLES context before both immediate
 and deferred resume. It checks that the same window and context are
 rebound and that the stale backbuffer is never presented. A destroyed
