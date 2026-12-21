@@ -349,6 +349,26 @@ static void test_graphics_profiles(void){
         assert(active_marker_y==RGDS_MENU_LIST_Y+i*RGDS_MENU_ROW_H+1);
         assert(rgds_settings_menu_nav(&menu,0,0,0,2,path,rgds_settings_validate_candidate,NULL));
     }
+    /* Contract update: an imported Custom resolution unsupported by the
+     * Original remains visible as N/A and is a route to Image editing. Merely
+     * opening/closing must not replace the preference in the options file. */
+    const char *unsupported_custom=
+        "resolution=3\nfps=2\nfilter_mode=0\ndithering=1\npreset=2\n"
+        "custom_resolution=3\ncustom_fps=2\ncustom_filter_mode=0\ncustom_dithering=1\n";
+    write_profile(path,unsupported_custom);
+    rgds_settings_set_resolution_mask(UINT32_C(0x07));
+    assert(rgds_settings_load(path)&&rgds_settings_get(RGDS_RESOLUTION)==3);
+    rgds_settings_menu_open(&menu);
+    struct RgdsSettingsRow unsupported_rows[RGDS_OPTION_COUNT];
+    int unsupported_n=rgds_settings_menu_rows(&menu,unsupported_rows,RGDS_OPTION_COUNT);
+    assert(unsupported_n==5&&menu.selected==4&&unsupported_rows[4].option==RGDS_ROW_CUSTOM);
+    assert(!strcmp(unsupported_rows[4].detail,"1024x768 (N/A)/60"));
+    choose(&menu,RGDS_ROW_CUSTOM,path);
+    assert(menu.category==RGDS_CAT_DISPLAY&&!menu.dirty&&menu.draft.value[RGDS_RESOLUTION]==3);
+    assert(rgds_settings_menu_nav(&menu,0,0,0,2,path,rgds_settings_validate_candidate,NULL));
+    assert_profile_bytes(path,unsupported_custom);
+    assert(rgds_settings_load(path)&&rgds_settings_get(RGDS_RESOLUTION)==3);
+    rgds_settings_set_resolution_mask(UINT32_C(0x0f));
     assert(!unlink(path)&&!rmdir(dir));rgds_settings_set_capabilities(NULL);
     puts("PASS: Performance/Balanced/Quality and native Custom graphics persist independently");
 }

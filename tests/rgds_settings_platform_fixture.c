@@ -43,17 +43,28 @@ int main(void){
     assert(prepare_calls==1&&last_selected==0&&rgds_platform_effective_resolution()==0);
     assert(select_calls==1&&rgds_settings_get(RGDS_RESOLUTION)==3);
     struct RgdsSettingsMenu menu;rgds_settings_menu_open(&menu);
-    assert(menu.selected==0&&!contains(&menu,RGDS_ROW_CUSTOM));
+    /* Contract update: unlike the old behavior, keep an imported Plus Custom
+     * row visible on Original. It must lead to Image editing, not activate the
+     * unsupported persisted mode or silently rewrite it. */
+    assert(menu.selected==4&&contains(&menu,RGDS_ROW_CUSTOM));
+    struct RgdsSettingsRow rows[RGDS_OPTION_COUNT];int n=rgds_settings_menu_rows(&menu,rows,RGDS_OPTION_COUNT);
+    assert(n==5&&rows[4].option==RGDS_ROW_CUSTOM&&!strcmp(rows[4].detail,"1024x768 (N/A)/60"));
+    assert(rgds_settings_menu_tap(&menu,270,RGDS_MENU_LIST_Y+4*RGDS_MENU_ROW_H+7,
+        path,rgds_settings_validate_candidate,NULL));
+    assert(menu.category==RGDS_CAT_DISPLAY&&!menu.dirty&&menu.draft.value[RGDS_RESOLUTION]==3);
     assert(rgds_settings_menu_tap(&menu,RGDS_MENU_TAB_X(RGDS_CAT_DISPLAY)+20,RGDS_MENU_TAB_Y+8,
         path,rgds_settings_validate_candidate,NULL));
-    struct RgdsSettingsRow rows[RGDS_OPTION_COUNT];int n=rgds_settings_menu_rows(&menu,rows,RGDS_OPTION_COUNT);
+    n=rgds_settings_menu_rows(&menu,rows,RGDS_OPTION_COUNT);
     int found_unavailable=0;
     for(int i=0;i<n;i++)if(rows[i].option==RGDS_RESOLUTION)
         found_unavailable=!strcmp(rows[i].detail,"1024x768 (N/A)");
     assert(found_unavailable);
 
-    assert(rgds_settings_menu_tap(&menu,RGDS_MENU_TAB_X(RGDS_CAT_AUDIO)+20,RGDS_MENU_TAB_Y+8,
-        path,rgds_settings_validate_candidate,NULL));
+    /* Merely opening the editor and leaving without edits must preserve the
+     * unsupported preference in the file; no implicit fallback is saved. */
+    assert(rgds_settings_menu_nav(&menu,0,0,0,2,path,rgds_settings_validate_candidate,NULL));
+    assert(!menu.open&&rgds_settings_load(path)&&rgds_settings_get(RGDS_RESOLUTION)==3);
+    rgds_settings_menu_open(&menu);
     assert(rgds_settings_menu_tap(&menu,RGDS_MENU_TAB_X(RGDS_CAT_AUDIO)+20,RGDS_MENU_TAB_Y+8,
         path,rgds_settings_validate_candidate,NULL));
     assert(rgds_settings_menu_tap(&menu,200,RGDS_MENU_LIST_Y+RGDS_MENU_ROW_H+7,
@@ -65,12 +76,36 @@ int main(void){
     assert(rgds_settings_get(RGDS_DEADZONE)==12&&rgds_settings_get(RGDS_REMAP_A)==3);
     assert(rgds_platform_effective_resolution()==0&&select_calls==1&&prepare_calls==1);
 
+    /* Editing the unavailable resolution selects a supported Original mode,
+     * then persists that deliberate replacement and prepares it. */
+    rgds_settings_menu_open(&menu);
+    assert(rgds_settings_menu_tap(&menu,270,RGDS_MENU_LIST_Y+4*RGDS_MENU_ROW_H+7,
+        path,rgds_settings_validate_candidate,NULL));
+    assert(menu.category==RGDS_CAT_DISPLAY&&menu.draft.value[RGDS_RESOLUTION]==3);
+    assert(rgds_settings_menu_tap(&menu,280,RGDS_MENU_LIST_Y+7,
+        path,rgds_settings_validate_candidate,NULL));
+    assert(menu.draft.value[RGDS_RESOLUTION]==0&&menu.dirty);
+    assert(rgds_settings_menu_nav(&menu,0,0,0,1,path,rgds_settings_validate_candidate,NULL));
+    assert(rgds_settings_get(RGDS_RESOLUTION)==0&&rgds_platform_effective_resolution()==0);
+    assert(rgds_settings_load(path)&&rgds_settings_get(RGDS_RESOLUTION)==0);
+
     /* Plus supports the retained native preference and selects it after reload. */
+    put(path,"resolution=3\nfps=2\nvol_music=70\ndeadzone=12\nremap_a=3\ncustom_resolution=3\ncustom_fps=2\ncustom_filter_mode=0\ncustom_dithering=1\npreset=2\n");
+    assert(rgds_settings_load(path));
     rgds_settings_set_resolution_mask(UINT32_C(0x0f));
     assert(rgds_platform_register_settings(&panel,0));
     assert(last_selected==3&&rgds_platform_effective_resolution()==3);
     rgds_settings_menu_open(&menu);
     assert(menu.selected==4&&contains(&menu,RGDS_ROW_CUSTOM));
+    assert(rgds_settings_load(path)&&rgds_settings_get(RGDS_RESOLUTION)==3);
+    /* On Plus, an unrelated save must retain the supported custom mode too. */
+    assert(rgds_settings_menu_tap(&menu,RGDS_MENU_TAB_X(RGDS_CAT_AUDIO)+20,RGDS_MENU_TAB_Y+8,
+        path,rgds_settings_validate_candidate,NULL));
+    assert(rgds_settings_menu_tap(&menu,200,RGDS_MENU_LIST_Y+RGDS_MENU_ROW_H+7,
+        path,rgds_settings_validate_candidate,NULL));
+    assert(rgds_settings_menu_nav(&menu,0,0,0,1,path,rgds_settings_validate_candidate,NULL));
+    assert(rgds_settings_load(path)&&rgds_settings_get(RGDS_RESOLUTION)==3&&
+        rgds_settings_get(RGDS_VOL_MUSIC)!=70);
     int before_prepare=prepare_calls,before_select=select_calls;
     rgds_settings_menu_open(&menu);
     assert(rgds_settings_menu_tap(&menu,270,RGDS_MENU_LIST_Y+7,

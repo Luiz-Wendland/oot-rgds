@@ -404,7 +404,11 @@ static int row_available(const struct RgdsSettingsMenu *m,int k){
             k==RGDS_ROW_QUALITY?RGDS_PRESET_QUALITY:
             k==RGDS_ROW_ORIGINAL?RGDS_PRESET_ORIGINAL:
             k==RGDS_ROW_RECOMMENDED?RGDS_PRESET_RECOMMENDED:RGDS_PRESET_CUSTOM;
-        return image_available()&&rgds_settings_resolution_available(preset_image(&m->draft,preset)[0]);
+        if(!image_available())return 0;
+        /* Keep a remembered Custom profile visible when it came from a
+         * larger board. It is still useful as a route to edit Image. */
+        if(preset==RGDS_PRESET_CUSTOM)return 1;
+        return rgds_settings_resolution_available(preset_image(&m->draft,preset)[0]);
     }
     if(k==RGDS_ROW_RESTORE_CONTROLS)return controls_available();
     int page=action_page(k);return page>=0&&page_available(page);
@@ -437,7 +441,9 @@ static const char *action_detail(const struct RgdsSettingsMenu *m,int k){
         int profile=k-RGDS_ROW_ORIGINAL;
         if(profile==RGDS_PRESET_CUSTOM){
             if(!has_custom(&live))return "Not saved";
-            snprintf(personal,sizeof personal,"%s/%u",sizes[live.custom_image[0]],rgds_settings_fps(live.custom_image[1]));
+            const char *size=rgds_settings_resolution_available(live.custom_image[0])?
+                sizes[live.custom_image[0]]:unavailable_sizes[live.custom_image[0]];
+            snprintf(personal,sizeof personal,"%s/%u",size,rgds_settings_fps(live.custom_image[1]));
             return personal;
         }
         return profile==RGDS_PRESET_ORIGINAL?"320x240/20":"480x360/60";
@@ -547,7 +553,10 @@ static void activate_row(struct RgdsSettingsMenu *m,int k,int dir){
     }
     if(preset_action(k)){
         int profile=k-RGDS_ROW_ORIGINAL;
-        if(profile==RGDS_PRESET_CUSTOM&&!has_custom(&live)){select_category(m,RGDS_CAT_DISPLAY);return;}
+        if(profile==RGDS_PRESET_CUSTOM&&
+           (!has_custom(&live)||!rgds_settings_resolution_available(live.custom_image[0]))){
+            select_category(m,RGDS_CAT_DISPLAY);return;
+        }
         memcpy(m->draft.custom_image,live.custom_image,sizeof live.custom_image);
         select_image(&m->draft,profile);mark_dirty(m);return;
     }
@@ -829,7 +838,9 @@ void rgds_settings_menu_draw(const struct RgdsSettingsMenu *m,const struct RgdsS
         else if(k==RGDS_ROW_RECOMMENDED)draw_help(p,ctx,"Balanced: 480x360/60 recommended. Other preferences stay unchanged.");
         else if(k==RGDS_ROW_QUALITY)draw_help(p,ctx,"Quality: 640x480/30. Other preferences stay unchanged.");
         else if(k==RGDS_ROW_CUSTOM){
-            draw_help(p,ctx,has_custom(&live)?"Recall your last applied custom image settings.":"Change Image and apply to remember your own setup.");
+            if(has_custom(&live)&&!rgds_settings_resolution_available(live.custom_image[0]))
+                draw_help(p,ctx,"Saved Custom size is unavailable. Choose a supported size in Image before applying.");
+            else draw_help(p,ctx,has_custom(&live)?"Recall your last applied custom image settings.":"Change Image and apply to remember your own setup.");
         }else if(k==RGDS_ROW_RESTORE_CONTROLS)draw_help(p,ctx,"Stage factory button mapping, deadzone, sensitivity and aim.");
         else draw_help(p,ctx,"Open submenu. B returns without discarding staged changes.");
     }

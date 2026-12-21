@@ -137,7 +137,7 @@ update (`completed_updates+1`), and `start_ns`/`end_ns` delimit that logic
 trace using the monotonic clock. Duration values are nanoseconds. The current
 field names are `total_ns`, `input_ns`, `pause_menu_ns`, `reconfigure_ns`,
 `padmgr_ns`, `null_audio_ns`, `sram_ns`, `update_ns`, `gfx_record_ns`, and
-`residual_ns`; `result` is the update result.
+`residual_ns`, and `unclassified_ns`; `result` is the update result.
 
 `total_ns` is the enclosing interval. `input_ns`, the named phase durations,
 and `update_ns` are measured top-level intervals within it. `gfx_record_ns`

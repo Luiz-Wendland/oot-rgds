@@ -77,6 +77,15 @@ class Fixture(unittest.TestCase):
         self.assertAlmostEqual(report["logic_hz"]["candidate"], 18.2, places=1)
         self.assertTrue(report["logic_hz"]["candidate_below_20_hz"])
 
+    def test_below_20_hz_flag_boundary(self):
+        below = self.run_pair(b_seconds=100/19.7)
+        self.assertAlmostEqual(below["logic_hz"]["candidate"], 19.7, places=1)
+        self.assertTrue(below["logic_hz"]["candidate_below_20_hz"])
+
+        at_limit = self.run_pair(b_seconds=5.0)
+        self.assertAlmostEqual(at_limit["logic_hz"]["candidate"], 20.0, places=1)
+        self.assertFalse(at_limit["logic_hz"]["candidate_below_20_hz"])
+
     def test_rejects_selected_window_crossing_menu(self):
         with self.assertRaises(tool.EvidenceError):
             self.run_pair(b_start=300, menu_candidate=True)

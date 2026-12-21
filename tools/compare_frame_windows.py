@@ -196,7 +196,7 @@ def compare(a, b):
         },
         "elapsed_seconds": {"baseline": seconds[0], "candidate": seconds[1]},
         "logic_hz": {"baseline": 100/seconds[0], "candidate": 100/seconds[1],
-                     "candidate_below_20_hz": 100/seconds[1] < 19.5},
+                     "candidate_below_20_hz": 100/seconds[1] < 20},
         "counts_and_rates": counts,
         "host_swaps_note": "swaps are runtime host swap counts, not panel scanout FPS",
         "caveat": "Scene/route are operator declarations; matching logs do not prove identical rendered work.",

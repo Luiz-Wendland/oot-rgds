@@ -1,6 +1,7 @@
 #include "platform_ui.h"
 #include "dobra_frame.h"
 #include <stdio.h>
+#include <string.h>
 #define RGDS_MENU_FONT_BITMAP
 #include "rgds_menu_font.h"
 
@@ -56,6 +57,7 @@ int rgds_ui_exit_confirmed(const struct RgdsPlatformUi *u){return u->exit_confir
 void rgds_ui_exit_cancel(struct RgdsPlatformUi *u){
     u->exit_confirm=0;u->exit_drawn=-1;u->needs_present=1;
     u->exit_restore_pending=1;
+    u->menu_input.release_pending=1;
     u->exit_contact=-1;u->exit_contact_choice=0;u->exit_contact_dragged=0;
     u->settings.visible=0;rgds_ui_reset_input(u);
 }
@@ -201,39 +203,81 @@ void rgds_ui_persist_map_zoom(struct RgdsPlatformUi *u){
         (void)rgds_settings_save(rgds_settings_default_path());
     }
 }
+static void exit_fill(uint8_t *rgba,int x,int y,int w,int h,unsigned rgb){
+    for(int yy=y;yy<y+h;yy++)for(int xx=x;xx<x+w;xx++){
+        if(xx<0||xx>=320||yy<0||yy>=240)continue;
+        uint8_t *p=rgba+((size_t)yy*320+xx)*4;
+        p[0]=(uint8_t)(rgb>>16);p[1]=(uint8_t)(rgb>>8);p[2]=(uint8_t)rgb;p[3]=255;
+    }
+}
+static int exit_text_width(const char *s){
+    int width=0;
+    for(;*s;s++)width+=(int)rgds_menu_width[rgds_menu_char((unsigned char)*s)];
+    return width;
+}
+static void exit_text_at(uint8_t *rgba,const char *s,int x,int y,unsigned rgb,int scale){
+    for(;*s;s++){
+        unsigned g=rgds_menu_char((unsigned char)*s),w=rgds_menu_width[g],off=rgds_menu_offset[g];
+        for(unsigned gy=0;gy<RGDS_MENU_FONT_HGT;gy++)for(unsigned gx=0;gx<w;gx++){
+            unsigned a=rgds_menu_alpha[off+gy*w+gx];if(!a)continue;
+            for(int dy=0;dy<scale;dy++)for(int dx=0;dx<scale;dx++){
+                int px=x+(int)gx*scale+dx,py=y+(int)gy*scale+dy;
+                if(px<0||px>=320||py<0||py>=240)continue;
+                uint8_t *p=rgba+((size_t)py*320+px)*4;
+                p[0]=(uint8_t)((((rgb>>16)&255u)*a+p[0]*(255-a)+127)/255);
+                p[1]=(uint8_t)((((rgb>>8)&255u)*a+p[1]*(255-a)+127)/255);
+                p[2]=(uint8_t)(((rgb&255u)*a+p[2]*(255-a)+127)/255);p[3]=255;
+            }
+        }
+        x+=(int)w*scale;
+    }
+}
+static void exit_text_center(uint8_t *rgba,const char *s,int center_x,int y,unsigned rgb,int scale){
+    exit_text_at(rgba,s,center_x-exit_text_width(s)*scale/2,y,rgb,scale);
+}
+static void exit_paint(uint8_t *rgba,int choice){
+    exit_fill(rgba,30,46,260,148,0x102a32);
+    exit_fill(rgba,32,48,256,144,0x17343b);
+    exit_fill(rgba,34,50,252,140,0x102a32);
+    exit_fill(rgba,37,53,246,134,0x19343a);
+    exit_fill(rgba,40,56,240,128,0x102a32);
+    exit_fill(rgba,42,58,236,124,0x1b3439);
+    exit_fill(rgba,38,54,12,2,0xc1a15c);exit_fill(rgba,38,54,2,12,0xc1a15c);
+    exit_fill(rgba,270,54,12,2,0xc1a15c);exit_fill(rgba,280,54,2,12,0xc1a15c);
+    exit_fill(rgba,38,184,12,2,0xc1a15c);exit_fill(rgba,38,174,2,12,0xc1a15c);
+    exit_fill(rgba,270,184,12,2,0xc1a15c);exit_fill(rgba,280,174,2,12,0xc1a15c);
+    exit_text_center(rgba,"EXIT GAME?",160,64,0xf2edd8,2);
+    exit_text_center(rgba,"Unsaved progress and settings may be lost.",160,88,0xd7d0b8,1);
+    exit_text_center(rgba,"LEFT / RIGHT SELECT",160,108,0xc8c0a9,1);
+    exit_text_center(rgba,"A CONFIRM     B CANCEL",160,120,0xc8c0a9,1);
+    exit_fill(rgba,48,136,100,29,choice==2?0x765b2c:0x203840);
+    exit_fill(rgba,176,136,100,29,choice==1?0x765b2c:0x203840);
+    exit_fill(rgba,51,139,94,1,0xc5a45b);exit_fill(rgba,51,161,94,1,0xc5a45b);
+    exit_fill(rgba,179,139,94,1,0xc5a45b);exit_fill(rgba,179,161,94,1,0xc5a45b);
+    exit_text_center(rgba,"YES",98,136+(29-RGDS_MENU_FONT_HGT)/2,0xf2edd8,1);
+    exit_text_center(rgba,"CANCEL",226,136+(29-RGDS_MENU_FONT_HGT)/2,0xf2edd8,1);
+    /* Symmetric nine-row pointer aimed inward at the selected label. */
+    for(int row=0;row<9;row++){
+        int width=row<5?1+row*2:1+(8-row)*2;
+        int x=choice==2?56:184;
+        exit_fill(rgba,x,146+row,width,1,0xf0c45e);
+    }
+}
 int rgds_ui_draw(struct RgdsPlatformUi *u,int fallback){
     int game_changed=rgds_panel_draw(&u->panel);
     int changed=rgds_settings_panel_draw(&u->settings,u->panel.rgba,game_changed);
     if(button_visible(u,fallback)!=u->button_drawn){changed=1;u->button_drawn=button_visible(u,fallback);}
     if(u->button_drawn)settings_button_pixels(u->settings.rgba);
-    if(u->exit_confirm&&u->exit_drawn!=u->exit_confirm){
+    if(u->exit_confirm&&(u->exit_drawn!=u->exit_confirm||changed)){
         uint8_t *rgba=u->settings.rgba;
-        for(int y=136;y<=164;y++)for(int x=48;x<=147;x++){
-            uint8_t *p=rgba+((size_t)y*320+x)*4;
-            p[0]=u->exit_confirm==2?110:42;p[1]=u->exit_confirm==2?88:56;p[2]=u->exit_confirm==2?45:65;p[3]=255;
+        const uint8_t *base=u->settings.menu.open?u->settings.last:u->panel.rgba;
+        memcpy(rgba,base,sizeof u->settings.rgba);
+        for(size_t i=0;i<320u*240u;i++){
+            rgba[i*4]=(uint8_t)(rgba[i*4]*42u/100u);
+            rgba[i*4+1]=(uint8_t)(rgba[i*4+1]*42u/100u);
+            rgba[i*4+2]=(uint8_t)(rgba[i*4+2]*42u/100u);
         }
-        for(int y=136;y<=164;y++)for(int x=176;x<=275;x++){
-            uint8_t *p=rgba+((size_t)y*320+x)*4;
-            p[0]=u->exit_confirm==1?110:42;p[1]=u->exit_confirm==1?88:56;p[2]=u->exit_confirm==1?45:65;p[3]=255;
-        }
-        /* Paint tiny alpha-font text locally; this deliberately avoids
-         * coupling the modal to settings-menu implementation details. */
-        const char *lines[]={"EXIT GAME?","Unsaved progress/settings may be lost.",
-                             "LEFT/RIGHT select; A confirms; B cancels","YES","CANCEL"};
-        const int ys[]={52,76,100,145,145};
-        for(unsigned line=0;line<5;line++){
-            int x=line==3?72:line==4?190:18;
-            unsigned color=0xf2edd8;
-            for(const char *s=lines[line];*s;s++){
-                unsigned g=rgds_menu_char((unsigned char)*s),gw=rgds_menu_width[g],off=rgds_menu_offset[g];
-                for(unsigned gy=0;gy<RGDS_MENU_FONT_HGT;gy++)for(unsigned gx=0;gx<gw;gx++){
-                    unsigned a=rgds_menu_alpha[off+gy*gw+gx];if(!a)continue;
-                    uint8_t *p=rgba+((size_t)(ys[line]+(int)gy)*320+x+(int)gx)*4;
-                    p[0]=(uint8_t)(color>>16);p[1]=(uint8_t)(color>>8);p[2]=(uint8_t)color;p[3]=255;
-                }
-                x+=(int)gw;
-            }
-        }
+        exit_paint(rgba,u->exit_confirm);
         u->exit_drawn=u->exit_confirm;changed=1;
     }
     return changed;

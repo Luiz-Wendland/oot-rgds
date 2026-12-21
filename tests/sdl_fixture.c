@@ -120,6 +120,33 @@ static int settings_tap(struct RgdsSettingsPanel *p,int x,int y){
 static int accept_settings_candidate(const struct RgdsSettings *candidate,void *ctx){
     (void)candidate;(void)ctx;return 1;
 }
+static void export_ui_preview(const char *name,const uint8_t *rgba){
+    const char *dir=getenv("RGDS_MENU_PREVIEW_DIR");
+    if(!dir||!*dir)return;
+    char path[1024];int n=snprintf(path,sizeof path,"%s/%s.ppm",dir,name);
+    assert(n>0&&(size_t)n<sizeof path);
+    FILE *file=fopen(path,"wb");assert(file);
+    assert(fprintf(file,"P6\n320 240\n255\n")>0);
+    for(size_t i=0;i<320u*240u*4u;i+=4)assert(fwrite(rgba+i,1,3,file)==3);
+    assert(!fclose(file));
+}
+static int ui_pixel_differs(const uint8_t *a,const uint8_t *b,int x,int y){
+    size_t i=((size_t)y*320u+(size_t)x)*4u;
+    return memcmp(a+i,b+i,3)!=0;
+}
+static int ui_light_pixels(const uint8_t *rgba,int x0,int x1,int y0,int y1){
+    int count=0;
+    for(int y=y0;y<=y1;y++)for(int x=x0;x<=x1;x++){
+        const uint8_t *p=rgba+((size_t)y*320u+(size_t)x)*4u;
+        if(p[0]>180&&p[1]>180&&p[2]>160)count++;
+    }
+    return count;
+}
+static void assert_exit_labels(const uint8_t *rgba){
+    assert(ui_light_pixels(rgba,78,117,140,160)>0);
+    assert(ui_light_pixels(rgba,198,254,140,160)>0);
+    assert(ui_light_pixels(rgba,149,174,140,160)==0);
+}
 /* Actual production lower-panel painter. Capture no game assets or save data. */
 static void preview_menu(const char *name,struct RgdsSettingsPanel *p){
     static uint8_t bg[320*240*4],snapshot[320*240*4];
@@ -131,13 +158,7 @@ static void preview_menu(const char *name,struct RgdsSettingsPanel *p){
     assert(rgds_settings_panel_draw(p,bg,1));
     assert(!memcmp(snapshot,p->rgba,sizeof snapshot));
     for(size_t i=3;i<sizeof p->rgba;i+=4)assert(p->rgba[i]==255);
-    const char *dir=getenv("RGDS_MENU_PREVIEW_DIR");if(!dir||!*dir)return;
-    char path[1024];int n=snprintf(path,sizeof path,"%s/%s.ppm",dir,name);
-    assert(n>0&&(size_t)n<sizeof path);
-    FILE *file=fopen(path,"wb");assert(file);
-    assert(fprintf(file,"P6\n320 240\n255\n")>0);
-    for(size_t i=0;i<sizeof p->rgba;i+=4)assert(fwrite(p->rgba+i,1,3,file)==3);
-    assert(!fclose(file));
+    export_ui_preview(name,p->rgba);
 }
 static void preview_all_menus(void){
     static struct RgdsSettingsPanel p;
@@ -213,10 +234,37 @@ static void test_ui_owner(void){
     assert(!r.swallowed&&r.accepted);
     r=rgds_ui_finger(&u,RGDS_TOUCH_UP,777,.5,.75,640,960,0);
     assert(!r.swallowed&&r.accepted&&u.settings_contact==-1&&!u.touch.held);
+    /* reset_scene may have already produced the same pixels and therefore
+     * legitimately skipped its redraw; explicitly restore the current scene. */
+    rgds_ui_draw_restore(&u,0);
+    static uint8_t resting[320*240*4],cancel_preview[320*240*4],yes_preview[320*240*4];
+    memcpy(resting,rgds_ui_pixels(&u),sizeof resting);
     rgds_ui_request_exit(&u);
     assert(u.exit_confirm==1&&!rgds_ui_exit_confirmed(&u)); /* cancel is default */
     assert(rgds_ui_draw(&u,0));
     assert(!rgds_ui_draw(&u,0)); /* no repeated upload while modal is idle */
+    /* The modal's central panel must be real, opaque pixels above the normal
+     * lower-screen image, not merely a state transition or button highlight. */
+    size_t center=((size_t)125*320u+160u)*4u;
+    assert(rgds_ui_pixels(&u)[center+3]==255);
+    assert(ui_pixel_differs(rgds_ui_pixels(&u),resting,160,125));
+    memcpy(cancel_preview,rgds_ui_pixels(&u),sizeof cancel_preview);
+    assert_exit_labels(cancel_preview);
+    export_ui_preview("exit-cancel-selected",cancel_preview);
+    assert(rgds_ui_exit_button(&u,4)&&u.exit_confirm==2); /* select YES */
+    assert(rgds_ui_draw(&u,0));
+    assert(rgds_ui_pixels(&u)[center+3]==255);
+    assert(ui_pixel_differs(rgds_ui_pixels(&u),cancel_preview,60,145));
+    memcpy(yes_preview,rgds_ui_pixels(&u),sizeof yes_preview);
+    assert_exit_labels(yes_preview);
+    export_ui_preview("exit-yes-selected",yes_preview);
+    rgds_ui_exit_cancel(&u);
+    assert(rgds_ui_draw(&u,0));
+    /* The UI owner clears this only after presenting the restored frame. */
+    assert(!u.exit_confirm&&u.exit_restore_pending);
+    assert(!memcmp(rgds_ui_pixels(&u),resting,sizeof resting));
+    assert(!rgds_ui_draw(&u,0)); /* restored resting image is also idle */
+    rgds_ui_request_exit(&u); /* the keyboard-edge cases require a live modal */
     struct RgdsUiNavigation exit_keys={0};
     assert(!rgds_ui_menu_edges(&exit_keys,0,0,0,1)); /* release opening chord */
     assert(rgds_ui_exit_button(&u,rgds_ui_menu_edges(&exit_keys,8,8,0,2))&&u.exit_confirm==1); /* right selects CANCEL */
@@ -251,8 +299,14 @@ static void test_ui_owner(void){
     assert(r.swallowed&&u.exit_confirm==1);
     rgds_ui_exit_cancel(&u);rgds_ui_request_exit(&u);
     assert(rgds_ui_exit_button(&u,64)&&!u.exit_confirm); /* A on default CANCEL cancels */
+    u.menu_input.release_pending=0; /* prove request_exit arms a fresh gate */
     rgds_ui_request_exit(&u);
     assert(rgds_ui_exit_button(&u,128)&&!u.exit_confirm); /* B always cancels */
+    assert(u.menu_input.release_pending);
+    rgds_ui_release_gate(&u.menu_input,128,0); /* B still held */
+    assert(u.menu_input.release_pending);
+    rgds_ui_release_gate(&u.menu_input,0,0); /* only release rearms navigation */
+    assert(!u.menu_input.release_pending);
     u.exit_confirm=3;u.exit_drawn=3;u.exit_restore_pending=1;
     rgds_ui_begin(&u);
     assert(!u.exit_confirm&&u.exit_drawn==-1&&!u.exit_restore_pending&&u.exit_contact==-1);
