@@ -25,7 +25,7 @@ materialize the pinned source into an ignored local checkout:
     python3 tools/native_workspace.py verify
 
 Preparation applies `native-base.diff` once and checks its Git tree against
-`4f85ea9b00af32c6177dd44c360c4ba102cb6e4b`. The receipt records the base SHA-256. Use a fresh checkout
+`afc128df88c8481a09f11553d7c85e7565cd3a95`. The receipt records the base SHA-256. Use a fresh checkout
 and receipt when migrating from schema 1. Only `--compare-legacy` replays
 the historical series in a separate checkout. That checkout must reproduce
 `f70158ddd392006db6b6318ad7d7b80d3040c27a` (89 inputs at `1580acb`).
@@ -37,7 +37,8 @@ fetch that commit before adding `--compare-legacy` to the prepare command:
 
 The normal workspace, build, tests and package do not require this fetch.
 
-105 paths may differ. The local cooperative OS supplies queues,
+108 paths may differ. Dampé's optional heart prize uses a live item update
+callback as its identity; the actor and save layouts are unchanged. The local cooperative OS supplies queues,
 clock, input, framebuffer and audio retrace services. The lower panel reads
 native inventory snapshots. `native_graph.c` owns the state loop, file-select
 HUD handoff and autosave boundaries; the donor still builds display lists.

@@ -17,7 +17,7 @@ BASE_NAME = "native-base.diff"
 HISTORY = "1580acbcffe0fd0976d8b9112d79ef7c5e7c9661"
 HISTORY_INPUTS = "abb21ca47779d47fa77f29028a405e7de8f9d61a"
 LEGACY_TREE = "f70158ddd392006db6b6318ad7d7b80d3040c27a"
-BASE_TREE = "4f85ea9b00af32c6177dd44c360c4ba102cb6e4b"
+BASE_TREE = "afc128df88c8481a09f11553d7c85e7565cd3a95"
 
 REVIEWED_PATHS = [
     "include/audio.h",
@@ -34,6 +34,7 @@ REVIEWED_PATHS = [
     "include/ultra64/convert.h",
     "include/ultra64/gs2dex.h",
     "include/ultra64/ultratypes.h",
+    "include/z_en_item00.h",
     "port/include/port_minimap.h",
     "port/include/segment_symbols.h",
     "port/include/segmented_address.h",
@@ -68,6 +69,7 @@ REVIEWED_PATHS = [
     "src/code/z_camera.c",
     "src/code/z_demo.c",
     "src/code/z_effect_soft_sprite.c",
+    "src/code/z_en_item00.c",
     "src/code/z_fbdemo_circle.c",
     "src/code/z_fbdemo_triforce.c",
     "src/code/z_fbdemo_wipe1.c",
@@ -108,6 +110,7 @@ REVIEWED_PATHS = [
     "src/overlays/actors/ovl_En_Kanban/z_en_kanban.c",
     "src/overlays/actors/ovl_En_Kz/z_en_kz.c",
     "src/overlays/actors/ovl_En_St/z_en_st.c",
+    "src/overlays/actors/ovl_En_Tk/z_en_tk.c",
     "src/overlays/actors/ovl_En_Zo/z_en_zo.c",
     "src/overlays/actors/ovl_End_Title/z_end_title.c",
     "src/overlays/actors/ovl_Magic_Dark/z_magic_dark.c",

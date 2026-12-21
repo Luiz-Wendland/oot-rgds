@@ -46,3 +46,10 @@ void rgds_king_move(Actor *actor) {
     if (king->actionFunc == EnKz_Mweep)
         actor->speed = PortRgds_FastKingZoraEnabled() ? 0.5f : 0.1f;
 }
+
+/* Identity for an unclaimed gravedigging prize. Run normal item physics
+ * and pickup logic even when the option changes after the dig. */
+extern void EnItem00_Update(Actor *, struct PlayState *);
+void rgds_dampe_update(Actor *actor, struct PlayState *play) {
+    EnItem00_Update(actor,play);
+}

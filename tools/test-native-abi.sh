@@ -53,6 +53,7 @@ echo 'PASS: actual donor ARM64 Gfx relocations, SceneCmd overlays, S2DEX, Acmd a
 # Reproduce the second-pass generated segment-header include precedence in
 # the real native Main translation unit, without ROM or extracted assets.
 source "$repo/tools/native-donor-options.sh"
+source "$repo/tools/test-native-dampe.sh"
 donor_options src/code/main.c
 mkdir -p "$tmp/plan/generated"
 cp "$donor/port/include/3ds_segment_consts.h" "$tmp/plan/generated/3ds_segment_consts.h"

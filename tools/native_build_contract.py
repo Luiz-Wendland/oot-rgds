@@ -185,6 +185,8 @@ def compiled_report(root,donor,available,expected):
             ("overlays/actors/ovl_En_Kakasi2/z_en_kakasi2","PortRgds_InstantScarecrowEnabled",None),
             ("overlays/actors/ovl_Obj_Oshihiki/z_obj_oshihiki","PortRgds_FastBlockPushEnabled",None),
             ("overlays/actors/ovl_En_Ge3/z_en_ge3","PortRgds_FixGerudoClothesEnabled",None),
+            ("code/z_en_item00","rgds_dampe_update",None),
+            ("overlays/actors/ovl_En_Tk/z_en_tk","rgds_dampe_update",None),
             ("code/z_sram","rgds_slot_io","SsSram_ReadWrite"),
             ("code/main","rgds_runtime_init","Runtime_Init"),
             ("code/z_lifemeter","rgds_health_sound","Sfx_PlaySfxCentered"),

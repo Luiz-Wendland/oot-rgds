@@ -359,18 +359,6 @@ index fe248cdf69e242f1f54d3a87804c75be3f37ab7f..b1f54b90f60001c6462f9e1c74347420
 -    (unsigned int)(i)                       \
 +    RGDS_STATIC_ADDRESS(i)                       \
  }
-diff --git a/include/z_en_item00.h b/include/z_en_item00.h
-index 3b79a2388399655473c2caeeeb2944a7ca3ef7e5..93508463ba9240b4d8c4cea4367cf57af95a9959 100644
---- a/include/z_en_item00.h
-+++ b/include/z_en_item00.h
-@@ -72,2 +72,7 @@ typedef struct EnItem00 {
-     /* 0x160 */ ColliderCylinder collider;
-+#ifdef PORT_RGDS_NATIVE
-+    /* Runtime-only identity of an opt-in Dampe prize. Actor_Spawn zeroes
-+     * the complete profile->instanceSize allocation. No save or scene flag. */
-+    u8 rgdsDampeReward;
-+#endif
- } EnItem00; // size = 0x1AC
 diff --git a/port/src/audio_microcode.c b/port/src/audio_microcode.c
 index 69c48b6f939970678f6f96a76437b96cdf31b213..bf5cf94011b7586b46eab7c0b029cb1d40a93e88 100644
 --- a/port/src/audio_microcode.c
@@ -2426,21 +2414,6 @@ index 0506481d03ebc7d8a071c64f5f0367a07b63dc1d..1550d8d456515ee18cc43a0ac1a7ffbf
 -#ifdef __3DS__
 +#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
      /* PORT: normalize once (static arrays: once ever; loaded data: once per scene load) */
-diff --git a/src/code/z_en_item00.c b/src/code/z_en_item00.c
-index 1fe2d00527dbea4d0f2206d941a60bb1def5760f..dc020b51a900844d335145f3e433eec472dba4fc 100644
---- a/src/code/z_en_item00.c
-+++ b/src/code/z_en_item00.c
-@@ -966,2 +966,10 @@ void EnItem00_Update(Actor* thisx, PlayState* play) {
-             if (Actor_HasParent(&this->actor, play)) {
-+#ifdef PORT_RGDS_NATIVE
-+                /* Complete the tagged reward even if the option was toggled
-+                 * off since digging. Ordinary collectible handling is unchanged. */
-+                if (*params == ITEM00_HEART_PIECE && this->rgdsDampeReward &&
-+                    play->sceneId == SCENE_GRAVEYARD) {
-+                    SET_ITEMGETINF(ITEMGETINF_1C);
-+                }
-+#endif
-                 Flags_SetCollectible(play, this->collectibleFlag);
 diff --git a/src/code/z_map_exp.c b/src/code/z_map_exp.c
 index 249ba7c2925d0fa057cbd9a131d24f30ac2f2433..30be4202f19b326c4137bf71224055b00bcdbf6a 100644
 --- a/src/code/z_map_exp.c
@@ -3076,61 +3049,6 @@ index 5b04ca742651e3af457a68ec0faedcfda3951301..16ac7b09fd65c00dcfa487b2d509be25
          if (sCollectedCount < 5) {
 +#endif
              PRINTF(VT_FGCOL(GREEN) T("☆☆☆☆☆ 音？ ☆☆☆☆☆ %d\n", "sound?") VT_RST, this->noteIndex);
-diff --git a/src/overlays/actors/ovl_En_Tk/z_en_tk.c b/src/overlays/actors/ovl_En_Tk/z_en_tk.c
-index a2ed4257c2a1eba0839846dfa4ca07b64526c23b..99252b5969409dd8da8164b123b5bd76572fc366 100644
---- a/src/overlays/actors/ovl_En_Tk/z_en_tk.c
-+++ b/src/overlays/actors/ovl_En_Tk/z_en_tk.c
-@@ -592,2 +592,40 @@ void EnTk_Walk(EnTk* this, PlayState* play) {
-
-+#ifdef PORT_RGDS_NATIVE
-+static int EnTk_RgdsRewardPending(PlayState* play) {
-+    Actor* actor = play->actorCtx.actorLists[ACTORCAT_MISC].head;
-+    while (actor != NULL) {
-+        if (actor->id == ACTOR_EN_ITEM00 && actor->update != NULL && ((EnItem00*)actor)->rgdsDampeReward) {
-+            return 1;
-+        }
-+        actor = actor->next;
-+    }
-+    return 0;
-+}
-+
-+/* Use the original itemGetInf flag, but set it only on accepted pickup for
-+ * opt-in drops. The legacy flag cannot distinguish collected from abandoned:
-+ * never clear it, and never grant a second heart based on a guessed migration.
-+ * A tagged live reward also blocks duplication if the option is turned off. */
-+static void EnTk_RgdsDropReward(EnTk* this, PlayState* play, Vec3f* rewardPos, s32* rewardParams) {
-+    extern int PortRgds_FixGravediggingTourEnabled(void);
-+    if (this->currentReward == 3 && !GET_ITEMGETINF(ITEMGETINF_1C) &&
-+        !EnTk_RgdsRewardPending(play)) {
-+        this->currentReward = 4;
-+        if (PortRgds_FixGravediggingTourEnabled()) {
-+            EnItem00* prize = Item_DropCollectible(play, rewardPos, rewardParams[4]);
-+            if (prize != NULL && prize->actor.update != NULL) {
-+                prize->rgdsDampeReward = 1;
-+            } else {
-+                /* Failed spawn consumes neither the prize nor its flag. */
-+                this->currentReward = -1;
-+                this->validDigHere = 0;
-+            }
-+            return;
-+        }
-+        SET_ITEMGETINF(ITEMGETINF_1C);
-+    }
-+    Item_DropCollectible(play, rewardPos, rewardParams[this->currentReward]);
-+}
-+#endif
-+
- void EnTk_Dig(EnTk* this, PlayState* play) {
-@@ -620,2 +658,5 @@ void EnTk_Dig(EnTk* this, PlayState* play) {
-             this->currentReward = EnTk_ChooseReward(this);
-+#ifdef PORT_RGDS_NATIVE
-+            EnTk_RgdsDropReward(this, play, &rewardPos, rewardParams);
-+#else
-             if (this->currentReward == 3) {
-@@ -632,2 +673,3 @@ void EnTk_Dig(EnTk* this, PlayState* play) {
-             Item_DropCollectible(play, &rewardPos, rewardParams[this->currentReward]);
-+#endif
-         }
 diff --git a/src/overlays/actors/ovl_Object_Kankyo/z_object_kankyo.c b/src/overlays/actors/ovl_Object_Kankyo/z_object_kankyo.c
 index 568f21147398a7051a63d9489234a1e83c72f08a..376d41016ebabfedfa86043554d0bbc95fe45aa3 100644
 --- a/src/overlays/actors/ovl_Object_Kankyo/z_object_kankyo.c

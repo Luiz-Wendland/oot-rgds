@@ -549,106 +549,21 @@ with tempfile.TemporaryDirectory(prefix="rgds-donor-surface-") as tmp:
 tk = read("src/overlays/actors/ovl_En_Tk/z_en_tk.c")
 items = read("src/code/z_en_item00.c")
 item_header = read("include/z_en_item00.h")
-assert "u8 rgdsDampeReward;" in item_header
-assert code(tk).count("EnTk_RgdsDropReward(this, play, &rewardPos, rewardParams);") == 1
-drop = one_between(tk, "static int EnTk_RgdsRewardPending(",
-                   "\n#endif\n\nvoid EnTk_Dig(")
-pickup = one_between(items,
-    "    switch (*params) {\n        case ITEM00_HEART_PIECE:",
-    "\n    if ((*params <= ITEM00_RUPEE_RED)")
-src = r'''
-#include <assert.h>
-#include <stddef.h>
-#include <stdio.h>
-#define PORT_RGDS_NATIVE 1
-typedef int s32;
-typedef struct {float x,y,z;} Vec3f;
-typedef struct Actor {
-    int id,params,live,has_parent;
-    void* update;
-    struct Actor* next;
-} Actor;
-typedef struct {Actor actor;int collectibleFlag;unsigned char rgdsDampeReward;} EnItem00;
-typedef struct {int currentReward,validDigHere;} EnTk;
-#define ACTORCAT_MISC 0
-#define ACTOR_EN_ITEM00 2
-#define ITEM00_HEART_PIECE 6
-#define ITEM00_HEART_CONTAINER 7
-#define ITEM00_SMALL_KEY 17
-#define ITEM00_SHIELD_DEKU 21
-#define ITEM00_SHIELD_HYLIAN 22
-#define ITEM00_TUNIC_ZORA 23
-#define ITEM00_TUNIC_GORON 24
-#define SCENE_GRAVEYARD 83
-#define ITEMGETINF_1C 1
-typedef struct {int sceneId;struct {struct {Actor* head;} actorLists[1];} actorCtx;} PlayState;
-static int flag,enabled,fail,spawned_count,heart_count,collectible_sets;
-#define GET_ITEMGETINF(k) (flag)
-#define SET_ITEMGETINF(k) (flag=1)
-int PortRgds_FixGravediggingTourEnabled(void){return enabled;}
-static EnItem00 pool[32];
-static EnItem00* Item_DropCollectible(PlayState* play,Vec3f* pos,s32 params){
-    (void)pos;
-    if(fail)return NULL;
-    assert(spawned_count<32);
-    EnItem00* x=&pool[spawned_count++];
-    *x=(EnItem00){.actor={.id=ACTOR_EN_ITEM00,.params=params,.live=1,.update=x,.next=play->actorCtx.actorLists[0].head}};
-    play->actorCtx.actorLists[0].head=&x->actor;
-    if(params==ITEM00_HEART_PIECE)heart_count++;
-    return x;
-}
-static int Actor_HasParent(Actor* actor,PlayState* play){(void)play;return actor->has_parent;}
-static void Flags_SetCollectible(PlayState* play,int k){(void)play;(void)k;collectible_sets++;}
-static void Actor_Kill(Actor* actor){actor->live=0;actor->update=NULL;}
-''' + drop + r'''
-static void collect(EnItem00* this,PlayState* play){
-    int* params=&this->actor.params;
-''' + pickup + r'''
-}
-static s32 rewards[]={0,1,2,20,ITEM00_HEART_PIECE};
-static EnTk dig(PlayState* play,int choice){
-    EnTk tk={choice,1};Vec3f pos={0};
-    EnTk_RgdsDropReward(&tk,play,&pos,rewards);return tk;
-}
-int main(void){
-    PlayState play={.sceneId=SCENE_GRAVEYARD};
-    enabled=1;fail=1;
-    assert(dig(&play,3).currentReward==-1&&!flag&&heart_count==0);
-    fail=0;assert(dig(&play,3).currentReward==4&&!flag&&heart_count==1);
-    EnItem00* first=&pool[0];assert(first->rgdsDampeReward);
-    assert(dig(&play,3).currentReward==3&&heart_count==1);
-    enabled=0;assert(dig(&play,3).currentReward==3&&!flag&&heart_count==1);
-    collect(first,&play);assert(!flag&&first->actor.live);
-    first->actor.has_parent=1;collect(first,&play);
-    assert(flag&&!first->actor.live&&collectible_sets==1);
-    enabled=1;assert(dig(&play,3).currentReward==3&&heart_count==1);
-    /* New unclaimed slot: abandon the live drop and return; no persistent flag. */
-    flag=0;play.actorCtx.actorLists[0].head=NULL;
-    assert(dig(&play,3).currentReward==4&&!flag&&heart_count==2);
-    EnItem00* abandoned=&pool[spawned_count-1];Actor_Kill(&abandoned->actor);
-    assert(dig(&play,3).currentReward==4&&!flag&&heart_count==3);
-    EnItem00* again=&pool[spawned_count-1];again->actor.has_parent=1;collect(again,&play);assert(flag);
-    /* Ambiguous legacy saves remain protected even if the fix is enabled. */
-    play.actorCtx.actorLists[0].head=NULL;
-    assert(dig(&play,3).currentReward==3&&heart_count==3);
-    /* Original Vanilla spawn flag; later enabling cannot duplicate it. */
-    flag=0;enabled=0;
-    assert(dig(&play,3).currentReward==4&&flag&&heart_count==4);
-    assert(!pool[spawned_count-1].rgdsDampeReward);
-    enabled=1;assert(dig(&play,3).currentReward==3&&heart_count==4);
-    /* Other heart pieces never write the Dampe flag. */
-    flag=0;EnItem00 unrelated={.actor={.params=ITEM00_HEART_PIECE,.has_parent=1}};
-    collect(&unrelated,&play);assert(!flag);
-    puts("PASS: actual Dampe drop and collection, failed spawn, abandon, duplicate, toggle, legacy flag");
-    return 0;
-}
-'''
+assert "rgdsDampeReward" not in item_header
+assert code(tk).count("Item_DropCollectible(play, &rewardPos, rewardParams[this->currentReward]);") == 1
+assert code(tk).count("SET_ITEMGETINF(ITEMGETINF_1C)") == 1
+pickup = one_between(items, "    switch (*params) {\n        case ITEM00_HEART_PIECE:",
+                     "\n    if ((*params <= ITEM00_RUPEE_RED)")
+assert "if (Actor_HasParent(&this->actor, play))" in pickup
+assert "Flags_SetCollectible(play, this->collectibleFlag);" in pickup
 with tempfile.TemporaryDirectory(prefix="rgds-donor-dampe-") as tmp:
-    path = pathlib.Path(tmp)
-    (path / "fixture.c").write_text(src)
-    subprocess.run(["cc", "-std=c11", "-O2", "-Wall", "-Wextra", "-Werror",
-                    str(path / "fixture.c"), "-o", str(path / "fixture")], check=True)
-    subprocess.run([str(path / "fixture")], check=True)
+    subprocess.run(["bash", "-ec", r'''
+        repo=$1 donor=$2 tmp=$3 cc=gcc qemu=env
+        cd "$donor"
+        mapfile -t flags < <(make -s --no-print-directory -f "$repo/Makefile.native" CC=gcc ARCH= native-game-flags)
+        source "$repo/tools/native-donor-options.sh"
+        source "$repo/tools/test-native-dampe.sh"
+    ''', "dampe", str(root), str(donor.resolve()), tmp], check=True)
 
 # Independent P0 regression shares this ROM-free patched-donor CI entry point.
 # It does not use the Miyoo option fixtures or change the release baseline.
