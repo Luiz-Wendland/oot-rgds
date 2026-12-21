@@ -31,16 +31,18 @@ void Port_GetHudInfo(PortHudInfo *h){memset(h,0,sizeof *h);h->valid=1;h->touchSa
 const unsigned char *Port_GetItemIcon(int id){(void)id;return NULL;}
 static unsigned char map_bytes[128];
 static void touch(Uint32 type,float x,float y){SDL_Event e={0};e.tfinger.type=type;e.tfinger.touchId=1;e.tfinger.fingerId=0x123456789LL;e.tfinger.x=x;e.tfinger.y=y;assert(SDL_PushEvent(&e)==1);}
-static SDL_Joystick *virtual_gamepad(void){
+static SDL_Joystick *virtual_gamepad(int *device_index){
     int index=SDL_JoystickAttachVirtual(SDL_JOYSTICK_TYPE_GAMECONTROLLER,6,15,1);
     assert(index>=0);
+    *device_index=index;
     SDL_Joystick *joy=SDL_JoystickOpen(index);assert(joy);
     char guid[33],mapping[512];
     SDL_JoystickGetGUIDString(SDL_JoystickGetGUID(joy),guid,sizeof guid);
+    /* SDL 2.30 appends crc metadata, so keep the mapping's trailing comma. */
     int n=snprintf(mapping,sizeof mapping,
         "%s,RGDS SDL fixture,a:b0,b:b1,x:b2,y:b3,back:b4,guide:b5,start:b6,"
-        "leftshoulder:b7,rightshoulder:b8,dpup:h0.1,dpdown:h0.4,dpleft:h0.8,dpright:h0.2,"
-        "leftx:a0,lefty:a1,rightx:a2,righty:a3,lefttrigger:+a4,righttrigger:+a5",guid);
+        "leftshoulder:b7,rightshoulder:b8,dpup:b11,dpdown:b12,dpleft:b13,dpright:b14,"
+        "leftx:a0,lefty:a1,rightx:a2,righty:a3,lefttrigger:+a4,righttrigger:+a5,",guid);
     assert(n>0&&(size_t)n<sizeof mapping);
     assert(SDL_GameControllerAddMapping(mapping)>=0);
     SDL_JoystickClose(joy);
@@ -182,16 +184,42 @@ int main(void){
     assert(actual.stacked_4_3&&actual.width==640&&actual.height==960);
     /* A virtual SDL game controller traverses discovery, SDL event delivery,
      * the platform logic tick and the public game-pad ABI. */
-    SDL_Joystick *pad=virtual_gamepad();assert(pad);
+    int pad_index=-1;
+    SDL_Joystick *pad=virtual_gamepad(&pad_index);assert(pad);
+    SDL_GameController *mapped_pad=SDL_GameControllerOpen(pad_index);assert(mapped_pad);
+    /* SDL's mapping uses positive half-axes for triggers; put both at their
+     * documented negative-end rest value rather than the ambiguous midpoint. */
+    virtual_axis(pad,4,-32768);virtual_axis(pad,5,-32768);
     rgds_platform_logic_input();
     virtual_button(pad,6,1);rgds_platform_logic_input();
     assert(PortInput_GetPad(NULL,NULL)==0x1000u); /* Start down */
     virtual_button(pad,6,0);rgds_platform_logic_input();
     assert(PortInput_GetPad(NULL,NULL)==0); /* Start up */
+
+    /* RT and D-pad-down share N64 C-down (0x0004). Prove the trigger
+     * independently while every button and the other trigger are neutral. */
+    virtual_axis(pad,5,32767);rgds_platform_logic_input();
+    Sint16 right_trigger=SDL_GameControllerGetAxis(mapped_pad,SDL_CONTROLLER_AXIS_TRIGGERRIGHT);
+    if(right_trigger<=16384)
+        fprintf(stderr,"FAIL: SDL mapping righttrigger:+a5 returned %d (expected >16384)\n",
+                (int)right_trigger);
+    assert(right_trigger>16384);
+    assert(PortInput_GetPad(NULL,NULL)==0x0004u);
+    virtual_axis(pad,5,-32768);rgds_platform_logic_input();
+    right_trigger=SDL_GameControllerGetAxis(mapped_pad,SDL_CONTROLLER_AXIS_TRIGGERRIGHT);
+    assert(right_trigger<=16384&&PortInput_GetPad(NULL,NULL)==0);
+    static const struct {int button;unsigned mask;} dpad[]={
+        {11,0x0008u},{12,0x0004u},{13,0x0002u},{14,0x0001u}
+    };
+    for(unsigned i=0;i<sizeof dpad/sizeof dpad[0];i++){
+        virtual_button(pad,dpad[i].button,1);rgds_platform_logic_input();
+        assert(PortInput_GetPad(NULL,NULL)==dpad[i].mask);
+        virtual_button(pad,dpad[i].button,0);rgds_platform_logic_input();
+        assert(PortInput_GetPad(NULL,NULL)==0);
+    }
     virtual_button(pad,0,1);virtual_button(pad,1,1);
     virtual_button(pad,2,1);virtual_button(pad,3,1);
     virtual_button(pad,4,1);virtual_button(pad,7,1);virtual_button(pad,8,1);
-    virtual_button(pad,9,1);virtual_button(pad,10,1);
     virtual_button(pad,11,1);virtual_button(pad,12,1);
     virtual_button(pad,13,1);virtual_button(pad,14,1);
     /* Drive mapped axes to their extrema so SDL versions cannot round a
@@ -201,20 +229,21 @@ int main(void){
     rgds_platform_logic_input();
     signed char pad_x=0,pad_y=0;
     unsigned pad_buttons=PortInput_GetPad(&pad_x,&pad_y);
-    if(pad_buttons!=0xe037u)
-        fprintf(stderr,"FAIL: virtual SDL pad mask expected=0xe037 actual=0x%04x stick=(%d,%d)\n",
+    if(pad_buttons!=0xe03fu)
+        fprintf(stderr,"FAIL: virtual SDL pad mask expected=0xe03f actual=0x%04x stick=(%d,%d)\n",
                 pad_buttons,(int)pad_x,(int)pad_y);
-    assert(pad_buttons==0xe037u);
+    assert(pad_buttons==0xe03fu);
     assert(pad_x>0&&pad_y>0);
     virtual_button(pad,0,0);virtual_button(pad,1,0);virtual_button(pad,2,0);
     virtual_button(pad,3,0);virtual_button(pad,4,0);virtual_button(pad,7,0);
-    virtual_button(pad,8,0);virtual_button(pad,9,0);virtual_button(pad,10,0);
+    virtual_button(pad,8,0);
     virtual_button(pad,11,0);virtual_button(pad,12,0);virtual_button(pad,13,0);
-    virtual_button(pad,14,0);virtual_axis(pad,4,0);virtual_axis(pad,5,0);
+    virtual_button(pad,14,0);virtual_axis(pad,4,-32768);virtual_axis(pad,5,-32768);
     virtual_axis(pad,0,0);virtual_axis(pad,1,0);
     rgds_platform_logic_input();assert(PortInput_GetPad(&pad_x,&pad_y)==0&&!pad_x&&!pad_y);
+    SDL_GameControllerClose(mapped_pad);
     SDL_JoystickClose(pad);
-    puts("PASS: virtual SDL gamepad Start press/release, mapped buttons, triggers and stick axes reach platform logic input");
+    puts("PASS: virtual SDL gamepad Start, independent RT/C-down and D-pad mappings, other buttons and stick axes reach platform logic input");
     struct RgdsDisplay token={.pending=1,.swaps=17};
     rgds_display_consume(&token,0);
     assert(!rgds_display_pending(&token)&&token.swaps==17);
