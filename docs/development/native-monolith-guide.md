@@ -87,6 +87,28 @@ Record board, firmware, build SHA, scene, resolution and presentation
 target separately. A GBM surface proves allocation only. Check both
 physical displays and record DRM errors, including after resume.
 
+### Local input trace (commit `47858db`)
+
+For one diagnostic launch, create an **empty regular file, not a symlink**,
+at `<Ports>/oot-rgds-plus/.rgds-input-trace`. It is local runtime state and
+must not be added to the package. The canonical `Ocarina of Time.sh` launcher
+logs `[launcher] input_trace=1`; the runtime must also log
+`[physical-input] input_trace=1`. These confirm opt-in reached both layers.
+Without the marker and without inherited `RGDS_INPUT_TRACE=1`, tracing stays
+off. To disable it, remove the marker and clear any inherited
+`RGDS_INPUT_TRACE` override from the launch environment.
+
+Brief physical check: launch from Ports, verify both confirmation lines,
+then try Start/A and the left stick at the title screen. If F2+Start opens
+settings, test navigation and cancel. `physical-event` records raw SDL
+button events before platform filters; `physical-sample` records the
+platform's logical delivery after menu/input ownership; `[input-trace]
+n64-pad` records changes to the mapped game-controller mask. They describe
+different boundaries. Without active trace markers, missing event lines do
+not establish an SDL failure. Review logs for local paths and other private
+details before sharing; do not publish an unreviewed log. Trace runs are
+diagnostic, not performance measurements.
+
 The SDL regression detaches the live GLES context before both immediate
 and deferred resume. It checks that the same window and context are
 rebound and that the stale backbuffer is never presented. A destroyed
