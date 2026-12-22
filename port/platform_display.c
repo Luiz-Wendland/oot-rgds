@@ -119,9 +119,11 @@ const char *rgds_display_open(struct RgdsDisplay *d,int desktop){
     if(!desktop){d->stacked_width=w;d->stacked_height=h;}
     if(!rgds_gles_open(SDL_GL_GetProcAddress))return rgds_gles_error();
     const char *timing=getenv("RGDS_DIAG_GPU_TIMER");
-    if(timing&&!strcmp(timing,"1"))
+    if(timing&&(!strcmp(timing,"1")||!strcmp(timing,"composition"))){
+        d->gpu_timer.composition_only=!strcmp(timing,"composition");
         fprintf(stderr,"[native-gpu] timer=%s\n",
                 rgds_gpu_timer_open(&d->gpu_timer,SDL_GL_GetProcAddress)?"enabled":"unavailable");
+    }
     const char *probe=getenv("RGDS_EGL_PROBE");
     d->egl_probe=probe&&!strcmp(probe,"1");
     if(d->egl_probe)probe_egl(0);
@@ -170,7 +172,9 @@ int rgds_display_finish_compose(struct RgdsDisplay *d,int measured,uint64_t star
     int w,h;SDL_GL_GetDrawableSize(d->window,&w,&h);
     int ok=rgds_gles_finish_top();
     uint64_t finished=measured?mono_ns():0;
+    int timing=ok&&measured&&d->gpu_timer.composition_only&&rgds_gpu_timer_start(&d->gpu_timer);
     d->pending=ok&&rgds_gles_compose(w,h);
+    if(timing)rgds_gpu_timer_end(&d->gpu_timer,d->pending);
     uint64_t composed=measured?mono_ns():0;
     if(measured&&d->pending){
         d->stats.composed++;
@@ -186,7 +190,7 @@ int rgds_display_finish_compose(struct RgdsDisplay *d,int measured,uint64_t star
 
 int rgds_display_draw_pose(struct RgdsDisplay *d,unsigned pose){
     if(d->pending)return 0;
-    int timing=d->gpu_timer.id&&rgds_gpu_timer_start(&d->gpu_timer);
+    int timing=d->gpu_timer.id&&!d->gpu_timer.composition_only&&rgds_gpu_timer_start(&d->gpu_timer);
     uint64_t start=mono_ns();
     int result=0;
     if(rgds_gles_draw_recorded(pose))

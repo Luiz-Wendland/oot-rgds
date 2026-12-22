@@ -196,6 +196,45 @@ excluded. The session-wide mean and peak mix all modes; use one scene
 and setting per session. An unavailable extension or missing summary
 leaves timing unknown. Compare default runs separately for timer overhead.
 
+Use `RGDS_DIAG_GPU_TIMER=composition` in a separate run to enclose only
+the GLES composition of the stacked image, including the overlay when
+enabled. The query excludes recorded drawing, top-target finishing and
+swap. It reports the two panels together; it does not isolate either
+panel, measure scanout, or turn the difference between two session means
+into an exact GPU cost on a tiled renderer.
+
+For a new handheld baseline, record the commit and ELF checksum, model,
+firmware, kernel, Mesa, and observed GPU frequency and temperature. Start
+with 320×240 at a 60 Hz presentation target, then repeat the same route
+at 480×360 and 640×480. Capture the steady portion after warm-up with
+one resolution and set of effects per session. Run with diagnostics off
+first; then repeat with each GPU timer scope independently. Keep logic
+updates, host swaps, actual DRM flips (if observed), pacing percentiles,
+and audio queue observations distinct. An empty queue observation alone
+does not establish an audible underrun. The
+[P2.1.1 archive](history/report-3.md) is a historical reference, not the
+baseline of a newer executable.
+
+For the independent-panel experiment, keep `platform_display.c` responsible
+for choosing and restoring the display path. The first KMS prototype should
+use physically sized buffers and the existing GLES sampling and effects.
+Discover connectors, CRTC/plane compatibility, formats and modifiers rather
+than assuming a DRM card number or connector order. Validate both panels in
+one atomic `TEST_ONLY` request before attempting a live commit. Retire a
+buffer only after completion of the commit that **replaces** it on that
+panel; completion of the commit that first displays it is insufficient.
+Keep the SDL path available if capabilities are missing, and validate
+suspend, resume and shutdown before considering runtime fallback. The
+combined SDL composition remains the pixel reference for both models.
+
+For the shader investigation, `RGDS_P6_BATCH_CENSUS=1` adds effective
+filter counts for each live sampler unit: point, triangular, strip X,
+and strip Y, weighted both by sealed batches and by their triangles.
+`tools/p6_workload_report.py` aggregates these fields over complete
+windows; older logs report the counters as unknown. These counts measure
+sealed descriptors, before replay repetition or elision. They are not
+fragment invocations or a breakdown of GPU time.
+
 The historical `7db4f8c` Plus log has 34 complete windows, 3,400 updates,
 1,709 lower uploads, 18 HUD redraws, 245 empty queue observations and a
 240.504 ms maximum pump gap. Peak process RSS was 167.754 MiB. The log

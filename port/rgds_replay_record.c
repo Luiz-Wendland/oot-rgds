@@ -174,7 +174,22 @@ static void census_sealed(struct RgdsReplayRecord *r){
     const struct ReplayBatch *prev=NULL;
     for(size_t i=0;i<r->nb;i++){
         const struct ReplayBatch *b=&r->batches[i];
-        rgds_batch_note(&c->sealed,b->count/3);
+        unsigned triangles=b->count/3;
+        rgds_batch_note(&c->sealed,triangles);
+        /* The sealed batch descriptor already carries the effective filter
+         * chosen after texture selection and sampling-mode specialization.
+         * Count each live sampler unit separately. This inventories sealed
+         * descriptors, not draws: a record is replayed across poses, some
+         * descriptors are elided, and probe programs may differ. Depth-only
+         * descriptors already hold their resolved linked variant. */
+        for(unsigned unit=0;unit<2;unit++){
+            if(b->program->sampler_loc[unit]<0)continue;
+            unsigned mode=(unsigned)b->tex[unit].filter;
+            if(mode<RGDS_SAMPLER_CLASSES){
+                c->sampler_batches[unit][mode]++;
+                c->sampler_triangles[unit][mode]+=triangles;
+            }
+        }
         int target_changed=!prev||prev->preview!=b->preview;
         if(target_changed)c->target_runs++;
         if(target_changed||prev->program!=b->program)c->program_runs++;

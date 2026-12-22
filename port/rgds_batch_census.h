@@ -4,6 +4,11 @@
 
 #define RGDS_BATCH_BINS 7
 enum RgdsBatchInput { RGDS_BATCH_INELIGIBLE, RGDS_BATCH_UV_MISMATCH, RGDS_BATCH_UV_EQUAL, RGDS_BATCH_INPUT_CLASSES };
+/* Effective filter selected for each live sampler in sealed descriptors:
+ * 0 point, 1 triangular (three-point), 2 strip X, 3 strip Y. Counts are
+ * per sampler unit and describe sealed descriptors, not replay draws. */
+enum RgdsBatchSampler { RGDS_SAMPLER_POINT, RGDS_SAMPLER_TRIANGULAR,
+    RGDS_SAMPLER_STRIP_X, RGDS_SAMPLER_STRIP_Y, RGDS_SAMPLER_CLASSES };
 /* Triangles, not vertices: 1, 2, 3-8, 9-32, 33-128, 129-341, 342+.
  * Both count and size-weighted totals are retained. The input classes
  * correspond exactly to the vertex pack kernel's census predicate. */
@@ -12,6 +17,7 @@ struct RgdsBatchDistribution {
 };
 struct RgdsBatchCensus {
     uint64_t records,program_runs,target_runs,descriptor_bytes,vertex_bytes;
+    uint64_t sampler_batches[2][RGDS_SAMPLER_CLASSES],sampler_triangles[2][RGDS_SAMPLER_CLASSES];
     struct RgdsBatchDistribution input[RGDS_BATCH_INPUT_CLASSES],sealed;
 };
 static inline unsigned rgds_batch_bin(unsigned triangles){
@@ -31,6 +37,10 @@ static inline void rgds_batch_distribution_add(struct RgdsBatchDistribution *a,c
 static inline void rgds_batch_census_add(struct RgdsBatchCensus *a,const struct RgdsBatchCensus *b){
     a->records+=b->records;a->program_runs+=b->program_runs;a->target_runs+=b->target_runs;
     a->descriptor_bytes+=b->descriptor_bytes;a->vertex_bytes+=b->vertex_bytes;
+    for(unsigned u=0;u<2;u++)for(unsigned i=0;i<RGDS_SAMPLER_CLASSES;i++){
+        a->sampler_batches[u][i]+=b->sampler_batches[u][i];
+        a->sampler_triangles[u][i]+=b->sampler_triangles[u][i];
+    }
     for(unsigned i=0;i<RGDS_BATCH_INPUT_CLASSES;i++)rgds_batch_distribution_add(&a->input[i],&b->input[i]);
     rgds_batch_distribution_add(&a->sealed,&b->sealed);
 }

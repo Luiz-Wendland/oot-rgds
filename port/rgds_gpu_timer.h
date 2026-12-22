@@ -17,6 +17,7 @@ struct RgdsGpuTimer {
     void (*result)(unsigned,unsigned,uint64_t *);
     void (*integer)(unsigned,int *);
     unsigned id, pending, cooldown, rejected;
+    int composition_only;
     uint64_t samples, total_ns, peak_ns;
 };
 
@@ -76,7 +77,8 @@ static inline void rgds_gpu_timer_end(struct RgdsGpuTimer *t,int complete)
 static inline void rgds_gpu_timer_close(struct RgdsGpuTimer *t)
 {
     if(!t->id)return;
-    fprintf(stderr,"[native-gpu] scope=visible_pose samples=%llu total_ns=%llu peak_ns=%llu rejected=%u pending=%u\n",
+    fprintf(stderr,"[native-gpu] scope=%s samples=%llu total_ns=%llu peak_ns=%llu rejected=%u pending=%u\n",
+            t->composition_only?"composition":"visible_pose",
             (unsigned long long)t->samples,(unsigned long long)t->total_ns,
             (unsigned long long)t->peak_ns,t->rejected,!!t->pending);
     t->destroy(1,&t->id);

@@ -112,6 +112,11 @@ int main(void){
     assert(vao_gen==1&&vbo_gen==1&&vao_bind==1&&buffer_bind==2&&attrib_enable==5&&uploads==2);
     assert(stats.replay_layout_setups==1&&stats.replay_records==2&&stats.replay_upload_bytes==used+240);
     assert(c->records==2&&c->target_runs==4&&c->program_runs==4&&c->vertex_bytes==used+240);
+    for(unsigned u=0;u<2;u++){
+        assert(c->sampler_batches[u][RGDS_SAMPLER_POINT]==7&&c->sampler_triangles[u][RGDS_SAMPLER_POINT]==8);
+        assert(!c->sampler_batches[u][RGDS_SAMPLER_TRIANGULAR]&&!c->sampler_batches[u][RGDS_SAMPLER_STRIP_X]&&
+               !c->sampler_batches[u][RGDS_SAMPLER_STRIP_Y]);
+    }
     /* Classify two distinct input paths, then abort: neither becomes
      * part of the published distribution. */
     rgds_record_reset(&r);rgds_record_begin(&r,0);
@@ -137,6 +142,46 @@ int main(void){
     assert(rgds_batch_total(distribution.batches)==12&&distribution.triangles[6]==87723);
     rgds_record_destroy(&r,&gl);
     assert(!r.vertices&&!r.batches&&!r.vao&&!r.vbo&&!r.cv&&!r.cb&&vao_del==1&&vbo_del==1&&errors==5);
+    /* Effective sampler census uses sealed post-selection descriptors:
+     * point, triangular and both strip axes per live sampler only. */
+    struct RgdsReplayRecord q={0};
+    struct RgdsRenderStats qstats={0};
+    q.census_enabled=1;
+    struct ShaderProgram live=program;
+    struct ShaderProgram one=program;
+    one.sampler_loc[1]=-1;
+    float v6[78],alt6[48];
+    for(unsigned i=0;i<78;i++)v6[i]=(float)(i+1);
+    for(unsigned i=0;i<48;i++)alt6[i]=(float)(200+i);
+    struct ReplayBatch x={.program=&live,.depthtest=1,.depthmask=1,
+        .vp={0,0,320,240},.tex[0]={.id=61,.w=4,.h=4,.filter=0},
+        .tex[1]={.id=62,.w=4,.h=4,.filter=1},.tex_slot[0]=1,.tex_slot[1]=2};
+    rgds_record_begin(&q,0);
+    assert(rgds_record_prepare_vertices(&q,3,fail)&&rgds_record_append(&q,&x,v,alt,3,0,0,&qstats,fail));
+    x.tex[0].filter=RGDS_SAMPLER_STRIP_X;x.tex[1].filter=RGDS_SAMPLER_STRIP_Y;
+    assert(rgds_record_prepare_vertices(&q,6,fail)&&rgds_record_append(&q,&x,v6,alt6,6,0,0,&qstats,fail));
+    x.program=&one;x.tex[0].filter=RGDS_SAMPLER_TRIANGULAR;x.tex[1].filter=RGDS_SAMPLER_STRIP_Y;
+    assert(rgds_record_prepare_vertices(&q,3,fail)&&rgds_record_append(&q,&x,v,alt,3,0,0,&qstats,fail));
+    rgds_record_upload(&q,&gl,&qstats);
+    assert(!q.census_total.records&&!q.census_total.sampler_batches[0][RGDS_SAMPLER_POINT]);
+    rgds_record_publish_sealed(&q,&qstats);
+    const struct RgdsBatchCensus *qc=&q.census_total;
+    assert(qc->records==1);
+    assert(qc->sampler_batches[0][RGDS_SAMPLER_POINT]==1&&qc->sampler_triangles[0][RGDS_SAMPLER_POINT]==1);
+    assert(qc->sampler_batches[0][RGDS_SAMPLER_TRIANGULAR]==1&&qc->sampler_triangles[0][RGDS_SAMPLER_TRIANGULAR]==1);
+    assert(qc->sampler_batches[0][RGDS_SAMPLER_STRIP_X]==1&&qc->sampler_triangles[0][RGDS_SAMPLER_STRIP_X]==2);
+    assert(!qc->sampler_batches[0][RGDS_SAMPLER_STRIP_Y]);
+    assert(!qc->sampler_batches[1][RGDS_SAMPLER_POINT]&&!qc->sampler_batches[1][RGDS_SAMPLER_STRIP_X]);
+    assert(qc->sampler_batches[1][RGDS_SAMPLER_TRIANGULAR]==1&&qc->sampler_triangles[1][RGDS_SAMPLER_TRIANGULAR]==1);
+    assert(qc->sampler_batches[1][RGDS_SAMPLER_STRIP_Y]==1&&qc->sampler_triangles[1][RGDS_SAMPLER_STRIP_Y]==2);
+    rgds_record_reset(&q);rgds_record_begin(&q,0);
+    x.program=&live;x.tex[0].filter=RGDS_SAMPLER_POINT;x.tex[1].filter=RGDS_SAMPLER_POINT;
+    assert(rgds_record_prepare_vertices(&q,3,fail)&&rgds_record_append(&q,&x,v,alt,3,0,0,&qstats,fail));
+    rgds_record_reset(&q);
+    assert(qc->records==1&&qc->sampler_batches[0][RGDS_SAMPLER_POINT]==1&&
+           qc->sampler_batches[0][RGDS_SAMPLER_TRIANGULAR]==1&&
+           qc->sampler_batches[1][RGDS_SAMPLER_TRIANGULAR]==1);
+    rgds_record_destroy(&q,&gl);
     puts("PASS: immutable replay vertices, ordered coalescing, generation/logo/preview boundaries, seal and buffer lifetime");
     return 0;
 }

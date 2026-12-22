@@ -20,6 +20,13 @@ static inline void rgds_batch_census_log(FILE *out,const char *tag,uint64_t tick
             fprintf(out," %s_b%u=%llu %s_t%u=%llu",names[c],i,(unsigned long long)(a->batches[i]-b->batches[i]),
                 names[c],i,(unsigned long long)(a->triangles[i]-b->triangles[i]));
     }
+    /* Diagnostic increment appended after the historical fields. Counts
+     * are per sampler unit over sealed descriptors, not replay draws. */
+    const char *samplers[]={"point","triangular","strip_x","strip_y"};
+    for(unsigned u=0;u<2;u++)for(unsigned m=0;m<RGDS_SAMPLER_CLASSES;m++)
+        fprintf(out," sampler%u_%s_batches=%llu sampler%u_%s_triangles=%llu",u,samplers[m],
+            (unsigned long long)(now->sampler_batches[u][m]-before->sampler_batches[u][m]),
+            u,samplers[m],(unsigned long long)(now->sampler_triangles[u][m]-before->sampler_triangles[u][m]));
     fputc('\n',out);
 }
 #endif

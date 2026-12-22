@@ -34,6 +34,8 @@ def main():
     timer=b"[native-gpu] timer=enabled\n[native-gpu] scope=visible_pose samples=2 total_ns=6000000 peak_ns=4000000 rejected=1 pending=1\n"
     assert gpu_evidence(timer)["visible_pose"]["mean_ms"]==3
     assert gpu_evidence(b"[native-gpu] timer=unavailable\n")["visible_pose"] is None
+    composition=gpu_evidence(timer.replace(b"scope=visible_pose",b"scope=composition"))
+    assert composition["visible_pose"] is None and composition["composition"]["mean_ms"]==3
     reject(raw+b"\n"+timer.replace(b"samples=2",b"samples=0"))
     assert result["classification"] == "descriptive_workload_not_matched_replay"
     assert result["build"]["native"] == "7db4f8cb006d0eb7915e0d18dbb7ed8a2f6389b1"
@@ -97,7 +99,18 @@ def main():
     reject(synthetic.replace(row,row.replace(b"vertex_bytes=720",b"vertex_bytes=721"),1))
     reject(synthetic.replace(row,row.replace(b"input_ineligible_t0=2",b"input_ineligible_t0=3"),1))
     reject(synthetic.replace(row,row.replace(b"program_runs=2",b"program_runs=3"),1))
-    print("PASS: P6 historical workload and optional sealed batch census, partitions, missing families and ten rejected mutations")
+    assert report(synthetic)["all_complete_windows"]["counters"]["p6-sampler-filters"] is None
+    filters = dict.fromkeys(SCHEMA["p6-sampler-filters"], 0)
+    filters.update(sampler0_point_batches=2, sampler0_point_triangles=3,
+                   sampler1_strip_x_batches=1, sampler1_strip_x_triangles=2)
+    suffix = (" " + " ".join(f"{k}={v}" for k, v in filters.items()) + "\n").encode()
+    with_filters = b"".join(line[:-1]+suffix if line.startswith(b"[p6-batch-census] ") else line
+                            for line in rows)
+    totals = report(with_filters)["all_complete_windows"]["counters"]["p6-sampler-filters"]
+    assert totals["sampler0_point_batches"] == 68 and totals["sampler1_strip_x_triangles"] == 68
+    reject(with_filters.replace(b" sampler1_strip_x_triangles=2", b"", 1))
+    reject(with_filters.replace(b"sampler0_point_batches=2", b"sampler0_point_batches=3", 1))
+    print("PASS: P6 historical workload, sealed batch and sampler census, partitions and rejected mutations")
 
 if __name__ == "__main__":
     main()

@@ -810,7 +810,8 @@ int main(void){
     assert(rgds_platform_swap_requests()==old_swaps+1);
     rgds_gles_record_abort();
     puts("PASS: deferred resume restores sealed GLES record without stale or duplicate swap");
-    if(getenv("RGDS_DIAG_GPU_TIMER")&&!strcmp(getenv("RGDS_DIAG_GPU_TIMER"),"1")){
+    const char *gpu_timing=getenv("RGDS_DIAG_GPU_TIMER");
+    if(gpu_timing&&(!strcmp(gpu_timing,"1")||!strcmp(gpu_timing,"composition"))){
         /* Exercise multiple query periods with actual offscreen GLES.
          * Driver support and timing values are not fixture requirements. */
         old_swaps=rgds_platform_swap_requests();

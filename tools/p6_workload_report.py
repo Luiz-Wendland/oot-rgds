@@ -39,6 +39,11 @@ SCHEMA = {
         + tuple(f"{c}_{kind}{i}" for c in BATCH_CLASSES for i in range(len(BATCH_BINS)) for kind in ("b","t")),
 }
 TAGS = {"["+key+"]": key for key in SCHEMA}
+FILTER_MODES = ("point", "triangular", "strip_x", "strip_y")
+SCHEMA["p6-sampler-filters"] = tuple(
+    f"sampler{unit}_{mode}_{metric}"
+    for unit in range(2) for mode in FILTER_MODES for metric in ("batches", "triangles")
+)
 
 def collect(raw, windows):
     """Only rows belonging to known, contiguous complete windows.
@@ -60,6 +65,9 @@ def collect(raw, windows):
             require(key not in current, "duplicate workload row: "+key)
             if key == "p6-batch-census":
                 require(uint(row,"schema")==1,"unsupported batch census schema")
+                filter_fields = SCHEMA["p6-sampler-filters"]
+                if any(k in row for k in filter_fields):
+                    current["p6-sampler-filters"] = {k: uint(row, k) for k in filter_fields}
             current[key] = {k: uint(row, k) for k in SCHEMA[key]}
         elif line.startswith("[native-frame] logic="):
             tick = uint(fields(line), "logic")
@@ -129,6 +137,14 @@ def validate(row):
         require((counts["sealed"] and census["descriptor_bytes"]>0 and
                  census["descriptor_bytes"]%counts["sealed"]==0) or
                 (not counts["sealed"] and not census["descriptor_bytes"]),"batch census descriptor bytes")
+        filters = row.get("p6-sampler-filters")
+        if filters is not None:
+            for unit in range(2):
+                batches = [filters[f"sampler{unit}_{mode}_batches"] for mode in FILTER_MODES]
+                tris = [filters[f"sampler{unit}_{mode}_triangles"] for mode in FILTER_MODES]
+                require(sum(batches) <= counts["sealed"] and sum(tris) <= triangles["sealed"] and
+                        all(b <= t and bool(b) == bool(t) for b, t in zip(batches, tris)),
+                        "invalid sealed sampler filter counts")
 
 def batch_totals(census):
     return tuple({c:sum(census[f"{c}_{kind}{i}"] for i in range(len(BATCH_BINS)))
@@ -199,6 +215,7 @@ def summarize(windows, records, coverage):
 def gpu_evidence(raw):
     status="unrequested_or_missing"
     summary=None
+    scope=None
     for line in raw.decode("utf-8").splitlines():
         if not line.startswith("[native-gpu] "):
             continue
@@ -208,7 +225,8 @@ def gpu_evidence(raw):
                     "invalid GPU timer session")
             status=row["timer"]
         else:
-            require(status=="enabled" and summary is None and row.get("scope")=="visible_pose",
+            scope=row.get("scope")
+            require(status=="enabled" and summary is None and scope in ("visible_pose","composition"),
                     "unexpected GPU summary")
             count,total,peak,rejected,pending=(uint(row,k) for k in
                 ("samples","total_ns","peak_ns","rejected","pending"))
@@ -217,7 +235,10 @@ def gpu_evidence(raw):
             summary={"samples":count,"rejected":rejected,"pending":pending,
                      "mean_ms":total/count/1e6 if count else None,
                      "peak_ms":peak/1e6 if count else None}
-    return {"timer":status,"visible_pose":summary}
+    evidence={"timer":status,"visible_pose":None}
+    if scope is not None:
+        evidence[scope]=summary
+    return evidence
 
 def device_evidence(raw, window_count):
     sensors = {name: [] for name in ("rss_mib", "ram_used_mib", "gpu_resident_mib",
