@@ -204,7 +204,7 @@ int PortRgds_FixVanishingPathsEnabled(void){return cap_on(RGDS_FIX_VANISHING_PAT
 int rgds_settings_load(const char *path){
     return rgds_settings_store_load(path,&live);
 }
-int rgds_settings_save(const char *path){return rgds_settings_store_save(path,&live);}
+int rgds_settings_save(const char *path){return rgds_settings_store_save(path,&live)!=RGDS_STORE_FAILED;}
 static const char *const labels[RGDS_OPTION_COUNT]={
     "Resolution","RDP dithering","A reveals text","Skip cutscenes",
     "Performance overlay","Upper HUD","Frame rate target",
@@ -590,9 +590,14 @@ static void confirm_mapping(struct RgdsSettingsMenu *m){
     m->draft.value[k]=m->mapping_value;m->mapping_active=0;mark_dirty(m);
 }
 static int apply_menu(struct RgdsSettingsMenu *m,const char *path,RgdsSettingsApply apply,void *ctx){
+    if(!m->dirty&&m->error==RGDS_SETTINGS_FEEDBACK_SYNC_PENDING){
+        if(path&&*path&&rgds_settings_sync_parent(path))m->error=RGDS_SETTINGS_FEEDBACK_SAVED;
+        return 1;
+    }
     if(!m->dirty){m->open=0;m->error=0;return 1;}
     if(!apply||!apply(&m->draft,ctx)){m->error=RGDS_SETTINGS_FEEDBACK_REJECTED;return 1;}
-    if(!rgds_settings_store_save(path,&m->draft)){m->error=RGDS_SETTINGS_FEEDBACK_SAVE_FAILED;fprintf(stderr,"[settings-menu] save failed; live unchanged\n");return 1;}
+    int result=rgds_settings_store_save(path,&m->draft);
+    if(result==RGDS_STORE_FAILED){m->error=RGDS_SETTINGS_FEEDBACK_SAVE_FAILED;fprintf(stderr,"[settings-menu] save failed; live unchanged\n");return 1;}
     struct RgdsSettings previous=live;
     live=m->draft;m->dirty=0;
     for(int k=0;k<RGDS_OPTION_COUNT;k++)if(consumers[k]&&previous.value[k]!=live.value[k])consumers[k](live.value[k]);
@@ -600,7 +605,8 @@ static int apply_menu(struct RgdsSettingsMenu *m,const char *path,RgdsSettingsAp
         preset_names[live.active_preset],PortRgds_FastTextEnabled(),PortRgds_SkipCutsceneEnabled(),
         (unsigned long long)rgds_settings_available());
     /* Keep the panel open so the positive status is observable. */
-    m->error=RGDS_SETTINGS_FEEDBACK_SAVED;return 1;
+    m->error=result==RGDS_STORE_SYNCED?RGDS_SETTINGS_FEEDBACK_SAVED:RGDS_SETTINGS_FEEDBACK_SYNC_PENDING;
+    return 1;
 }
 static int back_menu(struct RgdsSettingsMenu *m){
     if(m->restore_pending)m->restore_pending=0;
@@ -846,6 +852,7 @@ void rgds_settings_menu_draw(const struct RgdsSettingsMenu *m,const struct RgdsS
     }
     if(view.error==RGDS_SETTINGS_FEEDBACK_REJECTED)p->text(ctx,10,202,"Apply rejected",MENU_WARN,1);
     else if(view.error==RGDS_SETTINGS_FEEDBACK_SAVE_FAILED)p->text(ctx,10,202,"Save failed - retry",MENU_WARN,1);
+    else if(view.error==RGDS_SETTINGS_FEEDBACK_SYNC_PENDING)p->text(ctx,10,202,"Applied, sync failed - Start to retry",MENU_WARN,1);
     else if(view.error==RGDS_SETTINGS_FEEDBACK_SAVED)p->text(ctx,10,202,"Settings saved",MENU_ACCENT,1);
     else if(view.dirty)p->text(ctx,10,202,"* Unsaved changes - Start applies",MENU_ACCENT,1);
     else p->text(ctx,10,202,"D-pad: navigate   A: edit",MENU_DIM,1);

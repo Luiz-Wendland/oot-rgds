@@ -13,5 +13,7 @@ int rgds_settings_valid_image_state(const struct RgdsSettings *s);
 /* Load commits the output only on success, including ENOENT defaults.
  * Save publishes by rename. A parent sync failure does not roll it back. */
 int rgds_settings_store_load(const char *path,struct RgdsSettings *out);
+enum { RGDS_STORE_FAILED, RGDS_STORE_SYNCED, RGDS_STORE_PUBLISHED };
+int rgds_settings_sync_parent(const char *path);
 int rgds_settings_store_save(const char *path,const struct RgdsSettings *candidate);
 #endif

@@ -175,8 +175,12 @@ static void test_settings_publication(const char *exe){
     restore_controls_ui(&menu,path);
     rgds_settings_test_fault(RGDS_SETTINGS_FAIL_DIR_SYNC);
     assert(rgds_settings_menu_nav(&menu,0,0,0,1,path,rgds_settings_validate_candidate,NULL));
-    assert(menu.open&&menu.error==RGDS_SETTINGS_FEEDBACK_SAVED&&rgds_settings_get(RGDS_DEADZONE)==0&&committed==2&&committed_value==0);
+    assert(menu.open&&!menu.dirty&&menu.error==RGDS_SETTINGS_FEEDBACK_SYNC_PENDING&&rgds_settings_get(RGDS_DEADZONE)==0&&committed==2&&committed_value==0);
+    assert(rgds_settings_menu_nav(&menu,0,0,0,1,path,rgds_settings_validate_candidate,NULL));
+    assert(menu.error==RGDS_SETTINGS_FEEDBACK_SYNC_PENDING&&committed==2);
     rgds_settings_test_fault(RGDS_SETTINGS_FAIL_NONE);
+    assert(rgds_settings_menu_nav(&menu,0,0,0,1,path,rgds_settings_validate_candidate,NULL));
+    assert(menu.open&&menu.error==RGDS_SETTINGS_FEEDBACK_SAVED&&committed==2);
     assert_no_temps(dir);assert_restarted(exe,path,"0","130");
     rgds_settings_menu_open(&menu);restore_controls_ui(&menu,path);
     /* Stage a real change, expose failure, then retry the same draft. */

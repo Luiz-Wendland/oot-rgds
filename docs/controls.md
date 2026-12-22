@@ -11,8 +11,17 @@ In the menu, **L/R** changes tabs, the **D-pad** moves and changes values,
 **A** selects/edits, **B** goes back or cancels, and **Start** applies pending
 changes. The lower touchscreen can also navigate and edit. A successful
 settings write leaves the menu open and shows **Settings saved**; press
-**Start** again to leave the menu. A failed write is reported instead of
-silently applying the new settings.
+**Start** again to leave the menu. **Applied, sync failed - Start to retry**
+means the new settings are already active and the settings file was published,
+but syncing its containing directory to storage did not complete. Keep the menu
+open and press **Start** to retry that sync; this message does not mean the
+settings were rolled back. A failure before publication is different: the new
+settings were not made live, and the previous settings remain in effect. If a
+write or sync fails, check available storage and make room before retrying.
+
+If the game loses focus or is suspended while you are holding buttons, release
+all held buttons after returning to the game. This lets input resume from a
+known neutral state instead of leaving a held input active.
 
 ## Image profiles
 

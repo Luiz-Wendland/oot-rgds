@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """ROM-free host tests for Phase 1 distribution robustness, prep UI, and storage."""
+import errno
 import hashlib
 import json
 import os
@@ -19,6 +20,7 @@ from audit_package import check_package_tree, expected_members
 from native_bundle_format import ENTRY, HEADER, MAGIC
 import native_local_output
 import prepare_native
+import prep_storage
 from native_local_output import new_output
 from package_banana import prep_closure
 from prepare_native import verify_bundle, write_bundle
@@ -245,6 +247,143 @@ def test_migration_with_only_active_sram(td):
     print("PASS: active-only SRAM migration preserves existing cache without inventing a backup")
 
 
+def test_storage_backup_faults(td):
+    """Exercise save rotation failures using only distinct synthetic SRAM bytes."""
+    size = 32768
+
+    def make_save_tree(name):
+        data = td / name
+        saves = data / "saves"
+        saves.mkdir(parents=True)
+        canonical = saves / "oot-native.sram"
+        backups = [saves / f"oot-native.sram.bak.{i}" for i in range(1, 4)]
+        contents = [bytes([value]) * size for value in (0x11, 0x22, 0x33, 0x44)]
+        canonical.write_bytes(contents[0])
+        for path, content in zip(backups, contents[1:]):
+            path.write_bytes(content)
+        (data / "oot-native.sram").write_bytes(bytes([0x55]) * size)
+        return data, canonical, backups, contents
+
+    def read_backups(backups):
+        return [path.read_bytes() for path in backups]
+
+    # ENOSPC while staging the canonical or any backup must not publish any
+    # partially prepared rotation, and all temporary copies must be removed.
+    for failure_call in range(1, 5):
+        data, canonical, backups, contents = make_save_tree(f"enospc-{failure_call}")
+        before = [canonical.read_bytes(), *read_backups(backups)]
+        real_stage = prep_storage._stage_copy
+        calls = []
+
+        def fail_stage(src, dst):
+            calls.append(dst)
+            if len(calls) == failure_call:
+                raise OSError(errno.ENOSPC, "synthetic no space")
+            return real_stage(src, dst)
+
+        for _ in range(3):
+            calls.clear()
+            try:
+                with patch.object(prep_storage, "_stage_copy", side_effect=fail_stage):
+                    sync_saves_and_rotate_backups(data)
+            except OSError as exc:
+                assert exc.errno == errno.ENOSPC
+            else:
+                raise AssertionError("synthetic ENOSPC was not propagated")
+            assert [canonical.read_bytes(), *read_backups(backups)] == before
+            assert not list((data / "saves").glob(".rgds-migrate-*"))
+            assert len(calls) == failure_call
+
+    # Fail inside staging after the temporary has received all its bytes.
+    data, canonical, backups, contents = make_save_tree("staging-flush")
+    with patch.object(os, "fsync", side_effect=OSError(errno.ENOSPC, "flush")):
+        try:
+            sync_saves_and_rotate_backups(data)
+        except OSError as exc:
+            assert exc.errno == errno.ENOSPC
+        else:
+            raise AssertionError("temporary sync failure ignored")
+    assert [canonical.read_bytes(), *read_backups(backups)] == contents
+    assert not list(canonical.parent.glob(".rgds-migrate-*"))
+
+    # A sync fault can leave a visible rename. Retrying from any boundary
+    # must converge to the same history as a single successful rotation.
+    for owner, operation in ((os, "replace"), (prep_storage, "_sync_directory")):
+        original = getattr(owner, operation)
+        for boundary in range(1, 5):
+            data, canonical, backups, contents = make_save_tree(f"{operation}-{boundary}")
+            count = 0
+
+            def fail_once(*args):
+                nonlocal count
+                count += 1
+                if count == boundary:
+                    raise OSError(errno.EIO, "synthetic publication error")
+                return original(*args)
+
+            try:
+                with patch.object(owner, operation, side_effect=fail_once):
+                    sync_saves_and_rotate_backups(data)
+            except OSError as exc:
+                assert exc.errno == errno.EIO
+            else:
+                raise AssertionError("publication failure was not propagated")
+            assert not list(canonical.parent.glob(".rgds-migrate-*"))
+            sync_saves_and_rotate_backups(data)
+            assert read_backups(backups) == contents[:3]
+            assert canonical.read_bytes() == bytes([0x55]) * size
+
+    # Successful rotation has the same exact byte contract for all 3 backups.
+    data, canonical, backups, contents = make_save_tree("successful-rotation")
+    assert sync_saves_and_rotate_backups(data)
+    assert read_backups(backups) == [contents[0], contents[1], contents[2]]
+    assert canonical.read_bytes() == bytes([0x55]) * size
+    assert not list((data / "saves").glob(".rgds-migrate-*"))
+    data, canonical, backups, contents = make_save_tree("history-gap")
+    backups[0].unlink()
+    assert sync_saves_and_rotate_backups(data)
+    assert read_backups(backups) == [contents[0], contents[2], contents[3]]
+
+    data, canonical, backups, contents = make_save_tree("invalid-backup")
+    backups[0].write_bytes(b"truncated")
+    before = [canonical.read_bytes(), *read_backups(backups)]
+    try:
+        sync_saves_and_rotate_backups(data)
+    except ValueError as exc:
+        assert backups[0].name in str(exc)
+    else:
+        raise AssertionError("invalid backup overwritten")
+    assert [canonical.read_bytes(), *read_backups(backups)] == before
+    assert not list(canonical.parent.glob(".rgds-migrate-*"))
+    print("PASS: save backup staging, retry publication, and temporary cleanup under synthetic faults")
+
+
+def test_migration_sync_failure_keeps_source(td):
+    data = td / "sync-failure"
+    data.mkdir()
+    source = data / "options.txt"
+    destination = data / "config" / "options.txt"
+    source.write_bytes(b"synthetic source must survive")
+    real_sync = prep_storage._sync_directory
+
+    def fail_destination_sync(directory):
+        if Path(directory) == destination.parent:
+            raise OSError(5, "synthetic destination sync failure")
+        return real_sync(directory)
+
+    try:
+        with patch.object(prep_storage, "_sync_directory", side_effect=fail_destination_sync):
+            prep_storage._migrate_file(source, destination)
+    except OSError as exc:
+        assert exc.errno == 5
+    else:
+        raise AssertionError("destination sync failure was not propagated")
+    assert source.read_bytes() == b"synthetic source must survive"
+    assert destination.read_bytes() == b"synthetic source must survive"
+    assert not list(destination.parent.glob(".rgds-migrate-*"))
+    print("PASS: failed destination sync does not remove migrated source")
+
+
 def test_rom_and_bundle_verification(td):
     # ROM inspection errors
     missing = td / "missing.z64"
@@ -403,6 +542,9 @@ def main():
         test_local_output_and_stale_cleanup(td)
         test_recovery_waits_for_active_writer(td)
         test_storage_migration_saves_logs_and_checks(td)
+        test_migration_with_only_active_sram(td)
+        test_storage_backup_faults(td)
+        test_migration_sync_failure_keeps_source(td)
         test_rom_and_bundle_verification(td)
         test_prep_ui_and_closure(td)
     print("PASS: all Phase 1 distribution & prep fixtures passed")

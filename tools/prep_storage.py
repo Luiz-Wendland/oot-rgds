@@ -69,8 +69,17 @@ def _classify_os_error(exc, context):
     return PrepError("IO_ERROR", "STORAGE READ/WRITE ERROR", f"I/O ERROR ON {context}", str(exc).upper()[:44])
 
 
-def _copy_atomic_verified(src, dst):
-    """Copy src to dst atomically with byte-length and SHA-256 verification."""
+def _sync_directory(directory):
+    """Confirm directory-entry durability; a failed sync is an uncertain commit."""
+    fd = os.open(directory, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+
+def _stage_copy(src, dst):
+    """Write, sync, and verify a same-directory temporary without publishing it."""
     dst.parent.mkdir(parents=True, exist_ok=True)
     h_src = hashlib.sha256()
     fd, tmp_name = tempfile.mkstemp(prefix=f".rgds-migrate-{dst.name}-", dir=dst.parent)
@@ -94,7 +103,21 @@ def _copy_atomic_verified(src, dst):
                 h_dst.update(chunk)
         if h_src.digest() != h_dst.digest():
             raise OSError(errno.EIO, "migration verification mismatch")
+        return tmp_path
+    except BaseException:
+        try:
+            tmp_path.unlink()
+        except OSError:
+            pass
+        raise
+
+
+def _publish_staged(tmp_path, dst):
+    """Atomically publish a verified temp and sync its directory."""
+    try:
         os.replace(tmp_path, dst)
+        # A successful rename without this sync is visible, not confirmed durable.
+        _sync_directory(dst.parent)
     finally:
         if tmp_path.exists():
             try:
@@ -103,16 +126,22 @@ def _copy_atomic_verified(src, dst):
                 pass
 
 
+def _copy_atomic_verified(src, dst):
+    """Copy src to dst atomically with byte-length, hash, and directory sync."""
+    tmp_path = _stage_copy(src, dst)
+    _publish_staged(tmp_path, dst)
+
+
 def _migrate_file(src, dst, remove_src=True):
     """Safely migrate a legacy file to its structured directory."""
     if not src.is_file() or dst.exists():
         return False
     _copy_atomic_verified(src, dst)
     if remove_src:
-        try:
-            src.unlink()
-        except OSError:
-            pass
+        # The destination directory itself may have just been created.
+        _sync_directory(dst.parent.parent)
+        src.unlink()
+        _sync_directory(src.parent)
     return True
 
 
@@ -212,19 +241,40 @@ def sync_saves_and_rotate_backups(data_dir, *, allow_recovery=True):
         return False
 
     live_bytes = live.read_bytes()
-    if _image_exists(canonical) and canonical.read_bytes() == live_bytes:
+    canonical_exists = _image_exists(canonical)
+    if canonical_exists and canonical.read_bytes() == live_bytes:
+        # A previous run may have published the file but failed its directory sync.
+        _sync_directory(canonical.parent)
         return False
 
-    if canonical.is_file():
-        # Rotate .bak.(N-1) -> .bak.N, then canonical -> .bak.1
-        for i in range(MAX_SAVE_BACKUPS, 1, -1):
-            src = paths["saves"] / f"{SRAM_FILE}.bak.{i - 1}"
-            dst = paths["saves"] / f"{SRAM_FILE}.bak.{i}"
-            if src.is_file():
-                os.replace(src, dst)
-        _copy_atomic_verified(canonical, paths["saves"] / f"{SRAM_FILE}.bak.1")
+    backup_paths = [paths["saves"] / f"{SRAM_FILE}.bak.{i}"
+                    for i in range(1, MAX_SAVE_BACKUPS + 1)]
+    # Publish oldest first. An interrupted shift leaves adjacent duplicates
+    # (e.g. A,A,B); collapse those on retry so B is not rotated out twice.
+    history = []
+    if canonical_exists:
+        for src in [canonical, *backup_paths]:
+            if not _image_exists(src):
+                continue
+            content = src.read_bytes()
+            if not history or history[-1][1] != content:
+                history.append((src, content))
+            if len(history) == MAX_SAVE_BACKUPS:
+                break
 
-    _copy_atomic_verified(live, canonical)
+    # Reserve and verify all copies before the first rename. No files move
+    # when a temporary write fails, even on repeated ENOSPC.
+    staged = []
+    try:
+        staged.append((_stage_copy(live, canonical), canonical))
+        for (src, content), dst in zip(history, backup_paths):
+            if not _image_exists(dst) or dst.read_bytes() != content:
+                staged.append((_stage_copy(src, dst), dst))
+        for tmp_path, dst in reversed(staged):
+            _publish_staged(tmp_path, dst)
+    finally:
+        for tmp_path, _ in staged:
+            tmp_path.unlink(missing_ok=True)
     return True
 
 

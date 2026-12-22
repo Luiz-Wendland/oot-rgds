@@ -56,6 +56,15 @@ These are safety copies, not a substitute for the independent backup above.
 Settings are in `oot-rgds-native/config/options.txt`; generated data is in
 `cache/`; launch logs are in `logs/`.
 
+Do not start an update or retry a failed save/settings write when storage is
+full. Free space first, then check that the existing files are intact. A
+settings message **Applied, sync failed - Start to retry** means the new
+settings have already been applied and published, but the directory sync still
+needs retrying with **Start** in the open Settings menu. This is not the same as
+a failure before publication, which leaves the prior settings active. Keep the
+independent backup on other storage even when the launcher has rotated save
+copies; those copies are not a replacement for an independent backup.
+
 ## Device and validation limits
 
 Both models use the same package and stacked-display layout, but have different

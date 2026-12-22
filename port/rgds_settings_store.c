@@ -95,7 +95,7 @@ static int settings_fail(enum RgdsSettingsTestFault fault){return fault==injecte
 #else
 #define settings_fail(fault) 0
 #endif
-static int settings_sync_parent(const char *path){
+int rgds_settings_sync_parent(const char *path){
     char *parent=strdup(path);if(!parent)return 0;
     char *slash=strrchr(parent,'/');
     if(slash==parent)slash[1]=0;
@@ -128,7 +128,9 @@ int rgds_settings_store_save(const char *path,const struct RgdsSettings *candida
     }else close(fd);
     if(ok&&(settings_fail(RGDS_SETTINGS_FAIL_RENAME)||rename(tmp,path)))ok=0;
     if(!ok)unlink(tmp);
-    else if(!settings_sync_parent(path))
+    else if(!rgds_settings_sync_parent(path)){
         fprintf(stderr,"[settings] published options; parent directory sync unconfirmed\n");
+        free(tmp);return RGDS_STORE_PUBLISHED;
+    }
     free(tmp);return ok;
 }

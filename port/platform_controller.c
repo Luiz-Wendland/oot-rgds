@@ -6,6 +6,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#define RGDS_SDL_CONTROLLER_BUTTON_COUNT (SDL_CONTROLLER_BUTTON_DPAD_RIGHT+1)
 /* SDL2 loads SDL_GAMECONTROLLERCONFIG at USER priority, above AddMapping
  * at API priority. Append our built-in mappings before SDL_Init, so an
  * inherited 0.6.0.1 one-stick mapping cannot mask the original's stick
@@ -37,7 +38,7 @@ void rgds_controller_close(struct RgdsController *c,int f2_down){
     if(f2_down)rgds_hotkeys_f2_event(&c->hotkeys,1,SDL_CONTROLLER_BUTTON_START,0);
     rgds_physical_latch_bind(&c->latch,0,0);
     if(c->handle)SDL_GameControllerClose(c->handle);
-    c->handle=NULL;c->builtin=0;
+    c->handle=NULL;c->builtin=0;c->blocked_buttons=0;
 }
 void rgds_controller_scan(struct RgdsController *c,int handheld,int f2_down){
     if(c->handle&&!SDL_GameControllerGetAttached(c->handle))rgds_controller_close(c,f2_down);
@@ -67,9 +68,18 @@ void rgds_controller_scan(struct RgdsController *c,int handheld,int f2_down){
 
 int rgds_controller_present(const struct RgdsController *c){return c->handle!=NULL;}
 int rgds_controller_start_down(const struct RgdsController *c){
-    return c->handle&&SDL_GameControllerGetButton(c->handle,SDL_CONTROLLER_BUTTON_START);
+    return c->handle&&
+        !(c->blocked_buttons&(UINT32_C(1)<<SDL_CONTROLLER_BUTTON_START))&&
+        SDL_GameControllerGetButton(c->handle,SDL_CONTROLLER_BUTTON_START);
 }
 void rgds_controller_clear_latch(struct RgdsController *c){rgds_physical_latch_reset(&c->latch);}
+void rgds_controller_block_held(struct RgdsController *c){
+    c->blocked_buttons=0;
+    if(!c->handle)return;
+    for(unsigned key=0;key<RGDS_SDL_CONTROLLER_BUTTON_COUNT;key++)
+        if(SDL_GameControllerGetButton(c->handle,(int)key))
+            c->blocked_buttons|=UINT32_C(1)<<key;
+}
 void rgds_controller_unbind(struct RgdsController *c){rgds_physical_latch_bind(&c->latch,0,0);}
 void rgds_controller_clear_hotkeys(struct RgdsController *c){rgds_hotkeys_reset(&c->hotkeys);}
 int rgds_controller_hotkey_held(const struct RgdsController *c){return c->hotkeys.f1||c->hotkeys.f2;}
@@ -95,7 +105,9 @@ static uint16_t remap_sdl_button(unsigned key){
 static signed char axis(int v,int max){
     return rgds_condition_axis(v,max,rgds_settings_get(RGDS_DEADZONE),rgds_settings_get(RGDS_SENSITIVITY));
 }
-static int pressed(const struct RgdsController *c,int id){return c->handle&&!rgds_hotkeys_blocks(&c->hotkeys,(unsigned)id)&&SDL_GameControllerGetButton(c->handle,id);}
+static int pressed(const struct RgdsController *c,int id){return c->handle&&
+    !(c->blocked_buttons&(UINT32_C(1)<<(unsigned)id))&&
+    !rgds_hotkeys_blocks(&c->hotkeys,(unsigned)id)&&SDL_GameControllerGetButton(c->handle,id);}
 unsigned rgds_controller_menu_buttons(const struct RgdsController *c,int raw){
     static const int ids[]={SDL_CONTROLLER_BUTTON_DPAD_UP,SDL_CONTROLLER_BUTTON_DPAD_DOWN,
         SDL_CONTROLLER_BUTTON_DPAD_LEFT,SDL_CONTROLLER_BUTTON_DPAD_RIGHT,
@@ -115,6 +127,11 @@ void rgds_controller_button_event(struct RgdsController *c,int32_t instance,
                      (int)c->latch.instance,c->latch.active&&instance==c->latch.instance,
                      allow_latch,c->builtin);
     if(!c->latch.active||instance!=c->latch.instance)return;
+    if(key<RGDS_SDL_CONTROLLER_BUTTON_COUNT){
+        uint32_t bit=UINT32_C(1)<<key;
+        if(!down)c->blocked_buttons&=~bit;
+        else if(c->blocked_buttons&bit)return;
+    }
     if(c->builtin){
         rgds_hotkeys_event(&c->hotkeys,key,down,SDL_CONTROLLER_BUTTON_GUIDE,SDL_CONTROLLER_BUTTON_START);
         if(key==SDL_CONTROLLER_BUTTON_GUIDE&&down)rgds_physical_latch_reset(&c->latch);

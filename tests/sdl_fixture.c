@@ -165,6 +165,9 @@ static void preview_all_menus(void){
     const struct RgdsCapabilities normal=rgds_settings_get_capabilities();
     rgds_settings_panel_reset(&p);rgds_settings_menu_open(&p.menu);
     preview_menu("normal-presets",&p);
+    p.menu.error=RGDS_SETTINGS_FEEDBACK_SYNC_PENDING;
+    preview_menu("sync-pending",&p);
+    p.menu.error=RGDS_SETTINGS_FEEDBACK_NONE;
     p.menu.category=RGDS_CAT_DISPLAY;preview_menu("normal-display",&p);
     p.menu.category=RGDS_CAT_ADVANCED;preview_menu("normal-advanced",&p);
     struct RgdsCapabilities synthetic;memset(synthetic.enabled,1,sizeof synthetic.enabled);
@@ -172,13 +175,17 @@ static void preview_all_menus(void){
     static const char *const names[]={"presets","display","controls","audio","game","advanced","mapping","extras","gameplay-fixes","visual-fixes","camera-fixes"};
     for(int cat=0;cat<RGDS_CAT_COUNT;cat++){
         rgds_settings_menu_open(&p.menu);p.menu.category=cat;
+        p.menu.selected=0;p.menu.scroll=0;
         struct RgdsSettingsRow rows[RGDS_OPTION_COUNT];
         int n=rgds_settings_menu_rows(&p.menu,rows,RGDS_OPTION_COUNT);
         assert(n>0);
         char name[64];snprintf(name,sizeof name,"synthetic-%s-first",names[cat]);
         preview_menu(name,&p);
         if(n>RGDS_MENU_VISIBLE_ROWS){
-            rgds_settings_menu_nav(&p.menu,0,-1,0,0,NULL,NULL,NULL);
+            assert(rgds_settings_menu_nav(&p.menu,0,-1,0,0,NULL,NULL,NULL));
+            assert(p.menu.selected==n-1);
+            assert(p.menu.scroll==n-RGDS_MENU_VISIBLE_ROWS);
+            assert(p.menu.selected-p.menu.scroll==RGDS_MENU_VISIBLE_ROWS-1);
             snprintf(name,sizeof name,"synthetic-%s-last",names[cat]);
             preview_menu(name,&p);
         }
@@ -368,25 +375,44 @@ int main(void){
     assert(PortInput_GetPad(NULL,NULL)==0x1000u); /* Start down */
     virtual_button(pad,6,0);rgds_platform_logic_input();
     assert(PortInput_GetPad(NULL,NULL)==0); /* Start up */
-    /* Focus suspends delivery. A release observed while unfocused must not
-     * leak on resume, and a fresh Start press must still reach game input. */
+    /* A button held through focus loss remains quarantined after focus
+     * returns; a different new button is still delivered independently. */
+    virtual_button(pad,6,1);rgds_platform_logic_input();
+    assert(PortInput_GetPad(NULL,NULL)==0x1000u);
     SDL_Event focus={0};
     focus.type=SDL_WINDOWEVENT;focus.window.type=SDL_WINDOWEVENT;
     focus.window.event=SDL_WINDOWEVENT_FOCUS_LOST;
     assert(SDL_PushEvent(&focus)==1);
     rgds_platform_logic_input();
     assert(PortInput_GetPad(NULL,NULL)==0);
-    virtual_button(pad,6,1);rgds_platform_logic_input();
-    assert(PortInput_GetPad(NULL,NULL)==0); /* Held input stays suspended. */
-    virtual_button(pad,6,0);rgds_platform_logic_input();
-    assert(PortInput_GetPad(NULL,NULL)==0); /* Release cannot leak. */
+    assert(PortInput_GetPad(NULL,NULL)==0); /* Held Start stays suspended. */
     focus.window.event=SDL_WINDOWEVENT_FOCUS_GAINED;
     assert(SDL_PushEvent(&focus)==1);
     rgds_platform_logic_input();
-    assert(PortInput_GetPad(NULL,NULL)==0); /* No stale Start after resume. */
-    virtual_button(pad,6,1);rgds_platform_logic_input();
-    assert(PortInput_GetPad(NULL,NULL)==0x1000u); /* Fresh Start arrives. */
+    assert(PortInput_GetPad(NULL,NULL)==0); /* Held Start remains blocked. */
+    virtual_button(pad,11,1);rgds_platform_logic_input();
+    assert(PortInput_GetPad(NULL,NULL)==0x0008u); /* New button is independent. */
+    virtual_button(pad,11,0);rgds_platform_logic_input();
+    assert(PortInput_GetPad(NULL,NULL)==0);
     virtual_button(pad,6,0);rgds_platform_logic_input();
+    assert(PortInput_GetPad(NULL,NULL)==0); /* Release rearms Start only. */
+    virtual_button(pad,6,1);rgds_platform_logic_input();
+    assert(PortInput_GetPad(NULL,NULL)==0x1000u);
+    virtual_button(pad,6,0);rgds_platform_logic_input();
+    assert(PortInput_GetPad(NULL,NULL)==0);
+    virtual_button(pad,0,1);rgds_platform_logic_input();
+    assert(PortInput_GetPad(NULL,NULL)!=0);
+    rgds_platform_on_suspend();
+    assert(rgds_platform_on_resume());
+    rgds_platform_logic_input();
+    assert(PortInput_GetPad(NULL,NULL)==0); /* Held A is quarantined across resume. */
+    virtual_button(pad,11,1);rgds_platform_logic_input();
+    assert(PortInput_GetPad(NULL,NULL)==0x0008u); /* A does not block a new D-pad press. */
+    virtual_button(pad,11,0);virtual_button(pad,0,0);rgds_platform_logic_input();
+    assert(PortInput_GetPad(NULL,NULL)==0);
+    virtual_button(pad,0,1);rgds_platform_logic_input();
+    assert(PortInput_GetPad(NULL,NULL)!=0); /* A rearms on its own release. */
+    virtual_button(pad,0,0);rgds_platform_logic_input();
     assert(PortInput_GetPad(NULL,NULL)==0);
 
     /* RT and D-pad-down share N64 C-down (0x0004). Prove the trigger

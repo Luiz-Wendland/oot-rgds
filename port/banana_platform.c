@@ -199,6 +199,7 @@ void rgds_platform_on_suspend(void){
     buttons=0;sx=sy=gPortCamX=gPortCamY=0;
     rgds_ui_reset_input(&ui);
     rgds_controller_clear_latch(&controller);
+    rgds_controller_block_held(&controller);
     rgds_controller_clear_hotkeys(&controller);
     rgds_audio_set_paused(1);
     fflush(NULL);
@@ -217,6 +218,7 @@ int rgds_platform_restore_after_resume(int present_now){
     buttons=0;sx=sy=gPortCamX=gPortCamY=0;
     rgds_ui_reset_input(&ui);
     rgds_controller_clear_latch(&controller);
+    rgds_controller_block_held(&controller);
     rgds_controller_clear_hotkeys(&controller);
     if(f2.down)rgds_controller_f2_event(&controller,1,0);
     rgds_f2_sync_chord(&f2,&controller);
@@ -331,10 +333,13 @@ static void poll_events(void){
             if(input_trace)fprintf(stderr,"[physical-focus] transition=lost suspended_before=%d\n",input_suspended);
             fprintf(stderr,"[platform] focus lost; clearing input\n");rgds_ui_reset_input(&ui);buttons=0;sx=sy=0;
             input_suspended=1;rgds_controller_clear_latch(&controller);rgds_controller_clear_hotkeys(&controller);
+            rgds_controller_block_held(&controller);
             if(f2.down)rgds_controller_f2_event(&controller,1,0);
         }else if(e.type==SDL_WINDOWEVENT&&e.window.event==SDL_WINDOWEVENT_FOCUS_GAINED){
             if(input_trace)fprintf(stderr,"[physical-focus] transition=gained suspended_before=%d\n",input_suspended);
+            int lost_focus=input_suspended;
             input_suspended=0;rgds_controller_clear_latch(&controller);rgds_controller_clear_hotkeys(&controller);
+            if(lost_focus)rgds_controller_block_held(&controller);
             if(f2.down)rgds_controller_f2_event(&controller,1,0);
             rgds_f2_sync_chord(&f2,&controller);
         }else if(e.type==SDL_CONTROLLERDEVICEADDED||e.type==SDL_CONTROLLERDEVICEREMOVED)rgds_controller_scan(&controller,handheld_input,f2.down);

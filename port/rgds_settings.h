@@ -59,7 +59,8 @@ enum RgdsMenuRowAction {
 };
 enum RgdsSettingsFeedback {
     RGDS_SETTINGS_FEEDBACK_NONE, RGDS_SETTINGS_FEEDBACK_REJECTED,
-    RGDS_SETTINGS_FEEDBACK_SAVE_FAILED, RGDS_SETTINGS_FEEDBACK_SAVED
+    RGDS_SETTINGS_FEEDBACK_SAVE_FAILED, RGDS_SETTINGS_FEEDBACK_SAVED,
+    RGDS_SETTINGS_FEEDBACK_SYNC_PENDING
 };
 /* Low-word compatibility for existing callers. Never shift by >=64.
  * The actual capability set is indexed independently of integer width. */

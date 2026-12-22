@@ -11,6 +11,7 @@ struct RgdsController {
     SDL_GameController *handle;
     struct RgdsPhysicalLatch latch;
     struct RgdsBananaHotkeys hotkeys;
+    uint32_t blocked_buttons;
     int builtin;
 };
 struct RgdsPadState {
@@ -26,6 +27,7 @@ int rgds_controller_present(const struct RgdsController *c);
 int rgds_controller_start_down(const struct RgdsController *c);
 unsigned rgds_controller_menu_buttons(const struct RgdsController *c,int raw);
 void rgds_controller_clear_latch(struct RgdsController *c);
+void rgds_controller_block_held(struct RgdsController *c);
 void rgds_controller_unbind(struct RgdsController *c);
 void rgds_controller_clear_hotkeys(struct RgdsController *c);
 int rgds_controller_hotkey_held(const struct RgdsController *c);
