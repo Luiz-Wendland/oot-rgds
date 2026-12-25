@@ -115,6 +115,9 @@ build/banana_hotkeys_fixture: port/banana_hotkeys.h tests/banana_hotkeys_fixture
 build/rgds_settings_store_fixture: port/rgds_settings.c port/rgds_settings_store.c port/rgds_settings_internal.h port/rgds_settings.h port/rgds_menu_font.h tests/rgds_settings_store_fixture.c | build
 	$(CC) $(CFLAGS) $(WARN) -DRGDS_SETTINGS_TESTING -Iport port/rgds_settings.c port/rgds_settings_store.c tests/rgds_settings_store_fixture.c -o $@
 
+build/phase3_settings_path_semantics: port/rgds_settings_store.c port/rgds_settings_internal.h port/rgds_settings.h tests/phase3_settings_path_semantics.c | build
+	$(CC) $(CFLAGS) $(WARN) -Iport port/rgds_settings.c port/rgds_settings_store.c tests/phase3_settings_path_semantics.c -o $@
+
 build/rgds_settings_fixture: port/rgds_settings.c port/rgds_settings_store.c port/rgds_settings_internal.h port/rgds_settings.h port/rgds_menu_font.h tests/rgds_settings_fixture.c | build
 	$(CC) $(CFLAGS) $(WARN) -DRGDS_SETTINGS_TESTING -Iport port/rgds_settings.c port/rgds_settings_store.c tests/rgds_settings_fixture.c -o $@
 
@@ -142,7 +145,7 @@ build/sram_store_fixture: port/rgds_autosave.c port/rgds_autosave.h tests/sram_s
 build/miyoo_fixes_fixture: port/rgds_surface_blend.h port/rgds_fix_rules.h port/rgds_settings.c port/rgds_settings_store.c port/rgds_settings_internal.h port/rgds_settings.h port/rgds_menu_font.h tests/miyoo_fixes_fixture.c | build
 	$(CC) $(CFLAGS) $(WARN) -Iport port/rgds_settings.c port/rgds_settings_store.c tests/miyoo_fixes_fixture.c -o $@
 
-test: build/shader_pool_fixture build/shader_pool_reference_fixture build/material_key_fixture build/material_key_reference_fixture build/alpha_proof_fixture build/replay_vertices_fixture build/replay_vertices_candidate_fixture build/native_vrom_lookup_fixture build/native_arena_fixture build/render_targets_fixture build/compositor_fixture build/replay_state_fixture build/replay_record_fixture build/texture_resources_fixture build/runtime_audio_fixture build/runtime_capture_fixture build/rgds_settings_store_fixture build/platform_evdev_fixture build/platform_controller_fixture build/platform_identity_fixture build/miyoo_fixes_fixture build/sram_store_fixture build/autosave_policy_fixture build/agent5_gpu_fixture build/rgds_settings_fixture build/rgds_settings_platform_fixture build/banana_hotkeys_fixture build/banana_physical_input_fixture build/gles_fixture.so build/panel_fixture build/clock_fixture build/audio_pump_clock_fixture build/sdl_fixture build/banana_backlight_fixture build/desktop_input_fixture build/phase3_fixture build/phase4_fixture build/phase5_saves_fixture build/logic_trace_timing_fixture
+test: build/shader_pool_fixture build/shader_pool_reference_fixture build/material_key_fixture build/material_key_reference_fixture build/alpha_proof_fixture build/replay_vertices_fixture build/replay_vertices_candidate_fixture build/native_vrom_lookup_fixture build/native_arena_fixture build/render_targets_fixture build/compositor_fixture build/replay_state_fixture build/replay_record_fixture build/texture_resources_fixture build/runtime_audio_fixture build/runtime_capture_fixture build/rgds_settings_store_fixture build/phase3_settings_path_semantics build/platform_evdev_fixture build/platform_controller_fixture build/platform_identity_fixture build/miyoo_fixes_fixture build/sram_store_fixture build/autosave_policy_fixture build/agent5_gpu_fixture build/rgds_settings_fixture build/rgds_settings_platform_fixture build/banana_hotkeys_fixture build/banana_physical_input_fixture build/gles_fixture.so build/panel_fixture build/clock_fixture build/audio_pump_clock_fixture build/sdl_fixture build/banana_backlight_fixture build/desktop_input_fixture build/phase3_fixture build/phase4_fixture build/phase5_saves_fixture build/logic_trace_timing_fixture
 	python3 tests/compare_frame_windows_fixture.py
 	python3 tests/run_gles.py "$(CURDIR)/build/gles_fixture.so"
 	./build/panel_fixture
@@ -180,6 +183,7 @@ test: build/shader_pool_fixture build/shader_pool_reference_fixture build/materi
 	./build/rgds_settings_fixture
 	./build/rgds_settings_platform_fixture
 	./build/rgds_settings_store_fixture
+	./build/phase3_settings_path_semantics
 	./build/agent5_gpu_fixture
 	./build/phase5_saves_fixture
 	SDL_VIDEODRIVER=offscreen SDL_AUDIODRIVER=dummy SDL_VIDEO_GL_DRIVER=$(SDL_TEST_GL_DRIVER) EGL_PLATFORM=surfaceless LIBGL_ALWAYS_SOFTWARE=1 ./build/sdl_fixture
