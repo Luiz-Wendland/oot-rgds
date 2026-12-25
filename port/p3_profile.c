@@ -14,9 +14,9 @@ static const struct RgdsP3Profile profiles[RGDS_P3_PROFILE_COUNT]={
     [RGDS_P3_PROFILE_REFERENCE]={
         .id=RGDS_P3_PROFILE_REFERENCE,.name="reference",.label="Reference 1024 (exact)",
         .launcher="Ocarina of Time - Reference 1024.sh",
-        .description="1024x768/60 exact reference path: P2 reference policy toggles, exact GPU probe, SDL backend.",
+        .description="1024x768/60 frozen reference path: P2 reference policy toggles, all Phase 3 shader/texture flags off, SDL backend.",
         .resolution_preset=3,.target_hz=60,.interpolation_poses=3,.two_panels=1,
-        .flags=FLAGS(1, 1, 0, 0, 0, 0, 1, 1, 1, 1, 32, 1, 0, 0)
+        .flags=FLAGS(1, 0, 0, 0, 0, 0, 1, 1, 1, 1, 32, 1, 0, 0)
     },
     [RGDS_P3_PROFILE_OPTIMIZED]={
         .id=RGDS_P3_PROFILE_OPTIMIZED,.name="optimized",.label="Optimized 1024 (recommended)",
@@ -28,23 +28,23 @@ static const struct RgdsP3Profile profiles[RGDS_P3_PROFILE_COUNT]={
     [RGDS_P3_PROFILE_EXPERIMENTAL_GLES]={
         .id=RGDS_P3_PROFILE_EXPERIMENTAL_GLES,.name="experimental_gles",.label="Experimental GLES 1024",
         .launcher="Ocarina of Time - Experimental GLES.sh",
-        .description="1024x768/60 SDL with experimental shader/texture path flags (planned shader-team flags); opt-in.",
+        .description="1024x768/60 SDL with opt-in constant-texture bypass (R2-041); experimental GLES path.",
         .resolution_preset=3,.target_hz=60,.interpolation_poses=3,.two_panels=1,
         .flags=FLAGS(1, 0, 1, 0, 0, 1, 0, 0, 0, 0, 32, 1, 0, 0)
     },
     [RGDS_P3_PROFILE_DIRECT_KMS]={
         .id=RGDS_P3_PROFILE_DIRECT_KMS,.name="direct_kms",.label="Direct KMS 1024 (experimental)",
         .launcher="Ocarina of Time - Direct KMS.sh",
-        .description="1024x768/60 direct KMS opt-in (planned KMS flag); launcher retries once with SDL if the backend fails.",
+        .description="1024x768/60 opt-in DRM/KMS direct scanout + independent lower, safe exact clamps; launcher retries once with SDL if the backend fails.",
         .resolution_preset=3,.target_hz=60,.interpolation_poses=3,.two_panels=1,
         .flags=FLAGS(1, 1, 0, 1, 0, 1, 0, 0, 0, 0, 32, 1, 1, 0)
     },
     [RGDS_P3_PROFILE_MAX_EXPERIMENTAL]={
         .id=RGDS_P3_PROFILE_MAX_EXPERIMENTAL,.name="max_experimental",.label="Max Experimental 1024",
         .launcher="Ocarina of Time - Max Experimental.sh",
-        .description="1024x768/60 opt-in combination: experimental shader flags, direct KMS with SDL fallback, explicit predictive budget.",
+        .description="1024x768/60 maximum compatible opt-in combination: exact clamps + constant-texture bypass + direct KMS with SDL fallback + explicit predictive budget.",
         .resolution_preset=3,.target_hz=60,.interpolation_poses=3,.two_panels=1,
-        .flags=FLAGS(1, 0, 1, 1, 0, 1, 1, 0, 0, 0, 32, 1, 1, 0)
+        .flags=FLAGS(1, 1, 1, 1, 0, 1, 1, 0, 0, 0, 32, 1, 1, 0)
     },
     [RGDS_P3_PROFILE_DIAGNOSTIC]={
         .id=RGDS_P3_PROFILE_DIAGNOSTIC,.name="diagnostic",.label="Diagnostic 1024 (collect logs)",

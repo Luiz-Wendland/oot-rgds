@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Ocarina of Time - Reference 1024.sh -- Phase 3 profile: reference
-# 1024x768/60 exact reference path: P2 reference policy toggles, exact GPU probe, SDL backend.
+# 1024x768/60 frozen reference path: P2 reference policy toggles, all Phase 3 shader/texture flags off, SDL backend.
 set -eu
 umask 077
 ports=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 export RGDS_P3_PROFILE=reference
-export RGDS_P3_SHADER_EXACT=1
+export RGDS_P3_SHADER_EXACT=0
 export RGDS_P3_TEXTURE_CONST=0
 export RGDS_DISPLAY_KMS=0
 export RGDS_P3_DIAG=0

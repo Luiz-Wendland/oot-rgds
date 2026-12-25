@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Ocarina of Time - Max Experimental.sh -- Phase 3 profile: max_experimental
-# 1024x768/60 opt-in combination: experimental shader flags, direct KMS with SDL fallback, explicit predictive budget.
+# 1024x768/60 maximum compatible opt-in combination: exact clamps + constant-texture bypass + direct KMS with SDL fallback + explicit predictive budget.
 set -eu
 umask 077
 ports=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 export RGDS_P3_PROFILE=max_experimental
-export RGDS_P3_SHADER_EXACT=0
+export RGDS_P3_SHADER_EXACT=1
 export RGDS_P3_TEXTURE_CONST=1
 export RGDS_DISPLAY_KMS=1
 export RGDS_P3_DIAG=0

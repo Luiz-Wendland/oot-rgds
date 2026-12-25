@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Ocarina of Time - Direct KMS.sh -- Phase 3 profile: direct_kms
-# 1024x768/60 direct KMS opt-in (planned KMS flag); launcher retries once with SDL if the backend fails.
+# 1024x768/60 opt-in DRM/KMS direct scanout + independent lower, safe exact clamps; launcher retries once with SDL if the backend fails.
 set -eu
 umask 077
 ports=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)

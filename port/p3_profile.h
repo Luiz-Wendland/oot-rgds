@@ -18,9 +18,9 @@ enum RgdsP3ProfileId {
 };
 
 struct RgdsP3Flags {
-    int shader_exact;       /* RGDS_P3_SHADER_EXACT=0/1 (shader team, planned) */
-    int texture_const;      /* RGDS_P3_TEXTURE_CONST=0/1 (shader team, planned) */
-    int display_kms;        /* RGDS_DISPLAY_KMS=0/1 (KMS team, planned) */
+    int shader_exact;       /* RGDS_P3_SHADER_EXACT=0/1 (exact point/final clamps, integrated) */
+    int texture_const;      /* RGDS_P3_TEXTURE_CONST=0/1 (constant-texture bypass, integrated) */
+    int display_kms;        /* RGDS_DISPLAY_KMS=0/1 (opt-in DRM/KMS, integrated with SDL fallback) */
     int diag;               /* RGDS_P3_DIAG=0/1 */
     int audio_first;        /* RGDS_P2R_AUDIO_FIRST=0/1 (existing) */
     int budget_admission;   /* RGDS_P2R_BUDGET=0/1 (existing, opt-in) */

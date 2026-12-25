@@ -1226,7 +1226,12 @@ RGDS_GL_FUNCTIONS(LOAD)
      * lifetime. Default off preserves the reference source and filters. */
     const char *exact=getenv("RGDS_P3_SHADER_EXACT");
     s.shader_exact=exact&&strcmp(exact,"1")==0?RGDS_SHADER_EXACT_ALL:0;
-    textures.constant_bypass_enabled=!!s.shader_exact;
+    /* R2-035/036 exact clamps are controlled by RGDS_P3_SHADER_EXACT; R2-041
+     * constant-texture detection is controlled independently by
+     * RGDS_P3_TEXTURE_CONST. If the latter is unset, the historical single-env
+     * behavior (SHADER_EXACT=1 enabling all exact variants) is preserved. */
+    const char *texture_const=getenv("RGDS_P3_TEXTURE_CONST");
+    textures.constant_bypass_enabled=texture_const?strcmp(texture_const,"1")==0:!!s.shader_exact;
     fprintf(stderr,"[p3-shader-exact] enabled=%u point_clamp=%u final_clamp=%u constant_texture=%u\n",
             !!s.shader_exact,!!(s.shader_exact&RGDS_SHADER_EXACT_POINT_CLAMP),
             !!(s.shader_exact&RGDS_SHADER_EXACT_FINAL_CLAMP),!!textures.constant_bypass_enabled);

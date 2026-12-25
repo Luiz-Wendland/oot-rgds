@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Ocarina of Time - Experimental GLES.sh -- Phase 3 profile: experimental_gles
-# 1024x768/60 SDL with experimental shader/texture path flags (planned shader-team flags); opt-in.
+# 1024x768/60 SDL with opt-in constant-texture bypass (R2-041); experimental GLES path.
 set -eu
 umask 077
 ports=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)

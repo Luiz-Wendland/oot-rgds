@@ -16,14 +16,14 @@ PROFILES = OrderedDict([
     ("reference", {
         "label": "Reference 1024 (exact)",
         "launcher": "Ocarina of Time - Reference 1024.sh",
-        "description": "1024x768/60 exact reference path: P2 reference policy toggles, exact GPU probe, SDL backend.",
+        "description": "1024x768/60 frozen reference path: P2 reference policy toggles, all Phase 3 shader/texture flags off, SDL backend.",
         "recommended": False,
         "display": "sdl",
         "sdl_fallback": False,
         "collect_logs": False,
         "env": OrderedDict([
             ("RGDS_P3_PROFILE", "reference"),
-            ("RGDS_P3_SHADER_EXACT", "1"),
+            ("RGDS_P3_SHADER_EXACT", "0"),
             ("RGDS_P3_TEXTURE_CONST", "0"),
             ("RGDS_DISPLAY_KMS", "0"),
             ("RGDS_P3_DIAG", "0"),
@@ -64,7 +64,7 @@ PROFILES = OrderedDict([
     ("experimental_gles", {
         "label": "Experimental GLES 1024",
         "launcher": "Ocarina of Time - Experimental GLES.sh",
-        "description": "1024x768/60 SDL with experimental shader/texture path flags (planned shader-team flags); opt-in.",
+        "description": "1024x768/60 SDL with opt-in constant-texture bypass (R2-041); experimental GLES path.",
         "recommended": False,
         "display": "sdl",
         "sdl_fallback": False,
@@ -88,7 +88,7 @@ PROFILES = OrderedDict([
     ("direct_kms", {
         "label": "Direct KMS 1024 (experimental)",
         "launcher": "Ocarina of Time - Direct KMS.sh",
-        "description": "1024x768/60 direct KMS opt-in (planned KMS flag); launcher retries once with SDL if the backend fails.",
+        "description": "1024x768/60 opt-in DRM/KMS direct scanout + independent lower, safe exact clamps; launcher retries once with SDL if the backend fails.",
         "recommended": False,
         "display": "kms",
         "sdl_fallback": True,
@@ -112,14 +112,14 @@ PROFILES = OrderedDict([
     ("max_experimental", {
         "label": "Max Experimental 1024",
         "launcher": "Ocarina of Time - Max Experimental.sh",
-        "description": "1024x768/60 opt-in combination: experimental shader flags, direct KMS with SDL fallback, explicit predictive budget.",
+        "description": "1024x768/60 maximum compatible opt-in combination: exact clamps + constant-texture bypass + direct KMS with SDL fallback + explicit predictive budget.",
         "recommended": False,
         "display": "kms",
         "sdl_fallback": True,
         "collect_logs": False,
         "env": OrderedDict([
             ("RGDS_P3_PROFILE", "max_experimental"),
-            ("RGDS_P3_SHADER_EXACT", "0"),
+            ("RGDS_P3_SHADER_EXACT", "1"),
             ("RGDS_P3_TEXTURE_CONST", "1"),
             ("RGDS_DISPLAY_KMS", "1"),
             ("RGDS_P3_DIAG", "0"),
@@ -165,12 +165,12 @@ RUNTIME_ROOT = "oot-rgds-plus-1024-phase3"
 ARCHIVE_NAME = "oot-rgds-plus-1024-phase3-experimental.zip"
 RECOMMENDED_PROFILE = "optimized"
 
-# Flags whose consumers are planned by other Phase 3 teams; exported but
-# inert until integrated. Documented explicitly so nobody invents behavior.
+# Integrated opt-in flags exported by every Phase 3 launcher. Kept under the
+# historical key name for verify_phase3_zip/report compatibility.
 PLANNED_FLAGS = {
-    "RGDS_DISPLAY_KMS": "KMS/display team (opt-in; launcher SDL fallback is active now)",
-    "RGDS_P3_SHADER_EXACT": "shader/GLES team (profile selection; exact path is current renderer behavior)",
-    "RGDS_P3_TEXTURE_CONST": "shader/GLES team (experimental texture path; opt-in)",
+    "RGDS_DISPLAY_KMS": "opt-in DRM/KMS direct scanout + independent lower; SDL fallback active",
+    "RGDS_P3_SHADER_EXACT": "opt-in exact CC9 point/final clamp profile (RGDS_P3_SHADER_EXACT=1); default off",
+    "RGDS_P3_TEXTURE_CONST": "opt-in constant-texture detection/bypass (R2-041); default follows SHADER_EXACT unless set explicitly",
 }
 
 def launcher_text(name, spec):
