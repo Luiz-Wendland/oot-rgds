@@ -1,11 +1,15 @@
 #include "runtime_telemetry.h"
+#include "p3_gate.h"
+#include "p3_diag.h"
 #include "runtime_audio.h"
 #include "frame_clock.h"
 #include "gfx_rgds_gles.h"
 #include "rgds_batch_census_log.h"
 #include "banana_platform.h"
+#include "banana_audio_signal.h"
 #include "perf_overlay.h"
 #include <stdio.h>
+#include <stdlib.h>
 
 extern uint64_t PortRgds_MonotonicNs(void);
 static uint64_t report_budget_skips,report_visible_fallbacks;
@@ -17,6 +21,16 @@ static struct RgdsRenderStats report_render;
 static struct RgdsBatchCensus report_batch_census;
 static struct RgdsPoseHostStats report_pose_host;
 static struct RgdsPanelStats report_panel;
+static int telemetry_checked,telemetry_value;
+int rgds_p3_telemetry_enabled(void){
+    if(!telemetry_checked){
+        telemetry_value=rgds_p3_telemetry_parse(getenv("RGDS_P3_TELEMETRY"),
+                                               getenv("RGDS_P3_PROFILE"));
+        telemetry_checked=1;
+    }
+    return telemetry_value;
+}
+void rgds_p3_telemetry_reload(void){telemetry_checked=0;}
 void rgds_runtime_report_begin(uint64_t now){report_at=now;}
 /* Versioned integer window counters avoid inferring counts from rounded
  * rates. Preserve all existing P1 log fields and their denominators. */
@@ -146,6 +160,18 @@ void rgds_runtime_report_update(struct RgdsFrameClock *clock,struct RgdsRuntimeA
                                 unsigned audio_tasks,uint32_t underruns,uint32_t drops){
     rgds_perf_overlay_set_audio(underruns,drops);
     rgds_perf_overlay_update(PortRgds_MonotonicNs(),clock);
+    if(!rgds_p3_telemetry_enabled()){
+        /* Reduced-overhead path: no periodic stderr schema windows and no
+         * PCM signal scan. Audio queue/underrun/drop counters and the
+         * diagnostic JSONL stream (if explicitly enabled) remain live. */
+        if(rgds_p3_diag_enabled()&&clock->logic_updates%100==0){
+            struct RgdsAudioStats as=rgds_audio_stats();
+            struct RgdsAudioQueueWindow aq=rgds_audio_take_queue_window();
+            struct RgdsAudioSignalStats sg=rgds_audio_signal_stats();
+            rgds_p3_diag_audio_window(clock,a,&as,&aq,&sg,PortRgds_MonotonicNs());
+        }
+        return;
+    }
     report_sensor(clock);
     if(clock->logic_updates%100==0){
         struct RgdsPerfStats perf=rgds_perf_overlay_stats();
@@ -282,6 +308,10 @@ void rgds_runtime_report_update(struct RgdsFrameClock *clock,struct RgdsRuntimeA
         report_panel=ps;
         struct RgdsAudioStats as=rgds_audio_stats();
         struct RgdsAudioQueueWindow aq=rgds_audio_take_queue_window();
+        if(rgds_p3_diag_enabled()){
+            struct RgdsAudioSignalStats sg=rgds_audio_signal_stats();
+            rgds_p3_diag_audio_window(clock,a,&as,&aq,&sg,at);
+        }
         fprintf(stderr,"[p2r-audio-queue] end_tick=%llu active_samples=%llu low_samples=%llu empty_samples=%llu min_frames=%u max_frames=%u prime_frames=%u prime_completions_total=%llu\n",
             (unsigned long long)clock->logic_updates,
             (unsigned long long)aq.samples,(unsigned long long)aq.low_samples,(unsigned long long)aq.empty_samples,

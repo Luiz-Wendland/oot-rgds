@@ -1,5 +1,6 @@
 #include "banana_platform.h"
 #include "banana_audio_signal.h"
+#include "p3_gate.h"
 #include <SDL.h>
 #include <stdio.h>
 #include <limits.h>
@@ -18,6 +19,27 @@ static unsigned primed_frames,start_frames=START_FRAMES;
 static struct RgdsAudioStats stats;
 static struct RgdsAudioQueueWindow queue_window;
 static struct RgdsAudioSignalStats signal_total,signal_window;
+static int audio_telemetry_checked,audio_telemetry_value;
+static int audio_trace_checked,audio_trace_value;
+static int audio_telemetry_enabled(void){
+    if(!audio_telemetry_checked){
+        audio_telemetry_value=rgds_p3_telemetry_parse(getenv("RGDS_P3_TELEMETRY"),
+                                                      getenv("RGDS_P3_PROFILE"));
+        audio_telemetry_checked=1;
+    }
+    return audio_telemetry_value;
+}
+void rgds_p3_audio_telemetry_reload(void){
+    audio_telemetry_checked=0;audio_trace_checked=0;
+}
+static int audio_trace_enabled(void){
+    if(!audio_trace_checked){
+        const char *t=getenv("RGDS_INPUT_TRACE");
+        audio_trace_value=t&&!strcmp(t,"1");
+        audio_trace_checked=1;
+    }
+    return audio_trace_value;
+}
 static uint32_t pcm_abs(int16_t s){int32_t n=s;return (uint32_t)(n<0?-n:n);}
 static struct RgdsPcmSignal measure_signal(const int16_t *pcm,unsigned frames){
     struct RgdsPcmSignal s={.frames=frames};
@@ -37,6 +59,7 @@ static void add_signal(struct RgdsPcmSignal *dst,struct RgdsPcmSignal s){
 }
 struct RgdsAudioSignalStats rgds_audio_signal_stats(void){return signal_total;}
 static void report_signal(int flush){
+    if(!audio_telemetry_enabled())return;
     const struct RgdsPcmSignal *g=&signal_window.generated,*q=&signal_window.queued;
     if(!flush&&g->frames<RATE)return;
     if(g->frames||signal_window.unavailable_frames||signal_window.uninspected_oversize_frames)
@@ -104,11 +127,16 @@ void Port3ds_AudioSubmit(const int16_t *stereo,int frames){
      * are distinct evidence. Never retain or export sample bytes. */
     unsigned count=(unsigned)frames;
     int inspectable=count<=MAX_QUEUED_FRAMES;
+    int telemetry=audio_telemetry_enabled();
     struct RgdsPcmSignal signal={0};
     if(inspectable){
-        signal=measure_signal(stereo,count);
-        add_signal(&signal_total.generated,signal);
-        add_signal(&signal_window.generated,signal);
+        /* RGDS_P3_TELEMETRY=0 skips the per-sample PCM scan while keeping
+         * queueing, underrun/drop counters and error logs identical. */
+        if(telemetry){
+            signal=measure_signal(stereo,count);
+            add_signal(&signal_total.generated,signal);
+            add_signal(&signal_window.generated,signal);
+        }
     }else{
         signal_total.uninspected_oversize_frames+=count;
         signal_window.uninspected_oversize_frames+=count;
@@ -125,7 +153,7 @@ void Port3ds_AudioSubmit(const int16_t *stereo,int frames){
     }
     if((unsigned)frames>MAX_QUEUED_FRAMES||queued>MAX_QUEUED_FRAMES-(unsigned)frames||SDL_QueueAudio(dev,stereo,(Uint32)frames*FRAME_BYTES)<0){gPortPerfAudioDrops++;stats.rejected_frames+=(unsigned)frames;report_signal(0);return;}
     stats.submitted_frames+=(unsigned)frames;
-    add_signal(&signal_total.queued,signal);add_signal(&signal_window.queued,signal);
+    if(telemetry){add_signal(&signal_total.queued,signal);add_signal(&signal_window.queued,signal);}
     report_signal(0);
     if(!started){
         /* SDL compatibility layers can withhold samples in their converter. */
@@ -143,6 +171,12 @@ int Port3ds_AudioQueuedFrames(void){if(!dev)return 0;unsigned q=SDL_GetQueuedAud
  * This is neither an ALSA xrun count nor end-to-end device latency. */
 int rgds_audio_observe_queue(void){
     if(!dev||!started||paused)return 0;
+    if(!audio_telemetry_enabled()&&!audio_trace_enabled()){
+        /* Queue distribution serves telemetry and the optional input trace
+         * only; skipping it does not affect mixer schedule, underrun/drop
+         * detection or submitted PCM. */
+        return 0;
+    }
     unsigned q=SDL_GetQueuedAudioSize(dev)/FRAME_BYTES;
     if(!queue_window.samples||q<queue_window.min_frames)queue_window.min_frames=q;
     if(q>queue_window.max_frames)queue_window.max_frames=q;
