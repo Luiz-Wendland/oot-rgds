@@ -17,6 +17,7 @@ LINK_TABLE := $(BUILD)/generated/rgds_external_table.o
 LINK_ABI := -no-pie -Wl,-Ttext-segment=0x20000000,-z,max-page-size=65536,--no-undefined
 PYTHON ?= python3
 ARCH := -march=armv8-a
+TUNE ?= -mtune=cortex-a55
 OPT := -O2 -g -fno-strict-aliasing -funsigned-char -fno-pie
 GCC_INC := $(shell $(CC) $(ARCH) -print-file-name=include)
 GEN_INC := -Ibuild/$(VERSION) -I. -Iextracted/$(VERSION)
@@ -47,10 +48,10 @@ AUDIO_TABLE_OBJS := $(addprefix $(BUILD)/native/,$(addsuffix .o,$(AUDIO_TABLE_MO
 NATIVE_ABI := -I$(NATIVE_ROOT)/port/abi -include $(NATIVE_ROOT)/port/native_platform_abi.h
 GAME_INC := $(NATIVE_ABI) -I$(NATIVE_ROOT)/port/abi/freestanding -I$(BUILD)/generated -nostdinc -isystem $(GCC_INC) $(PLAN_INC) -Iport/include -Iport/src \
  -Iport/src/gfx -Iport/src/gfx/PR -Iinclude -Iinclude/libc -Iinclude/audio -Isrc -I$(NATIVE_ROOT)/port $(GEN_INC)
-GAME_FLAGS := $(ARCH) $(OPT) -std=gnu90 -fno-builtin -fno-toplevel-reorder \
+GAME_FLAGS := $(ARCH) $(TUNE) $(OPT) -std=gnu90 -fno-builtin -fno-toplevel-reorder \
  -Werror=implicit-function-declaration -Wno-multichar $(GAME_DEFS) $(GAME_INC)
 PHASE3_LIBDRM_INC ?= $(abspath $(NATIVE_ROOT)/../sdk/libdrm)
-HOST_FLAGS := $(NATIVE_ABI) $(ARCH) $(OPT) -std=gnu11 $(PLAN_INC) $(PLAN_DEFS) -DPORT_RGDS_NATIVE -D_LANGUAGE_C \
+HOST_FLAGS := $(NATIVE_ABI) $(ARCH) $(TUNE) $(OPT) -std=gnu11 $(PLAN_INC) $(PLAN_DEFS) -DPORT_RGDS_NATIVE -D_LANGUAGE_C \
  -DF3DEX_GBI_2 -DRGDS_P3_KMS=1 -I$(PHASE3_LIBDRM_INC) -I$(PHASE3_LIBDRM_INC)/include/drm -Iport/src/gfx -Iport/include -Iinclude \
  -I$(NATIVE_ROOT)/port $(GEN_INC) $(SDL_CFLAGS)
 # Private opt-in; clean build required when changing this flag.
