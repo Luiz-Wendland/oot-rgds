@@ -1024,6 +1024,20 @@ int rgds_gles_select_scanout_upper(int slot){
     if(!s.ready||s.frame||rec.recording||s.error[0])return 0;
     return rgds_targets_select_scanout_upper(&targets,slot);
 }
+int rgds_gles_bind_scanout_fbo(int panel,int slot){
+    if(!s.ready||s.frame||s.error[0])return 0;
+    if(panel==0){
+        if(slot<0||slot>=targets.scanout_upper_count||!targets.scanout_upper[slot].fbo)return 0;
+        rgds_target_bind(&target_services,GL_FRAMEBUFFER,targets.scanout_upper[slot].fbo);
+        return 1;
+    }
+    if(panel==1){
+        if(slot<0||slot>=targets.scanout_lower_count||!targets.scanout_lower[slot].fbo)return 0;
+        rgds_target_bind(&target_services,GL_FRAMEBUFFER,targets.scanout_lower[slot].fbo);
+        return 1;
+    }
+    return 0;
+}
 int rgds_gles_can_direct_upper(int width,int height){
     if(!s.ready||s.frame||s.error[0])return 0;
     const struct UpperTarget *u=targets.upper_selected;

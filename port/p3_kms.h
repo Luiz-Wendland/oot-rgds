@@ -38,6 +38,7 @@ int p3_kms_present_upper(struct P3Kms *k, int slot, uint64_t now_ns);
 /* Composed compatibility path: acquires an upper slot and draws the current
  * RGBA8 upper texture (same effects/dim/filter/overlay shader) into the BO
  * FBO, then fences/submits like the direct path. */
+int p3_kms_begin_composed_upper(struct P3Kms *k, uint64_t now_ns, int with_overlay);
 int p3_kms_present_composed_upper(struct P3Kms *k, uint64_t now_ns, int with_overlay);
 
 /* Independent lower path: only called when the UI/panel produced changed
@@ -48,6 +49,7 @@ int p3_kms_present_lower(struct P3Kms *k, uint64_t now_ns);
 /* Poll DRM events (nonblocking) and update flip/retire state. */
 void p3_kms_poll(struct P3Kms *k, uint64_t now_ns);
 void p3_kms_wait_panel(struct P3Kms *k, int panel, int timeout_ms, uint64_t now_ns);
+int p3_kms_take_rerender(struct P3Kms *k); /* consumes needs_rerender after recovery/resume */
 int p3_kms_capture_slots(const struct P3Kms *k, int pending_upper_slot,
                          int *upper_slot, int *lower_slot);
 int p3_kms_suspend(struct P3Kms *k);

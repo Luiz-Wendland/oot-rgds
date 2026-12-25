@@ -176,7 +176,6 @@ const char *rgds_display_open(struct RgdsDisplay *d,int desktop){
             d->kms=kms;d->backend=P3_BACKEND_KMS;
             d->stacked_width=1024;d->stacked_height=1536;
             d->kms_pending_slot=-1;d->kms_pending_kind=0;
-            p3_kms_touch_open(kms);
             snprintf(d->backend_reason,sizeof d->backend_reason,"kms active");
             fprintf(stderr,"[native-display] backend_requested=kms backend_effective=kms\n");
             return NULL;
@@ -298,12 +297,16 @@ void rgds_display_consume(struct RgdsDisplay *d,int allowed){
     if(d->window&&allowed)rgds_display_swap(d);
 }
 
+#ifdef RGDS_P3_KMS
+static void sync_kms_rerender(struct RgdsDisplay *d);
+#endif
 int rgds_display_present_lower(struct RgdsDisplay *d,int force){
 #ifdef RGDS_P3_KMS
     if(d->kms){
         if(!force&&!d->kms_lower_dirty)return 1;
         uint64_t now=mono_ns();
         p3_kms_poll(d->kms,now);
+        sync_kms_rerender(d);
         if(p3_kms_present_lower(d->kms,now))d->kms_lower_dirty=0;
         else d->kms_lower_dirty=1; /* retained: dirty update never discarded */
         return 1;
@@ -327,6 +330,7 @@ int rgds_display_present_menu(struct RgdsDisplay *d,int force){
 #ifdef RGDS_P3_KMS
     uint64_t now=mono_ns();
     p3_kms_poll(d->kms,now);
+    sync_kms_rerender(d);
     int overlay=rgds_perf_overlay_enabled();
     int key=rgds_gles_presentation_epoch()*2+(overlay?1:0);
     if(!force&&d->kms_menu_key==key)return 1;
@@ -413,12 +417,21 @@ int rgds_display_finish_compose(struct RgdsDisplay *d,int measured,uint64_t star
     return d->pending;
 }
 
+#ifdef RGDS_P3_KMS
+static void sync_kms_rerender(struct RgdsDisplay *d){
+    if(!d->kms)return;
+    if(p3_kms_take_rerender(d->kms)){
+        d->kms_lower_dirty=1;d->kms_menu_key=-1;
+    }
+}
+#endif
 int rgds_display_draw_pose(struct RgdsDisplay *d,unsigned pose){
     if(d->pending)return 0;
 #ifdef RGDS_P3_KMS
     if(d->kms){
         uint64_t now=mono_ns();
         p3_kms_poll(d->kms,now);
+        sync_kms_rerender(d);
         if(p3_kms_upper_direct_allowed(d->kms,1024,768,0,0,0)){
             int timing=d->gpu_timer.id&&!d->gpu_timer.composition_only&&rgds_gpu_timer_start(&d->gpu_timer);
             uint64_t start=mono_ns();

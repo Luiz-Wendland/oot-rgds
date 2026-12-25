@@ -118,6 +118,7 @@ void p3_kms_poll(struct P3Kms *k, uint64_t now) { (void)k; (void)now; calls_poll
 int p3_kms_capture_slots(const struct P3Kms *k, int pending, int *us, int *ls) {
     (void)k; assert(pending == 2); *us = pending; *ls = 0; return 1;
 }
+int p3_kms_take_rerender(struct P3Kms *k) { (void)k; return 0; }
 int p3_kms_suspend(struct P3Kms *k) { (void)k; calls_suspend++; return 1; }
 int p3_kms_resume(struct P3Kms *k, uint64_t now, char *reason, size_t sz) {
     (void)k; (void)now;
@@ -150,7 +151,7 @@ int main(void) {
     struct RgdsDisplay d; memset(&d, 0, sizeof d);
     rgds_display_reset(&d);
     assert(rgds_display_open(&d, 0) == NULL);
-    assert(calls_kms_open == 1 && calls_touch_open == 1);
+    assert(calls_kms_open == 1 && calls_touch_open == 0);
     assert(rgds_display_backend(&d) == 1 && rgds_display_is_open(&d));
     assert(strstr(rgds_display_backend_reason(&d), "kms"));
     int w = 0, h = 0; rgds_display_drawable(&d, &w, &h);

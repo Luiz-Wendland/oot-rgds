@@ -267,8 +267,8 @@ void rgds_platform_menu_tick(void){
             int changed=rgds_ui_draw(&ui,fallback_settings());
             if(changed){
                 if(!rgds_gles_bottom(rgds_ui_pixels(&ui))){reject("exit confirmation bottom upload failed");return;}
-                rgds_display_present_lower(&display,0);
             }
+            rgds_display_present_lower(&display,0);
             if(changed||ui.needs_present){
                 rgds_display_discard(&display);
                 rgds_gles_set_menu_visible(1);
@@ -299,8 +299,8 @@ void rgds_platform_menu_tick(void){
     int changed=rgds_ui_draw(&ui,fallback_settings());
     if(changed){
         if(!rgds_gles_bottom(rgds_ui_pixels(&ui))){reject("menu bottom upload failed");return;}
-        rgds_display_present_lower(&display,0);
     }
+    rgds_display_present_lower(&display,0);
     if(changed||ui.needs_present){
         /* Direct menu composition consumes the backbuffer; never leave
          * a prior native-pose token available for a second swap. */
@@ -506,7 +506,7 @@ void rgds_platform_logic_input(void){
         }
         uint64_t end=mono_ns();
         if(drawn&&end>=drawn)panel_stats.upload_ns+=end-drawn;
-    }
+    }else rgds_display_present_lower(&display,0);
 }
 /* Clear borrowed game pointers before the owning gamestate is destroyed. */
 void PortRgds_ResetGameUI(void){

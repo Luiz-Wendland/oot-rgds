@@ -4,6 +4,7 @@
 #include "gfx_rgds_gles.h"
 #include "platform_evdev.h"
 #include "banana_physical_input.h"
+#include "perf_overlay.h"
 #include <SDL.h>
 #include <errno.h>
 #include <stdarg.h>
@@ -205,6 +206,8 @@ struct P3Kms {
 
     uint64_t seq_counter;
     int active;
+    int recover_attempts;
+    uint64_t recover_after_ns;
     struct P3Present present;
     char err[P3_REASON_MAX];
     uint64_t now_fn_fallback;
@@ -574,7 +577,8 @@ static int find_card_and_panels(struct P3Kms *k) {
     }
     int last_err = 0;
     for (int i = 0; i < n; i++) {
-        int fd = open(paths[i], O_RDWR | O_CLOEXEC);
+        k->err[0] = 0;
+        int fd = open(paths[i], O_RDWR | O_CLOEXEC | O_NONBLOCK);
         if (fd < 0) { last_err = errno; continue; }
         k->fd = fd;
         if (k->set_client_cap(fd, DRM_CLIENT_CAP_UNIVERSAL_PLANES, 1) != 0 ||
@@ -621,6 +625,7 @@ static int find_card_and_panels(struct P3Kms *k) {
                     if (strcmp(cand[c].d.connector_name, tn) == 0) { top = cand[c].d.connector_id; break; }
                 if (!top) {
                     kms_set_err(k, "RGDS_KMS_TOP_CONNECTOR=%s did not match any connector", tn);
+                    k->drop_master(fd); k->master = 0; close(fd); k->fd = -1;
                     continue;
                 }
             }
@@ -673,7 +678,7 @@ static int make_bo_slot(struct P3Kms *k, struct P3BoSlot *s) {
                     (uint32_t)k->height, k->gbm_format, &linear, 1);
     if (!s->bo && k->gbm_bo_create)
         s->bo = k->gbm_bo_create(k->gbm, (uint32_t)k->width, (uint32_t)k->height,
-                    k->gbm_format, 0x08 /*USE_SCANOUT*/ | 0x10 /*USE_RENDERING*/ | 0x04 /*USE_LINEAR*/);
+                    k->gbm_format, 0x01 /*GBM_BO_USE_SCANOUT*/ | 0x04 /*GBM_BO_USE_RENDERING*/ | 0x10 /*GBM_BO_USE_LINEAR*/);
     if (!s->bo) { kms_set_err(k, "gbm_bo_create failed for %dx%d", k->width, k->height); return 0; }
     P3GbmBoHandle h = k->gbm_bo_get_handle(s->bo);
     s->handle = h.u32;
@@ -1095,6 +1100,22 @@ int p3_kms_open(struct P3Kms **out, char *reason, size_t reason_sz) {
         /* fd may be open if failure after master; keep close path safe */
         goto fail;
     }
+    k->err[0] = 0;
+    /* KMS owns DRM directly, so SDL will not expose its patched evdev touch.
+     * Open our own lower-panel evdev touchscreen before activating; if no
+     * touchscreen is available (and the caller did not explicitly opt out),
+     * fail closed to SDL so input is never silently lost. */
+    p3_kms_touch_open(k);
+    {
+        int any = 0;
+        for (int i = 0; i < 4; i++) if (k->touch.fd[i] >= 0) any = 1;
+        const char *inp = getenv("RGDS_KMS_INPUT");
+        int optout = inp && !strcmp(inp, "none");
+        if (!any && !optout) {
+            kms_set_err(k, "no lower touchscreen evdev found; KMS disabled to preserve input (override RGDS_KMS_INPUT=none only if input is provided externally)");
+            goto fail;
+        }
+    }
     if (!p3_present_mark_acquired(&k->present)) { kms_set_err(k, "state acquired rejected"); goto fail; }
     if (!p3_present_mark_preparing(&k->present)) { kms_set_err(k, "state preparing rejected"); goto fail; }
     k->gbm = k->gbm_create_device(k->fd);
@@ -1167,7 +1188,7 @@ static void disable_and_reset_planes(struct P3Kms *k) {
 void p3_kms_close(struct P3Kms *k) {
     if (!k) return;
     if (k->fd >= 0) {
-        for (int i = 0; i < 50 && (p3_present_pending_count(&k->present) || k->active); i++) {
+        for (int i = 0; i < 50 && p3_present_pending_count(&k->present); i++) {
             read_events(k, kms_mono_ns());
             if (!p3_present_pending_count(&k->present)) break;
             struct pollfd pf = { .fd = k->fd, .events = POLLIN };
@@ -1235,10 +1256,20 @@ const struct P3Present *p3_kms_present(const struct P3Kms *k) {
     return k ? &k->present : NULL;
 }
 
+int p3_kms_take_rerender(struct P3Kms *k) {
+    if (!k || !k->present.needs_rerender) return 0;
+    k->present.needs_rerender = 0;
+    return 1;
+}
+
+static int kms_try_recover(struct P3Kms *k, uint64_t now_ns);
+
 void p3_kms_poll(struct P3Kms *k, uint64_t now_ns) {
     if (!k) return;
     read_events(k, now_ns);
     p3_present_reap(&k->present);
+    if (k->present.state == P3_STATE_RECOVERING && k->active)
+        kms_try_recover(k, now_ns);
 }
 
 void p3_kms_wait_panel(struct P3Kms *k, int panel, int timeout_ms, uint64_t now_ns) {
@@ -1344,19 +1375,26 @@ int p3_kms_present_upper(struct P3Kms *k, int slot, uint64_t now_ns) {
     return present_upper_slot(k, slot, now_ns);
 }
 
-int p3_kms_present_composed_upper(struct P3Kms *k, uint64_t now_ns, int with_overlay) {
-    if (!k || !k->active) return 0;
+int p3_kms_begin_composed_upper(struct P3Kms *k, uint64_t now_ns, int with_overlay) {
+    if (!k || !k->active) return -1;
     int slot = -1;
     if (!acquire_slot_wait(k, 0, 8, now_ns, &slot)) {
         fprintf(stderr, "[kms] composed upper pool busy\n");
-        return 0;
+        return -1;
     }
+    rgds_gles_select_scanout_upper(-1);
     if (!rgds_gles_compose_scanout_upper(slot, KMS_W, KMS_H, with_overlay)) {
         p3_present_cancel_slot(&k->present, 0, slot);
         fprintf(stderr, "[kms] composed upper failed: %s\n", rgds_gles_error());
-        return 0;
+        return -1;
     }
-    return present_upper_slot(k, slot, now_ns);
+    return slot;
+}
+
+int p3_kms_present_composed_upper(struct P3Kms *k, uint64_t now_ns, int with_overlay) {
+    int slot = p3_kms_begin_composed_upper(k, now_ns, with_overlay);
+    if (slot < 0) return 0;
+    return p3_kms_present_upper(k, slot, now_ns);
 }
 
 int p3_kms_present_lower(struct P3Kms *k, uint64_t now_ns) {
@@ -1400,6 +1438,66 @@ int p3_kms_present_lower(struct P3Kms *k, uint64_t now_ns) {
         fprintf(stderr, "[kms] lower flip rejected: %s (slot=%d)\n", strerror(e ? e : EINVAL), slot);
         return 0;
     }
+    return 1;
+}
+
+static int kms_try_recover(struct P3Kms *k, uint64_t now_ns) {
+    if (!k || !k->active) return 0;
+    if (now_ns < k->recover_after_ns) return 0;
+    if (k->recover_attempts >= 3) {
+        k->recover_after_ns = now_ns + 5000000000ull;
+        return 0;
+    }
+    k->recover_attempts++;
+    k->recover_after_ns = now_ns + 1000000000ull;
+    /* A timed-out or stale flip may still reference a BO in scanout. Drop
+     * master to release display ownership before reacquiring and rebuilding
+     * the atomic state; GL resources/BOs stay valid for the session. */
+    if (p3_present_pending_count(&k->present)) {
+        if (k->master) { k->drop_master(k->fd); k->master = 0; }
+        int got = 0;
+        for (int i = 0; i < 40; i++) {
+            if (k->set_master(k->fd) == 0) { got = 1; break; }
+            struct timespec ts = { 0, 5000000 };
+            nanosleep(&ts, NULL);
+        }
+        if (!got) {
+            fprintf(stderr, "[kms] recover: master unavailable; will retry bounded\n");
+            return 0;
+        }
+        k->master = 1;
+    }
+    if (!make_mode_blobs(k)) {
+        fprintf(stderr, "[kms] recover: mode blob failed: %s\n", k->err);
+        return 0;
+    }
+    int e0 = 0, e1 = 0;
+    int upright = test_only_variant(k, 0, &e0);
+    int reflect = k->prop[0].has_rotation && k->prop[1].has_rotation && test_only_variant(k, 1, &e1);
+    int rot = p3_choose_rotation(upright, reflect, k->req_reflect);
+    if (rot < 0) {
+        fprintf(stderr, "[kms] recover: TEST_ONLY rejected both rotations\n");
+        return 0;
+    }
+    k->rotation_variant = rot;
+    clear_all_slots(k);
+    if (!activate_live(k, now_ns, 0)) {
+        fprintf(stderr, "[kms] recover: re-activate failed: %s\n", k->err);
+        return 0;
+    }
+    if (!p3_present_recover_complete(&k->present, 1)) return 0;
+    k->active = 1;
+    k->recover_attempts = 0;
+    k->recover_after_ns = 0;
+    fprintf(stderr, "[kms] recovered after timeout/crtc failure; rotation=%s\n",
+            rot ? "REFLECT_Y" : "ROTATE_0");
+    uint64_t t = kms_mono_ns();
+    /* Repaint both screens from persistent GL sources so recovery never
+     * leaves black/stale panels while the game is paused. */
+    int lower_ok = p3_kms_present_lower(k, t);
+    int upper_ok = p3_kms_present_composed_upper(k, t, rgds_perf_overlay_enabled());
+    if (lower_ok && upper_ok) k->present.needs_rerender = 0;
+    else fprintf(stderr, "[kms] recover repaint pending lower=%d upper=%d\n", lower_ok, upper_ok);
     return 1;
 }
 

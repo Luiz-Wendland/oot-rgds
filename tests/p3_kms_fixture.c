@@ -14,6 +14,7 @@ void *SDL_LoadObject(const char *name) { (void)name; return NULL; }
 void *SDL_LoadFunction(void *lib, const char *name) { (void)lib; (void)name; return NULL; }
 void SDL_UnloadObject(void *lib) { (void)lib; }
 int rgds_evdev_touch_source(int64_t id) { (void)id; return -1; }
+int rgds_perf_overlay_enabled(void) { return 0; }
 int rgds_gles_open(void *get) { (void)get; return 0; }
 void rgds_gles_close(void) {}
 int rgds_gles_verify_state(void) { return 0; }
