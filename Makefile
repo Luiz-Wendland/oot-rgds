@@ -245,6 +245,7 @@ test-shaders: build/shader_pool_fixture build/shader_pool_reference_fixture buil
 	./build/material_key_fixture; \
 	./build/material_key_reference_fixture; \
 	./build/alpha_proof_fixture; \
+	if [ -f tools/phase3/test_shaders.py ]; then python3 tools/phase3/test_shaders.py; fi; \
 	found=0; \
 	for f in tests/phase3_*shader*.py tests/phase3_*shader*.sh; do \
 	  [ -f "$$f" ] || continue; found=1; \
@@ -260,6 +261,7 @@ test-audio: build/audio_pump_clock_fixture build/runtime_audio_fixture build/pha
 	./build/audio_pump_clock_fixture; \
 	./build/runtime_audio_fixture; \
 	SDL_VIDEODRIVER=offscreen SDL_AUDIODRIVER=dummy SDL_VIDEO_GL_DRIVER=$(SDL_TEST_GL_DRIVER) EGL_PLATFORM=surfaceless LIBGL_ALWAYS_SOFTWARE=1 ./build/phase3_fixture; \
+	if [ -f tools/phase3/test_diag.sh ]; then bash tools/phase3/test_diag.sh; fi; \
 	found=0; \
 	for f in tests/phase3_*audio*.py tests/phase3_*audio*.sh tests/phase3_*pcm*.py tests/phase3_*pcm*.sh; do \
 	  [ -f "$$f" ] || continue; found=1; \
@@ -354,8 +356,9 @@ test-sanitizers: | build
 
 # Relatórios ISA/diff de shaders: scripts fornecidos pela equipe de shaders.
 # Sobrescreva SHADER_ISA_SCRIPT / SHADER_DIFF_SCRIPT se o caminho for outro.
-SHADER_ISA_SCRIPT ?= $(firstword $(wildcard tools/phase3/shader_isa_report.py tools/phase3/shader_isa_report.sh tools/shader_isa_report.py tools/shader_isa_report.sh))
-SHADER_DIFF_SCRIPT ?= $(firstword $(wildcard tools/phase3/shader_diff.py tools/phase3/shader_diff.sh tools/shader_diff.py tools/shader_diff.sh))
+SHADER_ISA_SCRIPT ?= $(firstword $(wildcard tools/phase3/shader_isa.py tools/phase3/shader_isa_report.py tools/phase3/shader_isa_report.sh tools/shader_isa_report.py tools/shader_isa_report.sh))
+SHADER_DIFF_SCRIPT ?= $(firstword $(wildcard tools/phase3/shader_diff.py tools/phase3/shader_diff.sh tools/phase3/shader_isa.py tools/shader_diff.py tools/shader_diff.sh))
+SHADER_DIFF_ARGS ?= --no-bifrost --json reports/shader_diff.json --md-shader reports/shader_diff.md --md-isa reports/shader_diff_isa.md
 shader-isa-report:
 	@test -n "$(SHADER_ISA_SCRIPT)" || { echo "ERRO: shader-isa-report sem script (esperado tools/phase3/shader_isa_report.py|.sh); passe SHADER_ISA_SCRIPT=... ou aguarde a entrega da equipe de shaders" >&2; exit 2; }
 	@case "$(SHADER_ISA_SCRIPT)" in *.py) python3 "$(SHADER_ISA_SCRIPT)" $(SHADER_ISA_ARGS) ;; *.sh) bash "$(SHADER_ISA_SCRIPT)" $(SHADER_ISA_ARGS) ;; *) echo "ERRO: script ISA não suportado: $(SHADER_ISA_SCRIPT)" >&2; exit 2 ;; esac
