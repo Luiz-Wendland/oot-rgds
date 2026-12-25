@@ -1,6 +1,6 @@
 # Phase 3 — perfis, launchers e pacote integrado
 
-Data: 2026-12-25 · snapshot de relatório `501cdf5`; runtime linkado em `9f0ce05`.
+Data: 2026-12-25 · snapshot de relatório `c7e7a15`; runtime linkado em `c7e7a15`.
 Sem hardware, SSH, instalação no sistema ou publicação.
 
 ## Perfis
@@ -27,10 +27,10 @@ aprovação de fidelidade universal.
 ## Artefatos finais
 
 ZIP `dist/oot-rgds-plus-1024-phase3-experimental.zip`: SHA-256
-`6bc16bd352d3b567925ffd2196916d8c28579fbf82e5a208df3d3b35ce510dec`, 17.114.224 B.
-ELF selado SHA-256 `99682f4613bf0404427d442f2b947054101fd57138e17cbec51176db6f11e4c5`.
+`d963cd756c58fcd129fb303ab8d99831e5b82cbe054ab6a3746f190a2e0d2e85`, 17.114.224 B.
+ELF selado SHA-256 `fe300b3de414799d37d74fb9101f2ca807ce5434a3f4a1b042340ecec944baaf`.
 Runtime linkado, unsealed: 58.944.728 B, SHA-256
-`9a60dbd1f2c631335b161cab7430d7c6a007fe60836d5f5691d63f7e71615f54`.
+`eb6ed3b59150e57d95a567192621739c3dbec10226ce55f61f8c246ccc2d34bb`.
 `reports/evidence/final-package-report.json` e
 `reports/evidence/audit_compat_final_zip.json` são as evidências de fechamento
 estrutural. `physical_test`, `runtime_reconstruction_verified` e

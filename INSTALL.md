@@ -2,7 +2,7 @@
 
 ZIP experimental verificado: `dist/oot-rgds-plus-1024-phase3-experimental.zip`
 
-**SHA-256:** `6bc16bd352d3b567925ffd2196916d8c28579fbf82e5a208df3d3b35ce510dec`
+**SHA-256:** `d963cd756c58fcd129fb303ab8d99831e5b82cbe054ab6a3746f190a2e0d2e85`
 
 Este artefato é experimental e não tem aprovação pública. G6 está bloqueado por
 licença/proveniência e G7 não foi executado. O ZIP baseline de referência

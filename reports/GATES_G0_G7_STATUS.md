@@ -1,7 +1,7 @@
 # Gates G0–G7 — estado final integrado
 
-Data: 2026-12-25 · snapshot documental `501cdf5` · baseline `187bb92e49466f5586a6da11594ab156d599702b`.
-O runtime linkado é de `9f0ce05`; há resultado final offline e pacote experimental.
+Data: 2026-12-25 · snapshot documental `c7e7a15` · baseline `187bb92e49466f5586a6da11594ab156d599702b`.
+O runtime linkado é de `c7e7a15`; há resultado final offline e pacote experimental.
 Não houve hardware, SSH ou campanha física.
 
 | Gate | Estado | Evidência / falta |
@@ -18,9 +18,9 @@ Não houve hardware, SSH ou campanha física.
 ## Identidade de artefatos
 
 - Runtime linkado, não selado: 58.944.728 B, SHA-256
-  `9a60dbd1f2c631335b161cab7430d7c6a007fe60836d5f5691d63f7e71615f54`.
-- ELF selado: `99682f4613bf0404427d442f2b947054101fd57138e17cbec51176db6f11e4c5`.
-- ZIP Phase 3: `6bc16bd352d3b567925ffd2196916d8c28579fbf82e5a208df3d3b35ce510dec`.
+  `eb6ed3b59150e57d95a567192621739c3dbec10226ce55f61f8c246ccc2d34bb`.
+- ELF selado: `fe300b3de414799d37d74fb9101f2ca807ce5434a3f4a1b042340ecec944baaf`.
+- ZIP Phase 3: `d963cd756c58fcd129fb303ab8d99831e5b82cbe054ab6a3746f190a2e0d2e85`.
 - Contrato: `physical_test=false`, `runtime_reconstruction_verified=false`,
   `public_release_approved=false`.
 

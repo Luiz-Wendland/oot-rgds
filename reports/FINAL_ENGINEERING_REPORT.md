@@ -1,8 +1,8 @@
 # Relatório final de engenharia — Fase III
 
-Data: 2026-12-25. Snapshot de código: `501cdf5c3cd3e0ab99edd2f1f0f11ed42d5a32a9`
+Data: 2026-12-25. Snapshot de código: `c7e7a1574c3e2b415ad1a7e50c8057823bbc7c70`
 (`p3/finalreports`), sobre baseline `187bb92e49466f5586a6da11594ab156d599702b`.
-O runtime foi linkado no commit `9f0ce0520948d056e16cdc16dbcf228f30b6c48d`.
+O runtime foi linkado no commit `c7e7a1574c3e2b415ad1a7e50c8057823bbc7c70`.
 Esta é documentação de engenharia experimental, não aceite físico nem autorização de
 release. Nenhum hardware, SSH ou rede foi usado.
 
@@ -11,8 +11,8 @@ release. Nenhum hardware, SSH ou rede foi usado.
 Há código ARM64 completo, ELF selado e ZIP Phase 3 experimental estruturalmente
 verificado. O runtime linkado mede 58.944.728 B (+595.416 B / +1,02% contra o link
 baseline); o ZIP mede 17.114.224 B e tem SHA-256
-`6bc16bd352d3b567925ffd2196916d8c28579fbf82e5a208df3d3b35ce510dec`. O ELF
-selado tem SHA-256 `99682f4613bf0404427d442f2b947054101fd57138e17cbec51176db6f11e4c5`.
+`d963cd756c58fcd129fb303ab8d99831e5b82cbe054ab6a3746f190a2e0d2e85`. O ELF
+selado tem SHA-256 `fe300b3de414799d37d74fb9101f2ca807ce5434a3f4a1b042340ecec944baaf`.
 `make test-all` final: RC=0; gate 42 PASS/0 FAIL/0 SKIP; 329 linhas `PASS` no log (make test isolado: 175 PASS), 0 FAIL/ERROR no log
 `logs/final-test-all-2.log`. Isso é evidência offline no escopo daquele ambiente,
 não teste do aparelho.
@@ -68,7 +68,7 @@ global.
     não ocultar logs históricos nem chamá-los de execução verde.
 14. **Regressões corrigidas após revisão:** carregamento/fechamento KMS e lifecycle/
     input receberam correções nos commits `acac217` e `780fd9b`; integração de
-    perfil/diagnóstico/flags foi revisada em `fcf6ca4`, `9f0ce05` e `501cdf5`;
+    perfil/diagnóstico/flags foi revisada em `fcf6ca4`, `c7e7a15` e `c7e7a15`;
     verificação ELF/pacote, golden, arquitetura e metadados também foram ajustados.
     A revisão cruzada não elimina os riscos residuais listados adiante.
 15. **Shaders Bifrost:** fixture de 34 shaders, perfil `point` −40 instruções FS,
@@ -107,8 +107,8 @@ global.
     cenas FID-16 com glows/sol. Também não houve reconstrução real com ROM nem
     rootfs 0.8.1 completo.
 26. **Build ARM64 completa?** Sim, runtime linkado e empacotado. O runtime de
-    trabalho `work/player-final-1/runtime.fixed` é unsealed (58.944.728 B,
-    SHA-256 `9a60dbd1f2c631335b161cab7430d7c6a007fe60836d5f5691d63f7e71615f54`);
+    trabalho `work/player-final-2/runtime.fixed` é unsealed (58.944.728 B,
+    SHA-256 `eb6ed3b59150e57d95a567192621739c3dbec10226ce55f61f8c246ccc2d34bb`);
     o ELF selado do ZIP tem identidade distinta indicada acima. Reconstrução da
     ROM de usuário continua `false`.
 27. **Compatibilidade BananaOS oficial?** Só evidência estática parcial: ELF,
@@ -145,8 +145,8 @@ global.
 
 | Evidência | Baseline | Final | Limite |
 |---|---|---|---|
-| Runtime linkado | 58.349.312 B; SHA-256 `0ffc4f6021761e6e0416bb0c3491e2484e2154c2d74f07f4412dc2462fee8c1b` | 58.944.728 B; SHA-256 `9a60dbd1f2c631335b161cab7430d7c6a007fe60836d5f5691d63f7e71615f54` | +595.416 B / +1,02% em arquivo, não RAM nem tempo de frame |
-| ELF selado / ZIP | ZIP referência baseline SHA-256 `acfa94e5b127b30c662283dc22bd1b5c85e16a3274bd190d30a33991ddb918e4` | ELF `99682f4613bf0404427d442f2b947054101fd57138e17cbec51176db6f11e4c5`; ZIP `6bc16bd352d3b567925ffd2196916d8c28579fbf82e5a208df3d3b35ce510dec` | pacote final experimental, sem aprovação pública/física |
+| Runtime linkado | 58.349.312 B; SHA-256 `0ffc4f6021761e6e0416bb0c3491e2484e2154c2d74f07f4412dc2462fee8c1b` | 58.944.728 B; SHA-256 `eb6ed3b59150e57d95a567192621739c3dbec10226ce55f61f8c246ccc2d34bb` | +595.416 B / +1,02% em arquivo, não RAM nem tempo de frame |
+| ELF selado / ZIP | ZIP referência baseline SHA-256 `acfa94e5b127b30c662283dc22bd1b5c85e16a3274bd190d30a33991ddb918e4` | ELF `fe300b3de414799d37d74fb9101f2ca807ce5434a3f4a1b042340ecec944baaf`; ZIP `d963cd756c58fcd129fb303ab8d99831e5b82cbe054ab6a3746f190a2e0d2e85` | pacote final experimental, sem aprovação pública/física |
 | ELF/ABI | AArch64, ET_EXEC, interp. `/lib/ld-linux-aarch64.so.1` | AArch64, ET_EXEC, `e_flags=0`, glibc máx. 2.34; NEEDED SDL2, libm, libc, loader | inspeção estrutural; rootfs real não testado |
 | Seções/receita | baseline referência | 1006 asset sections; 173 overlay spans; 1179 recipe ranges | closure selada verificada |
 | Cortex-A55 tune | sem `-mtune` | `.text` dos objetos medidos +0,60% com `-mtune=cortex-a55` | tamanho estático, não ciclos |

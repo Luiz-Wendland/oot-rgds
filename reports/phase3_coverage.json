@@ -1,7 +1,7 @@
 {
   "ok": true,
-  "generated_at": "2026-12-25T17:47:07Z",
-  "tracker": "/home/luiz/dev/oot-rgds-phase3/work/wt-finaltracker/IMPLEMENTATION_TRACKER.md",
+  "generated_at": "2026-12-25T17:50:49Z",
+  "tracker": "IMPLEMENTATION_TRACKER.md",
   "audit_dir": "/home/luiz/dev/oot-rgds-audit-phase2-20261225/audit",
   "summary": {
     "expected_total": 325,
@@ -117,7 +117,7 @@
       "equipe": "tooling",
       "commit": "ccd9114",
       "ativacao": "alvo make test-fidelity / tools/phase3/run_fidelity_gate.sh",
-      "justificativa": "Gate offline único implementado e executado no estado final: make test-all PASS e fidelity-gate 42 PASS/0 FAIL/0 SKIP após 501cdf5; sem falhas remanescentes no escopo offline.",
+      "justificativa": "Gate offline único implementado e executado no estado final: make test-all PASS e fidelity-gate 42 PASS/0 FAIL/0 SKIP após c7e7a15; sem falhas remanescentes no escopo offline.",
       "componentes": {
         "impl": "OK",
         "integração": "OK",
@@ -1524,7 +1524,7 @@
       "equipe": "runtime",
       "commit": "8f10347",
       "ativacao": "opt-in via RGDS_P3_DIAG/RGDS_P3_TELEMETRY; default/off-gates preserved",
-      "justificativa": "Caminhos de telemetria/diagnóstico gateados e fixtures passaram no estado final; 9f0ce05 passou a registrar backend/janela reais e fallback; PCM on/off tem hash estável d4adf308; overhead e benefício em dispositivo não foram medidos.",
+      "justificativa": "Caminhos de telemetria/diagnóstico gateados e fixtures passaram no estado final; c7e7a15 passou a registrar backend/janela reais e fallback; PCM on/off tem hash estável d4adf308; overhead e benefício em dispositivo não foram medidos.",
       "componentes": {
         "impl": "EXPERIMENTAL",
         "integração": "OK",
@@ -3309,7 +3309,7 @@
       "equipe": "tooling",
       "commit": "bef70b9",
       "ativacao": "alvo make test-fidelity / run_fidelity_gate.sh",
-      "justificativa": "Gate offline de fidelidade/paridade integrado e executado com sucesso no estado final (42 PASS, 0 FAIL, 0 SKIP; make test-all PASS) após refresh de goldens/architecture gate em 501cdf5.",
+      "justificativa": "Gate offline de fidelidade/paridade integrado e executado com sucesso no estado final (42 PASS, 0 FAIL, 0 SKIP; make test-all PASS) após refresh de goldens/architecture gate em c7e7a15.",
       "componentes": {
         "impl": "OK",
         "integração": "OK",
@@ -4021,7 +4021,7 @@
       "status_fase3": "CONCLUIDO",
       "prioridade": "P2",
       "equipe": "tooling",
-      "commit": "501cdf5",
+      "commit": "c7e7a15",
       "ativacao": "make test-fidelity / tools/phase3/run_fidelity_gate.sh",
       "justificativa": "Gates P6/p110/parity/donor foram integrados ao test-all/fidelity gate; execução final PASS 42/0/0 sem SKIP; labs≠defaults e separação host/física preservados.",
       "componentes": {
@@ -4063,7 +4063,7 @@
       "status_fase3": "EM_ANDAMENTO",
       "prioridade": "P2",
       "equipe": "tooling",
-      "commit": "501cdf5",
+      "commit": "c7e7a15",
       "ativacao": "prevista: make test-fidelity/test-all",
       "justificativa": "Gate único + fuzzing/golden/PCM/lifecycle foram entregues e passam no estado final (42/0/0); lacunas restantes são cenas retail, Panfrost/Mali, differential main×exp e validação física, não ausência das ferramentas.",
       "componentes": {
@@ -4189,7 +4189,7 @@
       "status_fase3": "EM_ANDAMENTO",
       "prioridade": "P2",
       "equipe": "tooling",
-      "commit": "501cdf5",
+      "commit": "c7e7a15",
       "ativacao": "make test-fidelity / make test-all",
       "justificativa": "Gate make test-fidelity foi entregue e passou no estado final (42/0/0) com fuzz/golden/PCM/lifecycle integrados; make test preservado; lacunas restantes são cenas/retail/physical e differential main×exp.",
       "componentes": {
@@ -6163,7 +6163,7 @@
       "status_fase3": "EM_ANDAMENTO",
       "prioridade": "P2",
       "equipe": "tooling",
-      "commit": "501cdf5",
+      "commit": "c7e7a15",
       "ativacao": "make test-fidelity / run_fidelity_gate.sh",
       "justificativa": "Gate de fidelidade final PASS 42/0/0 e coverage 325/325; FID-01..15 têm cobertura offline parcial (FID-05/FID-16/C6 abertos); cenas retail/ROM, differential main×exp e física permanecem ausentes.",
       "componentes": {
@@ -6709,9 +6709,9 @@
       "status_fase3": "EM_ANDAMENTO",
       "prioridade": "P2",
       "equipe": "lead",
-      "commit": "9f0ce05",
+      "commit": "c7e7a15",
       "ativacao": "baseline exp compatível; backport main pendente",
-      "justificativa": "Compatibilidade/base do candidato final verificada offline: runtime 9f0ce05/ELF selado auditados sem erros (1 aviso LICENSE/G6), NEEDED 4, glibc 2.34, COMPAT-01..03 na base exp; main/v100 sem backport e validação física C6 seguem pendentes.",
+      "justificativa": "Compatibilidade/base do candidato final verificada offline: runtime c7e7a15/ELF selado auditados sem erros (1 aviso LICENSE/G6), NEEDED 4, glibc 2.34, COMPAT-01..03 na base exp; main/v100 sem backport e validação física C6 seguem pendentes.",
       "componentes": {
         "impl": "PARCIAL",
         "integração": "PARCIAL",
@@ -6730,9 +6730,9 @@
       "status_fase3": "EM_ANDAMENTO",
       "prioridade": "P2",
       "equipe": "tooling",
-      "commit": "501cdf5",
+      "commit": "c7e7a15",
       "ativacao": "make test-fidelity / make test-all",
-      "justificativa": "Gate de fidelidade final verde: 42 PASS, 0 FAIL, 0 SKIP após refresh de goldens/architecture gate em 501cdf5; make test-all PASS; a aprovação física/retail não é inferida.",
+      "justificativa": "Gate de fidelidade final verde: 42 PASS, 0 FAIL, 0 SKIP após refresh de goldens/architecture gate em c7e7a15; make test-all PASS; a aprovação física/retail não é inferida.",
       "componentes": {
         "impl": "PARCIAL",
         "integração": "PARCIAL",
@@ -6751,7 +6751,7 @@
       "status_fase3": "EM_ANDAMENTO",
       "prioridade": "P2",
       "equipe": "shaders",
-      "commit": "501cdf5",
+      "commit": "c7e7a15",
       "ativacao": "prevista: por item (make test-shaders/test-replay/etc.)",
       "justificativa": "Equivalência por mudança tem provas D1/D2 host e fixtures no estado final (shaders, textura constante, FID-16 E+F, FID-05 interno, PCM hash, goldens); G2 permanece parcial porque C/readback, oráculo externo, cenas retail e GPU física não foram verificados.",
       "componentes": {
@@ -6772,9 +6772,9 @@
       "status_fase3": "EM_ANDAMENTO",
       "prioridade": "P2",
       "equipe": "shaders",
-      "commit": "501cdf5",
+      "commit": "c7e7a15",
       "ativacao": "prevista: fixture/golden hash (shaders/donor)",
-      "justificativa": "Goldens revisados foram atualizados em 501cdf5 e passam byte-a-byte no test-all; lifecycle/replay/fuzz/pass census cobrem ordem e determinismo host; ordem/efeitos em cenas reais e timestamps físicos não foram verificados.",
+      "justificativa": "Goldens revisados foram atualizados em c7e7a15 e passam byte-a-byte no test-all; lifecycle/replay/fuzz/pass census cobrem ordem e determinismo host; ordem/efeitos em cenas reais e timestamps físicos não foram verificados.",
       "componentes": {
         "impl": "PARCIAL",
         "integração": "PARCIAL",
@@ -6814,9 +6814,9 @@
       "status_fase3": "EM_ANDAMENTO",
       "prioridade": "P2",
       "equipe": "tooling",
-      "commit": "9f0ce05",
+      "commit": "c7e7a15",
       "ativacao": "build reproduzível tools/phase3/build-*.sh; greps NO-GO pendentes",
-      "justificativa": "Build final AArch64 em 9f0ce05: runtime 58.944.728 B sha 9a60dbd1..., ELF selado 99682f46..., ELF64 AArch64 ET_EXEC, glibc máx 2.34 ≤ 2.41, NEEDED exatamente 4 permitidos, sem RPATH/RUNPATH/Vulkan/debug/host paths, trust selado; auditoria final 0 erros (1 aviso LICENSE/G6); package verifier e test-all/fidelity PASS; rootfs real/física seguem fora do offline.",
+      "justificativa": "Build final AArch64 em c7e7a15: runtime 58.944.728 B sha eb6ed3b5..., ELF selado fe300b3d..., ELF64 AArch64 ET_EXEC, glibc máx 2.34 ≤ 2.41, NEEDED exatamente 4 permitidos, sem RPATH/RUNPATH/Vulkan/debug/host paths, trust selado; auditoria final 0 erros (1 aviso LICENSE/G6); package verifier e test-all/fidelity PASS; rootfs real/física seguem fora do offline.",
       "componentes": {
         "impl": "PARCIAL",
         "integração": "PARCIAL",

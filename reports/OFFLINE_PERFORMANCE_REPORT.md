@@ -5,8 +5,8 @@ ISA, bytes, mocks e contadores são evidência offline/estática, não tempos de
 
 | Métrica | Baseline | Final/variante | Conclusão válida |
 |---|---|---|---|
-| Runtime linkado | 58.349.312 B; SHA-256 `0ffc4f6021761e6e0416bb0c3491e2484e2154c2d74f07f4412dc2462fee8c1b` | 58.944.728 B; SHA-256 `9a60dbd1f2c631335b161cab7430d7c6a007fe60836d5f5691d63f7e71615f54` | +595.416 B / +1,02%; tamanho, não RAM/FPS. |
-| ELF / ZIP final | Baseline ZIP `acfa94e5b127b30c662283dc22bd1b5c85e16a3274bd190d30a33991ddb918e4` | ELF `99682f4613bf0404427d442f2b947054101fd57138e17cbec51176db6f11e4c5`; ZIP `6bc16bd352d3b567925ffd2196916d8c28579fbf82e5a208df3d3b35ce510dec` | ELF ET_EXEC AArch64; glibc máx 2.34; NEEDED SDL2/libm/libc/loader; structural audit pass. |
+| Runtime linkado | 58.349.312 B; SHA-256 `0ffc4f6021761e6e0416bb0c3491e2484e2154c2d74f07f4412dc2462fee8c1b` | 58.944.728 B; SHA-256 `eb6ed3b59150e57d95a567192621739c3dbec10226ce55f61f8c246ccc2d34bb` | +595.416 B / +1,02%; tamanho, não RAM/FPS. |
+| ELF / ZIP final | Baseline ZIP `acfa94e5b127b30c662283dc22bd1b5c85e16a3274bd190d30a33991ddb918e4` | ELF `fe300b3de414799d37d74fb9101f2ca807ce5434a3f4a1b042340ecec944baaf`; ZIP `d963cd756c58fcd129fb303ab8d99831e5b82cbe054ab6a3746f190a2e0d2e85` | ELF ET_EXEC AArch64; glibc máx 2.34; NEEDED SDL2/libm/libc/loader; structural audit pass. |
 | `-mtune=cortex-a55` | sem tune | `.text` medido +0,60% | custo de tamanho estático; sem ciclos A55. |
 | Bifrost (34 shaders) | baseline harness | `point` −40; `final` −72; `all` −112 instruções FS | 32 regs, 0 spills/fills; Mesa offline, não Mali em execução. |
 | GLES | 2 chamadas `ActiveTexture` em compose de 2 layers | 1 por escopo | −1 chamada estática nesse caso. |

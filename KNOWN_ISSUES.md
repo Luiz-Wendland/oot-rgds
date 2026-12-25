@@ -1,6 +1,6 @@
 # Known issues — Fase III integrada
 
-Atualizado para snapshot `501cdf5` (2026-12-25). Os testes e auditorias são offline;
+Atualizado para snapshot `c7e7a15` (2026-12-25). Os testes e auditorias são offline;
 nenhum hardware, SSH ou rede foi usado.
 
 1. **G6 bloqueado:** direitos/proveniência não resolvidos; quatro funções derivadas
@@ -23,7 +23,7 @@ nenhum hardware, SSH ou rede foi usado.
 9. **Performance:** Bifrost ISA, `ActiveTexture`, tamanhos e modelos não são tempos
    ou FPS. Pass census fixture não mede cenas retail.
 10. **ZIP experimental:** estruturalmente auditado, mas não é release público.
-    SHA-256 `6bc16bd352d3b567925ffd2196916d8c28579fbf82e5a208df3d3b35ce510dec`.
+    SHA-256 `d963cd756c58fcd129fb303ab8d99831e5b82cbe054ab6a3746f190a2e0d2e85`.
 
 Ver `reports/ADVERSARIAL_REVIEW.md`, `reports/GATES_G0_G7_STATUS.md` e
 `reports/FINAL_ENGINEERING_REPORT.md` para matriz completa e rollback.

@@ -1,6 +1,6 @@
 # Validação final de SDK, ELF e ZIP — Fase III
 
-Data: 2026-12-25 · runtime linkado em `9f0ce05`; ZIP Phase 3 experimental verificado.
+Data: 2026-12-25 · runtime linkado em `c7e7a15`; ZIP Phase 3 experimental verificado.
 Inspeção offline, sem executar no BananaOS nem acessar hardware.
 
 ## SDK e rootfs
@@ -12,9 +12,9 @@ GLES/GBM/ALSA/loader nem runtime no firmware oficial 0.8.1.
 
 ## Runtime e ELF selado
 
-- Runtime linkado `work/player-final-1/runtime.fixed`: 58.944.728 B, SHA-256
-  `9a60dbd1f2c631335b161cab7430d7c6a007fe60836d5f5691d63f7e71615f54`.
-- ELF no pacote: SHA-256 `99682f4613bf0404427d442f2b947054101fd57138e17cbec51176db6f11e4c5`.
+- Runtime linkado `work/player-final-2/runtime.fixed`: 58.944.728 B, SHA-256
+  `eb6ed3b59150e57d95a567192621739c3dbec10226ce55f61f8c246ccc2d34bb`.
+- ELF no pacote: SHA-256 `fe300b3de414799d37d74fb9101f2ca807ce5434a3f4a1b042340ecec944baaf`.
 - `ET_EXEC`, ELF64 little-endian AArch64, `e_flags=0`, interpreter
   `/lib/ld-linux-aarch64.so.1`, requisito máximo glibc **2.34**.
 - `DT_NEEDED`: `libSDL2-2.0.so.0`, `libm.so.6`, `libc.so.6`,
@@ -25,7 +25,7 @@ GLES/GBM/ALSA/loader nem runtime no firmware oficial 0.8.1.
 ## ZIP Phase 3
 
 `dist/oot-rgds-plus-1024-phase3-experimental.zip` SHA-256
-`6bc16bd352d3b567925ffd2196916d8c28579fbf82e5a208df3d3b35ce510dec`, 17.114.224 B.
+`d963cd756c58fcd129fb303ab8d99831e5b82cbe054ab6a3746f190a2e0d2e85`, 17.114.224 B.
 `final-package-report.json` registra `phase3_archive_verified`; auditoria de
 compatibilidade final não tem erros. ZIP experimental não é release aprovado:
 `public_release_approved=false`, `physical_test=false`.

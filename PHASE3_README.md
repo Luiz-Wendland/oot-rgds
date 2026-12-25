@@ -1,6 +1,6 @@
 # Fase III — estado integrado e reprodução
 
-**Branch experimental:** `p3/finalreports`, snapshot `501cdf5` sobre baseline `187bb92`. Runtime linkado em `9f0ce05`; build ARM64, ELF selado e ZIP experimental final disponíveis. Não é release estável nem autorização de publicação.
+**Branch experimental:** `p3/finalreports`, snapshot `c7e7a15` sobre baseline `187bb92`. Runtime linkado em `c7e7a15`; build ARM64, ELF selado e ZIP experimental final disponíveis. Não é release estável nem autorização de publicação.
 
 ## Visão geral
 
@@ -49,7 +49,7 @@ python3 tools/check_phase3_coverage.py \
 
 Alvos agregados disponíveis incluem `make test-fidelity`, `make test-shaders`, `make test-audio`, `make test-renderer`, `make test-replay`, `make test-presentation`, `make test-kms-mock`, `make test-sanitizers` e `make test-all`. Consulte `reports/BUILD_REPORT.md` e os relatórios individuais antes de interpretar PASS/SKIP; ausência de fixture pode produzir SKIP. Execução final integrada: `make test-all` RC=0; gate 42 PASS/0 FAIL/0 SKIP; 329 linhas `PASS` no log (make test isolado: 175 PASS), 0 FAIL/ERROR em `logs/final-test-all-2.log`. Execuções anteriores falharam em fixtures/gates específicos antes das correções; consulte o relatório de build e não misture snapshots. Para criar build ARM64, consulte `tools/phase3/INSTALL_PHASE3.md` e use checkout/donor e plan apropriados. Não execute `--clean` em árvore compartilhada sem confirmar o alvo.
 
-**Há build ARM64 final e ZIP Phase 3 experimental verificado.** Runtime linkado: 58.944.728 B, SHA-256 `9a60dbd1f2c631335b161cab7430d7c6a007fe60836d5f5691d63f7e71615f54`; ELF selado SHA-256 `99682f4613bf0404427d442f2b947054101fd57138e17cbec51176db6f11e4c5`. Identidade e limitações em `reports/SDK_AND_ELF_VALIDATION.md`. Para reproduzir/verificar:
+**Há build ARM64 final e ZIP Phase 3 experimental verificado.** Runtime linkado: 58.944.728 B, SHA-256 `eb6ed3b59150e57d95a567192621739c3dbec10226ce55f61f8c246ccc2d34bb`; ELF selado SHA-256 `fe300b3de414799d37d74fb9101f2ca807ce5434a3f4a1b042340ecec944baaf`. Identidade e limitações em `reports/SDK_AND_ELF_VALIDATION.md`. Para reproduzir/verificar:
 
 ```bash
 python3 tools/phase3/pack_phase3.py \
@@ -64,7 +64,7 @@ python3 tools/phase3/verify_phase3_zip.py \
   --report /path/to/phase3-verify-report.json
 ```
 
-Com alternativa de entrada já selada, `pack_phase3.py --elf game.elf --recipe recipe.json ...` também está disponível. ZIP final: `dist/oot-rgds-plus-1024-phase3-experimental.zip`, SHA-256 `6bc16bd352d3b567925ffd2196916d8c28579fbf82e5a208df3d3b35ce510dec`. O ZIP reference legado `acfa94e5b127b30c662283dc22bd1b5c85e16a3274bd190d30a33991ddb918e4` é baseline 187bb92, não instalar como Phase 3.
+Com alternativa de entrada já selada, `pack_phase3.py --elf game.elf --recipe recipe.json ...` também está disponível. ZIP final: `dist/oot-rgds-plus-1024-phase3-experimental.zip`, SHA-256 `d963cd756c58fcd129fb303ab8d99831e5b82cbe054ab6a3746f190a2e0d2e85`. O ZIP reference legado `acfa94e5b127b30c662283dc22bd1b5c85e16a3274bd190d30a33991ddb918e4` é baseline 187bb92, não instalar como Phase 3.
 
 ## Instalação, coexistência e rollback
 

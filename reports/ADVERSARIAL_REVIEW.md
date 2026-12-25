@@ -24,8 +24,8 @@ cobertura offline e validação física. Não é certificação de KMS nem licen
 - `acac217` e `780fd9b`: correções do KMS/lifecycle/input e fixtures relacionadas.
 - `fcf6ca4`: perfis, flags e ressalvas FID-05/FID-16 alinhados.
 - `3d5cab9`: verificações de ABI ELF e análise de telemetria indisponível.
-- `9f0ce05`: metadados reais no diagnóstico e hardening de input/boot.
-- `501cdf5`: dependências KMS aceitas no gate de arquitetura e goldens atualizados.
+- `c7e7a15`: metadados reais no diagnóstico e hardening de input/boot.
+- `c7e7a15`: dependências KMS aceitas no gate de arquitetura e goldens atualizados.
 - As correções de tooling/verificador/perfis e documentação foram testadas no
   `final-test-all-2.log` (RC=0; gate 42 PASS/0 FAIL/0 SKIP; 329 linhas `PASS`, 0 FAIL/ERROR (make test isolado: 175 PASS)); o ZIP final passou
   `verify_phase3_zip.py` e `audit_compat` sem erros. Isso não fecha comportamento

@@ -1,6 +1,6 @@
 # Fase III — fechamento adversarial R1–R10
 
-**Alvo:** `repo` em `501cdf5` (base `187bb92..HEAD`); commits relevantes `acac217`, `780fd9b`, `bb8716b`, `9f0ce05`, `501cdf5`.  
+**Alvo:** `repo` em `c7e7a15` (base `187bb92..HEAD`); commits relevantes `acac217`, `780fd9b`, `bb8716b`, `c7e7a15`, `c7e7a15`.  
 **Método/limites:** confronto dos dez relatórios adversariais com o código, testes e relatórios disponíveis no HEAD; nenhuma execução em aparelho, SSH, rede ou hardware. “Corrigido” significa que o defeito descrito foi removido no código/docs ou coberto por evidência offline adequada — não significa validação física. “Condicionado” preserva limites de evidência, domínio, decisão humana ou hardware. Nenhum arquivo além deste foi alterado.
 
 ## Síntese
@@ -39,7 +39,7 @@ Os achados de KMS mais básicos (símbolos, FD inicial, epoch, alias de textura,
 | R1-12 | Baixo | corrigido | `rgds_targets_open_scanout_upper` zera alvos no rollback; lower valida cores antes de alocar; fixture; `acac217` | Rollback de FBO/cores coberto; erros GL/bindings não são exercitados completamente. |
 | R1-13 | Baixo/condicionar | não corrigido/condicionado | `reports/FIDELITY_REPORT.md`, `reports/phase3_coverage.*`, `tests/phase3_fid05*` | FID-05 sem oráculo externo pinado/licenciado; tolerância de fixture e expansões seguem inconsistentes. Não declarar equivalência resolvida. |
 | R1-14 | Baixo/condicionar | parcial | `reports/FID16_STATUS.md`, `tests/phase3_fid16*`, `bb8716b` | E/F safety local e docs atualizados; OOB é correção de segurança, não equivalência N64; caminhos reais/índice `^3` e hardware não estão fechados. |
-| R1-15 | Baixo | corrigido | `port/banana_main.c`, `port/banana_platform.c`, `p3_diag.c`; `9f0ce05` | Diagnóstico reporta backend/display efetivos; captura e orientação física ainda não validadas no dispositivo. |
+| R1-15 | Baixo | corrigido | `port/banana_main.c`, `port/banana_platform.c`, `p3_diag.c`; `c7e7a15` | Diagnóstico reporta backend/display efetivos; captura e orientação física ainda não validadas no dispositivo. |
 
 ### R2 — Matemática e evidência numérica
 
@@ -127,14 +127,14 @@ Os achados de KMS mais básicos (símbolos, FD inicial, epoch, alias de textura,
 | R6-03 | Média | corrigido | `touch.disabled` persistente para `RGDS_KMS_INPUT=none`; `acac217` | Nenhum. |
 | R6-04 | Média | corrigido | SYN_DROPPED, EINTR, rescan e prioridade de UP no queue; `acac217` | Sem touchscreen real. |
 | R6-05 | Média | corrigido | `p3_diag.c` acumuladores de áudio; `tests/p3_telemetry_fixture.c`; `bb8716b` | `*_total` passa a ser cumulativo; restart/reset continua representado por campo próprio. |
-| R6-06 | Média | parcial | `rgds_display_consume` retorna aceite; `p3_diag.c` evento/telemetria; `acac217`/`9f0ce05` | Rejeição observável no display, mas status não é propagado a todo caller/clock como evento distinto. |
-| R6-07 | Baixa/Média | corrigido | `banana_main.c` captura metadata do backend efetivo; `9f0ce05`; diag fixture | Medidas reais de janela/painéis seguem C6. |
+| R6-06 | Média | parcial | `rgds_display_consume` retorna aceite; `p3_diag.c` evento/telemetria; `acac217`/`c7e7a15` | Rejeição observável no display, mas status não é propagado a todo caller/clock como evento distinto. |
+| R6-07 | Baixa/Média | corrigido | `banana_main.c` captura metadata do backend efetivo; `c7e7a15`; diag fixture | Medidas reais de janela/painéis seguem C6. |
 | R6-08 | Baixa/Média | corrigido | `runtime_telemetry.c`, analyzer e fixtures reportam unavailable; `bb8716b` | Sem interpretar ausência como zero/silêncio. |
 | R6-09 | Baixa/Média | parcial | `reports/AUDIO_PCM_PARITY_REPORT.md`, `tests/phase3_pcm_fixture.*`, gate áudio | Prova byte-parity host determinística; não prova hardware/driver PCM do BananaOS. |
 | R6-10 | Média | parcial | `p3_kms_touch_poll`, `banana_platform.c` suspend/resume; commits KMS | Lid/device hotplug e suspend físicos sem campanha; state machine tem cobertura offline limitada. |
 | R6-11 | Baixa | parcial | `p3_kms_resume` readquire master e valida state; `acac217` | Readquire lógico corrigido, mas permissão/master real pós-resume não testado. |
 | R6-12 | Baixa | corrigido | `phase3-launch.sh` retry somente em exit 77; `bb8716b` | Crash/erro save não reexecuta; teste fixture cobre status. |
-| R6-13 | Baixa | corrigido | boot input hardening em `banana_main.c`/`banana_platform.c`; `9f0ce05` | Hotkey já pressionada é neutralizada por scan; sem input hardware. |
+| R6-13 | Baixa | corrigido | boot input hardening em `banana_main.c`/`banana_platform.c`; `c7e7a15` | Hotkey já pressionada é neutralizada por scan; sem input hardware. |
 | R6-14 | Baixa | corrigido | `p3_diag.c` separa `recovered_count`/`pruned_count`, itera pastas podadas; fixture diag; `bb8716b` | Limpeza de sessão desconhecida continua conservadora por desenho. |
 
 ### R7 — Metodologia e performance
@@ -143,7 +143,7 @@ Os achados de KMS mais básicos (símbolos, FD inicial, epoch, alias de textura,
 |---|---|---|---|---|
 | R7-01 | Alta | não corrigido/condicionado | `reports/PHASE3_PROFILES_AND_PACKAGING.md:7,48,206,219`; contrastar `tools/phase3/README_PHASE3.md:26`, `INSTALL_PHASE3.md:58` | README/INSTALL negam promessa FPS e G7; relatório principal ainda chama “60 FPS fresh-install default” e recomendado. Remover linguagem contraditória; sem C6. |
 | R7-02 | Alta | corrigido | `gfx_rgds_gles.c:1251-1260`, flags independentes; `p3_profile.c`, fixtures; `bb8716b`/`fcf6ca4` | Runtime e descrições recentes alinham; texto legado do relatório de profiles ainda contém matriz antiga. |
-| R7-03 | Alta | parcial | `IMPLEMENTATION_TRACKER.md`, `reports/phase3_coverage.*`, coverage checker | Existem arquivos atualizados não commitados no checkout principal, mas HEAD `501cdf5` ainda contém snapshot/estado anterior. Gate structural pass não certifica estado dos achados. |
+| R7-03 | Alta | parcial | `IMPLEMENTATION_TRACKER.md`, `reports/phase3_coverage.*`, coverage checker | Existem arquivos atualizados não commitados no checkout principal, mas HEAD `c7e7a15` ainda contém snapshot/estado anterior. Gate structural pass não certifica estado dos achados. |
 | R7-04 | Alta | corrigido | `tools/phase3/run_fidelity_gate.sh`, `native_workspace.py`; `cbb51fc` | Base pinada atual; ausência/integridade donor segue dependência de ambiente e deve falhar claramente, não ser tratada como resultado completo. |
 | R7-05 | Alta | não corrigido/condicionado | `Makefile`/Fidelity fixtures consultam `donor/`; `.gitignore`; `PHASE3_README.md` | Clone limpo sem donor não reproduz teste total; não alegar `make test` autocontido offline. |
 | R7-06 | Média/Alta | parcial | Makefile, `kms_check.sh`, `test_diag.sh`, `test_shaders.py`, fixtures de perfis | Ligações/gates ampliados; pass-census e subconjunto de fixtures ainda não representam integração completa. |
@@ -203,7 +203,7 @@ Os achados de KMS mais básicos (símbolos, FD inicial, epoch, alias de textura,
 
 - **NOTE-01 — KMS continua em estado “corrigido estaticamente, não validado em runtime”.** A tabela de loader agora mapeia símbolos e o mock testa alguns nomes, mas nenhum teste chama o carregador contra a closure real do rootfs alvo. Recomendação: adicionar fixture que substitua `SDL_LoadFunction` por uma tabela completa realista e anexar `nm -D`/hash do SDK utilizado; manter G5/C6 bloqueado até teste físico autorizado.
 - **NOTE-02 — contradição de perfil 1024/60 persiste.** `PHASE3_PROFILES_AND_PACKAGING.md` ainda usa “60 FPS fresh-install default” e chama `optimized` recommended, embora README/INSTALL neguem prova de FPS e perfil runtime deixe shader/texture P3 off. Recomendação: reconciliar os três documentos e remover a promoção de performance sem A/B/C6.
-- **NOTE-03 — cobertura no HEAD e árvore de trabalho divergem.** Há alterações de coverage no checkout `repo` que não pertencem a `501cdf5`; não as tratei como evidência commitada. Recomendação: integrar e revisar coverage/tracker em commit próprio, e refletir status de IDs com fonte reproduzível.
+- **NOTE-03 — cobertura no HEAD e árvore de trabalho divergem.** Há alterações de coverage no checkout `repo` que não pertencem a `c7e7a15`; não as tratei como evidência commitada. Recomendação: integrar e revisar coverage/tracker em commit próprio, e refletir status de IDs com fonte reproduzível.
 
 ## Veredito global
 

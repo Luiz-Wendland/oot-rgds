@@ -75,7 +75,7 @@
 O ELF final selado passa validação estrutural: AArch64 `ET_EXEC`, interpretador
 `/lib/ld-linux-aarch64.so.1`, `e_flags=0`, GLIBC máximo 2.34 e `DT_NEEDED` limitado
 a SDL2, libm, libc e loader. ZIP Phase 3 SHA-256
-`6bc16bd352d3b567925ffd2196916d8c28579fbf82e5a208df3d3b35ce510dec`; auditoria
+`d963cd756c58fcd129fb303ab8d99831e5b82cbe054ab6a3746f190a2e0d2e85`; auditoria
 final sem erros. Isso não muda o limite central: o SDK rootfs é subset v0.5.0
 incompleto, não rootfs 0.8.1; nenhum teste de execução/first boot no aparelho foi
 feito. G0/G5 são apenas parcialmente sustentados por evidência estática/offline,
