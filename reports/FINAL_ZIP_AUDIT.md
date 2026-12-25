@@ -92,15 +92,15 @@ Conforme `reports/LICENSE_AND_PROVENANCE_STATUS.md` e `docs/development/native-m
 
 ## 6. Entregáveis finais em `dist/`
 
-Estado atual de `dist/` (sem alterações):
+Estado na auditoria e complemento pós-auditoria:
 
-- **Presentes:** `dist/oot-rgds-plus-1024-phase3-experimental.zip` (modo `0600`) e `dist/oot-rgds-plus-phase3-reference.zip` (`0644`), mais arquivos `.lock` vazios.
-- **Ausentes (não gerados; `dist/final/` não existe):**
-  - `dist/final/oot-rgds-phase3-debug-symbols.zip`
-  - `dist/final/oot-rgds-phase3-review.zip`
-  - `dist/final/SHA256SUMS`
-  - `dist/final/INSTALL.md`
-- `reports/reviews/` agora existe no repo em `c7e7a` e `make_deliverables.py` passou a usar o `INSTALL.md` da raiz quando presente, mas o pacote de entregáveis ainda não foi produzido em `dist/`.
+- **Auditados aqui:** `dist/oot-rgds-plus-1024-phase3-experimental.zip` (`d963cd75...`, modo `0600`) e `dist/oot-rgds-plus-phase3-reference.zip` (`acfa94e5...`, `0644`), mais locks vazios.
+- **Gerados pelo lead após a auditoria (em `dist/`, não em `dist/final/`):**
+  - `oot-rgds-phase3-debug-symbols.zip` (hash final em `dist/SHA256SUMS`);
+  - `oot-rgds-phase3-review.zip` (hash final em `dist/SHA256SUMS`);
+  - `INSTALL.md` — `4a5eeebb82b11239cf97544c9f8193d8358eb9849ef58cd7c768bca0e6d4fc77`;
+  - `SHA256SUMS` — cobre os cinco artefatos (`sha256sum -c` 5/5 SUCESSO).
+- Essa geração foi conferida por `sha256sum -c` e `unzip -t` (CRC íntegro), mas os ZIPs de debug/revisão não passaram por uma segunda auditoria de conteúdo nesta rodada.
 
 ## 7. Tabela de checks
 
@@ -130,13 +130,13 @@ Estado atual de `dist/` (sem alterações):
 | Flags de não-aprovação no report | PASS | `runtime_reconstruction_verified=false`, `package_approved=false`, `physical_test=false`, `public_release_approved=false` |
 | **G6 — licença/proveniência / LIC-03** | **FAIL (bloqueio G6)** | `LICENSE` ausente/não amplo; 4 símbolos LIC-03 compilados; LIC-04 privado; avisos LIC-06 incompletos |
 | **G7 — campanha física** | **WARN (não executado)** | `physical_test=false`; nenhuma alegação de 60 Hz/scanout físico |
-| Entregáveis finais em `dist/final/` | WARN | debug-symbols/review/SHA256SUMS/INSTALL ausentes; não gerados nesta auditoria |
+| Entregáveis finais em `dist/` | PASS (pós-auditoria) | debug-symbols/review/INSTALL/SHA256SUMS gerados pelo lead; `sha256sum -c` 5/5 e `unzip -t` OK; conteúdo não reauditado |
 
 ## 8. Bloqueios e limitações
 
 - **G6 — bloqueado:** decisão humana de licença/proveniência; `LICENSE` não é licença ampla e não acompanha o ZIP; **as 4 funções LIC-03 (`Camera_Normal1`, `Camera_Unique1`, `Minimap_Draw`, `EnEncount1_SpawnStalchildOrWolfos`) seguem compiladas no ELF**; `recipe.json` é metadado derivado de referência privada (LIC-04); avisos de terceiros incompletos (LIC-06); arte/capturas e logs privados permanecem no repo (LIC-05/LIC-07), embora fora do ZIP.
 - **G7 — não executado:** sem hardware/SSH/rede/teste físico; nada aqui comprova boot, 60 imagens distintas/s, scanout KMS, áudio, touch, suspend ou térmica. O SDK local é subset rootfs v0.5.0 incompleto; `glibc` do toolchain (2.41) não substitui BananaOS 0.8.1 real.
 - Auditoria estática não executa o jogo; o “smoke” foi apenas fixture com `game.elf` mock em diretório temporário.
-- Artefatos de `dist/final/` e o `INSTALL.md` top-level ainda precisam ser gerados pelo lead após decisão de curadoria; esta auditoria não alterou `dist/`.
+- Os ZIPs de debug/revisão e `SHA256SUMS`/`INSTALL.md` foram gerados pelo lead em `dist/` após esta auditoria (seção 6); não alteram o veredito offline/G6/G7.
 
 **Conclusão:** o ZIP experimental reconstruído é adequado como **candidato de revisão offline** com cadeia de hashes, closure e correções de launcher/docs verificadas. **Não** é release público, não é aprovado para redistribuição e não substitui a campanha física (G7) nem a decisão humana de licença/proveniência (G6).
