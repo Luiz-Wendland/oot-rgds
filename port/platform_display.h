@@ -15,6 +15,14 @@ struct RgdsDisplay {
     struct RgdsGpuTimer gpu_timer;
     uint64_t swaps;
     struct RgdsPoseHostStats stats;
+    /* Phase 3 opt-in KMS backend; NULL/0 for SDL. */
+    void *kms;
+    int backend;              /* 0 SDL, 1 KMS */
+    int kms_pending_slot;     /* -1 none; acquired upper slot */
+    int kms_pending_kind;     /* 0 none, 1 direct, 2 composed */
+    int kms_lower_dirty;      /* retained dirty lower update on busy/reject */
+    int kms_menu_key;         /* last composed upper menu/effect epoch+overlay */
+    char backend_reason[160];
 };
 void rgds_display_reset(struct RgdsDisplay *d);
 int rgds_display_is_open(const struct RgdsDisplay *d);
@@ -43,5 +51,13 @@ int rgds_display_draw_hidden(struct RgdsDisplay *d);
 void rgds_display_consume(struct RgdsDisplay *d,int allowed);
 /* Menu/resume/probe use a direct swap after their own composition. */
 void rgds_display_swap(struct RgdsDisplay *d);
+/* KMS-aware helpers; SDL backend preserves previous behavior/no-op. */
+int rgds_display_backend(const struct RgdsDisplay *d);
+const char *rgds_display_backend_reason(const struct RgdsDisplay *d);
+int rgds_display_present_lower(struct RgdsDisplay *d,int force);
+int rgds_display_present_menu(struct RgdsDisplay *d,int force);
+int rgds_display_poll_touch(struct RgdsDisplay *d,int *event,int64_t *contact,
+                            double *stack_x,double *stack_y);
+void rgds_display_suspend(struct RgdsDisplay *d);
 uint8_t *rgds_display_capture(struct RgdsDisplay *d,int *w,int *h);
 #endif

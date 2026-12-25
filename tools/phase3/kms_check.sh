@@ -1,0 +1,63 @@
+#!/usr/bin/env bash
+# Phase 3 KMS offline checks: host state-machine/GL-mock fixtures plus
+# AArch64 object compilation of the opt-in KMS modules. Does not touch DRM,
+# /dev/dri, the device, firmware or any installed library.
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+SDK="${RGDS_PHASE3_SDK:-/home/luiz/dev/oot-rgds-phase3/sdk}"
+CC="${RGDS_AARCH64_CC:-$SDK/toolchain/bin/aarch64-buildroot-linux-gnu-gcc}"
+HOSTCC="${HOSTCC:-cc}"
+OUT="${KMS_CHECK_OUT:-/tmp/opencode/p3-kms-check}"
+mkdir -p "$OUT"
+
+COMMON_INC=(-I"$ROOT/port" -I"$ROOT/contracts")
+SDL_TEST_INC=(-I"$ROOT/contracts/sdl2")
+DRM_INC=(-I"$SDK/libdrm" -I"$SDK/libdrm/include/drm")
+WARN=(-std=c11 -Wall -Wextra -Werror -O2)
+SAN=(-fsanitize=undefined -fno-sanitize-recover=undefined)
+
+echo "== host: p3_present state machine fixture"
+"$HOSTCC" "${WARN[@]}" "${SAN[@]}" "${COMMON_INC[@]}" \
+    "$ROOT/port/p3_present.c" "$ROOT/tests/p3_present_fixture.c" \
+    -o "$OUT/p3_present_fixture"
+"$OUT/p3_present_fixture"
+
+echo "== host: scanout target + compositor per-panel FBO fixture"
+"$HOSTCC" "${WARN[@]}" "${COMMON_INC[@]}" \
+    "$ROOT/port/rgds_render_targets.c" "$ROOT/port/rgds_compositor.c" \
+    "$ROOT/port/dobra_frame.c" "$ROOT/tests/p3_present_scanout_fixture.c" \
+    -o "$OUT/p3_present_scanout_fixture"
+"$OUT/p3_present_scanout_fixture"
+
+echo "== host: p3_kms pure helper fixture (mock, no hardware)"
+"$HOSTCC" "${WARN[@]}" "${SAN[@]}" "${COMMON_INC[@]}" "${SDL_TEST_INC[@]}" "${DRM_INC[@]}" \
+    -DRGDS_P3_KMS_USE_LIBDRM_HEADERS \
+    "$ROOT/port/p3_kms.c" "$ROOT/port/p3_present.c" "$ROOT/tests/p3_kms_fixture.c" \
+    -o "$OUT/p3_kms_fixture"
+"$OUT/p3_kms_fixture"
+
+echo "== host: KMS display integration fixture (mock p3_kms/SDL/GLES)"
+"$HOSTCC" "${WARN[@]}" "${SAN[@]}" -DRGDS_P3_KMS "${COMMON_INC[@]}" "${SDL_TEST_INC[@]}" \
+    "$ROOT/port/platform_display.c" "$ROOT/port/p3_present.c" \
+    "$ROOT/tests/p3_kms_display_fixture.c" \
+    -o "$OUT/p3_kms_display_fixture"
+"$OUT/p3_kms_display_fixture"
+
+echo "== AArch64: compile KMS/display/target/compositor objects"
+ARM_INC=("${COMMON_INC[@]}" -I"$SDK/SDL2/include" "${DRM_INC[@]}")
+ARM_FLAGS=(-std=gnu11 -Wall -Wextra -Werror -O2 -fno-strict-aliasing -funsigned-char
+           -DRGDS_P3_KMS -DRGDS_P3_KMS_USE_LIBDRM_HEADERS)
+for src in p3_present p3_kms platform_display banana_platform rgds_render_targets \
+           rgds_compositor gfx_rgds_gles; do
+    "$CC" "${ARM_FLAGS[@]}" "${ARM_INC[@]}" -c "$ROOT/port/$src.c" -o "$OUT/$src.arm.o"
+    echo "compiled port/$src.c -> $OUT/$src.arm.o"
+done
+
+echo "== AArch64: verify p3_kms.o adds no direct libdrm/libgbm/libEGL symbol deps"
+if nm -u "$OUT/p3_kms.arm.o" | grep -Eiq '(^|[[:space:]])(drmMode|drmSet|drmDrop|gbm_|egl[A-Z])'; then
+    echo "ERROR: direct KMS library symbol dependency in p3_kms.o" >&2
+    exit 1
+fi
+echo "OK: all KMS library access is through runtime SDL_LoadObject pointers"
+echo "PASS: Phase 3 KMS offline checks"
