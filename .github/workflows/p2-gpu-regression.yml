@@ -81,6 +81,8 @@ jobs:
       - name: Native host regressions and reference shader
         run: |
           set -euo pipefail
+          python3 tools/native_workspace.py prepare
+          python3 tools/native_workspace.py verify
           mkdir -p build/p2-compose/optimized build/p2-compose/reference build/release-menu
           RGDS_MENU_PREVIEW_DIR="$PWD/build/release-menu" RGDS_P2_GPU_PROBE_GATE=1 RGDS_P2R_TRANSITION_GATE=1 RGDS_P2_ELISION_DUMP="$PWD/build/p2-compose/elision-optimized.raw" RGDS_P2_COMPOSE_DUMP_DIR="$PWD/build/p2-compose/optimized" make test
           python3 tests/menu_preview_png.py build/release-menu
@@ -107,7 +109,6 @@ jobs:
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           test "$(git -C donor rev-parse HEAD)" = 2e5f586466b95fd64eb82914a1fc5e83e3de3f94
-          python3 tools/native_workspace.py prepare
           python3 tools/native_workspace.py verify
       - name: Run actual GBI interpreter and GLES pixel regressions
         run: |
