@@ -10,7 +10,7 @@ release. Nenhum hardware, SSH ou rede foi usado.
 
 Há código ARM64 completo, ELF selado e ZIP Phase 3 experimental estruturalmente
 verificado. O runtime linkado mede 58.944.728 B (+595.416 B / +1,02% contra o link
-baseline); o ZIP mede 17.114.224 B e tem SHA-256
+baseline); o ZIP mede 17.114.875 B e tem SHA-256
 `d963cd756c58fcd129fb303ab8d99831e5b82cbe054ab6a3746f190a2e0d2e85`. O ELF
 selado tem SHA-256 `fe300b3de414799d37d74fb9101f2ca807ce5434a3f4a1b042340ecec944baaf`.
 `make test-all` final: RC=0; gate 42 PASS/0 FAIL/0 SKIP; 329 linhas `PASS` no log (make test isolado: 175 PASS), 0 FAIL/ERROR no log
@@ -25,11 +25,13 @@ global.
 ## Respostas explícitas às 35 perguntas do prompt §34
 
 1. **Baseline:** `187bb92e49466f5586a6da11594ab156d599702b`.
-2. **Oportunidades R2 implementadas:** no snapshot atual do tracker, 0 no estado
-   formal `IMPLEMENTED`; 9 estão `IMPLEMENTED_EXPERIMENTAL`. Não some isso como
-   total de código: o tracker é fotografia formal de cobertura, e o código
-   integrado inclui entregas adicionais/fixtures.
-3. **Já existentes:** 33 `PREEXISTING` no resumo atual do tracker R2. É estado da
+2. **Oportunidades R2 implementadas:** no snapshot final do tracker, 0 no estado
+   formal `IMPLEMENTED`, 9 `IMPLEMENTED_EXPERIMENTAL` (shaders exatos, textura
+   constante, KMS/lower, pass census, telemetria/diagnóstico, áudio etc.) e 2
+   `VERIFIED_OFFLINE`; 14 estão `PARTIALLY_VERIFIED`. Não some isso como total de
+   código: o tracker é fotografia formal de cobertura, e o código integrado inclui
+   entregas adicionais/fixtures.
+3. **Já existentes:** 30 `PREEXISTING` no resumo final do tracker R2. É estado da
    baseline, não trabalho novo da Fase III.
 4. **Experimentais:** 9 R2 em `IMPLEMENTED_EXPERIMENTAL` no snapshot do tracker.
    Entre mecanismos integrados estão shaders exatos, textura constante e KMS/lower.
@@ -68,8 +70,9 @@ global.
     não ocultar logs históricos nem chamá-los de execução verde.
 14. **Regressões corrigidas após revisão:** carregamento/fechamento KMS e lifecycle/
     input receberam correções nos commits `acac217` e `780fd9b`; integração de
-    perfil/diagnóstico/flags foi revisada em `fcf6ca4`, `c7e7a15` e `c7e7a15`;
-    verificação ELF/pacote, golden, arquitetura e metadados também foram ajustados.
+    perfil/diagnóstico/flags foi revisada em `fcf6ca4` e nos commits posteriores de
+    integração; verificação ELF/pacote, golden, arquitetura e metadados também foram
+    ajustados.
     A revisão cruzada não elimina os riscos residuais listados adiante.
 15. **Shaders Bifrost:** fixture de 34 shaders, perfil `point` −40 instruções FS,
     `final` −72, combinado `all` −112. Pressão estática de 32 registradores e zero

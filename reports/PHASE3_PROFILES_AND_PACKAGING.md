@@ -27,7 +27,7 @@ aprovação de fidelidade universal.
 ## Artefatos finais
 
 ZIP `dist/oot-rgds-plus-1024-phase3-experimental.zip`: SHA-256
-`d963cd756c58fcd129fb303ab8d99831e5b82cbe054ab6a3746f190a2e0d2e85`, 17.114.224 B.
+`d963cd756c58fcd129fb303ab8d99831e5b82cbe054ab6a3746f190a2e0d2e85`, 17.114.875 B.
 ELF selado SHA-256 `fe300b3de414799d37d74fb9101f2ca807ce5434a3f4a1b042340ecec944baaf`.
 Runtime linkado, unsealed: 58.944.728 B, SHA-256
 `eb6ed3b59150e57d95a567192621739c3dbec10226ce55f61f8c246ccc2d34bb`.

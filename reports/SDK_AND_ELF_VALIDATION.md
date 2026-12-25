@@ -25,7 +25,7 @@ GLES/GBM/ALSA/loader nem runtime no firmware oficial 0.8.1.
 ## ZIP Phase 3
 
 `dist/oot-rgds-plus-1024-phase3-experimental.zip` SHA-256
-`d963cd756c58fcd129fb303ab8d99831e5b82cbe054ab6a3746f190a2e0d2e85`, 17.114.224 B.
+`d963cd756c58fcd129fb303ab8d99831e5b82cbe054ab6a3746f190a2e0d2e85`, 17.114.875 B.
 `final-package-report.json` registra `phase3_archive_verified`; auditoria de
 compatibilidade final não tem erros. ZIP experimental não é release aprovado:
 `public_release_approved=false`, `physical_test=false`.
