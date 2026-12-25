@@ -1,0 +1,14 @@
+# Phase-3 LTO partial-link probe (NOT a production ELF; offline only)
+toolchain=aarch64-buildroot-linux-gnu-gcc.br_real (Buildroot 2021.11-18033-g83947c7bb6) 14.3.0
+modules=gfx_rgds_gles rgds_shader_source rgds_texture_resources rgds_replay_record rgds_replay_state rgds_compositor rgds_render_targets frame_clock
+shared link uses -Wl,--unresolved-symbols=ignore-all -Wl,--no-gc-sections; no full link/assets available offline
+
+LTO shared link: OK
+   text	   data	    bss	    dec	    hex	filename
+ 101878	   1768	1254160	1357806	 14b7ee	/home/luiz/dev/oot-rgds-phase3/work/wt-cpu/experiments/phase3_cpu/build/lto/lto.so
+LTO func_sum=63908
+non-LTO control shared link: OK
+   text	   data	    bss	    dec	    hex	filename
+ 101190	   1936	1254160	1357286	 14b5e6	/home/luiz/dev/oot-rgds-phase3/work/wt-cpu/experiments/phase3_cpu/build/lto/nolto.so
+non-LTO func_sum=62748
+Conclusion: partial LTO increases/maintains exported function bytes; full ELF link not possible offline; do not adopt.
