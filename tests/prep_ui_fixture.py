@@ -37,13 +37,18 @@ def layouts():
     assert len(v.panel_rects(640,480,True))==1
     raw=bytearray(64)
     struct.pack_into("=I",raw,0,0x651)
-    raw[12]=0;raw[16]=1
+    raw[12]=0;raw[13]=1
     assert u.decode_action(raw,(640,480),(640,480),(0,0,640,480))=="retry"
-    raw[12]=1;raw[16]=0
+    raw[13]=0
+    assert u.decode_action(raw,(640,480),(640,480),(0,0,640,480)) is None
+    raw[12]=1;raw[13]=1
     assert u.decode_action(raw,(640,480),(640,480),(0,0,640,480))=="exit"
-    raw=bytearray(64);struct.pack_into("=I",raw,0,0x401);raw[16]=1
+    raw=bytearray(64);struct.pack_into("=I",raw,0,0x401);raw[16]=1;raw[17]=1
     struct.pack_into("=ii",raw,20,170,385)
     assert u.decode_action(raw,(640,480),(1280,960),(0,0,1280,960))=="retry"
+    raw[17]=0
+    assert u.decode_action(raw,(640,480),(1280,960),(0,0,1280,960)) is None
+    raw[17]=1
     struct.pack_into("=ii",raw,20,170,200)
     assert u.decode_action(raw,(640,480),(1280,960),(0,0,1280,960)) is None
     raw=bytearray(64);struct.pack_into("=I",raw,0,0x700);struct.pack_into("=ff",raw,24,0.75,0.8)
