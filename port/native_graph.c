@@ -3,7 +3,6 @@
 #include "game.h"
 #include "gfx.h"
 #include "play_state.h"
-#include "player.h"
 #include "z_game_dlftbls.h"
 #include "fault.h"
 #include "libc64/malloc.h"
@@ -49,11 +48,11 @@ static void tick(void *arg) {
     Graph_Update(t->gfx, t->state);
     if (t->id == GAMESTATE_PLAY && PortBenchmark_Entrance() >= 0) {
         PlayState *play = (PlayState *)t->state;
-        Player *player = GET_PLAYER(play);
+        Actor *player = play->actorCtx.actorLists[ACTORCAT_PLAYER].head;
         if (player != NULL) {
             PortBenchmark_AfterUpdate(play->sceneId, play->roomCtx.curRoom.num,
-                                      player->actor.world.pos.x, player->actor.world.pos.y,
-                                      player->actor.world.pos.z, player->actor.shape.rot.y);
+                                      player->world.pos.x, player->world.pos.y,
+                                      player->world.pos.z, player->shape.rot.y);
         } else {
             PortBenchmark_AfterUpdate(play->sceneId, play->roomCtx.curRoom.num, 0.0f, 0.0f, 0.0f, 0);
         }

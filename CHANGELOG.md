@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.1 (2026-12-25) — Phase 3 experimental package and benchmark
+
+- Integrated the Phase 3 native runtime with six launcher profiles (Optimized, Reference, Experimental GLES, Direct KMS, Max Experimental and Diagnostic), bounded diagnostics, save reliability hardening and an on-device 3-map × 6-preset benchmark harness.
+- Physical validation on RG DS Plus / BananaOS 0.8.1: 18/18 benchmark passes valid. Host metrics improved over the historical P2.1.1 baseline, notably Zora's Domain at 640×480/60 (+28% logic/swaps), Zora's Domain 1024×768/60 (+23% logic/+43% swaps), and Kakariko 1024×768/60 (+13% logic/+27% swaps); 1024×768/60 still stays below the 20 Hz logic target.
+- Offline validation: `make test-all` RC=0, 329 PASS lines and fidelity gate 42 PASS / 0 FAIL / 0 SKIP (offline host scope; FID-05 external oracle remains pending).
+- Optimized profile keeps the conservative graphics path (`SHADER_EXACT=0`, `TEXTURE_CONST=0`, SDL, exact GPU probe); Graph/KMS/shader/texture experimental options remain opt-in.
+- Limits: host swap rates are not measured panel FPS; full pixel-acceptance on hardware and G6 third-party provenance/licensing review remain open. Package layout is `oot-rgds-plus-1024-phase3/` with six launch scripts; keep saves/config/cache during updates.
+
 ## v1.0.1 — Experimental original RG DS support
 
 - Accept stacked 640×960 displays alongside the existing 1024×1536 Plus mode on Banana OS.

@@ -43,7 +43,11 @@ Based on [Andresac90's Ocarina of Time N64 3DS Port](https://github.com/Andresac
 
 | **Flexible presentation** | **Local asset preparation** |
 | --- | --- |
-| 20, 30 and 60 FPS presentation targets; image presets, remappable buttons and audio settings. | First-launch preparation from your own USA 1.0 ROM; persistent cache and normal game saves. |
+| 20, 30 and 60 FPS presentation targets; Phase 3 SDL/KMS and shader/texture profiles; remappable buttons and audio settings. | First-launch preparation from your own USA 1.0 ROM; persistent cache and normal game saves. |
+
+| **Diagnostics and benchmark** | **Experimental profiles** |
+| --- | --- |
+| Bounded diagnostic logs and an on-device 3-map × 6-preset replay benchmark harness. | Direct KMS, experimental GLES shaders and max combinations stay opt-in and separate from the recommended SDL profile. |
 
 ## Download and installation
 
@@ -55,24 +59,21 @@ Based on [Andresac90's Ocarina of Time N64 3DS Port](https://github.com/Andresac
 
 **Required:** your own legally obtained USA 1.0 N64 ROM of The Legend of Zelda: Ocarina of Time.
 
-1. Download and extract the prebuilt ZIP.
-2. Copy the launcher and included game directory together into `/data/roms/ports/`, preserving their names.
-3. Place the ROM at `/data/roms/ports/oot-rgds-plus/baserom.z64`.
-4. Launch **Ocarina of Time** from the Ports menu.
+1. Download and extract the prebuilt ZIP into `/data/roms/ports/`, keeping the six `Ocarina of Time - *.sh` launchers together with the `oot-rgds-plus-1024-phase3/` folder.
+2. Place your ROM at `/data/roms/ports/oot-rgds-plus-1024-phase3/baserom.z64`.
+3. Launch **Ocarina of Time - Optimized 1024** (recommended: SDL, all experimental shader/texture/KMS flags off) or one of the other Phase 3 launchers from the Ports menu.
 
-The first launch prepares game assets locally and reuses the generated cache on later launches. No compilation is required for the prebuilt package. No ROM download is provided.
+The first launch prepares game assets locally and reuses the generated cache on later launches. No compilation is required for the prebuilt package. No ROM download is provided. The separate `oot-rgds-plus-1024-phase3/` data tree keeps an older stable `oot-rgds-plus/` installation, saves and settings untouched.
 
 For exact file paths and update instructions, see the [installation guide](docs/installation.md). Keep your existing ROM, settings and saves when updating.
 
 ## Compatibility and performance
 
-First launch, gameplay and settings were tested on the **RG DS Plus with Banana OS 0.6.0.1**. The original **RG DS (640×960 stacked)** uses the same ZIP. Support is experimental. [Malboury](https://github.com/Luiz-Wendland/oot-rgds/issues/1) reported early gameplay on a modified v1.0.0 build. Performance figures below apply only to the Plus.
+The v1.1 experimental package was tested on the **RG DS Plus with Banana OS 0.8.1** (two stacked 1024×768 panels, Mali-G52/Panfrost). The original **RG DS** remains experimental and was not revalidated with this package. Performance figures apply only to the Plus.
 
-The 60 FPS option is an interpolation target, not a locked frame rate. Earlier physical-device benchmarks recorded about 59 host swaps/s at 320×240; Zora's Domain dropped to 39.82 at 640×480 and 18.76 at 1024×768. Higher resolutions are substantially more demanding. These measurements are from earlier builds and are not independent measurements of panel FPS or a certification of v1.0.0.
+The 60 FPS option is an interpolation target, not a locked frame rate. In the physical Phase 3 benchmark (host rates, not measured panel FPS), 320×240/60, 480×360/60, 640×480/30 and 1024×768/20 stayed near their targets. At 640×480/60, Zora's Domain reached 17.07 Hz logic / 51.06 host swaps; at 1024×768/60, the three maps reached 11.36–13.53 Hz logic and 26.91–39.77 host swaps, so 60 FPS is not sustained there. See the [physical benchmark report](reports/PHYSICAL_BENCHMARK_REPORT.md) and [historical performance results](docs/performance.md).
 
-**Experimental candidate in this checkout — not the published release ZIP:** the default profile is Balanced (480×360, 60 FPS presentation target). The other image-only presets are Performance (320×240/60), Quality (640×480/30), and Original (320×240/20); presets do not change controls, audio, or gameplay preferences. F2 + Start opens settings; Start applies staged changes. F1 + Start opens an exit confirmation.
-
-See the candidate’s [controls guide](docs/controls.md) for its current menu behavior. These candidate details do not describe the published release. [Historical performance results](docs/performance.md).
+Phase 3 adds six launcher profiles: **Optimized 1024** (recommended evaluation profile), **Reference 1024**, **Experimental GLES**, **Direct KMS**, **Max Experimental** and **Diagnostic**. The experimental GLES/KMS profiles are opt-in; the recommended Optimized profile keeps `SHADER_EXACT=0`, `TEXTURE_CONST=0`, SDL and the exact GPU probe. It does not activate the experimental shader/texture approximations. F2 + Start opens settings; Start applies staged changes. F1 + Start opens an exit confirmation. See the [controls guide](docs/controls.md).
 
 ## Screenshots
 
