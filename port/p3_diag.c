@@ -56,6 +56,7 @@ static long long p3_strtoll(const char *nptr,char **endptr,int base){
 
 #define P3_PATH 768
 #define P3_NAME 64
+#define P3_SESSION_PATH (P3_PATH + 512)
 #define P3_JSONBUF 4096
 
 struct P3File {
@@ -92,7 +93,7 @@ static struct {
     int telemetry_enabled;
     uint64_t start_mono_ns,start_wall_sec;
     char start_utc[32];
-    uint64_t file_limit,session_limit,total_bytes,recovered_count;
+    uint64_t file_limit,session_limit,total_bytes,recovered_count,pruned_count;
     unsigned max_sessions;
     int session_truncated,telemetry_override;
     struct P3File performance,presentation,audio,gpu,system;
@@ -123,6 +124,9 @@ static struct {
     int res_requested,res_effective,mode_w,mode_h,overlay_mode,budget_admission,audio_first;
     unsigned update_count,pose_events,present_events,discard_events,hidden_events;
     unsigned audio_pumps,audio_windows,system_samples,gpu_samples,event_count;
+    uint64_t audio_cum_pumps,audio_cum_pump_ns,audio_cum_pump_peak,audio_cum_gap_peak;
+    uint64_t audio_cum_opp_skipped,audio_cum_deadline,audio_cum_boundary,audio_cum_wait;
+    uint64_t audio_cum_late_peak;
     uint64_t last_update_id,last_frame_id,last_pose,last_swap_id;
     unsigned crash_stage,crash_update;
     struct P3SavedSignal saved[8];
@@ -333,11 +337,12 @@ static void remove_session_files(const char *dir){
         "presentation.jsonl","audio.jsonl","gpu.jsonl","system.jsonl","summary.json",
         "errors.log"
     };
-    char path[P3_PATH],rot[P3_PATH+4];
+    char path[P3_SESSION_PATH],rot[P3_SESSION_PATH];
     for(size_t i=0;i<sizeof names/sizeof names[0];i++){
-        snprintf(path,sizeof path,"%s/%s",dir,names[i]);unlink(path);
-        snprintf(rot,sizeof rot,"%s/%s.1",dir,names[i]);unlink(rot);
-        snprintf(rot,sizeof rot,"%s/.%s.tmp",dir,names[i]);unlink(rot);
+        int n;
+        n=snprintf(path,sizeof path,"%s/%s",dir,names[i]);if(n>0&&(size_t)n<sizeof path)unlink(path);
+        n=snprintf(rot,sizeof rot,"%s/%s.1",dir,names[i]);if(n>0&&(size_t)n<sizeof rot)unlink(rot);
+        n=snprintf(rot,sizeof rot,"%s/.%s.tmp",dir,names[i]);if(n>0&&(size_t)n<sizeof rot)unlink(rot);
     }
     rmdir(dir);
 }
@@ -352,11 +357,11 @@ static void recover_and_prune(const char *root){
     while((e=readdir(d))){
         unsigned num=0;
         if(!session_number(e->d_name,&num))continue;
-        char dir[P3_PATH],active[P3_PATH+16],summary[P3_PATH+32],errpath[P3_PATH+32];
-        snprintf(dir,sizeof dir,"%s/%s",root,e->d_name);
+        char dir[P3_SESSION_PATH],active[P3_SESSION_PATH],summary[P3_SESSION_PATH],errpath[P3_SESSION_PATH];
+        if(snprintf(dir,sizeof dir,"%s/%s",root,e->d_name)<0||strlen(dir)+16>=sizeof active)continue;
         snprintf(active,sizeof active,"%s/.active",dir);
         if(!file_exists(active))continue;
-        snprintf(summary,sizeof summary,"%s/summary.json",dir);
+        if(snprintf(summary,sizeof summary,"%s/summary.json",dir)<0)continue;
         if(!file_exists(summary)){
             FILE *f=fopen(summary,"w");
             if(f){
@@ -386,26 +391,27 @@ static void recover_and_prune(const char *root){
     /* Prune oldest completed/recovered sessions beyond the configured cap.
      * Only files owned by this schema are removed; unknown files prevent
      * rmdir and are left untouched. */
+    unsigned skip_through=0;
     for(;;){
         DIR *scan=opendir(root);if(!scan)break;
         unsigned count=0;unsigned oldest=0;char oldest_name[P3_NAME]={0};
         int oldest_found=0;
         struct dirent *se;
         while((se=readdir(scan))){
-            unsigned num=0;if(!session_number(se->d_name,&num))continue;
-            char dir[P3_PATH],summary[P3_PATH+32];
-            snprintf(dir,sizeof dir,"%s/%s",root,se->d_name);
-            snprintf(summary,sizeof summary,"%s/summary.json",dir);
+            unsigned num=0;if(!session_number(se->d_name,&num)||num<=skip_through)continue;
+            char dir[P3_SESSION_PATH],summary[P3_SESSION_PATH];
+            if(snprintf(dir,sizeof dir,"%s/%s",root,se->d_name)<0)continue;
+            if(snprintf(summary,sizeof summary,"%s/summary.json",dir)<0)continue;
             if(!file_exists(summary))continue;
             count++;
             if(!oldest_found||num<oldest){oldest=num;oldest_found=1;copy_str(oldest_name,sizeof oldest_name,se->d_name);}
         }
         closedir(scan);
         if(count<g.max_sessions||!oldest_found)break;
-        char dir[P3_PATH];snprintf(dir,sizeof dir,"%s/%s",root,oldest_name);
+        char dir[P3_SESSION_PATH];if(snprintf(dir,sizeof dir,"%s/%s",root,oldest_name)<0)break;
         remove_session_files(dir);
-        if(file_exists(dir))break; /* unknown content or rmdir failure */
-        g.recovered_count++;
+        if(file_exists(dir)){skip_through=oldest;continue;} /* unknown content or rmdir failure */
+        g.pruned_count++;
     }
 }
 static void discover_hw(void){
@@ -832,6 +838,7 @@ static void write_summary(int exit_status){
     fputs(",\n  \"effective_profile\":",f);json_string(f,g.effective_profile);
     fputs(",\n  \"legacy_telemetry_enabled\":",f);fputs(g.telemetry_enabled?"true":"false",f);
     fputs(",\n  \"recovered_sessions_at_start\":",f);fprintf(f,"%llu",(unsigned long long)g.recovered_count);
+    fputs(",\n  \"pruned_sessions_at_start\":",f);fprintf(f,"%llu",(unsigned long long)g.pruned_count);
     fputs(",\n  \"counts\":{\n    \"updates\":",f);fprintf(f,"%u",g.update_count);
     fputs(",\n    \"pose_events\":",f);fprintf(f,"%u",g.pose_events);
     fputs(",\n    \"present_events\":",f);fprintf(f,"%u",g.present_events);
@@ -1243,6 +1250,15 @@ void rgds_p3_diag_audio_window(const struct RgdsFrameClock *clock,
     uint64_t que_nz=sub_delta(signal->queued.nonzero_frames,g.sig_prev.queued.nonzero_frames,NULL);
     uint64_t unavail=sub_delta(signal->unavailable_frames,g.sig_prev.unavailable_frames,NULL);
     uint64_t oversize=sub_delta(signal->uninspected_oversize_frames,g.sig_prev.uninspected_oversize_frames,NULL);
+    g.audio_cum_pumps+=audio->audio_pumps;
+    g.audio_cum_pump_ns+=audio->audio_pump_ns;
+    if(audio->audio_pump_peak>g.audio_cum_pump_peak)g.audio_cum_pump_peak=audio->audio_pump_peak;
+    if(audio->audio_gap_peak>g.audio_cum_gap_peak)g.audio_cum_gap_peak=audio->audio_gap_peak;
+    g.audio_cum_opp_skipped+=audio->audio_opportunities_skipped;
+    g.audio_cum_deadline+=audio->audio_deadline_exits;
+    g.audio_cum_boundary+=audio->audio_boundary_pumps;
+    g.audio_cum_wait+=audio->audio_wait_pumps;
+    if(audio->audio_late_peak>g.audio_cum_late_peak)g.audio_cum_late_peak=audio->audio_late_peak;
     char line[P3_JSONBUF];
     int n=snprintf(line,sizeof line,
         "{\"schema\":%d,\"kind\":\"audio\",\"event\":\"window\",\"domain\":\"CLOCK_MONOTONIC\",\"mono_ns\":%llu,"
@@ -1265,11 +1281,11 @@ void rgds_p3_diag_audio_window(const struct RgdsFrameClock *clock,
         "\"signal_unavailable_frames_delta\":%llu,\"signal_oversize_frames_delta\":%llu}\n",
         RGDS_P3_DIAG_SCHEMA,(unsigned long long)now_ns,
         (unsigned long long)clock->logic_updates,reset,
-        (unsigned long long)audio->audio_pumps,(unsigned long long)audio->audio_pump_ns,
-        (unsigned long long)audio->audio_pump_peak,(unsigned long long)audio->audio_gap_peak,
-        (unsigned long long)audio->audio_opportunities_skipped,(unsigned long long)audio->audio_deadline_exits,
-        (unsigned long long)audio->audio_boundary_pumps,(unsigned long long)audio->audio_wait_pumps,
-        (unsigned long long)audio->audio_late_peak,
+        (unsigned long long)g.audio_cum_pumps,(unsigned long long)g.audio_cum_pump_ns,
+        (unsigned long long)g.audio_cum_pump_peak,(unsigned long long)g.audio_cum_gap_peak,
+        (unsigned long long)g.audio_cum_opp_skipped,(unsigned long long)g.audio_cum_deadline,
+        (unsigned long long)g.audio_cum_boundary,(unsigned long long)g.audio_cum_wait,
+        (unsigned long long)g.audio_cum_late_peak,
         (unsigned long long)queue->samples,(unsigned long long)queue->low_samples,
         (unsigned long long)queue->empty_samples,queue->min_frames,queue->max_frames,
         stats->prime_target_frames,stats->queued_frames,stats->device_buffer_frames,stats->started,

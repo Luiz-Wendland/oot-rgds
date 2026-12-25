@@ -45,11 +45,11 @@ static GLuint linkp(const char *vs,const char *frag){
     if(!ok){char log[4096];glGetProgramInfoLog(p,sizeof log,0,log);fprintf(stderr,"link error: %s\n",log);exit(3);}
     glDeleteShader(v);glDeleteShader(f);return p;
 }
-static const char *unames[16]={"prim","env","fog","lod","plod","filter0","filter1","blending","alpha_ref","blend_weight","rdp_dither","rdp_width","decal_slope","replay_pose","decal_depth","tex0"};
-typedef struct {GLuint prog;GLint u[16];} Prog;
+static const char *unames[17]={"prim","env","fog","lod","plod","filter0","filter1","blending","alpha_ref","blend_weight","rdp_dither","rdp_width","decal_slope","replay_pose","decal_depth","tex0","tex1"};
+typedef struct {GLuint prog;GLint u[17];} Prog;
 static void setup_prog(Prog *P,const char *vs,const char *frag){
     P->prog=linkp(vs,frag);
-    for(int i=0;i<16;i++)P->u[i]=glGetUniformLocation(P->prog,unames[i]);
+    for(int i=0;i<17;i++)P->u[i]=glGetUniformLocation(P->prog,unames[i]);
 }
 static void upload_tex(int unit,int w,int h,const unsigned char *px,int wrap_s,int wrap_t){
     static const GLint wraps[3]={GL_REPEAT,GL_CLAMP_TO_EDGE,GL_MIRRORED_REPEAT};
@@ -165,6 +165,7 @@ int main(int argc,char **argv){
             if(u[13]>=0)glUniform1i(u[13],0);
             if(u[14]>=0)glUniform1i(u[14],2);
             if(u[15]>=0)glUniform1i(u[15],0);
+            if(u[16]>=0)glUniform1i(u[16],1);
             upload_tex(0,16,16,imgs[0],wrap0,wrap1);
             upload_tex(1,16,16,imgs[1],wrap1,wrap0);
             glBindFramebuffer(GL_FRAMEBUFFER,fbo);

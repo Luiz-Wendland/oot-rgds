@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Ocarina of Time - Optimized 1024.sh -- Phase 3 profile: optimized
-# Recommended 1024x768/60 with SDL: audio-first, predictive budget off, exact effects path, no automatic reduction.
+# Recommended first test: 1024x768/60 SDL with P2 safe defaults (audio-first, budget off, exact GPU probe); all Phase 3 shader/texture/KMS flags off.
 set -eu
 umask 077
 ports=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 export RGDS_P3_PROFILE=optimized
-export RGDS_P3_SHADER_EXACT=1
+export RGDS_P3_SHADER_EXACT=0
 export RGDS_P3_TEXTURE_CONST=0
 export RGDS_DISPLAY_KMS=0
 export RGDS_P3_DIAG=0

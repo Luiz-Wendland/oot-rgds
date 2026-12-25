@@ -119,8 +119,10 @@ int main(int argc,char **argv){
     }
     int diag_active=rgds_p3_diag_start(NULL,gRgdsBuildIdentity,NULL);
     if(!rgds_platform_install_shutdown()||!rgds_platform_open(desktop)){
-        if(diag_active){rgds_p3_diag_error("platform open failed");rgds_p3_diag_stop(1);}
-        free(rom);return 1;
+        const char *kms_req=getenv("RGDS_DISPLAY_KMS");
+        int rc=(kms_req&&!strcmp(kms_req,"1"))?77:1;
+        if(diag_active){rgds_p3_diag_error("platform open failed");rgds_p3_diag_stop(rc);}
+        free(rom);return rc;
     }
     if(diag_active){
         const char *requested=getenv("RGDS_P3_BACKEND");

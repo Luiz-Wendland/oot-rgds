@@ -8,7 +8,7 @@ here=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/rgds-p3-diag-test.XXXXXX")
 trap 'rm -rf "$tmp"' EXIT
 cc=${CC:-gcc}
-warn="-std=c11 -Wall -Wextra -Werror -I$here/contracts -I$here/port"
+warn="-std=c11 -O2 -Wall -Wextra -Werror -I$here/contracts -I$here/port"
 
 echo "[p3-diag] compile p3_diag.c"
 $cc $warn -c "$here/port/p3_diag.c" -o "$tmp/p3_diag.o"

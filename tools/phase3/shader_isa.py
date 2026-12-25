@@ -591,7 +591,7 @@ def write_reports(args, data, json_path):
         a(f"| `{vt}` | {ssum('nir_linked_total')} | {ssum('nir_pre_total')} | {ssum('nir_final_total')} | {nsum('ffma')}/{nsum('fadd')}/{nsum('fmul')}/{nsum('ffloor')}/{nsum('frcp')} | {ssum('op_FMA')}/{ssum('op_FADD')}/{ssum('op_FROUND')}/{ssum('op_FRCP')} |")
     a("")
     a("- NIR linked é o resultado do frontend/linker GLSL; prebackend inclui lowering de uniformes/sysvals/varyings do harness; final é após `bi_optimize_nir`. As contagens de NIR e SPIR-V são proxies separados do ISA Bifrost; não existe conversão 1:1 entre elas.")
-    a("- `floor(clamp(...))` removido pelo ponto/final aparece como menos `FClamp`/`FFLOOR` em SPIR-V e menos `FROUND`/`FADD`/`FMIN`-clamp ou `FADD.clamp` no Bifrost, dependendo do programa; a tabela por programa acima é a evidência concreta, sem inferir ciclos de hardware.")
+    a("- `floor(clamp(...))` removido pelo ponto/final aparece como menos `FClamp` em SPIR-V e menos `FADD`/`FMIN`-clamp ou `FADD.clamp` no Bifrost, dependendo do programa; as somas de `FFLOOR`/`FROUND` permanecem 554 nos quatro perfis (não caem). A tabela por programa acima é a evidência concreta, sem inferir ciclos de hardware.")
     a("- O harness não roda `st_nir_lower_wpos_ytransform` nem `panfrost_nir_lower_res_indices`; `wpos_ytransform` pode acrescentar/alterar poucas instruções em shaders que usam `gl_FragCoord` (dither/pattern/DEC). `res_indices` é no-op em arch<9 (G52 é v7, `arch==7`). Nenhum dado de Mali/GPU física foi coletado.")
     a("")
     a("## 5. Regs, spills, clauses, preloads e limitações")

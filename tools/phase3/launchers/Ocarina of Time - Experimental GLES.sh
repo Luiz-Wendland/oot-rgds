@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Ocarina of Time - Experimental GLES.sh -- Phase 3 profile: experimental_gles
-# 1024x768/60 SDL with opt-in constant-texture bypass (R2-041); experimental GLES path.
+# 1024x768/60 SDL experimental shader/texture path: exact CC9 point/final clamps + constant-texture bypass (opt-in, host-proven finite domain).
 set -eu
 umask 077
 ports=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 export RGDS_P3_PROFILE=experimental_gles
-export RGDS_P3_SHADER_EXACT=0
+export RGDS_P3_SHADER_EXACT=1
 export RGDS_P3_TEXTURE_CONST=1
 export RGDS_DISPLAY_KMS=0
 export RGDS_P3_DIAG=0

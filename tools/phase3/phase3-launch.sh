@@ -276,11 +276,11 @@ if (( !interrupted )); then
     else
         "$root/game.elf" "$@" --rom "$rom" --data-dir "$data" || status=$?
     fi
-    # Direct KMS is opt-in experimental: fall back to SDL exactly once, with
-    # an explicit marker so a broken backend can never create a retry loop.
-    if (( status != 0 && !interrupted )) && [[ "$RGDS_DISPLAY_KMS" == 1 &&
-         "${RGDS_P3_FALLBACK_ACTIVE:-}" != 1 && "$status" != 126 && "$status" != 127 &&
-         "$status" != 129 && "$status" != 130 && "$status" != 143 ]]; then
+    # Direct KMS is opt-in experimental: fall back to SDL exactly once only
+    # on the dedicated backend-failure exit code 77 (never on crashes/signals
+    # 128..159 or ordinary game/save failures). The marker prevents a loop.
+    if (( status == 77 && !interrupted )) && [[ "$RGDS_DISPLAY_KMS" == 1 &&
+         "${RGDS_P3_FALLBACK_ACTIVE:-}" != 1 ]]; then
         printf '[launcher] display backend failure status=%s; retrying once with SDL fallback\n' "$status"
         log_profile 1
         status=0

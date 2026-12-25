@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Ocarina of Time - Direct KMS.sh -- Phase 3 profile: direct_kms
-# 1024x768/60 opt-in DRM/KMS direct scanout + independent lower, safe exact clamps; launcher retries once with SDL if the backend fails.
+# 1024x768/60 opt-in DRM/KMS direct scanout + independent lower, SDL backend default path; shader/texture flags off; launcher retries once with SDL if the backend fails.
 set -eu
 umask 077
 ports=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 export RGDS_P3_PROFILE=direct_kms
-export RGDS_P3_SHADER_EXACT=1
+export RGDS_P3_SHADER_EXACT=0
 export RGDS_P3_TEXTURE_CONST=0
 export RGDS_DISPLAY_KMS=1
 export RGDS_P3_DIAG=0

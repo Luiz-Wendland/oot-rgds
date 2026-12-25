@@ -203,7 +203,9 @@ static int cc9_fast_cycles(char *b,size_t cap,size_t *n,uint64_t key,uint32_t fl
      * Keep the fallback whenever either lane's proven range is wider;
      * this is a finite byte-domain proof (uniforms are uint8, bs is a
      * rounded clamped byte, textures are RGBA8). NaN/Inf from cw=0 is
-     * outside that domain and remains the same pre-existing behavior. */
+     * outside that domain; clamp(NaN) is undefined in GLSL/SPIR-V, so no
+     * equivalence is claimed for non-finite inputs (keep profile OFF if
+     * such inputs can occur on a target). */
     if((exact&RGDS_SHADER_EXACT_FINAL_CLAMP)&&cc9_final_byte_safe(prev))
         return append(b,cap,n,"combined=vec4(combined.rgb,combined.a)%s;\n",scale);
     return append(b,cap,n,"combined=clamp(vec4(%s,%s),0.0,255.0)%s;\n",

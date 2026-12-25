@@ -204,6 +204,11 @@ void rgds_runtime_report_update(struct RgdsFrameClock *clock,struct RgdsRuntimeA
             struct RgdsAudioQueueWindow aq=rgds_audio_take_queue_window();
             struct RgdsAudioSignalStats sg=rgds_audio_signal_stats();
             rgds_p3_diag_audio_window(clock,a,&as,&aq,&sg,PortRgds_MonotonicNs());
+            /* Keep window semantics identical to the legacy-telemetry path:
+             * p3_diag accumulates these window values into its own totals. */
+            a->audio_boundary_pumps=a->audio_wait_pumps=a->audio_late_peak=0;
+            a->audio_opportunities_skipped=a->audio_deadline_exits=0;
+            a->audio_pumps=a->audio_pump_ns=a->audio_pump_peak=a->audio_gap_peak=0;
         }
         return;
     }
@@ -267,6 +272,13 @@ void rgds_runtime_report_update(struct RgdsFrameClock *clock,struct RgdsRuntimeA
         report_owner_skips=clock->owner_skips;
         report_owner_intermediate=clock->owner_interrupted_intermediates;
         report_owner_canonical=clock->owner_interrupted_canonical;
+        struct RgdsAudioStats diag_as=rgds_audio_stats();
+        struct RgdsAudioQueueWindow diag_aq=rgds_audio_take_queue_window();
+        if(rgds_p3_diag_enabled()){
+            struct RgdsAudioSignalStats diag_sg=rgds_audio_signal_stats();
+            struct RgdsRuntimeAudio diag_audio=*a;
+            rgds_p3_diag_audio_window(clock,&diag_audio,&diag_as,&diag_aq,&diag_sg,at);
+        }
         a->audio_boundary_pumps=a->audio_wait_pumps=a->audio_late_peak=0;
         a->audio_opportunities_skipped=a->audio_deadline_exits=0;
         fprintf(stderr,"[native-phase] window_logic=%llu host_logic_hz=%.3f host_swap_hz=%.3f record_ms=%.3f draw_ms=%.3f wait_ms_per_update=%.3f swap_ms=%.3f host_swap_completion_p95_ms=%.3f p99_ms=%.3f draw_deadline_misses=%llu overrun_updates=%llu overrun_ms=%.3f gles_draws=%llu batch_state_calls=%llu texture_restores=%llu input_batches=%llu merged_batches=%llu top_clears=%llu record_deferred_calls=%llu replay_upload_bytes=%llu depth_reads=%llu pause_reads=%llu preview_reads=%llu\n",
@@ -342,12 +354,8 @@ void rgds_runtime_report_update(struct RgdsFrameClock *clock,struct RgdsRuntimeA
             (ps.cpu_ns-report_panel.cpu_ns)/1e6/(panel_n?panel_n:1),
             (ps.upload_ns-report_panel.upload_ns)/1e6/(panel_n?panel_n:1));
         report_panel=ps;
-        struct RgdsAudioStats as=rgds_audio_stats();
-        struct RgdsAudioQueueWindow aq=rgds_audio_take_queue_window();
-        if(rgds_p3_diag_enabled()){
-            struct RgdsAudioSignalStats sg=rgds_audio_signal_stats();
-            rgds_p3_diag_audio_window(clock,a,&as,&aq,&sg,at);
-        }
+        struct RgdsAudioStats as=diag_as;
+        struct RgdsAudioQueueWindow aq=diag_aq;
         fprintf(stderr,"[p2r-audio-queue] end_tick=%llu active_samples=%llu low_samples=%llu empty_samples=%llu min_frames=%u max_frames=%u prime_frames=%u prime_completions_total=%llu\n",
             (unsigned long long)clock->logic_updates,
             (unsigned long long)aq.samples,(unsigned long long)aq.low_samples,(unsigned long long)aq.empty_samples,

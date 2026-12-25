@@ -58,7 +58,7 @@ Programas com mudança de ISA/SPIR-V no perfil `all`: **18/34**; nenhum mudou VS
 | `all` | 3341 | 5915 | 4370 | 533/554/558/554/89 | 1091/612/554/89 |
 
 - NIR linked é o resultado do frontend/linker GLSL; prebackend inclui lowering de uniformes/sysvals/varyings do harness; final é após `bi_optimize_nir`. As contagens de NIR e SPIR-V são proxies separados do ISA Bifrost; não existe conversão 1:1 entre elas.
-- `floor(clamp(...))` removido pelo ponto/final aparece como menos `FClamp`/`FFLOOR` em SPIR-V e menos `FROUND`/`FADD`/`FMIN`-clamp ou `FADD.clamp` no Bifrost, dependendo do programa; a tabela por programa acima é a evidência concreta, sem inferir ciclos de hardware.
+- `floor(clamp(...))` removido pelo ponto/final aparece como menos `FClamp` em SPIR-V e menos `FADD`/`FMIN`-clamp ou `FADD.clamp` no Bifrost, dependendo do programa; as somas de `FFLOOR`/`FROUND` são 554 nos quatro perfis (não caem). A tabela por programa acima é a evidência concreta, sem inferir ciclos de hardware.
 - O harness não roda `st_nir_lower_wpos_ytransform` nem `panfrost_nir_lower_res_indices`; `wpos_ytransform` pode acrescentar/alterar poucas instruções em shaders que usam `gl_FragCoord` (dither/pattern/DEC). `res_indices` é no-op em arch<9 (G52 é v7, `arch==7`). Nenhum dado de Mali/GPU física foi coletado.
 
 ## 5. Regs, spills, clauses, preloads e limitações

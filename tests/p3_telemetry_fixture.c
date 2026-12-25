@@ -139,6 +139,33 @@ int main(void){
     expect_contains(p,"\"audio_pump_ns_total\":123456");
     rgds_p3_diag_stop(0);
     assert(!rgds_p3_diag_enabled());
+
+    /* Legacy telemetry=1 + diag must see non-zero window values and p3_diag
+     * must accumulate cumulative *_total fields across windows (R6-05). */
+    setenv("RGDS_P3_TELEMETRY","1",1);rgds_p3_telemetry_reload();
+    char root2[]="/tmp/p3-telemetry-diag2-XXXXXX";
+    assert(mkdtemp(root2)!=NULL);
+    assert(rgds_p3_diag_start(root2,"native=0123 source_sha256=abcd",NULL)==1);
+    struct RgdsRuntimeAudio a2={0};
+    c.logic_updates=100;a2.audio_pumps=5;a2.audio_pump_ns=100000;
+    a2.audio_pump_peak=40000;a2.audio_gap_peak=2000000;
+    a2.audio_opportunities_skipped=1;a2.audio_deadline_exits=1;
+    a2.audio_boundary_pumps=3;a2.audio_wait_pumps=2;a2.audio_late_peak=1000;
+    rgds_runtime_report_update(&c,&a2,12,0,0);
+    c.logic_updates=200;a2.audio_pumps=6;a2.audio_pump_ns=200000;
+    a2.audio_pump_peak=50000;a2.audio_gap_peak=3000000;
+    a2.audio_opportunities_skipped=2;a2.audio_deadline_exits=3;
+    a2.audio_boundary_pumps=4;a2.audio_wait_pumps=2;a2.audio_late_peak=2000;
+    rgds_runtime_report_update(&c,&a2,12,0,0);
+    rgds_p3_diag_flush();
+    char p2[1024];
+    snprintf(p2,sizeof p2,"%s/logs/diagnostics/session-0001/audio.jsonl",root2);
+    expect_contains(p2,"\"audio_pumps_total\":11");
+    expect_contains(p2,"\"audio_pump_ns_total\":300000");
+    expect_contains(p2,"\"audio_boundary_pumps_total\":7");
+    expect_contains(p2,"\"audio_wait_pumps_total\":4");
+    expect_contains(p2,"\"audio_pump_peak_ns_total\":50000");
+    rgds_p3_diag_stop(0);
     puts("PASS: telemetry gate preserves default schema, eliminates periodic stderr at 0, and keeps diagnostic JSONL live");
     return 0;
 }

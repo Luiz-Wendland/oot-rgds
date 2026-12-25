@@ -5,7 +5,7 @@ set -eu
 umask 077
 ports=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 export RGDS_P3_PROFILE=diagnostic
-export RGDS_P3_SHADER_EXACT=1
+export RGDS_P3_SHADER_EXACT=0
 export RGDS_P3_TEXTURE_CONST=0
 export RGDS_DISPLAY_KMS=0
 export RGDS_P3_DIAG=1

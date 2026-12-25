@@ -37,11 +37,9 @@ def compile_lifecycle():
     BUILD.mkdir(exist_ok=True)
     cc = os.environ.get("CC", "cc")
     obj = BUILD / "phase3_lifecycle_p3_diag.o"
-    # p3_diag.c has a pre-existing GCC 16 format-truncation warning; compiled
-    # as its own object with that warning non-fatal while every other file
-    # and the fixture stay -Wall -Wextra -Werror.
+    # p3_diag.c now compiles cleanly under -O2 -Werror (paths sized/checked).
     run([cc, "-std=c11", "-O2", "-g", "-Wall", "-Wextra", "-Werror",
-         "-Wno-format-truncation", "-I" + str(ROOT / "contracts"), "-I" + str(ROOT / "port"),
+         "-I" + str(ROOT / "contracts"), "-I" + str(ROOT / "port"),
          "-c", str(ROOT / "port/p3_diag.c"), "-o", str(obj)])
     sources = [
         "port/platform_identity.c", "port/platform_lifecycle.c", "port/frame_clock.c",

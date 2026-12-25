@@ -78,6 +78,8 @@ if [[ "$mode" == kms_fail || "$mode" == always_fail ]]; then
         if [[ "$mode" == kms_fail ]]; then exit 77; else exit 78; fi
     fi
 fi
+if [[ "$mode" == error1 ]]; then exit 1; fi
+if [[ "$mode" == crash139 ]]; then exit 139; fi
 echo "[mock-game] running profile=${RGDS_P3_PROFILE:-} kms=${RGDS_DISPLAY_KMS:-} fallback=${RGDS_P3_FALLBACK_ACTIVE:-}"
 exit 0
 ''')
@@ -161,7 +163,7 @@ def test_optimized_and_all_profiles():
         assert "[launcher] launch start mode=oot-rgds-plus-1024-phase3 profile=optimized core=phase3" in log
         assert "[launcher] profile requested=optimized effective=optimized resolution=1024x768 target=60" in log
         assert "display_requested=sdl display_effective=sdl fallback=0 audio_first=1 budget=0" in log
-        assert "shader_exact=1 texture_const=0" in log
+        assert f"shader_exact={env['RGDS_P3_SHADER_EXACT']} texture_const={env['RGDS_P3_TEXTURE_CONST']}" in log
         assert "[phase3-coexist] imported" in log
         assert "[launcher] exit=0" in log
         # A second coexist pass preserves existing experimental state and stable.
@@ -226,14 +228,25 @@ def test_kms_fallback_no_loop():
                                                       "RGDS_TEST_GAME_MODE": "always_fail"})
         assert r.returncode == 78, (r.returncode, r.stdout, r.stderr)
         runs = parse_captures(capture)
-        assert len(runs) == 2, len(runs)
+        assert len(runs) == 1, (len(runs), "non-77 backend exit must not trigger fallback retry")
         logs = b""
         for name in ("launch.log", "launch.log.1", "launch.log.2", "launch.log.3"):
             path = root / "oot-rgds-native/logs" / name
             if path.is_file():
                 logs += path.read_bytes()
         log = logs.decode()
-        assert "[launcher] SDL fallback exit=78" in log and "[launcher] exit=78" in log
+        latest = (root / "oot-rgds-native/logs/launch.log").read_text()
+        last_section = latest.rsplit("[launcher] launch start", 1)[1]
+        assert "[launcher] exit=78" in last_section and "SDL fallback" not in last_section, last_section
+
+        for mode, expected in (("error1", 1), ("crash139", 139)):
+            capture.unlink(missing_ok=True)
+            r = run_launcher(ports, "direct_kms", {"RGDS_TEST_CAPTURE": str(capture),
+                                                   "RGDS_TEST_GAME_MODE": mode})
+            assert r.returncode == expected, (mode, r.returncode, r.stdout, r.stderr)
+            runs = parse_captures(capture)
+            assert len(runs) == 1, (mode, len(runs), "must not retry ordinary errors/signals")
+            assert runs[0]["RGDS_DISPLAY_KMS"] == "1"
 
 
 def test_prep_failure_and_isolation():

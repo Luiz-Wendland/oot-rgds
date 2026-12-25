@@ -280,10 +280,10 @@ def decode_action(event,window,drawable,rect):
         if event[13]:return None  # repeated key
         sym=struct.unpack_from("=i",event,20)[0]
         return "retry" if sym in (13,32) else "exit" if sym in (27,8) else None
-    if kind==0x651:
+    if kind==0x651 and event[13]==1:
         button=event[12]
         return "retry" if button==0 else "exit" if button in (1,6) else None
-    if kind==0x401 and event[16]==1:
+    if kind==0x401 and event[16]==1 and event[17]==1:
         x,y=struct.unpack_from("=ii",event,20)
         ww,wh=window
         dw,dh=drawable
@@ -361,6 +361,11 @@ class StatusScreen:
             for name,(ret,args) in sig.items():bind(self.sdl,name,ret,args)
             self.sdl.SDL_SetHint(b"SDL_TOUCH_MOUSE_EVENTS",b"0")
             self.sdl.SDL_SetHint(b"SDL_MOUSE_TOUCH_EVENTS",b"0")
+            # BananaOS 0.8.1 SDL 0004 gives the offscreen window mouse focus but
+            # not keyboard focus; allow background joystick events before init
+            # so gamepad-driven UI/retry stays responsive (honor explicit env).
+            if not os.environ.get("SDL_JOYSTICK_ALLOW_BACKGROUND_EVENTS"):
+                self.sdl.SDL_SetHint(b"SDL_JOYSTICK_ALLOW_BACKGROUND_EVENTS",b"1")
             if self.sdl.SDL_Init(0x6020)<0:raise RuntimeError("SDL_Init failed: "+self.sdl.SDL_GetError().decode(errors="replace"))
             mode=DisplayMode()
             w,h=(640,480)
