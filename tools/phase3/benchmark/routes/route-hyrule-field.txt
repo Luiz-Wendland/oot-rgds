@@ -1,0 +1,5 @@
+# Sweep a broad field view without leaving the scene.
+201 110 0 0 70
+311 85 0 46 50
+396 105 0 -40 56
+501 100 0 0 60

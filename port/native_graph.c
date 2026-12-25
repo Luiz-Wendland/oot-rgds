@@ -3,6 +3,7 @@
 #include "game.h"
 #include "gfx.h"
 #include "play_state.h"
+#include "player.h"
 #include "z_game_dlftbls.h"
 #include "fault.h"
 #include "libc64/malloc.h"
@@ -21,6 +22,9 @@ extern void PortRgds_ResetGameUI(void);
 extern void PortRgds_HudSessionBegin(void);
 extern void PortRgds_HudSessionEnd(void);
 extern void PortDbgX(const char *, unsigned);
+extern int PortBenchmark_Entrance(void);
+extern void PortBenchmark_PlayBegin(void);
+extern void PortBenchmark_AfterUpdate(int scene, int room, float x, float y, float z, int yaw);
 extern int gPortMenuInput;
 extern u32 gSystemHeapSize;
 
@@ -43,6 +47,17 @@ static void tick(void *arg) {
     NativeTick *t = arg;
     if (t->id == GAMESTATE_FILE_SELECT) gPortMenuInput = 2;
     Graph_Update(t->gfx, t->state);
+    if (t->id == GAMESTATE_PLAY && PortBenchmark_Entrance() >= 0) {
+        PlayState *play = (PlayState *)t->state;
+        Player *player = GET_PLAYER(play);
+        if (player != NULL) {
+            PortBenchmark_AfterUpdate(play->sceneId, play->roomCtx.curRoom.num,
+                                      player->actor.world.pos.x, player->actor.world.pos.y,
+                                      player->actor.world.pos.z, player->actor.shape.rot.y);
+        } else {
+            PortBenchmark_AfterUpdate(play->sceneId, play->roomCtx.curRoom.num, 0.0f, 0.0f, 0.0f, 0);
+        }
+    }
     if (t->id == GAMESTATE_FILE_SELECT && !GameState_IsRunning(t->state) &&
         GameState_GetInit(t->state) == Play_Init)
         PortRgds_HudSessionBegin();
@@ -88,6 +103,7 @@ void Graph_ThreadEntry(void *unused) {
         if (!current.state) Fault_AddHungupAndCrash("native_graph.c", __LINE__);
         if (current.id == GAMESTATE_FILE_SELECT) PortRgds_HudSessionEnd();
         GameState_Init(current.state, active->init, &gfx);
+        if (current.id == GAMESTATE_PLAY) PortBenchmark_PlayBegin();
         while (GameState_IsRunning(current.state) && !PortRgds_ShouldQuit()) {
             if (!PortRgds_RunUpdate(tick, &current)) break;
         }

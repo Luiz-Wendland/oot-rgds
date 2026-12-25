@@ -1,0 +1,5 @@
+# First tick, duration in updates, N64 buttons, stick X and Y.
+201 105 0 0 64
+306 75 0 -36 48
+381 105 0 42 40
+486 115 0 0 -58

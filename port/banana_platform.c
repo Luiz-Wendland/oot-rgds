@@ -36,6 +36,123 @@ static signed char sx,sy;
 static int quit,platform_failed,probe_active;
 static volatile sig_atomic_t stop_requested;
 static int stop_reported;
+
+/* Private on-device benchmark mode. Enabled only by RGDS_BENCH_MAP; normal
+ * launches and --desktop are untouched. It boots straight into a fixed scene,
+ * allows the existing tick-exact input script in handheld mode, and ends the
+ * process after warmup + measured logic updates. */
+struct RgdsBenchmarkState {
+    int parsed, active;
+    const char *map_name;
+    unsigned entrance, warmup, measure, total, tick;
+    uint64_t measure_start_ns;
+    int playing, finished, stop_pending;
+};
+static struct RgdsBenchmarkState benchmark;
+static uint64_t mono_ns(void);
+static int bench_parse_hex(const char *raw, unsigned *out) {
+    unsigned value = 0, any = 0;
+    if (!raw || !*raw) return 0;
+    if (raw[0] == '0' && (raw[1] == 'x' || raw[1] == 'X')) raw += 2;
+    for (; *raw; raw++) {
+        unsigned digit;
+        if (*raw >= '0' && *raw <= '9') digit = (unsigned)(*raw - '0');
+        else if (*raw >= 'a' && *raw <= 'f') digit = (unsigned)(*raw - 'a' + 10);
+        else if (*raw >= 'A' && *raw <= 'F') digit = (unsigned)(*raw - 'A' + 10);
+        else return 0;
+        value = value * 16u + digit;
+        if (value > 0xFFFFu) return 0;
+        any = 1;
+    }
+    if (!any) return 0;
+    *out = value;
+    return 1;
+}
+static unsigned bench_env_uint(const char *name, unsigned fallback, unsigned lo, unsigned hi) {
+    const char *raw = getenv(name);
+    unsigned value = 0;
+    if (!raw || !*raw) return fallback;
+    for (const unsigned char *p = (const unsigned char *)raw; *p; p++) {
+        if (*p < '0' || *p > '9') return fallback;
+        value = value * 10u + (unsigned)(*p - '0');
+        if (value > hi) return fallback;
+    }
+    return value < lo ? fallback : value;
+}
+static void benchmark_parse(void) {
+    if (benchmark.parsed) return;
+    benchmark.parsed = 1;
+    benchmark.active = 0;
+    benchmark.map_name = NULL;
+    const char *map = getenv("RGDS_BENCH_MAP");
+    if (!map || !*map) return;
+    if (!strcmp(map, "kakariko") || !strcmp(map, "spot01")) {
+        benchmark.map_name = "kakariko";
+        benchmark.entrance = 0x0DB; /* ENTR_KAKARIKO_VILLAGE_0 */
+    } else if (!strcmp(map, "zoras") || !strcmp(map, "zoras-domain") || !strcmp(map, "spot07")) {
+        benchmark.map_name = "zoras";
+        benchmark.entrance = 0x108; /* ENTR_ZORAS_DOMAIN_0 */
+    } else if (!strcmp(map, "hyrule") || !strcmp(map, "hyrule-field") || !strcmp(map, "spot00")) {
+        benchmark.map_name = "hyrule";
+        benchmark.entrance = 0x0CD; /* ENTR_HYRULE_FIELD_0 */
+    } else {
+        fprintf(stderr, "[bench] unknown RGDS_BENCH_MAP=%s\n", map);
+        return;
+    }
+    const char *override = getenv("RGDS_BENCH_ENTRANCE");
+    if (override && *override) {
+        unsigned parsed = 0;
+        if (bench_parse_hex(override, &parsed)) benchmark.entrance = parsed;
+        else fprintf(stderr, "[bench] invalid RGDS_BENCH_ENTRANCE=%s; using map default\n", override);
+    }
+    benchmark.active = 1;
+}
+int PortBenchmark_Entrance(void) {
+    benchmark_parse();
+    return benchmark.active ? (int)benchmark.entrance : -1;
+}
+void PortBenchmark_PlayBegin(void) {
+    if (PortBenchmark_Entrance() < 0) return;
+    benchmark.warmup = bench_env_uint("RGDS_BENCH_WARMUP", 200, 1, 100000);
+    benchmark.measure = bench_env_uint("RGDS_BENCH_MEASURE", 400, 1, 100000);
+    if (benchmark.warmup > 100000u - benchmark.measure) benchmark.measure = 100000u - benchmark.warmup;
+    benchmark.total = benchmark.warmup + benchmark.measure;
+    benchmark.tick = 0;
+    benchmark.measure_start_ns = 0;
+    benchmark.playing = 1;
+    benchmark.finished = 0;
+    benchmark.stop_pending = 0;
+    if (scripted && desktop_script.count) {
+        desktop_script.tick = 0;
+        desktop_script.next = 0;
+    }
+    fprintf(stderr, "[bench] CONFIG map=%s entrance=0x%03x warmup=%u measure=%u total=%u route_intervals=%u scripted=%d\n",
+            benchmark.map_name, benchmark.entrance, benchmark.warmup, benchmark.measure,
+            benchmark.total, scripted ? desktop_script.count : 0, scripted);
+}
+void PortBenchmark_AfterUpdate(int scene, int room, float x, float y, float z, int yaw) {
+    if (!benchmark.playing || benchmark.finished) return;
+    unsigned tick = ++benchmark.tick;
+    if (tick == benchmark.warmup) {
+        fprintf(stderr, "[bench] CHECK tick=%u scene=%x room=%d pos=%.1f,%.1f,%.1f yaw=%d\n",
+                tick, (unsigned)scene & 0xffffu, room, x, y, z, yaw);
+        benchmark.measure_start_ns = mono_ns();
+        fprintf(stderr, "[bench] MEASURE_START tick=%u\n", tick);
+    } else if (tick > benchmark.warmup && tick < benchmark.total &&
+               ((tick - benchmark.warmup) % 100u) == 0u) {
+        fprintf(stderr, "[bench] CHECK tick=%u scene=%x room=%d pos=%.1f,%.1f,%.1f yaw=%d\n",
+                tick, (unsigned)scene & 0xffffu, room, x, y, z, yaw);
+    }
+    if (tick == benchmark.total) {
+        fprintf(stderr, "[bench] CHECK tick=%u scene=%x room=%d pos=%.1f,%.1f,%.1f yaw=%d\n",
+                tick, (unsigned)scene & 0xffffu, room, x, y, z, yaw);
+        double seconds = benchmark.measure_start_ns
+            ? (double)(mono_ns() - benchmark.measure_start_ns) / 1000000000.0 : 0.0;
+        fprintf(stderr, "[bench] MEASURE_END tick=%u seconds=%.6f\n", tick, seconds);
+        benchmark.finished = 1;
+        benchmark.stop_pending = 1; /* let the final frame/window report complete */
+    }
+}
 static void request_stop(int signo){stop_requested=signo;}
 
 /* Install before SDL so its default quit handling preserves these handlers.
@@ -126,11 +243,12 @@ int rgds_platform_open(int desktop){
     const char *trace=getenv("RGDS_INPUT_TRACE");input_trace=trace&&!strcmp(trace,"1");
     fprintf(stderr,"[physical-input] input_trace=%d\n",input_trace);
     memset(&panel_stats,0,sizeof panel_stats);
-    const char *script=desktop?getenv("RGDS_DESKTOP_INPUT"):NULL;
+    int benchmark_mode=PortBenchmark_Entrance()>=0;
+    const char *script=(desktop||benchmark_mode)?getenv("RGDS_DESKTOP_INPUT"):NULL;
     if(script){
-        if(!rgds_input_load(&desktop_script,script)){reject("invalid private desktop input script");goto error;}
+        if(!rgds_input_load(&desktop_script,script)){reject("invalid private input script");goto error;}
         scripted=1;
-        fprintf(stderr,"[desktop] loaded %u input intervals\n",desktop_script.count);
+        fprintf(stderr,"[%s] loaded %u input intervals\n",benchmark_mode?"bench":"desktop",desktop_script.count);
     }
     if(!desktop&&!rgds_platform_identity_firmware_ok(input_board))
         fprintf(stderr,"[platform] warning: unrecognized BananaOS version/board; continuing\n");
@@ -422,6 +540,13 @@ int rgds_platform_probe_frame(void){
     return 1;
 }
 void rgds_platform_logic_input(void){
+    if(benchmark.stop_pending){
+        buttons=0;sx=sy=gPortCamX=gPortCamY=0;
+        quit=1;
+        rgds_controller_clear_latch(&controller);
+        rgds_ui_clear_game_requests();
+        return;
+    }
     poll_events();rgds_controller_scan(&controller,handheld_input,f2.down);rgds_f2_poll(&f2,&controller,handheld_input,input_suspended);trace_f2_state("logic-tick");rgds_lifecycle_poll(&lifecycle);rgds_lifecycle_check_resume(&lifecycle);buttons=0;sx=sy=gPortCamX=gPortCamY=0;
     if(rgds_ui_exit_confirmed(&ui)){quit=1;return;}
     if(ui.exit_restore_pending){

@@ -17,7 +17,7 @@ BASE_NAME = "native-base.diff"
 HISTORY = "1580acbcffe0fd0976d8b9112d79ef7c5e7c9661"
 HISTORY_INPUTS = "abb21ca47779d47fa77f29028a405e7de8f9d61a"
 LEGACY_TREE = "f70158ddd392006db6b6318ad7d7b80d3040c27a"
-BASE_TREE = "d39a497172a977b08415267a320190f54729fa52"
+BASE_TREE = "fe5468080be4d4759f95e005c2be5f89ff69190c"
 
 REVIEWED_PATHS = [
     "include/audio.h",
@@ -67,6 +67,8 @@ REVIEWED_PATHS = [
     "src/code/game.c",
     "src/code/graph.c",
     "src/code/main.c",
+    "src/code/title_setup.c",
+    "src/overlays/gamestates/ovl_opening/z_opening.c",
     "src/code/sys_matrix.c",
     "src/code/z_camera.c",
     "src/code/z_demo.c",

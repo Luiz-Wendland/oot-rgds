@@ -1,0 +1,4644 @@
+{
+  "device": {
+    "banana_version": "0.8.1",
+    "board": "rgds-plus",
+    "captured_utc": "2026-12-25T18:30:41.927559+00:00",
+    "elf_sha256": "48ae62a5817a37b8ad645aab96377e1d0613e06e74df4a2a65c2fc6968c4d0a2",
+    "gpu_governor": "performance",
+    "measure": 400,
+    "mode": "physical-handheld",
+    "payload_sha256": "18218446d81d8ce4639dff25ebaef5cc727fb218c7b12cbd8ac3a6a58fd7b88b",
+    "recipe_sha256": "5be30e75d057c031e8c83ad183a611d5632988d396fb9e7680a5e3c7b75b3452",
+    "rom_sha256": "287fa2b8641725679229decef7f7b61459e795ad3c15ab0f69e0b818fc0ec762",
+    "started_utc": "2026-12-25T18:30:42.199318+00:00",
+    "temperatures_c": {
+      "cpu-thermal": 51.25,
+      "gpu-thermal": 48.89
+    },
+    "uname": "7.2.7-banana",
+    "warmup": 200
+  },
+  "ended_utc": "2026-12-25T18:42:02.322130+00:00",
+  "failed": 0,
+  "format": "oot-rgds-phase3-bench-v1",
+  "gpu_governor_original": "performance",
+  "limitations": [
+    "Host-side logic/swap/draw rates are not measured physical panel flips or panel FPS.",
+    "New Phase 3 benchmark harness; not the lost p21 binary and not a strict route-matched A/B against p21 logs.",
+    "No public release/fidelity claim; private ROM/save/log artifacts remain private."
+  ],
+  "matrix": {
+    "maps": [
+      "kakariko",
+      "zoras-domain",
+      "hyrule-field"
+    ],
+    "passes": 18,
+    "presets": [
+      "320x240-60",
+      "480x360-60",
+      "640x480-30",
+      "640x480-60",
+      "1024x768-20",
+      "1024x768-60"
+    ]
+  },
+  "measure_updates": 400,
+  "mode": "physical-handheld",
+  "passed": 18,
+  "passes": [
+    {
+      "bench_entrance": "0x0DC",
+      "checkpoints": [
+        {
+          "pos": [
+            -2645.9,
+            138.0,
+            1063.0
+          ],
+          "room": 0,
+          "scene": 82,
+          "tick": 200,
+          "yaw": 16384
+        },
+        {
+          "pos": [
+            -1860.9,
+            101.9,
+            1063.0
+          ],
+          "room": 0,
+          "scene": 82,
+          "tick": 300,
+          "yaw": 16384
+        },
+        {
+          "pos": [
+            -1827.1,
+            102.1,
+            709.3
+          ],
+          "room": 0,
+          "scene": 82,
+          "tick": 400,
+          "yaw": 24621
+        },
+        {
+          "pos": [
+            -1680.5,
+            78.2,
+            811.2
+          ],
+          "room": 0,
+          "scene": 82,
+          "tick": 500,
+          "yaw": 29934
+        },
+        {
+          "pos": [
+            -1448.9,
+            62.0,
+            431.7
+          ],
+          "room": 0,
+          "scene": 82,
+          "tick": 600,
+          "yaw": 29147
+        }
+      ],
+      "completed_draws": 1198,
+      "config": {
+        "entrance": "0x0dc",
+        "map": "kakariko",
+        "measure": "400",
+        "route_intervals": "4",
+        "scripted": "1",
+        "total": "600",
+        "warmup": "200"
+      },
+      "dropped_delta": 2,
+      "fps_index": 2,
+      "frame_avg_p95_ms": 27.14275,
+      "frame_avg_p99_ms": 28.70025,
+      "frames": [
+        {
+          "canonical": 300,
+          "dropped": 5,
+          "end_tick": 300,
+          "late": 0,
+          "logic": 300,
+          "missed_slots": 5,
+          "p95_ms": 27.041,
+          "p99_ms": 28.487,
+          "rejected": 0,
+          "swaps": 895,
+          "target": 60
+        },
+        {
+          "canonical": 400,
+          "dropped": 7,
+          "end_tick": 400,
+          "late": 0,
+          "logic": 400,
+          "missed_slots": 7,
+          "p95_ms": 27.208,
+          "p99_ms": 28.531,
+          "rejected": 0,
+          "swaps": 1193,
+          "target": 60
+        },
+        {
+          "canonical": 500,
+          "dropped": 7,
+          "end_tick": 500,
+          "late": 0,
+          "logic": 500,
+          "missed_slots": 7,
+          "p95_ms": 27.231,
+          "p99_ms": 29.117,
+          "rejected": 0,
+          "swaps": 1493,
+          "target": 60
+        },
+        {
+          "canonical": 600,
+          "dropped": 7,
+          "end_tick": 600,
+          "late": 0,
+          "logic": 600,
+          "missed_slots": 7,
+          "p95_ms": 27.091,
+          "p99_ms": 28.666,
+          "rejected": 0,
+          "swaps": 1793,
+          "target": 60
+        }
+      ],
+      "host_draw_hz": 59.10068743082491,
+      "host_swap_hz": 59.10068743082491,
+      "late_delta": 0,
+      "logic_hz": 19.736549627776075,
+      "map": "kakariko",
+      "map_key": "kakariko",
+      "measure_seconds": 20.266967,
+      "measure_updates": 400,
+      "measured_windows": 4,
+      "missed_slots_delta": 2,
+      "modes": [
+        {
+          "preset": 0,
+          "resolution": "320x240",
+          "target": 60,
+          "tick": 1
+        }
+      ],
+      "notes": [],
+      "phase_avg_p95_ms": 18.777250000000002,
+      "phase_avg_p99_ms": 20.7735,
+      "phases": [
+        {
+          "draw_deadline_misses": 60,
+          "end_tick": 300,
+          "host_logic_hz": 19.767,
+          "host_swap_hz": 59.301,
+          "overrun_updates": 77,
+          "p95_ms": 18.387,
+          "p99_ms": 20.754
+        },
+        {
+          "draw_deadline_misses": 27,
+          "end_tick": 400,
+          "host_logic_hz": 19.617,
+          "host_swap_hz": 58.457,
+          "overrun_updates": 71,
+          "p95_ms": 18.829,
+          "p99_ms": 21.0
+        },
+        {
+          "draw_deadline_misses": 20,
+          "end_tick": 500,
+          "host_logic_hz": 19.736,
+          "host_swap_hz": 59.207,
+          "overrun_updates": 76,
+          "p95_ms": 19.045,
+          "p99_ms": 20.754
+        },
+        {
+          "draw_deadline_misses": 0,
+          "end_tick": 600,
+          "host_logic_hz": 19.814,
+          "host_swap_hz": 59.443,
+          "overrun_updates": 85,
+          "p95_ms": 18.848,
+          "p99_ms": 20.586
+        }
+      ],
+      "preset": "320x240-60",
+      "process_rc": 0,
+      "rejected_delta": 0,
+      "resolution": "320x240",
+      "resolution_index": 0,
+      "scene_expected_hex": "52",
+      "scene_label": "spot01",
+      "status": "PASS",
+      "swaps": 1198,
+      "target_hz": 60,
+      "temp_after_c": {
+        "cpu-thermal": 53.75,
+        "gpu-thermal": 53.12
+      },
+      "temp_before_c": {
+        "cpu-thermal": 50.62,
+        "gpu-thermal": 49.44
+      },
+      "timed_out": false,
+      "wall_seconds": 33.514,
+      "warmup_updates": 200,
+      "window_logic_hz": 19.733117673063408,
+      "windows": [
+        {
+          "completed_draws": 300,
+          "draw_ns": 1977824032,
+          "elapsed_ns": 5058932961,
+          "end_tick": 300,
+          "record_ns": 921379376,
+          "start_tick": 200,
+          "swap_ns": 218687000,
+          "swaps": 300,
+          "wait_ns": 1758910992
+        },
+        {
+          "completed_draws": 298,
+          "draw_ns": 1477146421,
+          "elapsed_ns": 5097736877,
+          "end_tick": 400,
+          "record_ns": 814998047,
+          "start_tick": 300,
+          "swap_ns": 264721045,
+          "swaps": 298,
+          "wait_ns": 2390241892
+        },
+        {
+          "completed_draws": 300,
+          "draw_ns": 1542303288,
+          "elapsed_ns": 5066939794,
+          "end_tick": 500,
+          "record_ns": 784927790,
+          "start_tick": 400,
+          "swap_ns": 236797748,
+          "swaps": 300,
+          "wait_ns": 2329480141
+        },
+        {
+          "completed_draws": 300,
+          "draw_ns": 1209097456,
+          "elapsed_ns": 5046882169,
+          "end_tick": 600,
+          "record_ns": 616186957,
+          "start_tick": 500,
+          "swap_ns": 197911576,
+          "swaps": 300,
+          "wait_ns": 2876986587
+        }
+      ]
+    },
+    {
+      "bench_entrance": "0x153",
+      "checkpoints": [
+        {
+          "pos": [
+            623.0,
+            947.0,
+            -1499.0
+          ],
+          "room": 0,
+          "scene": 88,
+          "tick": 200,
+          "yaw": -24940
+        },
+        {
+          "pos": [
+            482.9,
+            857.0,
+            -1622.2
+          ],
+          "room": 0,
+          "scene": 88,
+          "tick": 300,
+          "yaw": 31990
+        },
+        {
+          "pos": [
+            641.7,
+            857.0,
+            -1631.6
+          ],
+          "room": 0,
+          "scene": 88,
+          "tick": 400,
+          "yaw": 20482
+        },
+        {
+          "pos": [
+            714.3,
+            857.0,
+            -1714.2
+          ],
+          "room": 0,
+          "scene": 88,
+          "tick": 500,
+          "yaw": 18590
+        },
+        {
+          "pos": [
+            844.5,
+            857.0,
+            -1679.5
+          ],
+          "room": 0,
+          "scene": 88,
+          "tick": 600,
+          "yaw": 10502
+        }
+      ],
+      "completed_draws": 1197,
+      "config": {
+        "entrance": "0x153",
+        "map": "zoras",
+        "measure": "400",
+        "route_intervals": "4",
+        "scripted": "1",
+        "total": "600",
+        "warmup": "200"
+      },
+      "dropped_delta": 3,
+      "fps_index": 2,
+      "frame_avg_p95_ms": 26.032,
+      "frame_avg_p99_ms": 27.49925,
+      "frames": [
+        {
+          "canonical": 300,
+          "dropped": 5,
+          "end_tick": 300,
+          "late": 0,
+          "logic": 300,
+          "missed_slots": 5,
+          "p95_ms": 26.093,
+          "p99_ms": 27.562,
+          "rejected": 0,
+          "swaps": 895,
+          "target": 60
+        },
+        {
+          "canonical": 400,
+          "dropped": 7,
+          "end_tick": 400,
+          "late": 0,
+          "logic": 400,
+          "missed_slots": 7,
+          "p95_ms": 26.067,
+          "p99_ms": 27.641,
+          "rejected": 0,
+          "swaps": 1193,
+          "target": 60
+        },
+        {
+          "canonical": 500,
+          "dropped": 7,
+          "end_tick": 500,
+          "late": 0,
+          "logic": 500,
+          "missed_slots": 7,
+          "p95_ms": 26.025,
+          "p99_ms": 27.465,
+          "rejected": 0,
+          "swaps": 1493,
+          "target": 60
+        },
+        {
+          "canonical": 600,
+          "dropped": 7,
+          "end_tick": 600,
+          "late": 0,
+          "logic": 600,
+          "missed_slots": 7,
+          "p95_ms": 25.943,
+          "p99_ms": 27.329,
+          "rejected": 0,
+          "swaps": 1793,
+          "target": 60
+        }
+      ],
+      "host_draw_hz": 59.22343698110836,
+      "host_swap_hz": 59.22343698110836,
+      "late_delta": 0,
+      "logic_hz": 19.792805938514736,
+      "map": "zoras-domain",
+      "map_key": "zoras",
+      "measure_seconds": 20.209363,
+      "measure_updates": 400,
+      "measured_windows": 4,
+      "missed_slots_delta": 3,
+      "modes": [
+        {
+          "preset": 0,
+          "resolution": "320x240",
+          "target": 60,
+          "tick": 1
+        }
+      ],
+      "notes": [],
+      "phase_avg_p95_ms": 17.709,
+      "phase_avg_p99_ms": 20.613,
+      "phases": [
+        {
+          "draw_deadline_misses": 1,
+          "end_tick": 300,
+          "host_logic_hz": 19.77,
+          "host_swap_hz": 59.112,
+          "overrun_updates": 76,
+          "p95_ms": 17.504,
+          "p99_ms": 20.966
+        },
+        {
+          "draw_deadline_misses": 1,
+          "end_tick": 400,
+          "host_logic_hz": 19.768,
+          "host_swap_hz": 58.907,
+          "overrun_updates": 72,
+          "p95_ms": 18.264,
+          "p99_ms": 20.966
+        },
+        {
+          "draw_deadline_misses": 0,
+          "end_tick": 500,
+          "host_logic_hz": 19.814,
+          "host_swap_hz": 59.442,
+          "overrun_updates": 82,
+          "p95_ms": 17.534,
+          "p99_ms": 20.498
+        },
+        {
+          "draw_deadline_misses": 0,
+          "end_tick": 600,
+          "host_logic_hz": 19.811,
+          "host_swap_hz": 59.434,
+          "overrun_updates": 77,
+          "p95_ms": 17.534,
+          "p99_ms": 20.022
+        }
+      ],
+      "preset": "320x240-60",
+      "process_rc": 0,
+      "rejected_delta": 0,
+      "resolution": "320x240",
+      "resolution_index": 0,
+      "scene_expected_hex": "58",
+      "scene_label": "spot07",
+      "status": "PASS",
+      "swaps": 1197,
+      "target_hz": 60,
+      "temp_after_c": {
+        "cpu-thermal": 55.0,
+        "gpu-thermal": 54.38
+      },
+      "temp_before_c": {
+        "cpu-thermal": 52.5,
+        "gpu-thermal": 51.88
+      },
+      "timed_out": false,
+      "wall_seconds": 33.653,
+      "warmup_updates": 200,
+      "window_logic_hz": 19.790622215909224,
+      "windows": [
+        {
+          "completed_draws": 299,
+          "draw_ns": 1194550592,
+          "elapsed_ns": 5058188336,
+          "end_tick": 300,
+          "record_ns": 800135002,
+          "start_tick": 200,
+          "swap_ns": 253776239,
+          "swaps": 299,
+          "wait_ns": 2612123790
+        },
+        {
+          "completed_draws": 298,
+          "draw_ns": 1202382116,
+          "elapsed_ns": 5058808419,
+          "end_tick": 400,
+          "record_ns": 770575464,
+          "start_tick": 300,
+          "swap_ns": 269229630,
+          "swaps": 298,
+          "wait_ns": 2662679252
+        },
+        {
+          "completed_draws": 300,
+          "draw_ns": 1121164046,
+          "elapsed_ns": 5046961794,
+          "end_tick": 500,
+          "record_ns": 742283497,
+          "start_tick": 400,
+          "swap_ns": 195853571,
+          "swaps": 300,
+          "wait_ns": 2812090458
+        },
+        {
+          "completed_draws": 300,
+          "draw_ns": 1022121622,
+          "elapsed_ns": 5047634378,
+          "end_tick": 600,
+          "record_ns": 666723748,
+          "start_tick": 500,
+          "swap_ns": 212755088,
+          "swaps": 300,
+          "wait_ns": 2968204758
+        }
+      ]
+    },
+    {
+      "bench_entrance": "0x0CD",
+      "checkpoints": [
+        {
+          "pos": [
+            160.0,
+            -0.0,
+            1415.0
+          ],
+          "room": 0,
+          "scene": 81,
+          "tick": 200,
+          "yaw": -3641
+        },
+        {
+          "pos": [
+            -113.6,
+            0.0,
+            2167.8
+          ],
+          "room": 0,
+          "scene": 81,
+          "tick": 300,
+          "yaw": -3635
+        },
+        {
+          "pos": [
+            -383.1,
+            0.0,
+            1842.6
+          ],
+          "room": 0,
+          "scene": 81,
+          "tick": 400,
+          "yaw": -29018
+        },
+        {
+          "pos": [
+            -932.5,
+            0.0,
+            1970.0
+          ],
+          "room": 0,
+          "scene": 81,
+          "tick": 500,
+          "yaw": 1301
+        },
+        {
+          "pos": [
+            -1178.0,
+            -17.8,
+            2526.2
+          ],
+          "room": 0,
+          "scene": 81,
+          "tick": 600,
+          "yaw": -4435
+        }
+      ],
+      "completed_draws": 1199,
+      "config": {
+        "entrance": "0x0cd",
+        "map": "hyrule",
+        "measure": "400",
+        "route_intervals": "4",
+        "scripted": "1",
+        "total": "600",
+        "warmup": "200"
+      },
+      "dropped_delta": 1,
+      "fps_index": 2,
+      "frame_avg_p95_ms": 25.830750000000002,
+      "frame_avg_p99_ms": 27.417,
+      "frames": [
+        {
+          "canonical": 300,
+          "dropped": 2,
+          "end_tick": 300,
+          "late": 0,
+          "logic": 300,
+          "missed_slots": 2,
+          "p95_ms": 25.732,
+          "p99_ms": 27.154,
+          "rejected": 0,
+          "swaps": 898,
+          "target": 60
+        },
+        {
+          "canonical": 400,
+          "dropped": 3,
+          "end_tick": 400,
+          "late": 0,
+          "logic": 400,
+          "missed_slots": 3,
+          "p95_ms": 25.881,
+          "p99_ms": 27.569,
+          "rejected": 0,
+          "swaps": 1197,
+          "target": 60
+        },
+        {
+          "canonical": 500,
+          "dropped": 3,
+          "end_tick": 500,
+          "late": 0,
+          "logic": 500,
+          "missed_slots": 3,
+          "p95_ms": 25.878,
+          "p99_ms": 27.529,
+          "rejected": 0,
+          "swaps": 1497,
+          "target": 60
+        },
+        {
+          "canonical": 600,
+          "dropped": 3,
+          "end_tick": 600,
+          "late": 0,
+          "logic": 600,
+          "missed_slots": 3,
+          "p95_ms": 25.832,
+          "p99_ms": 27.416,
+          "rejected": 0,
+          "swaps": 1797,
+          "target": 60
+        }
+      ],
+      "host_draw_hz": 59.38041584539748,
+      "host_swap_hz": 59.38041584539748,
+      "late_delta": 0,
+      "logic_hz": 19.810837211428534,
+      "map": "hyrule-field",
+      "map_key": "hyrule",
+      "measure_seconds": 20.190969,
+      "measure_updates": 400,
+      "measured_windows": 4,
+      "missed_slots_delta": 1,
+      "modes": [
+        {
+          "preset": 0,
+          "resolution": "320x240",
+          "target": 60,
+          "tick": 1
+        }
+      ],
+      "notes": [],
+      "phase_avg_p95_ms": 17.0315,
+      "phase_avg_p99_ms": 19.8515,
+      "phases": [
+        {
+          "draw_deadline_misses": 1,
+          "end_tick": 300,
+          "host_logic_hz": 19.808,
+          "host_swap_hz": 59.424,
+          "overrun_updates": 76,
+          "p95_ms": 16.993,
+          "p99_ms": 19.697
+        },
+        {
+          "draw_deadline_misses": 1,
+          "end_tick": 400,
+          "host_logic_hz": 19.799,
+          "host_swap_hz": 59.198,
+          "overrun_updates": 67,
+          "p95_ms": 17.047,
+          "p99_ms": 19.892
+        },
+        {
+          "draw_deadline_misses": 0,
+          "end_tick": 500,
+          "host_logic_hz": 19.829,
+          "host_swap_hz": 59.488,
+          "overrun_updates": 79,
+          "p95_ms": 17.034,
+          "p99_ms": 19.925
+        },
+        {
+          "draw_deadline_misses": 0,
+          "end_tick": 600,
+          "host_logic_hz": 19.804,
+          "host_swap_hz": 59.412,
+          "overrun_updates": 71,
+          "p95_ms": 17.052,
+          "p99_ms": 19.892
+        }
+      ],
+      "preset": "320x240-60",
+      "process_rc": 0,
+      "rejected_delta": 0,
+      "resolution": "320x240",
+      "resolution_index": 0,
+      "scene_expected_hex": "51",
+      "scene_label": "spot00",
+      "status": "PASS",
+      "swaps": 1199,
+      "target_hz": 60,
+      "temp_after_c": {
+        "cpu-thermal": 56.11,
+        "gpu-thermal": 55.0
+      },
+      "temp_before_c": {
+        "cpu-thermal": 53.75,
+        "gpu-thermal": 54.38
+      },
+      "timed_out": false,
+      "wall_seconds": 33.453,
+      "warmup_updates": 200,
+      "window_logic_hz": 19.809980265353623,
+      "windows": [
+        {
+          "completed_draws": 300,
+          "draw_ns": 1515327046,
+          "elapsed_ns": 5048436170,
+          "end_tick": 300,
+          "record_ns": 761379787,
+          "start_tick": 200,
+          "swap_ns": 207912255,
+          "swaps": 300,
+          "wait_ns": 2380488543
+        },
+        {
+          "completed_draws": 299,
+          "draw_ns": 1405762743,
+          "elapsed_ns": 5050875960,
+          "end_tick": 400,
+          "record_ns": 765823922,
+          "start_tick": 300,
+          "swap_ns": 247702294,
+          "swaps": 299,
+          "wait_ns": 2466590581
+        },
+        {
+          "completed_draws": 300,
+          "draw_ns": 1384998988,
+          "elapsed_ns": 5043069503,
+          "end_tick": 500,
+          "record_ns": 735253174,
+          "start_tick": 400,
+          "swap_ns": 204457458,
+          "swaps": 300,
+          "wait_ns": 2561586703
+        },
+        {
+          "completed_draws": 300,
+          "draw_ns": 1502061746,
+          "elapsed_ns": 5049460794,
+          "end_tick": 600,
+          "record_ns": 715796969,
+          "start_tick": 500,
+          "swap_ns": 229417410,
+          "swaps": 300,
+          "wait_ns": 2399811749
+        }
+      ]
+    },
+    {
+      "bench_entrance": "0x0DC",
+      "checkpoints": [
+        {
+          "pos": [
+            -2645.9,
+            138.0,
+            1063.0
+          ],
+          "room": 0,
+          "scene": 82,
+          "tick": 200,
+          "yaw": 16384
+        },
+        {
+          "pos": [
+            -1860.9,
+            101.9,
+            1063.0
+          ],
+          "room": 0,
+          "scene": 82,
+          "tick": 300,
+          "yaw": 16384
+        },
+        {
+          "pos": [
+            -1827.1,
+            102.1,
+            709.3
+          ],
+          "room": 0,
+          "scene": 82,
+          "tick": 400,
+          "yaw": 24621
+        },
+        {
+          "pos": [
+            -1680.5,
+            78.2,
+            811.2
+          ],
+          "room": 0,
+          "scene": 82,
+          "tick": 500,
+          "yaw": 29934
+        },
+        {
+          "pos": [
+            -1448.9,
+            62.0,
+            431.7
+          ],
+          "room": 0,
+          "scene": 82,
+          "tick": 600,
+          "yaw": 29147
+        }
+      ],
+      "completed_draws": 1200,
+      "config": {
+        "entrance": "0x0dc",
+        "map": "kakariko",
+        "measure": "400",
+        "route_intervals": "4",
+        "scripted": "1",
+        "total": "600",
+        "warmup": "200"
+      },
+      "dropped_delta": 0,
+      "fps_index": 2,
+      "frame_avg_p95_ms": 27.328000000000003,
+      "frame_avg_p99_ms": 28.9865,
+      "frames": [
+        {
+          "canonical": 300,
+          "dropped": 5,
+          "end_tick": 300,
+          "late": 0,
+          "logic": 300,
+          "missed_slots": 5,
+          "p95_ms": 27.199,
+          "p99_ms": 28.791,
+          "rejected": 0,
+          "swaps": 895,
+          "target": 60
+        },
+        {
+          "canonical": 400,
+          "dropped": 5,
+          "end_tick": 400,
+          "late": 0,
+          "logic": 400,
+          "missed_slots": 5,
+          "p95_ms": 27.303,
+          "p99_ms": 28.98,
+          "rejected": 0,
+          "swaps": 1195,
+          "target": 60
+        },
+        {
+          "canonical": 500,
+          "dropped": 5,
+          "end_tick": 500,
+          "late": 0,
+          "logic": 500,
+          "missed_slots": 5,
+          "p95_ms": 27.498,
+          "p99_ms": 29.189,
+          "rejected": 0,
+          "swaps": 1495,
+          "target": 60
+        },
+        {
+          "canonical": 600,
+          "dropped": 5,
+          "end_tick": 600,
+          "late": 0,
+          "logic": 600,
+          "missed_slots": 5,
+          "p95_ms": 27.312,
+          "p99_ms": 28.986,
+          "rejected": 0,
+          "swaps": 1795,
+          "target": 60
+        }
+      ],
+      "host_draw_hz": 58.82844737480158,
+      "host_swap_hz": 58.82844737480158,
+      "late_delta": 0,
+      "logic_hz": 19.611629912265904,
+      "map": "kakariko",
+      "map_key": "kakariko",
+      "measure_seconds": 20.396061,
+      "measure_updates": 400,
+      "measured_windows": 4,
+      "missed_slots_delta": 0,
+      "modes": [
+        {
+          "preset": 1,
+          "resolution": "480x360",
+          "target": 60,
+          "tick": 1
+        }
+      ],
+      "notes": [],
+      "phase_avg_p95_ms": 19.4575,
+      "phase_avg_p99_ms": 22.16725,
+      "phases": [
+        {
+          "draw_deadline_misses": 33,
+          "end_tick": 300,
+          "host_logic_hz": 19.531,
+          "host_swap_hz": 58.593,
+          "overrun_updates": 63,
+          "p95_ms": 19.454,
+          "p99_ms": 22.161
+        },
+        {
+          "draw_deadline_misses": 25,
+          "end_tick": 400,
+          "host_logic_hz": 19.574,
+          "host_swap_hz": 58.721,
+          "overrun_updates": 72,
+          "p95_ms": 19.496,
+          "p99_ms": 22.102
+        },
+        {
+          "draw_deadline_misses": 32,
+          "end_tick": 500,
+          "host_logic_hz": 19.525,
+          "host_swap_hz": 58.575,
+          "overrun_updates": 67,
+          "p95_ms": 19.517,
+          "p99_ms": 22.304
+        },
+        {
+          "draw_deadline_misses": 0,
+          "end_tick": 600,
+          "host_logic_hz": 19.811,
+          "host_swap_hz": 59.433,
+          "overrun_updates": 71,
+          "p95_ms": 19.363,
+          "p99_ms": 22.102
+        }
+      ],
+      "preset": "480x360-60",
+      "process_rc": 0,
+      "rejected_delta": 0,
+      "resolution": "480x360",
+      "resolution_index": 1,
+      "scene_expected_hex": "52",
+      "scene_label": "spot01",
+      "status": "PASS",
+      "swaps": 1200,
+      "target_hz": 60,
+      "temp_after_c": {
+        "cpu-thermal": 57.78,
+        "gpu-thermal": 56.67
+      },
+      "temp_before_c": {
+        "cpu-thermal": 55.0,
+        "gpu-thermal": 55.0
+      },
+      "timed_out": false,
+      "wall_seconds": 33.762,
+      "warmup_updates": 200,
+      "window_logic_hz": 19.60948245826719,
+      "windows": [
+        {
+          "completed_draws": 300,
+          "draw_ns": 1905317154,
+          "elapsed_ns": 5120069211,
+          "end_tick": 300,
+          "record_ns": 903422913,
+          "start_tick": 200,
+          "swap_ns": 374261127,
+          "swaps": 300,
+          "wait_ns": 1770107514
+        },
+        {
+          "completed_draws": 300,
+          "draw_ns": 1458884008,
+          "elapsed_ns": 5108909169,
+          "end_tick": 400,
+          "record_ns": 759377209,
+          "start_tick": 300,
+          "swap_ns": 339030422,
+          "swaps": 300,
+          "wait_ns": 2358344338
+        },
+        {
+          "completed_draws": 300,
+          "draw_ns": 1587713758,
+          "elapsed_ns": 5121624377,
+          "end_tick": 500,
+          "record_ns": 799956497,
+          "start_tick": 400,
+          "swap_ns": 372313677,
+          "swaps": 300,
+          "wait_ns": 2158273828
+        },
+        {
+          "completed_draws": 300,
+          "draw_ns": 1239441587,
+          "elapsed_ns": 5047691836,
+          "end_tick": 600,
+          "record_ns": 632076378,
+          "start_tick": 500,
+          "swap_ns": 233948748,
+          "swaps": 300,
+          "wait_ns": 2766398540
+        }
+      ]
+    },
+    {
+      "bench_entrance": "0x153",
+      "checkpoints": [
+        {
+          "pos": [
+            623.0,
+            947.0,
+            -1499.0
+          ],
+          "room": 0,
+          "scene": 88,
+          "tick": 200,
+          "yaw": -24940
+        },
+        {
+          "pos": [
+            482.9,
+            857.0,
+            -1622.2
+          ],
+          "room": 0,
+          "scene": 88,
+          "tick": 300,
+          "yaw": 31990
+        },
+        {
+          "pos": [
+            641.7,
+            857.0,
+            -1631.6
+          ],
+          "room": 0,
+          "scene": 88,
+          "tick": 400,
+          "yaw": 20482
+        },
+        {
+          "pos": [
+            714.3,
+            857.0,
+            -1714.2
+          ],
+          "room": 0,
+          "scene": 88,
+          "tick": 500,
+          "yaw": 18590
+        },
+        {
+          "pos": [
+            844.5,
+            857.0,
+            -1679.5
+          ],
+          "room": 0,
+          "scene": 88,
+          "tick": 600,
+          "yaw": 10502
+        }
+      ],
+      "completed_draws": 1197,
+      "config": {
+        "entrance": "0x153",
+        "map": "zoras",
+        "measure": "400",
+        "route_intervals": "4",
+        "scripted": "1",
+        "total": "600",
+        "warmup": "200"
+      },
+      "dropped_delta": 3,
+      "fps_index": 2,
+      "frame_avg_p95_ms": 26.222,
+      "frame_avg_p99_ms": 28.0275,
+      "frames": [
+        {
+          "canonical": 300,
+          "dropped": 6,
+          "end_tick": 300,
+          "late": 0,
+          "logic": 300,
+          "missed_slots": 6,
+          "p95_ms": 26.242,
+          "p99_ms": 28.141,
+          "rejected": 0,
+          "swaps": 894,
+          "target": 60
+        },
+        {
+          "canonical": 400,
+          "dropped": 8,
+          "end_tick": 400,
+          "late": 0,
+          "logic": 400,
+          "missed_slots": 8,
+          "p95_ms": 26.255,
+          "p99_ms": 28.169,
+          "rejected": 0,
+          "swaps": 1192,
+          "target": 60
+        },
+        {
+          "canonical": 500,
+          "dropped": 8,
+          "end_tick": 500,
+          "late": 0,
+          "logic": 500,
+          "missed_slots": 8,
+          "p95_ms": 26.221,
+          "p99_ms": 28.141,
+          "rejected": 0,
+          "swaps": 1492,
+          "target": 60
+        },
+        {
+          "canonical": 600,
+          "dropped": 8,
+          "end_tick": 600,
+          "late": 0,
+          "logic": 600,
+          "missed_slots": 8,
+          "p95_ms": 26.17,
+          "p99_ms": 27.659,
+          "rejected": 0,
+          "swaps": 1792,
+          "target": 60
+        }
+      ],
+      "host_draw_hz": 58.580709288568364,
+      "host_swap_hz": 58.580709288568364,
+      "late_delta": 0,
+      "logic_hz": 19.577808475781467,
+      "map": "zoras-domain",
+      "map_key": "zoras",
+      "measure_seconds": 20.431296,
+      "measure_updates": 400,
+      "measured_windows": 4,
+      "missed_slots_delta": 3,
+      "modes": [
+        {
+          "preset": 1,
+          "resolution": "480x360",
+          "target": 60,
+          "tick": 1
+        }
+      ],
+      "notes": [],
+      "phase_avg_p95_ms": 19.372500000000002,
+      "phase_avg_p99_ms": 23.23875,
+      "phases": [
+        {
+          "draw_deadline_misses": 1,
+          "end_tick": 300,
+          "host_logic_hz": 19.686,
+          "host_swap_hz": 58.862,
+          "overrun_updates": 78,
+          "p95_ms": 18.971,
+          "p99_ms": 22.841
+        },
+        {
+          "draw_deadline_misses": 1,
+          "end_tick": 400,
+          "host_logic_hz": 19.433,
+          "host_swap_hz": 57.91,
+          "overrun_updates": 55,
+          "p95_ms": 19.443,
+          "p99_ms": 23.983
+        },
+        {
+          "draw_deadline_misses": 0,
+          "end_tick": 500,
+          "host_logic_hz": 19.533,
+          "host_swap_hz": 58.6,
+          "overrun_updates": 65,
+          "p95_ms": 19.596,
+          "p99_ms": 23.209
+        },
+        {
+          "draw_deadline_misses": 0,
+          "end_tick": 600,
+          "host_logic_hz": 19.653,
+          "host_swap_hz": 58.959,
+          "overrun_updates": 71,
+          "p95_ms": 19.48,
+          "p99_ms": 22.922
+        }
+      ],
+      "preset": "480x360-60",
+      "process_rc": 0,
+      "rejected_delta": 0,
+      "resolution": "480x360",
+      "resolution_index": 1,
+      "scene_expected_hex": "58",
+      "scene_label": "spot07",
+      "status": "PASS",
+      "swaps": 1197,
+      "target_hz": 60,
+      "temp_after_c": {
+        "cpu-thermal": 59.44,
+        "gpu-thermal": 57.78
+      },
+      "temp_before_c": {
+        "cpu-thermal": 57.22,
+        "gpu-thermal": 56.11
+      },
+      "timed_out": false,
+      "wall_seconds": 33.718,
+      "warmup_updates": 200,
+      "window_logic_hz": 19.575842702946822,
+      "windows": [
+        {
+          "completed_draws": 299,
+          "draw_ns": 1174769457,
+          "elapsed_ns": 5079692919,
+          "end_tick": 300,
+          "record_ns": 800027086,
+          "start_tick": 200,
+          "swap_ns": 293995913,
+          "swaps": 299,
+          "wait_ns": 2620412373
+        },
+        {
+          "completed_draws": 298,
+          "draw_ns": 1084679156,
+          "elapsed_ns": 5145909710,
+          "end_tick": 400,
+          "record_ns": 742543084,
+          "start_tick": 300,
+          "swap_ns": 491612620,
+          "swaps": 298,
+          "wait_ns": 2610888577
+        },
+        {
+          "completed_draws": 300,
+          "draw_ns": 1034595338,
+          "elapsed_ns": 5119436295,
+          "end_tick": 500,
+          "record_ns": 724374587,
+          "start_tick": 400,
+          "swap_ns": 417895040,
+          "swaps": 300,
+          "wait_ns": 2751111132
+        },
+        {
+          "completed_draws": 300,
+          "draw_ns": 989901211,
+          "elapsed_ns": 5088308752,
+          "end_tick": 600,
+          "record_ns": 663669125,
+          "start_tick": 500,
+          "swap_ns": 313049616,
+          "swaps": 300,
+          "wait_ns": 2975975333
+        }
+      ]
+    },
+    {
+      "bench_entrance": "0x0CD",
+      "checkpoints": [
+        {
+          "pos": [
+            160.0,
+            -0.0,
+            1415.0
+          ],
+          "room": 0,
+          "scene": 81,
+          "tick": 200,
+          "yaw": -3641
+        },
+        {
+          "pos": [
+            -113.6,
+            0.0,
+            2167.8
+          ],
+          "room": 0,
+          "scene": 81,
+          "tick": 300,
+          "yaw": -3635
+        },
+        {
+          "pos": [
+            -383.1,
+            0.0,
+            1842.6
+          ],
+          "room": 0,
+          "scene": 81,
+          "tick": 400,
+          "yaw": -29018
+        },
+        {
+          "pos": [
+            -932.5,
+            0.0,
+            1970.0
+          ],
+          "room": 0,
+          "scene": 81,
+          "tick": 500,
+          "yaw": 1301
+        },
+        {
+          "pos": [
+            -1178.0,
+            -17.8,
+            2526.2
+          ],
+          "room": 0,
+          "scene": 81,
+          "tick": 600,
+          "yaw": -4435
+        }
+      ],
+      "completed_draws": 1199,
+      "config": {
+        "entrance": "0x0cd",
+        "map": "hyrule",
+        "measure": "400",
+        "route_intervals": "4",
+        "scripted": "1",
+        "total": "600",
+        "warmup": "200"
+      },
+      "dropped_delta": 1,
+      "fps_index": 2,
+      "frame_avg_p95_ms": 25.652250000000002,
+      "frame_avg_p99_ms": 27.179000000000002,
+      "frames": [
+        {
+          "canonical": 300,
+          "dropped": 2,
+          "end_tick": 300,
+          "late": 0,
+          "logic": 300,
+          "missed_slots": 2,
+          "p95_ms": 25.577,
+          "p99_ms": 26.937,
+          "rejected": 0,
+          "swaps": 898,
+          "target": 60
+        },
+        {
+          "canonical": 400,
+          "dropped": 3,
+          "end_tick": 400,
+          "late": 0,
+          "logic": 400,
+          "missed_slots": 3,
+          "p95_ms": 25.63,
+          "p99_ms": 27.288,
+          "rejected": 0,
+          "swaps": 1197,
+          "target": 60
+        },
+        {
+          "canonical": 500,
+          "dropped": 3,
+          "end_tick": 500,
+          "late": 0,
+          "logic": 500,
+          "missed_slots": 3,
+          "p95_ms": 25.715,
+          "p99_ms": 27.288,
+          "rejected": 0,
+          "swaps": 1497,
+          "target": 60
+        },
+        {
+          "canonical": 600,
+          "dropped": 3,
+          "end_tick": 600,
+          "late": 0,
+          "logic": 600,
+          "missed_slots": 3,
+          "p95_ms": 25.687,
+          "p99_ms": 27.203,
+          "rejected": 0,
+          "swaps": 1797,
+          "target": 60
+        }
+      ],
+      "host_draw_hz": 59.1456697507512,
+      "host_swap_hz": 59.1456697507512,
+      "late_delta": 0,
+      "logic_hz": 19.73243898026899,
+      "map": "hyrule-field",
+      "map_key": "hyrule",
+      "measure_seconds": 20.271189,
+      "measure_updates": 400,
+      "measured_windows": 4,
+      "missed_slots_delta": 1,
+      "modes": [
+        {
+          "preset": 1,
+          "resolution": "480x360",
+          "target": 60,
+          "tick": 1
+        }
+      ],
+      "notes": [],
+      "phase_avg_p95_ms": 18.27725,
+      "phase_avg_p99_ms": 21.121499999999997,
+      "phases": [
+        {
+          "draw_deadline_misses": 1,
+          "end_tick": 300,
+          "host_logic_hz": 19.728,
+          "host_swap_hz": 59.185,
+          "overrun_updates": 63,
+          "p95_ms": 18.266,
+          "p99_ms": 21.022
+        },
+        {
+          "draw_deadline_misses": 1,
+          "end_tick": 400,
+          "host_logic_hz": 19.708,
+          "host_swap_hz": 58.928,
+          "overrun_updates": 67,
+          "p95_ms": 18.281,
+          "p99_ms": 21.221
+        },
+        {
+          "draw_deadline_misses": 0,
+          "end_tick": 500,
+          "host_logic_hz": 19.742,
+          "host_swap_hz": 59.227,
+          "overrun_updates": 70,
+          "p95_ms": 18.281,
+          "p99_ms": 21.221
+        },
+        {
+          "draw_deadline_misses": 0,
+          "end_tick": 600,
+          "host_logic_hz": 19.748,
+          "host_swap_hz": 59.243,
+          "overrun_updates": 71,
+          "p95_ms": 18.281,
+          "p99_ms": 21.022
+        }
+      ],
+      "preset": "480x360-60",
+      "process_rc": 0,
+      "rejected_delta": 0,
+      "resolution": "480x360",
+      "resolution_index": 1,
+      "scene_expected_hex": "51",
+      "scene_label": "spot00",
+      "status": "PASS",
+      "swaps": 1199,
+      "target_hz": 60,
+      "temp_after_c": {
+        "cpu-thermal": 59.44,
+        "gpu-thermal": 58.33
+      },
+      "temp_before_c": {
+        "cpu-thermal": 57.78,
+        "gpu-thermal": 57.78
+      },
+      "timed_out": false,
+      "wall_seconds": 33.559,
+      "warmup_updates": 200,
+      "window_logic_hz": 19.731666305504987,
+      "windows": [
+        {
+          "completed_draws": 300,
+          "draw_ns": 1505702629,
+          "elapsed_ns": 5068848461,
+          "end_tick": 300,
+          "record_ns": 739656461,
+          "start_tick": 200,
+          "swap_ns": 281409329,
+          "swaps": 300,
+          "wait_ns": 2381095206
+        },
+        {
+          "completed_draws": 299,
+          "draw_ns": 1455641240,
+          "elapsed_ns": 5074017669,
+          "end_tick": 400,
+          "record_ns": 759794006,
+          "start_tick": 300,
+          "swap_ns": 277992752,
+          "swaps": 299,
+          "wait_ns": 2423726659
+        },
+        {
+          "completed_draws": 300,
+          "draw_ns": 1411732005,
+          "elapsed_ns": 5065257169,
+          "end_tick": 500,
+          "record_ns": 724569128,
+          "start_tick": 400,
+          "swap_ns": 267168119,
+          "swaps": 300,
+          "wait_ns": 2474726051
+        },
+        {
+          "completed_draws": 300,
+          "draw_ns": 1555094923,
+          "elapsed_ns": 5063859503,
+          "end_tick": 600,
+          "record_ns": 717999337,
+          "start_tick": 500,
+          "swap_ns": 240146958,
+          "swaps": 300,
+          "wait_ns": 2372137830
+        }
+      ]
+    },
+    {
+      "bench_entrance": "0x0DC",
+      "checkpoints": [
+        {
+          "pos": [
+            -2645.9,
+            138.0,
+            1063.0
+          ],
+          "room": 0,
+          "scene": 82,
+          "tick": 200,
+          "yaw": 16384
+        },
+        {
+          "pos": [
+            -1860.9,
+            101.9,
+            1063.0
+          ],
+          "room": 0,
+          "scene": 82,
+          "tick": 300,
+          "yaw": 16384
+        },
+        {
+          "pos": [
+            -1827.1,
+            102.1,
+            709.3
+          ],
+          "room": 0,
+          "scene": 82,
+          "tick": 400,
+          "yaw": 24621
+        },
+        {
+          "pos": [
+            -1680.5,
+            78.2,
+            811.2
+          ],
+          "room": 0,
+          "scene": 82,
+          "tick": 500,
+          "yaw": 29934
+        },
+        {
+          "pos": [
+            -1448.9,
+            62.0,
+            431.7
+          ],
+          "room": 0,
+          "scene": 82,
+          "tick": 600,
+          "yaw": 29147
+        }
+      ],
+      "completed_draws": 800,
+      "config": {
+        "entrance": "0x0dc",
+        "map": "kakariko",
+        "measure": "400",
+        "route_intervals": "4",
+        "scripted": "1",
+        "total": "600",
+        "warmup": "200"
+      },
+      "dropped_delta": 0,
+      "fps_index": 1,
+      "frame_avg_p95_ms": 49.4015,
+      "frame_avg_p99_ms": 50.238,
+      "frames": [
+        {
+          "canonical": 300,
+          "dropped": 2,
+          "end_tick": 300,
+          "late": 0,
+          "logic": 300,
+          "missed_slots": 2,
+          "p95_ms": 49.321,
+          "p99_ms": 50.045,
+          "rejected": 0,
+          "swaps": 449,
+          "target": 30
+        },
+        {
+          "canonical": 400,
+          "dropped": 2,
+          "end_tick": 400,
+          "late": 0,
+          "logic": 400,
+          "missed_slots": 2,
+          "p95_ms": 49.321,
+          "p99_ms": 50.205,
+          "rejected": 0,
+          "swaps": 599,
+          "target": 30
+        },
+        {
+          "canonical": 500,
+          "dropped": 2,
+          "end_tick": 500,
+          "late": 0,
+          "logic": 500,
+          "missed_slots": 2,
+          "p95_ms": 49.482,
+          "p99_ms": 50.351,
+          "rejected": 0,
+          "swaps": 749,
+          "target": 30
+        },
+        {
+          "canonical": 600,
+          "dropped": 2,
+          "end_tick": 600,
+          "late": 0,
+          "logic": 600,
+          "missed_slots": 2,
+          "p95_ms": 49.482,
+          "p99_ms": 50.351,
+          "rejected": 0,
+          "swaps": 899,
+          "target": 30
+        }
+      ],
+      "host_draw_hz": 39.83266362539885,
+      "host_swap_hz": 29.87449771904914,
+      "late_delta": 0,
+      "logic_hz": 19.919251338922276,
+      "map": "kakariko",
+      "map_key": "kakariko",
+      "measure_seconds": 20.081076,
+      "measure_updates": 400,
+      "measured_windows": 4,
+      "missed_slots_delta": 0,
+      "modes": [
+        {
+          "preset": 2,
+          "resolution": "640x480",
+          "target": 30,
+          "tick": 1
+        }
+      ],
+      "notes": [],
+      "phase_avg_p95_ms": 33.8975,
+      "phase_avg_p99_ms": 36.126000000000005,
+      "phases": [
+        {
+          "draw_deadline_misses": 0,
+          "end_tick": 300,
+          "host_logic_hz": 19.937,
+          "host_swap_hz": 29.905,
+          "overrun_updates": 44,
+          "p95_ms": 33.667,
+          "p99_ms": 35.704
+        },
+        {
+          "draw_deadline_misses": 5,
+          "end_tick": 400,
+          "host_logic_hz": 19.939,
+          "host_swap_hz": 29.909,
+          "overrun_updates": 40,
+          "p95_ms": 33.89,
+          "p99_ms": 35.826
+        },
+        {
+          "draw_deadline_misses": 6,
+          "end_tick": 500,
+          "host_logic_hz": 19.916,
+          "host_swap_hz": 29.874,
+          "overrun_updates": 40,
+          "p95_ms": 34.01,
+          "p99_ms": 36.252
+        },
+        {
+          "draw_deadline_misses": 0,
+          "end_tick": 600,
+          "host_logic_hz": 19.873,
+          "host_swap_hz": 29.81,
+          "overrun_updates": 28,
+          "p95_ms": 34.023,
+          "p99_ms": 36.722
+        }
+      ],
+      "preset": "640x480-30",
+      "process_rc": 0,
+      "rejected_delta": 0,
+      "resolution": "640x480",
+      "resolution_index": 2,
+      "scene_expected_hex": "52",
+      "scene_label": "spot01",
+      "status": "PASS",
+      "swaps": 600,
+      "target_hz": 30,
+      "temp_after_c": {
+        "cpu-thermal": 58.33,
+        "gpu-thermal": 57.78
+      },
+      "temp_before_c": {
+        "cpu-thermal": 58.33,
+        "gpu-thermal": 58.33
+      },
+      "timed_out": false,
+      "wall_seconds": 33.353,
+      "warmup_updates": 200,
+      "window_logic_hz": 19.916331812699426,
+      "windows": [
+        {
+          "completed_draws": 200,
+          "draw_ns": 1197662656,
+          "elapsed_ns": 5015917377,
+          "end_tick": 300,
+          "record_ns": 884404203,
+          "start_tick": 200,
+          "swap_ns": 83113045,
+          "swaps": 150,
+          "wait_ns": 2711015119
+        },
+        {
+          "completed_draws": 200,
+          "draw_ns": 944568330,
+          "elapsed_ns": 5015206586,
+          "end_tick": 400,
+          "record_ns": 739081583,
+          "start_tick": 300,
+          "swap_ns": 91452082,
+          "swaps": 150,
+          "wait_ns": 3059372455
+        },
+        {
+          "completed_draws": 200,
+          "draw_ns": 942684453,
+          "elapsed_ns": 5021063836,
+          "end_tick": 500,
+          "record_ns": 753186007,
+          "start_tick": 400,
+          "swap_ns": 93058293,
+          "swaps": 150,
+          "wait_ns": 3086888288
+        },
+        {
+          "completed_draws": 200,
+          "draw_ns": 793527304,
+          "elapsed_ns": 5031831877,
+          "end_tick": 600,
+          "record_ns": 580744502,
+          "start_tick": 500,
+          "swap_ns": 94982418,
+          "swaps": 150,
+          "wait_ns": 3436794089
+        }
+      ]
+    },
+    {
+      "bench_entrance": "0x153",
+      "checkpoints": [
+        {
+          "pos": [
+            623.0,
+            947.0,
+            -1499.0
+          ],
+          "room": 0,
+          "scene": 88,
+          "tick": 200,
+          "yaw": -24940
+        },
+        {
+          "pos": [
+            482.9,
+            857.0,
+            -1622.2
+          ],
+          "room": 0,
+          "scene": 88,
+          "tick": 300,
+          "yaw": 31990
+        },
+        {
+          "pos": [
+            641.7,
+            857.0,
+            -1631.6
+          ],
+          "room": 0,
+          "scene": 88,
+          "tick": 400,
+          "yaw": 20482
+        },
+        {
+          "pos": [
+            714.3,
+            857.0,
+            -1714.2
+          ],
+          "room": 0,
+          "scene": 88,
+          "tick": 500,
+          "yaw": 18590
+        },
+        {
+          "pos": [
+            844.5,
+            857.0,
+            -1679.5
+          ],
+          "room": 0,
+          "scene": 88,
+          "tick": 600,
+          "yaw": 10502
+        }
+      ],
+      "completed_draws": 797,
+      "config": {
+        "entrance": "0x153",
+        "map": "zoras",
+        "measure": "400",
+        "route_intervals": "4",
+        "scripted": "1",
+        "total": "600",
+        "warmup": "200"
+      },
+      "dropped_delta": 3,
+      "fps_index": 1,
+      "frame_avg_p95_ms": 49.76875,
+      "frame_avg_p99_ms": 51.08225,
+      "frames": [
+        {
+          "canonical": 300,
+          "dropped": 3,
+          "end_tick": 300,
+          "late": 0,
+          "logic": 300,
+          "missed_slots": 3,
+          "p95_ms": 49.752,
+          "p99_ms": 50.409,
+          "rejected": 0,
+          "swaps": 448,
+          "target": 30
+        },
+        {
+          "canonical": 400,
+          "dropped": 5,
+          "end_tick": 400,
+          "late": 0,
+          "logic": 400,
+          "missed_slots": 5,
+          "p95_ms": 49.833,
+          "p99_ms": 53.146,
+          "rejected": 0,
+          "swaps": 596,
+          "target": 30
+        },
+        {
+          "canonical": 500,
+          "dropped": 5,
+          "end_tick": 500,
+          "late": 0,
+          "logic": 500,
+          "missed_slots": 5,
+          "p95_ms": 49.752,
+          "p99_ms": 50.409,
+          "rejected": 0,
+          "swaps": 746,
+          "target": 30
+        },
+        {
+          "canonical": 600,
+          "dropped": 5,
+          "end_tick": 600,
+          "late": 0,
+          "logic": 600,
+          "missed_slots": 5,
+          "p95_ms": 49.738,
+          "p99_ms": 50.365,
+          "rejected": 0,
+          "swaps": 896,
+          "target": 30
+        }
+      ],
+      "host_draw_hz": 39.60805081923911,
+      "host_swap_hz": 29.66876579559065,
+      "late_delta": 0,
+      "logic_hz": 19.880610966960116,
+      "map": "zoras-domain",
+      "map_key": "zoras",
+      "measure_seconds": 20.120106,
+      "measure_updates": 400,
+      "measured_windows": 4,
+      "missed_slots_delta": 3,
+      "modes": [
+        {
+          "preset": 2,
+          "resolution": "640x480",
+          "target": 30,
+          "tick": 1
+        }
+      ],
+      "notes": [],
+      "phase_avg_p95_ms": 34.195,
+      "phase_avg_p99_ms": 38.0165,
+      "phases": [
+        {
+          "draw_deadline_misses": 0,
+          "end_tick": 300,
+          "host_logic_hz": 19.88,
+          "host_swap_hz": 29.621,
+          "overrun_updates": 35,
+          "p95_ms": 34.183,
+          "p99_ms": 37.839
+        },
+        {
+          "draw_deadline_misses": 0,
+          "end_tick": 400,
+          "host_logic_hz": 19.875,
+          "host_swap_hz": 29.416,
+          "overrun_updates": 37,
+          "p95_ms": 34.217,
+          "p99_ms": 38.549
+        },
+        {
+          "draw_deadline_misses": 0,
+          "end_tick": 500,
+          "host_logic_hz": 19.886,
+          "host_swap_hz": 29.829,
+          "overrun_updates": 41,
+          "p95_ms": 34.19,
+          "p99_ms": 37.839
+        },
+        {
+          "draw_deadline_misses": 0,
+          "end_tick": 600,
+          "host_logic_hz": 19.873,
+          "host_swap_hz": 29.81,
+          "overrun_updates": 40,
+          "p95_ms": 34.19,
+          "p99_ms": 37.839
+        }
+      ],
+      "preset": "640x480-30",
+      "process_rc": 0,
+      "rejected_delta": 0,
+      "resolution": "640x480",
+      "resolution_index": 2,
+      "scene_expected_hex": "58",
+      "scene_label": "spot07",
+      "status": "PASS",
+      "swaps": 597,
+      "target_hz": 30,
+      "temp_after_c": {
+        "cpu-thermal": 59.44,
+        "gpu-thermal": 58.33
+      },
+      "temp_before_c": {
+        "cpu-thermal": 57.78,
+        "gpu-thermal": 57.22
+      },
+      "timed_out": false,
+      "wall_seconds": 33.357,
+      "warmup_updates": 200,
+      "window_logic_hz": 19.87857004729692,
+      "windows": [
+        {
+          "completed_draws": 199,
+          "draw_ns": 650109830,
+          "elapsed_ns": 5030272044,
+          "end_tick": 300,
+          "record_ns": 747061292,
+          "start_tick": 200,
+          "swap_ns": 90790873,
+          "swaps": 149,
+          "wait_ns": 3409654499
+        },
+        {
+          "completed_draws": 198,
+          "draw_ns": 659002457,
+          "elapsed_ns": 5031320294,
+          "end_tick": 400,
+          "record_ns": 720373494,
+          "start_tick": 300,
+          "swap_ns": 87852335,
+          "swaps": 148,
+          "wait_ns": 3390949914
+        },
+        {
+          "completed_draws": 200,
+          "draw_ns": 611408873,
+          "elapsed_ns": 5028651544,
+          "end_tick": 500,
+          "record_ns": 692414331,
+          "start_tick": 400,
+          "swap_ns": 90976662,
+          "swaps": 150,
+          "wait_ns": 3501654625
+        },
+        {
+          "completed_draws": 200,
+          "draw_ns": 574127466,
+          "elapsed_ns": 5031927836,
+          "end_tick": 600,
+          "record_ns": 622805455,
+          "start_tick": 500,
+          "swap_ns": 89616916,
+          "swaps": 150,
+          "wait_ns": 3595935296
+        }
+      ]
+    },
+    {
+      "bench_entrance": "0x0CD",
+      "checkpoints": [
+        {
+          "pos": [
+            160.0,
+            -0.0,
+            1415.0
+          ],
+          "room": 0,
+          "scene": 81,
+          "tick": 200,
+          "yaw": -3641
+        },
+        {
+          "pos": [
+            -113.6,
+            0.0,
+            2167.8
+          ],
+          "room": 0,
+          "scene": 81,
+          "tick": 300,
+          "yaw": -3635
+        },
+        {
+          "pos": [
+            -383.1,
+            0.0,
+            1842.6
+          ],
+          "room": 0,
+          "scene": 81,
+          "tick": 400,
+          "yaw": -29018
+        },
+        {
+          "pos": [
+            -932.5,
+            0.0,
+            1970.0
+          ],
+          "room": 0,
+          "scene": 81,
+          "tick": 500,
+          "yaw": 1301
+        },
+        {
+          "pos": [
+            -1178.0,
+            -17.8,
+            2526.2
+          ],
+          "room": 0,
+          "scene": 81,
+          "tick": 600,
+          "yaw": -4435
+        }
+      ],
+      "completed_draws": 800,
+      "config": {
+        "entrance": "0x0cd",
+        "map": "hyrule",
+        "measure": "400",
+        "route_intervals": "4",
+        "scripted": "1",
+        "total": "600",
+        "warmup": "200"
+      },
+      "dropped_delta": 0,
+      "fps_index": 1,
+      "frame_avg_p95_ms": 49.58925,
+      "frame_avg_p99_ms": 50.4035,
+      "frames": [
+        {
+          "canonical": 300,
+          "dropped": 1,
+          "end_tick": 300,
+          "late": 0,
+          "logic": 300,
+          "missed_slots": 1,
+          "p95_ms": 49.51,
+          "p99_ms": 50.156,
+          "rejected": 0,
+          "swaps": 450,
+          "target": 30
+        },
+        {
+          "canonical": 400,
+          "dropped": 1,
+          "end_tick": 400,
+          "late": 0,
+          "logic": 400,
+          "missed_slots": 1,
+          "p95_ms": 49.649,
+          "p99_ms": 50.518,
+          "rejected": 0,
+          "swaps": 600,
+          "target": 30
+        },
+        {
+          "canonical": 500,
+          "dropped": 1,
+          "end_tick": 500,
+          "late": 0,
+          "logic": 500,
+          "missed_slots": 1,
+          "p95_ms": 49.619,
+          "p99_ms": 50.47,
+          "rejected": 0,
+          "swaps": 750,
+          "target": 30
+        },
+        {
+          "canonical": 600,
+          "dropped": 1,
+          "end_tick": 600,
+          "late": 0,
+          "logic": 600,
+          "missed_slots": 1,
+          "p95_ms": 49.579,
+          "p99_ms": 50.47,
+          "rejected": 0,
+          "swaps": 900,
+          "target": 30
+        }
+      ],
+      "host_draw_hz": 39.73869126146989,
+      "host_swap_hz": 29.804018446102415,
+      "late_delta": 0,
+      "logic_hz": 19.87009725220399,
+      "map": "hyrule-field",
+      "map_key": "hyrule",
+      "measure_seconds": 20.130752,
+      "measure_updates": 400,
+      "measured_windows": 4,
+      "missed_slots_delta": 0,
+      "modes": [
+        {
+          "preset": 2,
+          "resolution": "640x480",
+          "target": 30,
+          "tick": 1
+        }
+      ],
+      "notes": [],
+      "phase_avg_p95_ms": 33.840500000000006,
+      "phase_avg_p99_ms": 36.792500000000004,
+      "phases": [
+        {
+          "draw_deadline_misses": 0,
+          "end_tick": 300,
+          "host_logic_hz": 19.872,
+          "host_swap_hz": 29.809,
+          "overrun_updates": 43,
+          "p95_ms": 33.843,
+          "p99_ms": 36.51
+        },
+        {
+          "draw_deadline_misses": 1,
+          "end_tick": 400,
+          "host_logic_hz": 19.876,
+          "host_swap_hz": 29.814,
+          "overrun_updates": 38,
+          "p95_ms": 33.843,
+          "p99_ms": 36.899
+        },
+        {
+          "draw_deadline_misses": 0,
+          "end_tick": 500,
+          "host_logic_hz": 19.871,
+          "host_swap_hz": 29.806,
+          "overrun_updates": 36,
+          "p95_ms": 33.838,
+          "p99_ms": 36.862
+        },
+        {
+          "draw_deadline_misses": 0,
+          "end_tick": 600,
+          "host_logic_hz": 19.858,
+          "host_swap_hz": 29.787,
+          "overrun_updates": 46,
+          "p95_ms": 33.838,
+          "p99_ms": 36.899
+        }
+      ],
+      "preset": "640x480-30",
+      "process_rc": 0,
+      "rejected_delta": 0,
+      "resolution": "640x480",
+      "resolution_index": 2,
+      "scene_expected_hex": "51",
+      "scene_label": "spot00",
+      "status": "PASS",
+      "swaps": 600,
+      "target_hz": 30,
+      "temp_after_c": {
+        "cpu-thermal": 59.44,
+        "gpu-thermal": 58.33
+      },
+      "temp_before_c": {
+        "cpu-thermal": 58.33,
+        "gpu-thermal": 57.78
+      },
+      "timed_out": false,
+      "wall_seconds": 33.405,
+      "warmup_updates": 200,
+      "window_logic_hz": 19.869345630734944,
+      "windows": [
+        {
+          "completed_draws": 200,
+          "draw_ns": 973314414,
+          "elapsed_ns": 5032097294,
+          "end_tick": 300,
+          "record_ns": 713424253,
+          "start_tick": 200,
+          "swap_ns": 86797082,
+          "swaps": 150,
+          "wait_ns": 3125073293
+        },
+        {
+          "completed_draws": 200,
+          "draw_ns": 909800509,
+          "elapsed_ns": 5031112044,
+          "end_tick": 400,
+          "record_ns": 726203626,
+          "start_tick": 300,
+          "swap_ns": 87313913,
+          "swaps": 150,
+          "wait_ns": 3168451121
+        },
+        {
+          "completed_draws": 200,
+          "draw_ns": 884075500,
+          "elapsed_ns": 5032533044,
+          "end_tick": 500,
+          "record_ns": 693350293,
+          "start_tick": 400,
+          "swap_ns": 85791707,
+          "swaps": 150,
+          "wait_ns": 3245653837
+        },
+        {
+          "completed_draws": 200,
+          "draw_ns": 976536175,
+          "elapsed_ns": 5035771128,
+          "end_tick": 600,
+          "record_ns": 678386919,
+          "start_tick": 500,
+          "swap_ns": 85082079,
+          "swaps": 150,
+          "wait_ns": 3131859792
+        }
+      ]
+    },
+    {
+      "bench_entrance": "0x0DC",
+      "checkpoints": [
+        {
+          "pos": [
+            -2645.9,
+            138.0,
+            1063.0
+          ],
+          "room": 0,
+          "scene": 82,
+          "tick": 200,
+          "yaw": 16384
+        },
+        {
+          "pos": [
+            -1860.9,
+            101.9,
+            1063.0
+          ],
+          "room": 0,
+          "scene": 82,
+          "tick": 300,
+          "yaw": 16384
+        },
+        {
+          "pos": [
+            -1827.1,
+            102.1,
+            709.3
+          ],
+          "room": 0,
+          "scene": 82,
+          "tick": 400,
+          "yaw": 24621
+        },
+        {
+          "pos": [
+            -1680.5,
+            78.2,
+            811.2
+          ],
+          "room": 0,
+          "scene": 82,
+          "tick": 500,
+          "yaw": 29934
+        },
+        {
+          "pos": [
+            -1448.9,
+            62.0,
+            431.7
+          ],
+          "room": 0,
+          "scene": 82,
+          "tick": 600,
+          "yaw": 29147
+        }
+      ],
+      "completed_draws": 1200,
+      "config": {
+        "entrance": "0x0dc",
+        "map": "kakariko",
+        "measure": "400",
+        "route_intervals": "4",
+        "scripted": "1",
+        "total": "600",
+        "warmup": "200"
+      },
+      "dropped_delta": 0,
+      "fps_index": 2,
+      "frame_avg_p95_ms": 27.329250000000002,
+      "frame_avg_p99_ms": 29.17775,
+      "frames": [
+        {
+          "canonical": 300,
+          "dropped": 5,
+          "end_tick": 300,
+          "late": 0,
+          "logic": 300,
+          "missed_slots": 5,
+          "p95_ms": 27.375,
+          "p99_ms": 28.993,
+          "rejected": 0,
+          "swaps": 895,
+          "target": 60
+        },
+        {
+          "canonical": 400,
+          "dropped": 5,
+          "end_tick": 400,
+          "late": 0,
+          "logic": 400,
+          "missed_slots": 5,
+          "p95_ms": 27.341,
+          "p99_ms": 29.424,
+          "rejected": 0,
+          "swaps": 1195,
+          "target": 60
+        },
+        {
+          "canonical": 500,
+          "dropped": 5,
+          "end_tick": 500,
+          "late": 0,
+          "logic": 500,
+          "missed_slots": 5,
+          "p95_ms": 27.425,
+          "p99_ms": 29.269,
+          "rejected": 0,
+          "swaps": 1495,
+          "target": 60
+        },
+        {
+          "canonical": 600,
+          "dropped": 5,
+          "end_tick": 600,
+          "late": 0,
+          "logic": 600,
+          "missed_slots": 5,
+          "p95_ms": 27.176,
+          "p99_ms": 29.025,
+          "rejected": 0,
+          "swaps": 1795,
+          "target": 60
+        }
+      ],
+      "host_draw_hz": 56.161869167962486,
+      "host_swap_hz": 56.161869167962486,
+      "late_delta": 0,
+      "logic_hz": 18.724023343239903,
+      "map": "kakariko",
+      "map_key": "kakariko",
+      "measure_seconds": 21.36293,
+      "measure_updates": 400,
+      "measured_windows": 4,
+      "missed_slots_delta": 0,
+      "modes": [
+        {
+          "preset": 2,
+          "resolution": "640x480",
+          "target": 60,
+          "tick": 1
+        }
+      ],
+      "notes": [],
+      "phase_avg_p95_ms": 23.958,
+      "phase_avg_p99_ms": 26.097,
+      "phases": [
+        {
+          "draw_deadline_misses": 51,
+          "end_tick": 300,
+          "host_logic_hz": 17.645,
+          "host_swap_hz": 52.934,
+          "overrun_updates": 85,
+          "p95_ms": 24.416,
+          "p99_ms": 26.682
+        },
+        {
+          "draw_deadline_misses": 26,
+          "end_tick": 400,
+          "host_logic_hz": 18.641,
+          "host_swap_hz": 55.923,
+          "overrun_updates": 76,
+          "p95_ms": 24.164,
+          "p99_ms": 26.237
+        },
+        {
+          "draw_deadline_misses": 13,
+          "end_tick": 500,
+          "host_logic_hz": 18.964,
+          "host_swap_hz": 56.892,
+          "overrun_updates": 70,
+          "p95_ms": 23.884,
+          "p99_ms": 25.794
+        },
+        {
+          "draw_deadline_misses": 0,
+          "end_tick": 600,
+          "host_logic_hz": 19.756,
+          "host_swap_hz": 59.268,
+          "overrun_updates": 73,
+          "p95_ms": 23.368,
+          "p99_ms": 25.675
+        }
+      ],
+      "preset": "640x480-60",
+      "process_rc": 0,
+      "rejected_delta": 0,
+      "resolution": "640x480",
+      "resolution_index": 2,
+      "scene_expected_hex": "52",
+      "scene_label": "spot01",
+      "status": "PASS",
+      "swaps": 1200,
+      "target_hz": 60,
+      "temp_after_c": {
+        "cpu-thermal": 61.11,
+        "gpu-thermal": 60.55
+      },
+      "temp_before_c": {
+        "cpu-thermal": 58.33,
+        "gpu-thermal": 57.78
+      },
+      "timed_out": false,
+      "wall_seconds": 35.172,
+      "warmup_updates": 200,
+      "window_logic_hz": 18.720623055987495,
+      "windows": [
+        {
+          "completed_draws": 300,
+          "draw_ns": 1927245261,
+          "elapsed_ns": 5667396877,
+          "end_tick": 300,
+          "record_ns": 883320957,
+          "start_tick": 200,
+          "swap_ns": 1443091992,
+          "swaps": 300,
+          "wait_ns": 1103664925
+        },
+        {
+          "completed_draws": 300,
+          "draw_ns": 1471894085,
+          "elapsed_ns": 5364500461,
+          "end_tick": 400,
+          "record_ns": 751533414,
+          "start_tick": 300,
+          "swap_ns": 849177002,
+          "swaps": 300,
+          "wait_ns": 2069963280
+        },
+        {
+          "completed_draws": 300,
+          "draw_ns": 1517291996,
+          "elapsed_ns": 5273182253,
+          "end_tick": 500,
+          "record_ns": 758400123,
+          "start_tick": 400,
+          "swap_ns": 648284876,
+          "swaps": 300,
+          "wait_ns": 2121868288
+        },
+        {
+          "completed_draws": 300,
+          "draw_ns": 1157595547,
+          "elapsed_ns": 5061730627,
+          "end_tick": 600,
+          "record_ns": 598721960,
+          "start_tick": 500,
+          "swap_ns": 230765214,
+          "swaps": 300,
+          "wait_ns": 2919379174
+        }
+      ]
+    },
+    {
+      "bench_entrance": "0x153",
+      "checkpoints": [
+        {
+          "pos": [
+            623.0,
+            947.0,
+            -1499.0
+          ],
+          "room": 0,
+          "scene": 88,
+          "tick": 200,
+          "yaw": -24940
+        },
+        {
+          "pos": [
+            482.9,
+            857.0,
+            -1622.2
+          ],
+          "room": 0,
+          "scene": 88,
+          "tick": 300,
+          "yaw": 31990
+        },
+        {
+          "pos": [
+            641.7,
+            857.0,
+            -1631.6
+          ],
+          "room": 0,
+          "scene": 88,
+          "tick": 400,
+          "yaw": 20482
+        },
+        {
+          "pos": [
+            714.3,
+            857.0,
+            -1714.2
+          ],
+          "room": 0,
+          "scene": 88,
+          "tick": 500,
+          "yaw": 18590
+        },
+        {
+          "pos": [
+            844.5,
+            857.0,
+            -1679.5
+          ],
+          "room": 0,
+          "scene": 88,
+          "tick": 600,
+          "yaw": 10502
+        }
+      ],
+      "completed_draws": 1197,
+      "config": {
+        "entrance": "0x153",
+        "map": "zoras",
+        "measure": "400",
+        "route_intervals": "4",
+        "scripted": "1",
+        "total": "600",
+        "warmup": "200"
+      },
+      "dropped_delta": 3,
+      "fps_index": 2,
+      "frame_avg_p95_ms": 31.237499999999997,
+      "frame_avg_p99_ms": 37.30825,
+      "frames": [
+        {
+          "canonical": 300,
+          "dropped": 6,
+          "end_tick": 300,
+          "late": 0,
+          "logic": 300,
+          "missed_slots": 6,
+          "p95_ms": 28.135,
+          "p99_ms": 35.42,
+          "rejected": 0,
+          "swaps": 894,
+          "target": 60
+        },
+        {
+          "canonical": 400,
+          "dropped": 8,
+          "end_tick": 400,
+          "late": 0,
+          "logic": 400,
+          "missed_slots": 8,
+          "p95_ms": 30.624,
+          "p99_ms": 36.987,
+          "rejected": 0,
+          "swaps": 1192,
+          "target": 60
+        },
+        {
+          "canonical": 500,
+          "dropped": 8,
+          "end_tick": 500,
+          "late": 0,
+          "logic": 500,
+          "missed_slots": 8,
+          "p95_ms": 32.998,
+          "p99_ms": 38.273,
+          "rejected": 0,
+          "swaps": 1492,
+          "target": 60
+        },
+        {
+          "canonical": 600,
+          "dropped": 8,
+          "end_tick": 600,
+          "late": 0,
+          "logic": 600,
+          "missed_slots": 8,
+          "p95_ms": 33.193,
+          "p99_ms": 38.553,
+          "rejected": 0,
+          "swaps": 1792,
+          "target": 60
+        }
+      ],
+      "host_draw_hz": 51.06225602524991,
+      "host_swap_hz": 51.06225602524991,
+      "late_delta": 0,
+      "logic_hz": 17.068792482357587,
+      "map": "zoras-domain",
+      "map_key": "zoras",
+      "measure_seconds": 23.434581,
+      "measure_updates": 400,
+      "measured_windows": 4,
+      "missed_slots_delta": 3,
+      "modes": [
+        {
+          "preset": 2,
+          "resolution": "640x480",
+          "target": 60,
+          "tick": 1
+        }
+      ],
+      "notes": [],
+      "phase_avg_p95_ms": 26.471,
+      "phase_avg_p99_ms": 31.39125,
+      "phases": [
+        {
+          "draw_deadline_misses": 2,
+          "end_tick": 300,
+          "host_logic_hz": 18.694,
+          "host_swap_hz": 55.896,
+          "overrun_updates": 51,
+          "p95_ms": 24.974,
+          "p99_ms": 27.224
+        },
+        {
+          "draw_deadline_misses": 33,
+          "end_tick": 400,
+          "host_logic_hz": 16.53,
+          "host_swap_hz": 49.259,
+          "overrun_updates": 85,
+          "p95_ms": 26.956,
+          "p99_ms": 33.059
+        },
+        {
+          "draw_deadline_misses": 13,
+          "end_tick": 500,
+          "host_logic_hz": 16.018,
+          "host_swap_hz": 48.055,
+          "overrun_updates": 99,
+          "p95_ms": 26.975,
+          "p99_ms": 33.181
+        },
+        {
+          "draw_deadline_misses": 4,
+          "end_tick": 600,
+          "host_logic_hz": 17.241,
+          "host_swap_hz": 51.722,
+          "overrun_updates": 83,
+          "p95_ms": 26.979,
+          "p99_ms": 32.101
+        }
+      ],
+      "preset": "640x480-60",
+      "process_rc": 0,
+      "rejected_delta": 0,
+      "resolution": "640x480",
+      "resolution_index": 2,
+      "scene_expected_hex": "58",
+      "scene_label": "spot07",
+      "status": "PASS",
+      "swaps": 1197,
+      "target_hz": 60,
+      "temp_after_c": {
+        "cpu-thermal": 62.78,
+        "gpu-thermal": 61.67
+      },
+      "temp_before_c": {
+        "cpu-thermal": 59.44,
+        "gpu-thermal": 60.0
+      },
+      "timed_out": false,
+      "wall_seconds": 37.374,
+      "warmup_updates": 200,
+      "window_logic_hz": 17.06341053475352,
+      "windows": [
+        {
+          "completed_draws": 299,
+          "draw_ns": 1012379085,
+          "elapsed_ns": 5349228795,
+          "end_tick": 300,
+          "record_ns": 762617918,
+          "start_tick": 200,
+          "swap_ns": 937168466,
+          "swaps": 299,
+          "wait_ns": 2388708001
+        },
+        {
+          "completed_draws": 298,
+          "draw_ns": 1065315708,
+          "elapsed_ns": 6049634502,
+          "end_tick": 400,
+          "record_ns": 759047331,
+          "start_tick": 300,
+          "swap_ns": 2339259422,
+          "swaps": 298,
+          "wait_ns": 1426935710
+        },
+        {
+          "completed_draws": 300,
+          "draw_ns": 985103584,
+          "elapsed_ns": 6242899837,
+          "end_tick": 500,
+          "record_ns": 723494338,
+          "start_tick": 400,
+          "swap_ns": 2513527328,
+          "swaps": 300,
+          "wait_ns": 1487952968
+        },
+        {
+          "completed_draws": 300,
+          "draw_ns": 885558030,
+          "elapsed_ns": 5800209336,
+          "end_tick": 600,
+          "record_ns": 632924545,
+          "start_tick": 500,
+          "swap_ns": 1809288831,
+          "swaps": 300,
+          "wait_ns": 2125733756
+        }
+      ]
+    },
+    {
+      "bench_entrance": "0x0CD",
+      "checkpoints": [
+        {
+          "pos": [
+            160.0,
+            -0.0,
+            1415.0
+          ],
+          "room": 0,
+          "scene": 81,
+          "tick": 200,
+          "yaw": -3641
+        },
+        {
+          "pos": [
+            -113.6,
+            0.0,
+            2167.8
+          ],
+          "room": 0,
+          "scene": 81,
+          "tick": 300,
+          "yaw": -3635
+        },
+        {
+          "pos": [
+            -383.1,
+            0.0,
+            1842.6
+          ],
+          "room": 0,
+          "scene": 81,
+          "tick": 400,
+          "yaw": -29018
+        },
+        {
+          "pos": [
+            -932.5,
+            0.0,
+            1970.0
+          ],
+          "room": 0,
+          "scene": 81,
+          "tick": 500,
+          "yaw": 1301
+        },
+        {
+          "pos": [
+            -1178.0,
+            -17.8,
+            2526.2
+          ],
+          "room": 0,
+          "scene": 81,
+          "tick": 600,
+          "yaw": -4435
+        }
+      ],
+      "completed_draws": 1200,
+      "config": {
+        "entrance": "0x0cd",
+        "map": "hyrule",
+        "measure": "400",
+        "route_intervals": "4",
+        "scripted": "1",
+        "total": "600",
+        "warmup": "200"
+      },
+      "dropped_delta": 0,
+      "fps_index": 2,
+      "frame_avg_p95_ms": 26.16125,
+      "frame_avg_p99_ms": 29.1285,
+      "frames": [
+        {
+          "canonical": 300,
+          "dropped": 2,
+          "end_tick": 300,
+          "late": 0,
+          "logic": 300,
+          "missed_slots": 2,
+          "p95_ms": 25.875,
+          "p99_ms": 27.308,
+          "rejected": 0,
+          "swaps": 898,
+          "target": 60
+        },
+        {
+          "canonical": 400,
+          "dropped": 2,
+          "end_tick": 400,
+          "late": 0,
+          "logic": 400,
+          "missed_slots": 2,
+          "p95_ms": 26.268,
+          "p99_ms": 29.772,
+          "rejected": 0,
+          "swaps": 1198,
+          "target": 60
+        },
+        {
+          "canonical": 500,
+          "dropped": 2,
+          "end_tick": 500,
+          "late": 0,
+          "logic": 500,
+          "missed_slots": 2,
+          "p95_ms": 26.343,
+          "p99_ms": 29.785,
+          "rejected": 0,
+          "swaps": 1498,
+          "target": 60
+        },
+        {
+          "canonical": 600,
+          "dropped": 2,
+          "end_tick": 600,
+          "late": 0,
+          "logic": 600,
+          "missed_slots": 2,
+          "p95_ms": 26.159,
+          "p99_ms": 29.649,
+          "rejected": 0,
+          "swaps": 1798,
+          "target": 60
+        }
+      ],
+      "host_draw_hz": 56.94767449887769,
+      "host_swap_hz": 56.94767449887769,
+      "late_delta": 0,
+      "logic_hz": 18.988054425080637,
+      "map": "hyrule-field",
+      "map_key": "hyrule",
+      "measure_seconds": 21.065876,
+      "measure_updates": 400,
+      "measured_windows": 4,
+      "missed_slots_delta": 0,
+      "modes": [
+        {
+          "preset": 2,
+          "resolution": "640x480",
+          "target": 60,
+          "tick": 1
+        }
+      ],
+      "notes": [],
+      "phase_avg_p95_ms": 22.86025,
+      "phase_avg_p99_ms": 26.31575,
+      "phases": [
+        {
+          "draw_deadline_misses": 2,
+          "end_tick": 300,
+          "host_logic_hz": 19.009,
+          "host_swap_hz": 57.027,
+          "overrun_updates": 50,
+          "p95_ms": 22.812,
+          "p99_ms": 24.59
+        },
+        {
+          "draw_deadline_misses": 10,
+          "end_tick": 400,
+          "host_logic_hz": 18.687,
+          "host_swap_hz": 56.062,
+          "overrun_updates": 66,
+          "p95_ms": 22.874,
+          "p99_ms": 26.88
+        },
+        {
+          "draw_deadline_misses": 5,
+          "end_tick": 500,
+          "host_logic_hz": 18.862,
+          "host_swap_hz": 56.585,
+          "overrun_updates": 57,
+          "p95_ms": 22.882,
+          "p99_ms": 26.913
+        },
+        {
+          "draw_deadline_misses": 0,
+          "end_tick": 600,
+          "host_logic_hz": 19.386,
+          "host_swap_hz": 58.159,
+          "overrun_updates": 55,
+          "p95_ms": 22.873,
+          "p99_ms": 26.88
+        }
+      ],
+      "preset": "640x480-60",
+      "process_rc": 0,
+      "rejected_delta": 0,
+      "resolution": "640x480",
+      "resolution_index": 2,
+      "scene_expected_hex": "51",
+      "scene_label": "spot00",
+      "status": "PASS",
+      "swaps": 1200,
+      "target_hz": 60,
+      "temp_after_c": {
+        "cpu-thermal": 63.33,
+        "gpu-thermal": 62.22
+      },
+      "temp_before_c": {
+        "cpu-thermal": 61.67,
+        "gpu-thermal": 60.55
+      },
+      "timed_out": false,
+      "wall_seconds": 34.568,
+      "warmup_updates": 200,
+      "window_logic_hz": 18.982558166292563,
+      "windows": [
+        {
+          "completed_draws": 300,
+          "draw_ns": 1492330304,
+          "elapsed_ns": 5260704169,
+          "end_tick": 300,
+          "record_ns": 725443543,
+          "start_tick": 200,
+          "swap_ns": 734648835,
+          "swaps": 300,
+          "wait_ns": 2099120627
+        },
+        {
+          "completed_draws": 300,
+          "draw_ns": 1412605535,
+          "elapsed_ns": 5351195794,
+          "end_tick": 400,
+          "record_ns": 742020416,
+          "start_tick": 300,
+          "swap_ns": 884140820,
+          "swaps": 300,
+          "wait_ns": 2062082459
+        },
+        {
+          "completed_draws": 300,
+          "draw_ns": 1387662206,
+          "elapsed_ns": 5301799128,
+          "end_tick": 500,
+          "record_ns": 715104836,
+          "start_tick": 400,
+          "swap_ns": 810807655,
+          "swaps": 300,
+          "wait_ns": 2163840302
+        },
+        {
+          "completed_draws": 300,
+          "draw_ns": 1519416796,
+          "elapsed_ns": 5158276377,
+          "end_tick": 600,
+          "record_ns": 693539879,
+          "start_tick": 500,
+          "swap_ns": 505423917,
+          "swaps": 300,
+          "wait_ns": 2269332041
+        }
+      ]
+    },
+    {
+      "bench_entrance": "0x0DC",
+      "checkpoints": [
+        {
+          "pos": [
+            -2645.9,
+            138.0,
+            1063.0
+          ],
+          "room": 0,
+          "scene": 82,
+          "tick": 200,
+          "yaw": 16384
+        },
+        {
+          "pos": [
+            -1860.9,
+            101.9,
+            1063.0
+          ],
+          "room": 0,
+          "scene": 82,
+          "tick": 300,
+          "yaw": 16384
+        },
+        {
+          "pos": [
+            -1827.1,
+            102.1,
+            709.3
+          ],
+          "room": 0,
+          "scene": 82,
+          "tick": 400,
+          "yaw": 24621
+        },
+        {
+          "pos": [
+            -1680.5,
+            78.2,
+            811.2
+          ],
+          "room": 0,
+          "scene": 82,
+          "tick": 500,
+          "yaw": 29934
+        },
+        {
+          "pos": [
+            -1448.9,
+            62.0,
+            431.7
+          ],
+          "room": 0,
+          "scene": 82,
+          "tick": 600,
+          "yaw": 29147
+        }
+      ],
+      "completed_draws": 400,
+      "config": {
+        "entrance": "0x0dc",
+        "map": "kakariko",
+        "measure": "400",
+        "route_intervals": "4",
+        "scripted": "1",
+        "total": "600",
+        "warmup": "200"
+      },
+      "dropped_delta": 0,
+      "fps_index": 0,
+      "frame_avg_p95_ms": 52.461,
+      "frame_avg_p99_ms": 55.269999999999996,
+      "frames": [
+        {
+          "canonical": 300,
+          "dropped": 0,
+          "end_tick": 300,
+          "late": 0,
+          "logic": 300,
+          "missed_slots": 0,
+          "p95_ms": 52.169,
+          "p99_ms": 55.226,
+          "rejected": 0,
+          "swaps": 300,
+          "target": 20
+        },
+        {
+          "canonical": 400,
+          "dropped": 0,
+          "end_tick": 400,
+          "late": 0,
+          "logic": 400,
+          "missed_slots": 0,
+          "p95_ms": 52.653,
+          "p99_ms": 55.411,
+          "rejected": 0,
+          "swaps": 400,
+          "target": 20
+        },
+        {
+          "canonical": 500,
+          "dropped": 0,
+          "end_tick": 500,
+          "late": 0,
+          "logic": 500,
+          "missed_slots": 0,
+          "p95_ms": 52.605,
+          "p99_ms": 55.226,
+          "rejected": 0,
+          "swaps": 500,
+          "target": 20
+        },
+        {
+          "canonical": 600,
+          "dropped": 0,
+          "end_tick": 600,
+          "late": 0,
+          "logic": 600,
+          "missed_slots": 0,
+          "p95_ms": 52.417,
+          "p99_ms": 55.217,
+          "rejected": 0,
+          "swaps": 600,
+          "target": 20
+        }
+      ],
+      "host_draw_hz": 19.847730681255875,
+      "host_swap_hz": 19.847730681255875,
+      "late_delta": 0,
+      "logic_hz": 19.851396416703835,
+      "map": "kakariko",
+      "map_key": "kakariko",
+      "measure_seconds": 20.149716,
+      "measure_updates": 400,
+      "measured_windows": 4,
+      "missed_slots_delta": 0,
+      "modes": [
+        {
+          "preset": 3,
+          "resolution": "1024x768",
+          "target": 20,
+          "tick": 1
+        }
+      ],
+      "notes": [],
+      "phase_avg_p95_ms": 52.996,
+      "phase_avg_p99_ms": 55.12425,
+      "phases": [
+        {
+          "draw_deadline_misses": 0,
+          "end_tick": 300,
+          "host_logic_hz": 19.858,
+          "host_swap_hz": 19.858,
+          "overrun_updates": 94,
+          "p95_ms": 52.996,
+          "p99_ms": 55.263
+        },
+        {
+          "draw_deadline_misses": 0,
+          "end_tick": 400,
+          "host_logic_hz": 19.847,
+          "host_swap_hz": 19.847,
+          "overrun_updates": 95,
+          "p95_ms": 52.996,
+          "p99_ms": 55.088
+        },
+        {
+          "draw_deadline_misses": 0,
+          "end_tick": 500,
+          "host_logic_hz": 19.839,
+          "host_swap_hz": 19.839,
+          "overrun_updates": 93,
+          "p95_ms": 52.996,
+          "p99_ms": 55.088
+        },
+        {
+          "draw_deadline_misses": 0,
+          "end_tick": 600,
+          "host_logic_hz": 19.848,
+          "host_swap_hz": 19.848,
+          "overrun_updates": 89,
+          "p95_ms": 52.996,
+          "p99_ms": 55.058
+        }
+      ],
+      "preset": "1024x768-20",
+      "process_rc": 0,
+      "rejected_delta": 0,
+      "resolution": "1024x768",
+      "resolution_index": 3,
+      "scene_expected_hex": "52",
+      "scene_label": "spot01",
+      "status": "PASS",
+      "swaps": 400,
+      "target_hz": 20,
+      "temp_after_c": {
+        "cpu-thermal": 61.11,
+        "gpu-thermal": 60.55
+      },
+      "temp_before_c": {
+        "cpu-thermal": 61.67,
+        "gpu-thermal": 61.67
+      },
+      "timed_out": false,
+      "wall_seconds": 33.446,
+      "warmup_updates": 200,
+      "window_logic_hz": 19.847730681255875,
+      "windows": [
+        {
+          "completed_draws": 100,
+          "draw_ns": 604524954,
+          "elapsed_ns": 5035854836,
+          "end_tick": 300,
+          "record_ns": 949970000,
+          "start_tick": 200,
+          "swap_ns": 60681245,
+          "swaps": 100,
+          "wait_ns": 3264883131
+        },
+        {
+          "completed_draws": 100,
+          "draw_ns": 445767877,
+          "elapsed_ns": 5038609044,
+          "end_tick": 400,
+          "record_ns": 809117752,
+          "start_tick": 300,
+          "swap_ns": 57083547,
+          "swaps": 100,
+          "wait_ns": 3561495880
+        },
+        {
+          "completed_draws": 100,
+          "draw_ns": 468739251,
+          "elapsed_ns": 5040645460,
+          "end_tick": 500,
+          "record_ns": 820978376,
+          "start_tick": 400,
+          "swap_ns": 58075213,
+          "swaps": 100,
+          "wait_ns": 3582898085
+        },
+        {
+          "completed_draws": 100,
+          "draw_ns": 337002460,
+          "elapsed_ns": 5038328170,
+          "end_tick": 600,
+          "record_ns": 633729540,
+          "start_tick": 500,
+          "swap_ns": 59137747,
+          "swaps": 100,
+          "wait_ns": 3897257004
+        }
+      ]
+    },
+    {
+      "bench_entrance": "0x153",
+      "checkpoints": [
+        {
+          "pos": [
+            623.0,
+            947.0,
+            -1499.0
+          ],
+          "room": 0,
+          "scene": 88,
+          "tick": 200,
+          "yaw": -24940
+        },
+        {
+          "pos": [
+            482.9,
+            857.0,
+            -1622.2
+          ],
+          "room": 0,
+          "scene": 88,
+          "tick": 300,
+          "yaw": 31990
+        },
+        {
+          "pos": [
+            641.7,
+            857.0,
+            -1631.6
+          ],
+          "room": 0,
+          "scene": 88,
+          "tick": 400,
+          "yaw": 20482
+        },
+        {
+          "pos": [
+            714.3,
+            857.0,
+            -1714.2
+          ],
+          "room": 0,
+          "scene": 88,
+          "tick": 500,
+          "yaw": 18590
+        },
+        {
+          "pos": [
+            844.5,
+            857.0,
+            -1679.5
+          ],
+          "room": 0,
+          "scene": 88,
+          "tick": 600,
+          "yaw": 10502
+        }
+      ],
+      "completed_draws": 400,
+      "config": {
+        "entrance": "0x153",
+        "map": "zoras",
+        "measure": "400",
+        "route_intervals": "4",
+        "scripted": "1",
+        "total": "600",
+        "warmup": "200"
+      },
+      "dropped_delta": 0,
+      "fps_index": 0,
+      "frame_avg_p95_ms": 52.256750000000004,
+      "frame_avg_p99_ms": 58.068,
+      "frames": [
+        {
+          "canonical": 300,
+          "dropped": 0,
+          "end_tick": 300,
+          "late": 0,
+          "logic": 300,
+          "missed_slots": 0,
+          "p95_ms": 52.273,
+          "p99_ms": 58.046,
+          "rejected": 0,
+          "swaps": 300,
+          "target": 20
+        },
+        {
+          "canonical": 400,
+          "dropped": 0,
+          "end_tick": 400,
+          "late": 0,
+          "logic": 400,
+          "missed_slots": 0,
+          "p95_ms": 52.273,
+          "p99_ms": 58.401,
+          "rejected": 0,
+          "swaps": 400,
+          "target": 20
+        },
+        {
+          "canonical": 500,
+          "dropped": 0,
+          "end_tick": 500,
+          "late": 0,
+          "logic": 500,
+          "missed_slots": 0,
+          "p95_ms": 52.273,
+          "p99_ms": 58.046,
+          "rejected": 0,
+          "swaps": 500,
+          "target": 20
+        },
+        {
+          "canonical": 600,
+          "dropped": 0,
+          "end_tick": 600,
+          "late": 0,
+          "logic": 600,
+          "missed_slots": 0,
+          "p95_ms": 52.208,
+          "p99_ms": 57.779,
+          "rejected": 0,
+          "swaps": 600,
+          "target": 20
+        }
+      ],
+      "host_draw_hz": 19.855576073391205,
+      "host_swap_hz": 19.855576073391205,
+      "late_delta": 0,
+      "logic_hz": 19.857542979541915,
+      "map": "zoras-domain",
+      "map_key": "zoras",
+      "measure_seconds": 20.143479,
+      "measure_updates": 400,
+      "measured_windows": 4,
+      "missed_slots_delta": 0,
+      "modes": [
+        {
+          "preset": 3,
+          "resolution": "1024x768",
+          "target": 20,
+          "tick": 1
+        }
+      ],
+      "notes": [],
+      "phase_avg_p95_ms": 52.71575,
+      "phase_avg_p99_ms": 54.66525,
+      "phases": [
+        {
+          "draw_deadline_misses": 0,
+          "end_tick": 300,
+          "host_logic_hz": 19.858,
+          "host_swap_hz": 19.858,
+          "overrun_updates": 91,
+          "p95_ms": 52.698,
+          "p99_ms": 54.9
+        },
+        {
+          "draw_deadline_misses": 0,
+          "end_tick": 400,
+          "host_logic_hz": 19.864,
+          "host_swap_hz": 19.864,
+          "overrun_updates": 94,
+          "p95_ms": 52.698,
+          "p99_ms": 54.587
+        },
+        {
+          "draw_deadline_misses": 0,
+          "end_tick": 500,
+          "host_logic_hz": 19.857,
+          "host_swap_hz": 19.857,
+          "overrun_updates": 88,
+          "p95_ms": 52.714,
+          "p99_ms": 54.587
+        },
+        {
+          "draw_deadline_misses": 0,
+          "end_tick": 600,
+          "host_logic_hz": 19.843,
+          "host_swap_hz": 19.843,
+          "overrun_updates": 94,
+          "p95_ms": 52.753,
+          "p99_ms": 54.587
+        }
+      ],
+      "preset": "1024x768-20",
+      "process_rc": 0,
+      "rejected_delta": 0,
+      "resolution": "1024x768",
+      "resolution_index": 3,
+      "scene_expected_hex": "58",
+      "scene_label": "spot07",
+      "status": "PASS",
+      "swaps": 400,
+      "target_hz": 20,
+      "temp_after_c": {
+        "cpu-thermal": 62.22,
+        "gpu-thermal": 61.11
+      },
+      "temp_before_c": {
+        "cpu-thermal": 60.0,
+        "gpu-thermal": 60.0
+      },
+      "timed_out": false,
+      "wall_seconds": 33.402,
+      "warmup_updates": 200,
+      "window_logic_hz": 19.855576073391205,
+      "windows": [
+        {
+          "completed_draws": 100,
+          "draw_ns": 317367457,
+          "elapsed_ns": 5035799127,
+          "end_tick": 300,
+          "record_ns": 790799622,
+          "start_tick": 200,
+          "swap_ns": 56097420,
+          "swaps": 100,
+          "wait_ns": 3726044881
+        },
+        {
+          "completed_draws": 100,
+          "draw_ns": 319033751,
+          "elapsed_ns": 5034163753,
+          "end_tick": 400,
+          "record_ns": 747247963,
+          "start_tick": 300,
+          "swap_ns": 50564795,
+          "swaps": 100,
+          "wait_ns": 3775819249
+        },
+        {
+          "completed_draws": 100,
+          "draw_ns": 306757501,
+          "elapsed_ns": 5035884002,
+          "end_tick": 500,
+          "record_ns": 730788623,
+          "start_tick": 400,
+          "swap_ns": 52552209,
+          "swaps": 100,
+          "wait_ns": 3785572297
+        },
+        {
+          "completed_draws": 100,
+          "draw_ns": 280831540,
+          "elapsed_ns": 5039627544,
+          "end_tick": 600,
+          "record_ns": 663289081,
+          "start_tick": 500,
+          "swap_ns": 55844832,
+          "swaps": 100,
+          "wait_ns": 3901617419
+        }
+      ]
+    },
+    {
+      "bench_entrance": "0x0CD",
+      "checkpoints": [
+        {
+          "pos": [
+            160.0,
+            -0.0,
+            1415.0
+          ],
+          "room": 0,
+          "scene": 81,
+          "tick": 200,
+          "yaw": -3641
+        },
+        {
+          "pos": [
+            -113.6,
+            0.0,
+            2167.8
+          ],
+          "room": 0,
+          "scene": 81,
+          "tick": 300,
+          "yaw": -3635
+        },
+        {
+          "pos": [
+            -383.1,
+            0.0,
+            1842.6
+          ],
+          "room": 0,
+          "scene": 81,
+          "tick": 400,
+          "yaw": -29018
+        },
+        {
+          "pos": [
+            -932.5,
+            0.0,
+            1970.0
+          ],
+          "room": 0,
+          "scene": 81,
+          "tick": 500,
+          "yaw": 1301
+        },
+        {
+          "pos": [
+            -1178.0,
+            -17.8,
+            2526.2
+          ],
+          "room": 0,
+          "scene": 81,
+          "tick": 600,
+          "yaw": -4435
+        }
+      ],
+      "completed_draws": 400,
+      "config": {
+        "entrance": "0x0cd",
+        "map": "hyrule",
+        "measure": "400",
+        "route_intervals": "4",
+        "scripted": "1",
+        "total": "600",
+        "warmup": "200"
+      },
+      "dropped_delta": 0,
+      "fps_index": 0,
+      "frame_avg_p95_ms": 52.161249999999995,
+      "frame_avg_p99_ms": 55.56075,
+      "frames": [
+        {
+          "canonical": 300,
+          "dropped": 0,
+          "end_tick": 300,
+          "late": 0,
+          "logic": 300,
+          "missed_slots": 0,
+          "p95_ms": 51.983,
+          "p99_ms": 55.732,
+          "rejected": 0,
+          "swaps": 300,
+          "target": 20
+        },
+        {
+          "canonical": 400,
+          "dropped": 0,
+          "end_tick": 400,
+          "late": 0,
+          "logic": 400,
+          "missed_slots": 0,
+          "p95_ms": 52.217,
+          "p99_ms": 55.695,
+          "rejected": 0,
+          "swaps": 400,
+          "target": 20
+        },
+        {
+          "canonical": 500,
+          "dropped": 0,
+          "end_tick": 500,
+          "late": 0,
+          "logic": 500,
+          "missed_slots": 0,
+          "p95_ms": 52.217,
+          "p99_ms": 55.595,
+          "rejected": 0,
+          "swaps": 500,
+          "target": 20
+        },
+        {
+          "canonical": 600,
+          "dropped": 0,
+          "end_tick": 600,
+          "late": 0,
+          "logic": 600,
+          "missed_slots": 0,
+          "p95_ms": 52.228,
+          "p99_ms": 55.221,
+          "rejected": 0,
+          "swaps": 600,
+          "target": 20
+        }
+      ],
+      "host_draw_hz": 19.849722332543738,
+      "host_swap_hz": 19.849722332543738,
+      "late_delta": 0,
+      "logic_hz": 19.850685131509298,
+      "map": "hyrule-field",
+      "map_key": "hyrule",
+      "measure_seconds": 20.150438,
+      "measure_updates": 400,
+      "measured_windows": 4,
+      "missed_slots_delta": 0,
+      "modes": [
+        {
+          "preset": 3,
+          "resolution": "1024x768",
+          "target": 20,
+          "tick": 1
+        }
+      ],
+      "notes": [],
+      "phase_avg_p95_ms": 52.68175,
+      "phase_avg_p99_ms": 53.3695,
+      "phases": [
+        {
+          "draw_deadline_misses": 0,
+          "end_tick": 300,
+          "host_logic_hz": 19.848,
+          "host_swap_hz": 19.848,
+          "overrun_updates": 95,
+          "p95_ms": 52.623,
+          "p99_ms": 53.179
+        },
+        {
+          "draw_deadline_misses": 0,
+          "end_tick": 400,
+          "host_logic_hz": 19.851,
+          "host_swap_hz": 19.851,
+          "overrun_updates": 99,
+          "p95_ms": 52.623,
+          "p99_ms": 53.318
+        },
+        {
+          "draw_deadline_misses": 0,
+          "end_tick": 500,
+          "host_logic_hz": 19.854,
+          "host_swap_hz": 19.854,
+          "overrun_updates": 90,
+          "p95_ms": 52.715,
+          "p99_ms": 53.393
+        },
+        {
+          "draw_deadline_misses": 0,
+          "end_tick": 600,
+          "host_logic_hz": 19.846,
+          "host_swap_hz": 19.846,
+          "overrun_updates": 94,
+          "p95_ms": 52.766,
+          "p99_ms": 53.588
+        }
+      ],
+      "preset": "1024x768-20",
+      "process_rc": 0,
+      "rejected_delta": 0,
+      "resolution": "1024x768",
+      "resolution_index": 3,
+      "scene_expected_hex": "51",
+      "scene_label": "spot00",
+      "status": "PASS",
+      "swaps": 400,
+      "target_hz": 20,
+      "temp_after_c": {
+        "cpu-thermal": 62.22,
+        "gpu-thermal": 61.11
+      },
+      "temp_before_c": {
+        "cpu-thermal": 60.55,
+        "gpu-thermal": 60.55
+      },
+      "timed_out": false,
+      "wall_seconds": 33.451,
+      "warmup_updates": 200,
+      "window_logic_hz": 19.849722332543738,
+      "windows": [
+        {
+          "completed_draws": 100,
+          "draw_ns": 460730080,
+          "elapsed_ns": 5038259919,
+          "end_tick": 300,
+          "record_ns": 778407292,
+          "start_tick": 200,
+          "swap_ns": 55560458,
+          "swaps": 100,
+          "wait_ns": 3619793923
+        },
+        {
+          "completed_draws": 100,
+          "draw_ns": 425793088,
+          "elapsed_ns": 5037596961,
+          "end_tick": 400,
+          "record_ns": 787652543,
+          "start_tick": 300,
+          "swap_ns": 57158791,
+          "swaps": 100,
+          "wait_ns": 3624963414
+        },
+        {
+          "completed_draws": 100,
+          "draw_ns": 402288252,
+          "elapsed_ns": 5036806836,
+          "end_tick": 500,
+          "record_ns": 745744124,
+          "start_tick": 400,
+          "swap_ns": 54716664,
+          "swaps": 100,
+          "wait_ns": 3685530633
+        },
+        {
+          "completed_draws": 100,
+          "draw_ns": 449375210,
+          "elapsed_ns": 5038751669,
+          "end_tick": 600,
+          "record_ns": 729452203,
+          "start_tick": 500,
+          "swap_ns": 55608579,
+          "swaps": 100,
+          "wait_ns": 3650434956
+        }
+      ]
+    },
+    {
+      "bench_entrance": "0x0DC",
+      "checkpoints": [
+        {
+          "pos": [
+            -2645.9,
+            138.0,
+            1063.0
+          ],
+          "room": 0,
+          "scene": 82,
+          "tick": 200,
+          "yaw": 16384
+        },
+        {
+          "pos": [
+            -1860.9,
+            101.9,
+            1063.0
+          ],
+          "room": 0,
+          "scene": 82,
+          "tick": 300,
+          "yaw": 16384
+        },
+        {
+          "pos": [
+            -1827.1,
+            102.1,
+            709.3
+          ],
+          "room": 0,
+          "scene": 82,
+          "tick": 400,
+          "yaw": 24621
+        },
+        {
+          "pos": [
+            -1680.5,
+            78.2,
+            811.2
+          ],
+          "room": 0,
+          "scene": 82,
+          "tick": 500,
+          "yaw": 29934
+        },
+        {
+          "pos": [
+            -1448.9,
+            62.0,
+            431.7
+          ],
+          "room": 0,
+          "scene": 82,
+          "tick": 600,
+          "yaw": 29147
+        }
+      ],
+      "completed_draws": 1176,
+      "config": {
+        "entrance": "0x0dc",
+        "map": "kakariko",
+        "measure": "400",
+        "route_intervals": "4",
+        "scripted": "1",
+        "total": "600",
+        "warmup": "200"
+      },
+      "dropped_delta": 24,
+      "fps_index": 2,
+      "frame_avg_p95_ms": 45.120000000000005,
+      "frame_avg_p99_ms": 47.567499999999995,
+      "frames": [
+        {
+          "canonical": 300,
+          "dropped": 53,
+          "end_tick": 300,
+          "late": 0,
+          "logic": 300,
+          "missed_slots": 53,
+          "p95_ms": 45.22,
+          "p99_ms": 47.284,
+          "rejected": 0,
+          "swaps": 847,
+          "target": 60
+        },
+        {
+          "canonical": 400,
+          "dropped": 60,
+          "end_tick": 400,
+          "late": 0,
+          "logic": 400,
+          "missed_slots": 60,
+          "p95_ms": 45.22,
+          "p99_ms": 47.284,
+          "rejected": 0,
+          "swaps": 1140,
+          "target": 60
+        },
+        {
+          "canonical": 500,
+          "dropped": 66,
+          "end_tick": 500,
+          "late": 0,
+          "logic": 500,
+          "missed_slots": 66,
+          "p95_ms": 45.209,
+          "p99_ms": 47.954,
+          "rejected": 0,
+          "swaps": 1434,
+          "target": 60
+        },
+        {
+          "canonical": 600,
+          "dropped": 66,
+          "end_tick": 600,
+          "late": 0,
+          "logic": 600,
+          "missed_slots": 66,
+          "p95_ms": 44.831,
+          "p99_ms": 47.748,
+          "rejected": 0,
+          "swaps": 1734,
+          "target": 60
+        }
+      ],
+      "host_draw_hz": 39.774550096720276,
+      "host_swap_hz": 39.774550096720276,
+      "late_delta": 0,
+      "logic_hz": 13.527542397600646,
+      "map": "kakariko",
+      "map_key": "kakariko",
+      "measure_seconds": 29.569303,
+      "measure_updates": 400,
+      "measured_windows": 4,
+      "missed_slots_delta": 24,
+      "modes": [
+        {
+          "preset": 3,
+          "resolution": "1024x768",
+          "target": 60,
+          "tick": 1
+        }
+      ],
+      "notes": [],
+      "phase_avg_p95_ms": 33.26675,
+      "phase_avg_p99_ms": 33.29925,
+      "phases": [
+        {
+          "draw_deadline_misses": 208,
+          "end_tick": 300,
+          "host_logic_hz": 11.798,
+          "host_swap_hz": 34.096,
+          "overrun_updates": 99,
+          "p95_ms": 33.271,
+          "p99_ms": 33.308
+        },
+        {
+          "draw_deadline_misses": 110,
+          "end_tick": 400,
+          "host_logic_hz": 13.956,
+          "host_swap_hz": 40.891,
+          "overrun_updates": 100,
+          "p95_ms": 33.269,
+          "p99_ms": 33.299
+        },
+        {
+          "draw_deadline_misses": 110,
+          "end_tick": 500,
+          "host_logic_hz": 13.773,
+          "host_swap_hz": 40.492,
+          "overrun_updates": 99,
+          "p95_ms": 33.266,
+          "p99_ms": 33.299
+        },
+        {
+          "draw_deadline_misses": 74,
+          "end_tick": 600,
+          "host_logic_hz": 15.005,
+          "host_swap_hz": 45.014,
+          "overrun_updates": 100,
+          "p95_ms": 33.261,
+          "p99_ms": 33.291
+        }
+      ],
+      "preset": "1024x768-60",
+      "process_rc": 0,
+      "rejected_delta": 0,
+      "resolution": "1024x768",
+      "resolution_index": 3,
+      "scene_expected_hex": "52",
+      "scene_label": "spot01",
+      "status": "PASS",
+      "swaps": 1176,
+      "target_hz": 60,
+      "temp_after_c": {
+        "cpu-thermal": 63.89,
+        "gpu-thermal": 63.33
+      },
+      "temp_before_c": {
+        "cpu-thermal": 61.11,
+        "gpu-thermal": 60.55
+      },
+      "timed_out": false,
+      "wall_seconds": 47.324,
+      "warmup_updates": 200,
+      "window_logic_hz": 13.528758536299414,
+      "windows": [
+        {
+          "completed_draws": 289,
+          "draw_ns": 1831073424,
+          "elapsed_ns": 8476073379,
+          "end_tick": 300,
+          "record_ns": 900459005,
+          "start_tick": 200,
+          "swap_ns": 4746665301,
+          "swaps": 289,
+          "wait_ns": 387612750
+        },
+        {
+          "completed_draws": 293,
+          "draw_ns": 1440719583,
+          "elapsed_ns": 7165323378,
+          "end_tick": 400,
+          "record_ns": 785089664,
+          "start_tick": 300,
+          "swap_ns": 3522206927,
+          "swaps": 293,
+          "wait_ns": 855319213
+        },
+        {
+          "completed_draws": 294,
+          "draw_ns": 1447972171,
+          "elapsed_ns": 7260670671,
+          "end_tick": 500,
+          "record_ns": 803163380,
+          "start_tick": 400,
+          "swap_ns": 3423257262,
+          "swaps": 294,
+          "wait_ns": 1037372292
+        },
+        {
+          "completed_draws": 300,
+          "draw_ns": 1164771136,
+          "elapsed_ns": 6664577503,
+          "end_tick": 600,
+          "record_ns": 578134087,
+          "start_tick": 500,
+          "swap_ns": 3349278924,
+          "swaps": 300,
+          "wait_ns": 1066902957
+        }
+      ]
+    },
+    {
+      "bench_entrance": "0x153",
+      "checkpoints": [
+        {
+          "pos": [
+            623.0,
+            947.0,
+            -1499.0
+          ],
+          "room": 0,
+          "scene": 88,
+          "tick": 200,
+          "yaw": -24940
+        },
+        {
+          "pos": [
+            482.9,
+            857.0,
+            -1622.2
+          ],
+          "room": 0,
+          "scene": 88,
+          "tick": 300,
+          "yaw": 31990
+        },
+        {
+          "pos": [
+            641.7,
+            857.0,
+            -1631.6
+          ],
+          "room": 0,
+          "scene": 88,
+          "tick": 400,
+          "yaw": 20482
+        },
+        {
+          "pos": [
+            714.3,
+            857.0,
+            -1714.2
+          ],
+          "room": 0,
+          "scene": 88,
+          "tick": 500,
+          "yaw": 18590
+        },
+        {
+          "pos": [
+            844.5,
+            857.0,
+            -1679.5
+          ],
+          "room": 0,
+          "scene": 88,
+          "tick": 600,
+          "yaw": 10502
+        }
+      ],
+      "completed_draws": 948,
+      "config": {
+        "entrance": "0x153",
+        "map": "zoras",
+        "measure": "400",
+        "route_intervals": "4",
+        "scripted": "1",
+        "total": "600",
+        "warmup": "200"
+      },
+      "dropped_delta": 252,
+      "fps_index": 2,
+      "frame_avg_p95_ms": 49.52225,
+      "frame_avg_p99_ms": 58.202,
+      "frames": [
+        {
+          "canonical": 300,
+          "dropped": 94,
+          "end_tick": 300,
+          "late": 0,
+          "logic": 300,
+          "missed_slots": 94,
+          "p95_ms": 44.585,
+          "p99_ms": 57.428,
+          "rejected": 0,
+          "swaps": 806,
+          "target": 60
+        },
+        {
+          "canonical": 400,
+          "dropped": 165,
+          "end_tick": 400,
+          "late": 0,
+          "logic": 400,
+          "missed_slots": 165,
+          "p95_ms": 50.682,
+          "p99_ms": 58.247,
+          "rejected": 0,
+          "swaps": 1035,
+          "target": 60
+        },
+        {
+          "canonical": 500,
+          "dropped": 249,
+          "end_tick": 500,
+          "late": 0,
+          "logic": 500,
+          "missed_slots": 249,
+          "p95_ms": 51.272,
+          "p99_ms": 58.589,
+          "rejected": 0,
+          "swaps": 1251,
+          "target": 60
+        },
+        {
+          "canonical": 600,
+          "dropped": 318,
+          "end_tick": 600,
+          "late": 0,
+          "logic": 600,
+          "missed_slots": 318,
+          "p95_ms": 51.55,
+          "p99_ms": 58.544,
+          "rejected": 0,
+          "swaps": 1482,
+          "target": 60
+        }
+      ],
+      "host_draw_hz": 26.906010597637565,
+      "host_swap_hz": 26.906010597637565,
+      "late_delta": 0,
+      "logic_hz": 11.356683621248923,
+      "map": "zoras-domain",
+      "map_key": "zoras",
+      "measure_seconds": 35.22155,
+      "measure_updates": 400,
+      "measured_windows": 4,
+      "missed_slots_delta": 252,
+      "modes": [
+        {
+          "preset": 3,
+          "resolution": "1024x768",
+          "target": 60,
+          "tick": 1
+        }
+      ],
+      "notes": [],
+      "phase_avg_p95_ms": 45.70425,
+      "phase_avg_p99_ms": 49.8895,
+      "phases": [
+        {
+          "draw_deadline_misses": 113,
+          "end_tick": 300,
+          "host_logic_hz": 11.798,
+          "host_swap_hz": 32.09,
+          "overrun_updates": 100,
+          "p95_ms": 39.525,
+          "p99_ms": 49.873
+        },
+        {
+          "draw_deadline_misses": 70,
+          "end_tick": 400,
+          "host_logic_hz": 10.987,
+          "host_swap_hz": 25.161,
+          "overrun_updates": 100,
+          "p95_ms": 43.623,
+          "p99_ms": 49.894
+        },
+        {
+          "draw_deadline_misses": 49,
+          "end_tick": 500,
+          "host_logic_hz": 11.409,
+          "host_swap_hz": 24.644,
+          "overrun_updates": 100,
+          "p95_ms": 49.83,
+          "p99_ms": 49.894
+        },
+        {
+          "draw_deadline_misses": 76,
+          "end_tick": 600,
+          "host_logic_hz": 11.247,
+          "host_swap_hz": 25.98,
+          "overrun_updates": 100,
+          "p95_ms": 49.839,
+          "p99_ms": 49.897
+        }
+      ],
+      "preset": "1024x768-60",
+      "process_rc": 0,
+      "rejected_delta": 0,
+      "resolution": "1024x768",
+      "resolution_index": 3,
+      "scene_expected_hex": "58",
+      "scene_label": "spot07",
+      "status": "PASS",
+      "swaps": 948,
+      "target_hz": 60,
+      "temp_after_c": {
+        "cpu-thermal": 65.0,
+        "gpu-thermal": 63.33
+      },
+      "temp_before_c": {
+        "cpu-thermal": 62.78,
+        "gpu-thermal": 62.78
+      },
+      "timed_out": false,
+      "wall_seconds": 54.34,
+      "warmup_updates": 200,
+      "window_logic_hz": 11.352747087610787,
+      "windows": [
+        {
+          "completed_draws": 272,
+          "draw_ns": 937177784,
+          "elapsed_ns": 8476043045,
+          "end_tick": 300,
+          "record_ns": 744232417,
+          "start_tick": 200,
+          "swap_ns": 5457310249,
+          "swaps": 272,
+          "wait_ns": 549955883
+        },
+        {
+          "completed_draws": 229,
+          "draw_ns": 757804544,
+          "elapsed_ns": 9101325630,
+          "end_tick": 400,
+          "record_ns": 706923586,
+          "start_tick": 300,
+          "swap_ns": 6351118085,
+          "swaps": 229,
+          "wait_ns": 418031838
+        },
+        {
+          "completed_draws": 216,
+          "draw_ns": 654642038,
+          "elapsed_ns": 8764853421,
+          "end_tick": 500,
+          "record_ns": 674943204,
+          "start_tick": 400,
+          "swap_ns": 6159500666,
+          "swaps": 216,
+          "wait_ns": 408924247
+        },
+        {
+          "completed_draws": 231,
+          "draw_ns": 643739827,
+          "elapsed_ns": 8891540879,
+          "end_tick": 600,
+          "record_ns": 600369585,
+          "start_tick": 500,
+          "swap_ns": 6310204243,
+          "swaps": 231,
+          "wait_ns": 488261666
+        }
+      ]
+    },
+    {
+      "bench_entrance": "0x0CD",
+      "checkpoints": [
+        {
+          "pos": [
+            160.0,
+            -0.0,
+            1415.0
+          ],
+          "room": 0,
+          "scene": 81,
+          "tick": 200,
+          "yaw": -3641
+        },
+        {
+          "pos": [
+            -113.6,
+            0.0,
+            2167.8
+          ],
+          "room": 0,
+          "scene": 81,
+          "tick": 300,
+          "yaw": -3635
+        },
+        {
+          "pos": [
+            -383.1,
+            0.0,
+            1842.6
+          ],
+          "room": 0,
+          "scene": 81,
+          "tick": 400,
+          "yaw": -29018
+        },
+        {
+          "pos": [
+            -932.5,
+            0.0,
+            1970.0
+          ],
+          "room": 0,
+          "scene": 81,
+          "tick": 500,
+          "yaw": 1301
+        },
+        {
+          "pos": [
+            -1178.0,
+            -17.8,
+            2526.2
+          ],
+          "room": 0,
+          "scene": 81,
+          "tick": 600,
+          "yaw": -4435
+        }
+      ],
+      "completed_draws": 1153,
+      "config": {
+        "entrance": "0x0cd",
+        "map": "hyrule",
+        "measure": "400",
+        "route_intervals": "4",
+        "scripted": "1",
+        "total": "600",
+        "warmup": "200"
+      },
+      "dropped_delta": 47,
+      "fps_index": 2,
+      "frame_avg_p95_ms": 43.850500000000004,
+      "frame_avg_p99_ms": 46.001000000000005,
+      "frames": [
+        {
+          "canonical": 300,
+          "dropped": 29,
+          "end_tick": 300,
+          "late": 0,
+          "logic": 300,
+          "missed_slots": 29,
+          "p95_ms": 43.755,
+          "p99_ms": 45.875,
+          "rejected": 0,
+          "swaps": 871,
+          "target": 60
+        },
+        {
+          "canonical": 400,
+          "dropped": 42,
+          "end_tick": 400,
+          "late": 0,
+          "logic": 400,
+          "missed_slots": 42,
+          "p95_ms": 43.866,
+          "p99_ms": 46.268,
+          "rejected": 0,
+          "swaps": 1158,
+          "target": 60
+        },
+        {
+          "canonical": 500,
+          "dropped": 50,
+          "end_tick": 500,
+          "late": 0,
+          "logic": 500,
+          "missed_slots": 50,
+          "p95_ms": 43.944,
+          "p99_ms": 46.127,
+          "rejected": 0,
+          "swaps": 1450,
+          "target": 60
+        },
+        {
+          "canonical": 600,
+          "dropped": 64,
+          "end_tick": 600,
+          "late": 0,
+          "logic": 600,
+          "missed_slots": 64,
+          "p95_ms": 43.837,
+          "p99_ms": 45.734,
+          "rejected": 0,
+          "swaps": 1736,
+          "target": 60
+        }
+      ],
+      "host_draw_hz": 35.72351543400552,
+      "host_swap_hz": 35.72351543400552,
+      "late_delta": 0,
+      "logic_hz": 12.394747292018852,
+      "map": "hyrule-field",
+      "map_key": "hyrule",
+      "measure_seconds": 32.271735,
+      "measure_updates": 400,
+      "measured_windows": 4,
+      "missed_slots_delta": 47,
+      "modes": [
+        {
+          "preset": 3,
+          "resolution": "1024x768",
+          "target": 60,
+          "tick": 1
+        }
+      ],
+      "notes": [],
+      "phase_avg_p95_ms": 33.269,
+      "phase_avg_p99_ms": 33.29675,
+      "phases": [
+        {
+          "draw_deadline_misses": 125,
+          "end_tick": 300,
+          "host_logic_hz": 11.986,
+          "host_swap_hz": 34.519,
+          "overrun_updates": 100,
+          "p95_ms": 33.268,
+          "p99_ms": 33.296
+        },
+        {
+          "draw_deadline_misses": 114,
+          "end_tick": 400,
+          "host_logic_hz": 12.493,
+          "host_swap_hz": 35.855,
+          "overrun_updates": 98,
+          "p95_ms": 33.269,
+          "p99_ms": 33.296
+        },
+        {
+          "draw_deadline_misses": 123,
+          "end_tick": 500,
+          "host_logic_hz": 12.001,
+          "host_swap_hz": 35.042,
+          "overrun_updates": 100,
+          "p95_ms": 33.27,
+          "p99_ms": 33.299
+        },
+        {
+          "draw_deadline_misses": 99,
+          "end_tick": 600,
+          "host_logic_hz": 13.166,
+          "host_swap_hz": 37.655,
+          "overrun_updates": 98,
+          "p95_ms": 33.269,
+          "p99_ms": 33.296
+        }
+      ],
+      "preset": "1024x768-60",
+      "process_rc": 0,
+      "rejected_delta": 0,
+      "resolution": "1024x768",
+      "resolution_index": 3,
+      "scene_expected_hex": "51",
+      "scene_label": "spot00",
+      "status": "PASS",
+      "swaps": 1153,
+      "target_hz": 60,
+      "temp_after_c": {
+        "cpu-thermal": 66.25,
+        "gpu-thermal": 65.0
+      },
+      "temp_before_c": {
+        "cpu-thermal": 63.89,
+        "gpu-thermal": 63.33
+      },
+      "timed_out": false,
+      "wall_seconds": 51.031,
+      "warmup_updates": 200,
+      "window_logic_hz": 12.393240393410414,
+      "windows": [
+        {
+          "completed_draws": 288,
+          "draw_ns": 1464390679,
+          "elapsed_ns": 8343151254,
+          "end_tick": 300,
+          "record_ns": 731431745,
+          "start_tick": 200,
+          "swap_ns": 4950550796,
+          "swaps": 288,
+          "wait_ns": 494391336
+        },
+        {
+          "completed_draws": 287,
+          "draw_ns": 1322828506,
+          "elapsed_ns": 8004508462,
+          "end_tick": 400,
+          "record_ns": 726544301,
+          "start_tick": 300,
+          "swap_ns": 4765802715,
+          "swaps": 287,
+          "wait_ns": 473869661
+        },
+        {
+          "completed_draws": 292,
+          "draw_ns": 1288839133,
+          "elapsed_ns": 8332793879,
+          "end_tick": 500,
+          "record_ns": 690797337,
+          "start_tick": 400,
+          "swap_ns": 5107812213,
+          "swaps": 292,
+          "wait_ns": 450078703
+        },
+        {
+          "completed_draws": 286,
+          "draw_ns": 1454632087,
+          "elapsed_ns": 7595205337,
+          "end_tick": 600,
+          "record_ns": 707215832,
+          "start_tick": 500,
+          "swap_ns": 4086929574,
+          "swaps": 286,
+          "wait_ns": 620945787
+        }
+      ]
+    }
+  ],
+  "profile": "optimized",
+  "started_utc": "2026-12-25T18:30:42.199318+00:00",
+  "warmup_updates": 200
+}

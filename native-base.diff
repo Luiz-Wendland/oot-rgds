@@ -2802,6 +2802,45 @@ index 69c445b63..4ace3dafe 100644
 + * zero-initialized as before; the pause state machine requests a capture
 + * before any restore uses it. */
 +ALIGNED(64) u16 gPauseBgFrameBuffer[SCREEN_HEIGHT][SCREEN_WIDTH] = { { 0 } };
+diff --git a/src/code/title_setup.c b/src/code/title_setup.c
+index c4020bbd1..63d034f4c 100644
+--- a/src/code/title_setup.c
++++ b/src/code/title_setup.c
+@@ -3,11 +3,34 @@
+ #include "printf.h"
+ #include "translation.h"
+ #include "save.h"
++#include "sram.h"
++#ifdef PORT_RGDS_NATIVE
++#include "play_state.h"
++extern int PortBenchmark_Entrance(void);
++#endif
+ 
+ void Setup_InitImpl(SetupState* this) {
+     PRINTF(T("ゼルダ共通データ初期化\n", "Zelda common data initialization\n"));
+     SaveContext_Init();
+     this->state.running = false;
++#ifdef PORT_RGDS_NATIVE
++    /* Private benchmark: skip console logo/title setup and start directly in
++     * Play with the in-memory debug save. Normal boots are unchanged. */
++    int benchmarkEntrance = PortBenchmark_Entrance();
++    if (benchmarkEntrance >= 0) {
++        gSaveContext.gameMode = GAMEMODE_NORMAL;
++        gSaveContext.save.linkAge = LINK_AGE_CHILD;
++        Sram_InitDebugSave();
++        gSaveContext.save.entranceIndex = benchmarkEntrance;
++        gSaveContext.save.cutsceneIndex = 0;
++        gSaveContext.sceneLayer = 0;
++        gSaveContext.fileNum = 0;
++        gSaveContext.save.dayTime = CLOCK_TIME(12, 0);
++        gSaveContext.skyboxTime = CLOCK_TIME(12, 0);
++        SET_NEXT_GAMESTATE(&this->state, Play_Init, PlayState);
++        return;
++    }
++#endif
+     SET_NEXT_GAMESTATE(&this->state, ConsoleLogo_Init, ConsoleLogoState);
+ }
+ 
 diff --git a/src/code/z_actor.c b/src/code/z_actor.c
 index 57498533b..a09d7b911 100644
 --- a/src/code/z_actor.c
@@ -3906,6 +3945,40 @@ index 01dfc3a19..f1aea320f 100644
  
      if (this->av2.appearTimer > 20) {
          this->actor.draw = Player_Draw;
+diff --git a/src/overlays/gamestates/ovl_opening/z_opening.c b/src/overlays/gamestates/ovl_opening/z_opening.c
+index 2602e4f48..aa401195b 100644
+--- a/src/overlays/gamestates/ovl_opening/z_opening.c
++++ b/src/overlays/gamestates/ovl_opening/z_opening.c
+@@ -25,7 +25,29 @@
+ #endif
+ /* #include "file_select_state.h"  // restore for PORT_FS_TEST */
+ 
++#ifdef PORT_RGDS_NATIVE
++extern int PortBenchmark_Entrance(void);
++#endif
+ void TitleSetup_SetupTitleScreen(TitleSetupState* this) {
++#ifdef PORT_RGDS_NATIVE
++    /* Private on-device benchmark: boot straight into a fixed scene with the
++     * in-memory debug save, never reading or writing SRAM. */
++    int benchmarkEntrance = PortBenchmark_Entrance();
++    if (benchmarkEntrance >= 0) {
++        gSaveContext.gameMode = GAMEMODE_NORMAL;
++        this->state.running = false;
++        gSaveContext.save.linkAge = LINK_AGE_CHILD;
++        Sram_InitDebugSave();
++        gSaveContext.save.entranceIndex = benchmarkEntrance;
++        gSaveContext.save.cutsceneIndex = 0;
++        gSaveContext.sceneLayer = 0;
++        gSaveContext.fileNum = 0;
++        gSaveContext.save.dayTime = CLOCK_TIME(12, 0);
++        gSaveContext.skyboxTime = CLOCK_TIME(12, 0);
++        SET_NEXT_GAMESTATE(&this->state, Play_Init, PlayState);
++        return;
++    }
++#endif
+ #if defined(__3DS__) && !defined(PORT_NORMAL_BOOT) && \
+     (defined(PORT_STATEDUMP) || defined(PORT_START_ENTRANCE) || defined(PORT_DEBUG_BOOT))
+     // PORT: debug boot straight into Play with the debug save, for tools (tools/statediff tours set
 diff --git a/src/overlays/misc/ovl_kaleido_scope/z_kaleido_scope.c b/src/overlays/misc/ovl_kaleido_scope/z_kaleido_scope.c
 index 9e060635b..bcc7f1369 100644
 --- a/src/overlays/misc/ovl_kaleido_scope/z_kaleido_scope.c
