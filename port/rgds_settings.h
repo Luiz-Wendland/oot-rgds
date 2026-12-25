@@ -191,4 +191,29 @@ int PortRgds_FixVineFallEnabled(void);
 int PortRgds_FixSurfaceHopEnabled(void);
 int PortRgds_FixGravediggingTourEnabled(void);
 int PortRgds_FixVanishingPathsEnabled(void);
+/* Phase 3 NATIVE 1024 -- 60 FPS fresh-install default and effective query.
+ * A fresh options file selects 1024x768 at 60 Hz (three interpolated poses
+ * per 20 Hz logic update) when a Phase 3 launcher exports RGDS_P3_PROFILE
+ * (or RGDS_P3_NATIVE_DEFAULT=1). Existing options files still win. */
+#define RGDS_P3_NATIVE_WIDTH 1024
+#define RGDS_P3_NATIVE_HEIGHT 768
+#define RGDS_P3_NATIVE_TARGET_HZ 60
+#define RGDS_P3_NATIVE_LOGIC_HZ 20
+#define RGDS_P3_NATIVE_INTERPOLATION_POSES 3
+#define RGDS_P3_NATIVE_TWO_PANELS 1
+struct RgdsSettingsEffective {
+    int resolution_preset;
+    int resolution_width, resolution_height;
+    unsigned target_hz, logic_hz;
+    int interpolation_poses, two_panels;
+    int audio_first, budget_admission, effects_exact;
+    int dynamic_resolution, frameskip, auto_reduction;
+    int native_default;
+    const char *profile_requested;
+    const char *profile_effective;
+};
+void rgds_settings_effective(struct RgdsSettingsEffective *out);
+void rgds_settings_log_effective(void);
+int rgds_settings_native_default_active(void);
+const char *rgds_settings_effective_profile_name(void);
 #endif

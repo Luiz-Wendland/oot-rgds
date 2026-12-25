@@ -118,7 +118,75 @@ int rgds_settings_validate_candidate(const struct RgdsSettings *s,void *ctx){
     }
     return 1;
 }
-void rgds_settings_defaults(struct RgdsSettings *s){*s=(struct RgdsSettings)DEFAULT_SETTINGS;}
+int rgds_settings_native_default_active(void){
+    const char *profile=getenv("RGDS_P3_PROFILE");
+    if(profile&&*profile)return 1;
+    const char *flag=getenv("RGDS_P3_NATIVE_DEFAULT");
+    return flag&&!strcmp(flag,"1");
+}
+const char *rgds_settings_effective_profile_name(void){
+    static const char *const known[]={"reference","optimized","experimental_gles","direct_kms","max_experimental","diagnostic"};
+    const char *raw=getenv("RGDS_P3_PROFILE");
+    if(!raw||!*raw)return "legacy";
+    for(unsigned i=0;i<sizeof known/sizeof known[0];i++)
+        if(!strcmp(raw,known[i]))return known[i];
+    return "optimized"; /* unknown requests fail closed to the recommended profile */
+}
+void rgds_settings_effective(struct RgdsSettingsEffective *out){
+    if(!out)return;
+    memset(out,0,sizeof *out);
+    int preset=live.value[RGDS_RESOLUTION];
+    int w=0,h=0;
+    (void)rgds_settings_size(preset,&w,&h);
+    out->resolution_preset=preset;
+    out->resolution_width=w;out->resolution_height=h;
+    out->target_hz=rgds_settings_fps(live.value[RGDS_FPS]);
+    out->logic_hz=RGDS_P3_NATIVE_LOGIC_HZ;
+    out->interpolation_poses=live.value[RGDS_FPS]==2?3:live.value[RGDS_FPS]==1?2:1;
+    out->two_panels=RGDS_P3_NATIVE_TWO_PANELS;
+    const char *audio=getenv("RGDS_P2R_AUDIO_FIRST");
+    const char *budget=getenv("RGDS_P2R_BUDGET");
+    const char *probe=getenv("RGDS_P2_GPU_PROBE");
+    const char *shader=getenv("RGDS_P3_SHADER_EXACT");
+    const char *texture=getenv("RGDS_P3_TEXTURE_CONST");
+    out->audio_first=!audio||strcmp(audio,"0")!=0;
+    out->budget_admission=budget&&!strcmp(budget,"1");
+    out->effects_exact=(!probe||!strcmp(probe,"exact"))&&
+        (!shader||!strcmp(shader,"1"))&&!(texture&&!strcmp(texture,"1"));
+    /* This runtime has no automatic resolution, frame-skip or quality
+     * reduction path; these fields make that policy explicit to callers. */
+    out->dynamic_resolution=0;out->frameskip=0;out->auto_reduction=0;
+    out->native_default=rgds_settings_native_default_active();
+    const char *requested=getenv("RGDS_P3_PROFILE");
+    out->profile_requested=(requested&&*requested)?requested:"unset";
+    out->profile_effective=rgds_settings_effective_profile_name();
+}
+void rgds_settings_log_effective(void){
+    if(!rgds_settings_native_default_active()&&
+       (!getenv("RGDS_P3_PROFILE")||!*getenv("RGDS_P3_PROFILE")))return;
+    struct RgdsSettingsEffective e;
+    rgds_settings_effective(&e);
+    fprintf(stderr,"[settings] effective profile=%s requested=%s resolution=%dx%d preset=%d target=%u logic_hz=%u interpolation_poses=%d two_panels=%d effects_exact=%d audio_first=%d budget_admission=%d dynamic_resolution=%d frameskip=%d auto_reduction=%d native_default=%d\n",
+        e.profile_effective,e.profile_requested,e.resolution_width,e.resolution_height,
+        e.resolution_preset,e.target_hz,e.logic_hz,e.interpolation_poses,e.two_panels,
+        e.effects_exact,e.audio_first,e.budget_admission,e.dynamic_resolution,
+        e.frameskip,e.auto_reduction,e.native_default);
+}
+void rgds_settings_defaults(struct RgdsSettings *s){
+    *s=(struct RgdsSettings)DEFAULT_SETTINGS;
+    if(rgds_settings_native_default_active()){
+        /* NATIVE 1024 -- 60 FPS: recommended fresh-install image. It is
+         * the remembered Custom image so existing preset labels and
+         * Original/Balanced/Performance/Quality remain unchanged. */
+        s->value[RGDS_RESOLUTION]=3;
+        s->value[RGDS_FPS]=2;
+        s->value[RGDS_FILTER_MODE]=0;
+        s->value[RGDS_DITHER]=1;
+        s->active_preset=RGDS_PRESET_CUSTOM;
+        s->custom_image[0]=3;s->custom_image[1]=2;
+        s->custom_image[2]=0;s->custom_image[3]=1;
+    }
+}
 void rgds_settings_vanilla(struct RgdsSettings *s){
     rgds_settings_defaults(s);select_image(s,RGDS_PRESET_ORIGINAL);
 }
@@ -202,7 +270,9 @@ int PortRgds_FixSurfaceHopEnabled(void){return cap_on(RGDS_FIX_SURFACE_HOP);}
 int PortRgds_FixGravediggingTourEnabled(void){return cap_on(RGDS_FIX_GRAVEDIGGING_TOUR);}
 int PortRgds_FixVanishingPathsEnabled(void){return cap_on(RGDS_FIX_VANISHING_PATHS);}
 int rgds_settings_load(const char *path){
-    return rgds_settings_store_load(path,&live);
+    int ok=rgds_settings_store_load(path,&live);
+    if(ok)rgds_settings_log_effective();
+    return ok;
 }
 int rgds_settings_save(const char *path){return rgds_settings_store_save(path,&live)!=RGDS_STORE_FAILED;}
 static const char *const labels[RGDS_OPTION_COUNT]={
@@ -604,6 +674,7 @@ static int apply_menu(struct RgdsSettingsMenu *m,const char *path,RgdsSettingsAp
     fprintf(stderr,"[settings-menu] applied preset=%s fast_text=%d skip_cutscenes=%d capabilities=%02llx\n",
         preset_names[live.active_preset],PortRgds_FastTextEnabled(),PortRgds_SkipCutsceneEnabled(),
         (unsigned long long)rgds_settings_available());
+    rgds_settings_log_effective();
     /* Keep the panel open so the positive status is observable. */
     m->error=result==RGDS_STORE_SYNCED?RGDS_SETTINGS_FEEDBACK_SAVED:RGDS_SETTINGS_FEEDBACK_SYNC_PENDING;
     return 1;
