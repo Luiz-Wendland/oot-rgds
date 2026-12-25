@@ -421,7 +421,7 @@ def write_reports(args, data, json_path):
         if v is None:
             return "n/d"
         try:
-            return fmt.format(v)
+            return format(v, fmt)
         except Exception:
             return str(v)
 

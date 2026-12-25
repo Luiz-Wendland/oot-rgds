@@ -19,9 +19,9 @@ Data: 2026-12-25 · Gerado por `tools/phase3/shader_isa.py` · JSON: `/tmp/openc
 | `all` | 89743 | 95.74/3255.00 | 156.21 | 171.00 | 102.41/3482.00 | 68.41 | 13.21/449.00 | 2.706/92.000 | 2229.00 | 35664.00 | 126.00 | 97.00 | 32 | 0:0 |
 
 **Mudanças vs baseline (somas dos 34):**
-- `point`: 13 arquivos com ISA FS diferente; Δinst +d, Δtuples +d, Δclauses +d, Δcycles_modelo +.3f, ΔQW +d, Δbin +d B, Δpush +d, ΔTEXS +d; SPIR-V mudou em 13 arquivos (Δ`%main` +d); 0 spills/fills; VS idêntico.
-- `final`: 10 arquivos com ISA FS diferente; Δinst +d, Δtuples +d, Δclauses +d, Δcycles_modelo +.3f, ΔQW +d, Δbin +d B, Δpush +d, ΔTEXS +d; SPIR-V mudou em 10 arquivos (Δ`%main` +d); 0 spills/fills; VS idêntico.
-- `all`: 18 arquivos com ISA FS diferente; Δinst +d, Δtuples +d, Δclauses +d, Δcycles_modelo +.3f, ΔQW +d, Δbin +d B, Δpush +d, ΔTEXS +d; SPIR-V mudou em 18 arquivos (Δ`%main` +d); 0 spills/fills; VS idêntico.
+- `point`: 13 arquivos com ISA FS diferente; Δinst -40, Δtuples -29, Δclauses -4, Δcycles_modelo -1.208, ΔQW -25, Δbin -400 B, Δpush +0, ΔTEXS +0; SPIR-V mudou em 13 arquivos (Δ`%main` -15); 0 spills/fills; VS idêntico.
+- `final`: 10 arquivos com ISA FS diferente; Δinst -72, Δtuples -48, Δclauses -4, Δcycles_modelo -1.917, ΔQW -28, Δbin -448 B, Δpush +0, ΔTEXS +0; SPIR-V mudou em 10 arquivos (Δ`%main` -10); 0 spills/fills; VS idêntico.
+- `all`: 18 arquivos com ISA FS diferente; Δinst -112, Δtuples -77, Δclauses -8, Δcycles_modelo -3.083, ΔQW -53, Δbin -848 B, Δpush +0, ΔTEXS +0; SPIR-V mudou em 18 arquivos (Δ`%main` -25); 0 spills/fills; VS idêntico.
 
 ## 3. Tabela por programa alterado (baseline → point / final / all)
 
@@ -63,7 +63,7 @@ Programas com mudança de ISA/SPIR-V no perfil `all`: **18/34**; nenhum mudou VS
 
 ## 5. Regs, spills, clauses, preloads e limitações
 - No fixture, todas as variantes mantiveram `work_reg_count=32`, `tls_size=0`, `spills:fills=0:0` (RA do Bifrost v7 tenta 32 regs primeiro); isso não generaliza para keys reais fora do fixture.
-- Preloads/mensagens (`msg0/msg1`): soma msg0 enabled baseline 27/34; mudanças de clamp não alteraram a estrutura de branches/tex clauses de forma perceptível: Δclauses soma em `all` = +d, ΔTEXS = +d.
+- Preloads/mensagens (`msg0/msg1`): soma msg0 enabled baseline 27/34; mudanças de clamp não alteraram a estrutura de branches/tex clauses de forma perceptível: Δclauses soma em `all` = -8, ΔTEXS = +0.
 - **Trabalho executado vs estático:** a especialização de filtro compile-time (R2-038) NÃO foi implementada; o branch de filtro uniforme continua no binário, então o caminho tomado por fragmento é o mesmo. As remoções de clamp desta fase eliminam 1 clamp executado por fragmento somente nos programas/chaves provados (point: no caminho point; final: em 10/34 do fixture); o ganho de runtime no Mali não é medido. O bypass de textura constante (R2-041) troca, no runtime, 3/4 taps + ALU por 1 tap point somente quando o conteúdo decodificado é constante e a flag está ativa; o shader compilado não muda e o ganho depende da prevalência real (desconhecida).
 - `RGDS_P2_PACKED_DITHER`, `EXPLICIT_LOD`, `FILTER_BOUNDS`, CC9 byte/alpha e late texture ordering permanecem inalterados. `mediump`/FP16, `RGBA8UI` e bilinear/VOP2 foram deliberadamente Não-Implementados como default (fidelidade/perda AFBC/ULP; ver `SHADER_OPTIMIZATION_REPORT.md`).
 
