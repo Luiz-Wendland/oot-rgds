@@ -14,8 +14,15 @@
 #define RGDS_SHADER_OPT_PROBE_DEC_UNCHECKED (1u << 30)
 
 extern const char rgds_shader_vertex_source[];
+/* Opt-in exact source specializations (P3). The reference entry point
+ * always uses profile 0; the GLES owner reads RGDS_P3_SHADER_EXACT once
+ * per context and passes the same profile to every linked program. */
+#define RGDS_SHADER_EXACT_POINT_CLAMP (1u<<0)
+#define RGDS_SHADER_EXACT_FINAL_CLAMP (1u<<1)
+#define RGDS_SHADER_EXACT_ALL (RGDS_SHADER_EXACT_POINT_CLAMP|RGDS_SHADER_EXACT_FINAL_CLAMP)
 /* Returns 0 on source-buffer exhaustion. Callers supply a valid buffer. */
 int rgds_shader_fragment_source(char *b,size_t cap,uint64_t key,uint32_t flags);
+int rgds_shader_fragment_source_ex(char *b,size_t cap,uint64_t key,uint32_t flags,unsigned exact);
 unsigned rgds_shader_late_tex_mask(uint64_t key,uint32_t flags);
 
 /* These predicates are also used in per-batch render-state decisions.

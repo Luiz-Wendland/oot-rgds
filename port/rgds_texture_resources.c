@@ -29,6 +29,15 @@ void rgds_textures_close_slots(struct RgdsTextureResources *r,const struct RgdsT
 static size_t storage_bytes(unsigned w,unsigned h){
     return (size_t)w*h*4u;
 }
+/* Decoded RGBA8 bytes are already the CPU mirror being uploaded. Compare
+ * every 4-byte texel with the first one; O(bytes) only on uploads, none
+ * on cache hits or replay. Detection is gated by the context profile. */
+static int constant_rgba8(const uint8_t *rgba,size_t pixels){
+    if(!pixels)return 0;
+    for(size_t i=1;i<pixels;i++)
+        if(memcmp(rgba+4u*i,rgba,4u)!=0)return 0;
+    return 1;
+}
 void rgds_textures_drain_pool(struct RgdsTextureResources *r,const struct RgdsTextureServices *svc){
     for(unsigned i=0;i<r->pool_count;i++)svc->gl->DeleteTextures(1,&r->pool[i].id);
     r->pool_count=0;r->pool_bytes=0;
@@ -107,6 +116,12 @@ void rgds_textures_upload(struct RgdsTextureResources *r,const struct RgdsTextur
         svc->gl->TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,(t->cmt&2)?GL_CLAMP_TO_EDGE:(t->cmt&1)?GL_MIRRORED_REPEAT:GL_REPEAT);
     }
     svc->gl->PixelStorei(GL_UNPACK_ALIGNMENT,1);
+    /* Recompute on every upload, including same-size TexSubImage2D and
+     * pinned rename/TMEM publication: stale constancy must never survive
+     * a content mutation. A failed GL upload publishes neither w/h nor
+     * the constancy bit. */
+    const int constant=r->constant_bypass_enabled&&
+        constant_rgba8(rgba,(size_t)w*(size_t)h);
     const int subimage=reused||(!pinned&&t->w==w&&t->h==h);
     if(subimage)svc->gl->TexSubImage2D(GL_TEXTURE_2D,0,0,0,w,h,GL_RGBA,GL_UNSIGNED_BYTE,rgba);
     else svc->gl->TexImage2D(GL_TEXTURE_2D,0,GL_RGBA8,w,h,0,GL_RGBA,GL_UNSIGNED_BYTE,rgba);
@@ -124,7 +139,8 @@ void rgds_textures_upload(struct RgdsTextureResources *r,const struct RgdsTextur
         if(t->w==w&&t->h==h)svc->stats->work.texture_same_size_renames++;
         t->id=id;
     }
-    t->w=w;t->h=h;
+    t->w=w;t->h=h;t->constant=(uint8_t)constant;
+    if(constant)r->constant_uploads++;
     uint64_t bytes=(uint64_t)w*(uint64_t)h*4u;
     svc->stats->work.texture_uploads++;
     svc->stats->work.texture_bytes+=bytes;

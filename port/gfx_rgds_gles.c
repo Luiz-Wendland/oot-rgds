@@ -38,6 +38,7 @@ static struct {
     struct RgdsRenderStats stats;
     struct RgdsStallSpan shader_stall;
     int material_trace;
+    unsigned shader_exact;
     int record_trace_enabled,record_trace_active;
     uint64_t record_trace_start_ns,record_trace_begin_end_ns;
     /* Diagnostic, fixed for a context lifetime. These disable only
@@ -207,7 +208,7 @@ static uint64_t shader_now_ns(void){
     if(clock_gettime(CLOCK_MONOTONIC,&t)||t.tv_sec<0)return 0;
     return (uint64_t)t.tv_sec*UINT64_C(1000000000)+(uint64_t)t.tv_nsec;
 }
-static struct ShaderProgram *new_shader(uint64_t k,uint32_t f){struct ShaderProgram *p=lookup(k,f);if(p){load(p);return p;}if(!rgds_shader_pool_can_create(&shaders,f)){fail("shader key capacity or flags");return NULL;}uint64_t begin=shader_now_ns();char b[8192];if(!rgds_shader_fragment_source(b,sizeof b,k,f)){fail("fragment source overflow");return NULL;}GLuint fs=shader(GL_FRAGMENT_SHADER,b);GLuint id=link_program(s.vs,fs);if(fs)gl.DeleteShader(fs);if(!id)return NULL;
+static struct ShaderProgram *new_shader(uint64_t k,uint32_t f){struct ShaderProgram *p=lookup(k,f);if(p){load(p);return p;}if(!rgds_shader_pool_can_create(&shaders,f)){fail("shader key capacity or flags");return NULL;}uint64_t begin=shader_now_ns();char b[8192];if(!rgds_shader_fragment_source_ex(b,sizeof b,k,f,s.shader_exact)){fail("fragment source overflow");return NULL;}GLuint fs=shader(GL_FRAGMENT_SHADER,b);GLuint id=link_program(s.vs,fs);if(fs)gl.DeleteShader(fs);if(!id)return NULL;
     p=rgds_shader_pool_publish(&shaders,k,f,id);
     if(!p){gl.DeleteProgram(id);fail("shader index insertion");return NULL;}
     s.stats.shader_program_creates++;
@@ -457,6 +458,10 @@ static int effective_filter(const struct ShaderProgram *p,unsigned unit,const st
        (p->flags&RGDS_SHADER_OPT_CC9)&&(p->flags&(SHADER_OPT_TEX0<<unit))&&filter&&t){
         if(RGDS_P2_SINGLE_TEXEL&&t->w==1&&t->h==1){
             s.stats.single_texel_filter_bypasses++;return 0;
+        }
+        if(rgds_texture_constant_filter_bypass(textures.constant_bypass_enabled,
+                                               p->flags,unit,t,filter)){
+            textures.constant_filter_bypasses++;return 0;
         }
         if(RGDS_P2_STRIP_FILTER&&((t->w>1&&t->h==1)||(t->w==1&&t->h>1))){
             s.stats.strip_filter_batches++;return t->h==1?2:3;
@@ -1084,6 +1089,14 @@ RGDS_GL_FUNCTIONS(LOAD)
             RGDS_P2_DISCARD_UPPER_DEPTH&&!targets.keep_upper_depth);
     const char *pool=getenv("RGDS_P2_EXPERIMENTAL_RETIRED_POOL");
     textures.pool_enabled=pool&&strcmp(pool,"1")==0;
+    /* P3 exact shader/constant-texture profile: read once for this context
+     * lifetime. Default off preserves the reference source and filters. */
+    const char *exact=getenv("RGDS_P3_SHADER_EXACT");
+    s.shader_exact=exact&&strcmp(exact,"1")==0?RGDS_SHADER_EXACT_ALL:0;
+    textures.constant_bypass_enabled=!!s.shader_exact;
+    fprintf(stderr,"[p3-shader-exact] enabled=%u point_clamp=%u final_clamp=%u constant_texture=%u\n",
+            !!s.shader_exact,!!(s.shader_exact&RGDS_SHADER_EXACT_POINT_CLAMP),
+            !!(s.shader_exact&RGDS_SHADER_EXACT_FINAL_CLAMP),!!textures.constant_bypass_enabled);
     const char *version=(const char*)gl.GetString(GL_VERSION);if(!version||strncmp(version,"OpenGL ES 3",11))return fail("GLES 3 context required");
     if(!rgds_textures_open_samplers(&textures,&texture_services))goto error;
     s.vs=shader(GL_VERTEX_SHADER,rgds_shader_vertex_source);if(!s.vs)goto error;
@@ -1116,6 +1129,7 @@ void rgds_gles_close(void){
     rgds_compositor_close_bottom(&compositor,&gl);
     s.ready=0;
     s.record_trace_enabled=0;
+    s.shader_exact=0;
     s.vs=s.stream=s.vao=0;
     s.current=NULL;s.frame=s.depth_ready=s.depth_cached=s.depth_requested=0;
 }

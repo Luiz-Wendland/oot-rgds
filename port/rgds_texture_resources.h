@@ -11,7 +11,7 @@
 #define RETIRED_POOL_LIMIT 16u
 #define RETIRED_POOL_BYTES (256u*1024u)
 struct RetiredStorage { GLuint id; uint16_t w,h; };
-struct Tex { GLuint id; int w,h,filter,cms,cmt; };
+struct Tex { GLuint id; int w,h,filter,cms,cmt; uint8_t constant; };
 struct TileSampler { int filter,cms,cmt; };
 
 /* One context owns all cache slots and the texture generations retained
@@ -29,7 +29,10 @@ struct RgdsTextureResources {
     unsigned nr,pool_count;
     size_t pool_bytes;
     int pool_enabled;
-
+    /* P3 opt-in: detect decoded RGBA8 content constant at upload time and
+     * allow the exact filter=0 bypass. Fixed for a context lifetime. */
+    int constant_bypass_enabled;
+    uint64_t constant_uploads,constant_filter_bypasses;
 };
 /* Existing context-wide sticky error and accounting policy. No copied
  * dispatch table or allocation. The owner thread supplies these services. */
@@ -60,5 +63,14 @@ static inline GLint rgds_texture_wrap(unsigned x){return (x&2)?GL_CLAMP_TO_EDGE:
 static inline unsigned rgds_texture_wrap_index(unsigned x){return (x&2)?2u:(x&1)?1u:0u;}
 static inline void rgds_texture_bind_sampler(const struct RgdsTextureResources *t,const struct rgds_gl_dispatch *gl,unsigned unit,unsigned cms,unsigned cmt){
     gl->BindSampler(unit,t->samplers[rgds_texture_wrap_index(cms)*3+rgds_texture_wrap_index(cmt)]);
+}
+/* Constant RGBA8 textures produce the same byte through point, strip,
+ * 3-tap and mid filter paths. Only the CC9 byte sampler path may force
+ * filter=0; normalized/legacy shaders keep their original filter because
+ * b/255 versus b*(1/255) can differ by one ULP. */
+static inline int rgds_texture_constant_filter_bypass(int enabled,uint32_t flags,unsigned unit,const struct Tex *t,int filter){
+    return enabled&&RGDS_P2_CC9_SPECIALIZE&&RGDS_P2_BYTE_TEXTURES&&
+        (flags&RGDS_SHADER_OPT_CC9)&&(flags&(SHADER_OPT_TEX0<<unit))&&
+        filter&&t&&t->constant;
 }
 #endif

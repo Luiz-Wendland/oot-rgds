@@ -11,7 +11,7 @@ const char rgds_shader_vertex_source[]=
 "void main(){gl_Position=replay_pose==1?pose_a:replay_pose==2?pose_b:pos;tc=uv;cw=gl_Position.w;tcw=uv*cw;colw=shade*cw;}\n";
 /* Shade must be screen-linear rather than perspective corrected. Passing
  * color*w and w then dividing reconstructs linear interpolation in GLES3. */
-static const char *fhead=
+static const char *fhead_before_point=
 "in vec4 tc;in vec4 tcw;in vec4 colw;in float cw;out vec4 outcol;\n"
 "uniform highp sampler2D tex0,tex1;uniform vec4 prim,env,fog;uniform float lod,plod;uniform int filter0,filter1;uniform bool blending;\n"
 /* Miyoo gx_tex_sample: five fractional bits, triangular selection and
@@ -48,9 +48,18 @@ static const char *fhead=
 "return lo+floor((w*(hi-lo)+16.0)*(1.0/32.0));}\n"
 #endif
 /* Point remains the same normalized RGBA8 nearest sample, rounded to
- * bytes exactly as before. The 3/4-tap path already returns bytes. */
-"vec4 sample_n64_byte(highp sampler2D t,vec2 uv,int filt,bool mid){"
-"if(filt==0)return floor(clamp(fetch_n64(t,uv),0.0,1.0)*255.0+0.5);"
+ * bytes exactly as before. The 3/4-tap path already returns bytes.
+ * Opt-in exact profile removes the redundant [0,1] clamp only for the
+ * CC9 byte path with a declared sampler: every upload is GL_RGBA8
+ * normalized and every tile sampler is NEAREST/LOD 0, so textureLod
+ * returns b/255 in [0,1] and floor(x*255+0.5) reproduces byte b. Any
+ * other shader flags keep the fallback clamp below. */
+"vec4 sample_n64_byte(highp sampler2D t,vec2 uv,int filt,bool mid){";
+static const char *fpoint_clamp=
+"if(filt==0)return floor(clamp(fetch_n64(t,uv),0.0,1.0)*255.0+0.5);";
+static const char *fpoint_exact=
+"if(filt==0)return floor(fetch_n64(t,uv)*255.0+0.5);";
+static const char *fhead_after_point=
 #if RGDS_P2_STRIP_FILTER
 "if(filt>=2)return sample_n64_strip(t,uv,filt);"
 #endif
@@ -159,7 +168,7 @@ static int cc9_first_alpha(char *b,size_t cap,size_t *n,uint64_t key,uint32_t fl
         cc9_inside(range,0)?"first_raw":"first_raw-512.0*floor((first_raw+128.0)/512.0)",
         rgds_shader_cc9_byte_alpha(flags)?"":"*(1.0/255.0)");
 }
-static int cc9_fast_cycles(char *b,size_t cap,size_t *n,uint64_t key,uint32_t flags,int first_done){
+static int cc9_fast_cycles(char *b,size_t cap,size_t *n,uint64_t key,uint32_t flags,int first_done,unsigned exact){
     struct Cc9Range prev[2]={{0,0},{0,0}};
     for(int cycle=0;cycle<2;cycle++){
         if(cycle==1){
@@ -187,12 +196,19 @@ static int cc9_fast_cycles(char *b,size_t cap,size_t *n,uint64_t key,uint32_t fl
         }
         prev[0]=next[0];prev[1]=next[1];
     }
+    const char *scale=rgds_shader_cc9_byte_color(flags)?
+        (rgds_shader_cc9_byte_alpha(flags)?"":"*vec4(1.0,1.0,1.0,1.0/255.0)"):
+        (rgds_shader_cc9_byte_alpha(flags)?"*vec4(vec3(1.0/255.0),1.0)":"*(1.0/255.0)");
+    /* Both lanes in [0,255] makes the vector clamp an exact identity.
+     * Keep the fallback whenever either lane's proven range is wider;
+     * this is a finite byte-domain proof (uniforms are uint8, bs is a
+     * rounded clamped byte, textures are RGBA8). NaN/Inf from cw=0 is
+     * outside that domain and remains the same pre-existing behavior. */
+    if((exact&RGDS_SHADER_EXACT_FINAL_CLAMP)&&cc9_final_byte_safe(prev))
+        return append(b,cap,n,"combined=vec4(combined.rgb,combined.a)%s;\n",scale);
     return append(b,cap,n,"combined=clamp(vec4(%s,%s),0.0,255.0)%s;\n",
                   cc9_inside(prev[0],0)?"combined.rgb":"cc9_abd(combined).rgb",
-                  cc9_inside(prev[1],0)?"combined.a":"cc9_abd(combined).a",
-                  rgds_shader_cc9_byte_color(flags)?
-                    (rgds_shader_cc9_byte_alpha(flags)?"":"*vec4(1.0,1.0,1.0,1.0/255.0)"):
-                    (rgds_shader_cc9_byte_alpha(flags)?"*vec4(vec3(1.0/255.0),1.0)":"*(1.0/255.0)"));
+                  cc9_inside(prev[1],0)?"combined.a":"cc9_abd(combined).a",scale);
 }
 static int emit_fog(char *b,size_t cap,size_t *n,uint32_t flags,int reference,const char *shade_blend){
     if(!(flags&SHADER_OPT_FOG))return 1;
@@ -216,7 +232,10 @@ static int emit_material_sample(char *b,size_t cap,size_t *n,uint32_t flags,int 
         unit?"zw":"xy",unit,flags&RGDS_SHADER_OPT_MID_TEXEL?"true":"false");
     return append(b,cap,n,"vec4 %c%u=vec4(%s);\n",byte_tex?'b':'t',unit,byte_tex?"255.0":"1.0");
 }
-int rgds_shader_fragment_source(char *b,size_t cap,uint64_t key,uint32_t flags){size_t n=0;
+int rgds_shader_fragment_source(char *b,size_t cap,uint64_t key,uint32_t flags){
+    return rgds_shader_fragment_source_ex(b,cap,key,flags,0);
+}
+int rgds_shader_fragment_source_ex(char *b,size_t cap,uint64_t key,uint32_t flags,unsigned exact){size_t n=0;
     const int depth_only=(flags&RGDS_SHADER_OPT_DEPTH_ONLY)!=0;
     const int decal_compare=(flags&RGDS_SHADER_OPT_DECAL_COMPARE)&&!(flags&RGDS_SHADER_OPT_PROBE_DEC_UNCHECKED);
     const uint32_t reject=SHADER_OPT_TEXTURE_EDGE|RGDS_SHADER_OPT_ALPHA_THRESHOLD|
@@ -234,12 +253,14 @@ int rgds_shader_fragment_source(char *b,size_t cap,uint64_t key,uint32_t flags){
      * magnification, one base level, no mip chain. Explicit level zero
      * is therefore the same sample and needs no implicit derivatives.
      * In the DEC path we can now discard before material texture work. */
-    if(!append(b,cap,&n,"#version 300 es\nprecision highp float;\n%s%s%s",
+    const int exact_point=(exact&RGDS_SHADER_EXACT_POINT_CLAMP)&&byte_tex&&
+        (flags&(SHADER_OPT_TEX0|SHADER_OPT_TEX1));
+    if(!append(b,cap,&n,"#version 300 es\nprecision highp float;\n%s%s%s%s%s",
         reference?"precision highp sampler2D;\n":"",
         RGDS_P2_EXPLICIT_LOD?
             "vec4 fetch_n64(highp sampler2D t,vec2 uv){return textureLod(t,uv,0.0);}\n":
             "vec4 fetch_n64(highp sampler2D t,vec2 uv){return texture(t,uv);}\n",
-        fhead))return 0;
+        fhead_before_point,exact_point?fpoint_exact:fpoint_clamp,fhead_after_point))return 0;
     if(cc9&&!append(b,cap,&n,"%s",cc9_math))return 0;
     if((flags&(RGDS_SHADER_OPT_RGB555|RGDS_SHADER_OPT_ALPHA_PATTERN|RGDS_SHADER_OPT_SHADE_PATTERN))&&!append(b,cap,&n,"%s",dither_src))return 0;
     if((flags&RGDS_SHADER_OPT_ALPHA_THRESHOLD)&&!append(b,cap,&n,"uniform float alpha_ref;\n"))return 0;
@@ -280,7 +301,7 @@ int rgds_shader_fragment_source(char *b,size_t cap,uint64_t key,uint32_t flags){
         if(!late&&!append(b,cap,&n,"vec4 bs=floor(clamp(shade,0.0,1.0)*255.0+0.5);\n"))return 0;
         if(cc9&&RGDS_P2_CC9_SPECIALIZE){
             if((!late&&!append(b,cap,&n,"vec4 bp=prim,be=env;float bl=lod,bpl=plod;\n"))||
-               !cc9_fast_cycles(b,cap,&n,key,flags,late!=0))return 0;
+               !cc9_fast_cycles(b,cap,&n,key,flags,late!=0,exact))return 0;
         }else{
         if(!append(b,cap,&n,"vec4 bp=floor(prim*255.0+0.5),be=floor(env*255.0+0.5);float bl=floor(lod*255.0+0.5),bpl=floor(plod*255.0+0.5);\n"))return 0;
         for(int c=0;c<2;c++){

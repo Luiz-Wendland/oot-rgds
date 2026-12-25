@@ -27,6 +27,17 @@ static inline int cc9_floor_product(int n){
 static inline int cc9_product_elided(unsigned a,unsigned b,struct Cc9Range cr){
     return a==b||(cr.lo==0&&cr.hi==0);
 }
+/* Final byte clamp is redundant only when both combiner lanes have
+ * already been proven inside the exact [0,255] byte interval. Keep the
+ * wider signed-nine-bit cc9_inside() check separate: this predicate is
+ * intentionally narrower and requires both lanes. */
+static inline int cc9_range_in_byte(struct Cc9Range r){
+    return r.lo>=0&&r.hi<=255;
+}
+static inline int cc9_final_byte_safe(const struct Cc9Range prev[2]){
+    return cc9_inside(prev[0],0)&&cc9_range_in_byte(prev[0])&&
+        cc9_inside(prev[1],0)&&cc9_range_in_byte(prev[1]);
+}
 /* Alpha proof deliberately uses a narrower syntactic subset: do not
  * infer that a runtime constant register makes an unknown expression
  * safe. Initial COMBINED=0 and literal zero are source facts. */
