@@ -50,3 +50,22 @@ Registro das decisões desta entrega (branch `p3/tooling`, base `187bb92`). Deci
 - **Pacing/áudio:** `RGDS_P2R_BUDGET=0` default OFF; fila >1/`glFinish`/fences no hot path NO-GO; worker de áudio adiado; cache de shader default-on não é requisito — R2-089/112/113/114/115/128, OP-28/33/45/46/47.
 - **CPU/headroom:** otimizações de CPU/áudio/NEON são secundárias à meta de fragmentos; `RGDS_P6_VERTEX_PACK=0` mantido; `PACKED_DITHER=1`/`FILTER_BOUNDS=1` mantidos — R2-075/102/105, RT-C-27.
 - **Licença:** LIC-01..08 e G6 bloqueiam release público; ROM-free ≠ licença; não alterar `LICENSE`/artefatos sem decisão humana.
+
+## D-FINAL-01 — Estado integrado prevalece sobre snapshots de frente
+
+- **Estado consolidado (2026-12-25, HEAD de integração `6a83f30`):** os seis perfis/launchers estão integrados; KMS tem implementação integrada e compilação cruzada/configuração experimental, mantendo SDL fallback; shader exact/textura constante e censo são opt-in. A tabela detalhada é `tools/phase3/profile_table.py` e `tools/phase3/README_PHASE3.md`.
+- **Correção de documentação histórica:** notas desta branch que diziam que `tools/phase3/pack_phase3.py` estava ausente, que KMS era um contrato inerte ou que shader exact/textura eram contratos sem consumidor descreviam checkpoints anteriores e não devem ser repetidas como estado atual. `pack_phase3.py` está presente; KMS e flags de shader foram integrados ao código. A existência/compilação desses caminhos não prova validação física ou equivalência integral.
+- **Artefato final ainda pendente:** não há `dist/`, `work/player-integration-3/`, runtime final nem ZIP final no worktree `p3/finaldocs`. Empacotamento documentado em relatório de frente usou runtime baseline apenas para teste do empacotador; não atribuir esse pacote/hashes ao runtime Phase 3. Hash final fica explicitamente `a preencher no build final`.
+- **Gates:** G6 está bloqueado por licença/proveniência; G7 não foi executado (sem aparelho/SSH/campanha). G0–G5 têm evidência parcial/offline por escopos e não devem ser promovidos a aprovação do candidato integrado sem rerun final.
+- **Por quê:** evitar que checkpoints anteriores e resultados de branches individuais contradigam o código integrado; separar presença de código, compilação, testes host, equivalência e prova física.
+
+## D-FINAL-02 — Instalação e coexistência do pacote experimental
+
+- **Decisão:** documentar instalação lado a lado da árvore estável, com ROM do usuário colocada apenas na pasta experimental, preservação de saves/config existentes e rollback por launcher estável. A semeadura inicial é permitida apenas se os dados experimentais ainda não existem; nunca sincronizar ou sobrescrever estado experimental automaticamente.
+- **Estado de distribuição:** instruções são prospectivas até o lead gerar/verificar o pacote final. Não chamar o ZIP baseline de pacote Phase 3. `INSTALL.md`, `tools/phase3/INSTALL_PHASE3.md` e `CHECKPOINT.md` mantêm placeholder de SHA até build final.
+- **Reversão:** SDL e os perfis Reference/Optimized permanecem rotas controláveis; KMS, shader/textura e censo não são habilitados indiscriminadamente. Não sugerir remover saves/cache para resolver falhas.
+
+## D-FINAL-03 — Claims de desempenho e evidência
+
+- **Decisão:** 1024×768, alvo 60 Hz e três poses são configuração solicitada; não chamar de 60 FPS obtidos. Relatórios offline de ISA, timings de host, counters estimados/modelados e testes fixtures são evidência das respectivas classes, não benchmark do RG DS Plus.
+- **Limites:** SDK/rootfs local é subset v0.5.0 incompleto; validação completa requer rootfs v0.8.1 e aparelho. G7 futuro precisa distinguir flip físico por CRTC de host swap rate e incluir as condições listadas em `reports/GATES_G0_G7_STATUS.md`.
