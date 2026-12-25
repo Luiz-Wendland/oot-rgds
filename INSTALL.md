@@ -1,16 +1,26 @@
 # Instalação — Phase 3 experimental
 
-Este repositório é código e documentação da branch experimental. **Ainda não contém o ZIP/runtime Phase 3 final para instalar.** O hash do pacote final será preenchido depois do empacotamento: `a preencher no build final`. Não use o ZIP baseline de referência como substituto.
+ZIP experimental verificado: `dist/oot-rgds-plus-1024-phase3-experimental.zip`
 
-Quando o lead gerar e verificar `oot-rgds-plus-1024-phase3-experimental.zip`:
+**SHA-256:** `6bc16bd352d3b567925ffd2196916d8c28579fbf82e5a208df3d3b35ce510dec`
 
-1. Feche o jogo e faça backup independente da instalação estável `oot-rgds-plus/`, incluindo ROM, saves e `oot-rgds-native/`.
-2. Extraia o ZIP no diretório Ports do BananaOS, mantendo os seis launchers junto de `oot-rgds-plus-1024-phase3/`.
-3. Forneça sua ROM compatível localmente como `oot-rgds-plus-1024-phase3/baserom.z64`. A ROM não faz parte do pacote.
-4. Inicie `Ocarina of Time - Optimized 1024` para o perfil recomendado. Consulte `tools/phase3/README_PHASE3.md` para Reference 1024, Experimental GLES, Direct KMS, Max Experimental e Diagnostic.
+Este artefato é experimental e não tem aprovação pública. G6 está bloqueado por
+licença/proveniência e G7 não foi executado. O ZIP baseline de referência
+(`acfa94e5b127b30c662283dc22bd1b5c85e16a3274bd190d30a33991ddb918e4`) não é substituto.
 
-A pasta estável não deve ser escrita. Na primeira execução, dados estáveis regulares podem ser copiados para a árvore experimental se esta ainda não tiver saves/config; dados experimentais preexistentes não são substituídos. Para rollback, encerre o jogo e use o launcher estável. Não execute duas instâncias sobre o mesmo diretório de dados. Nunca envie ROM, saves, cache, credenciais ou a pasta de dados completa.
+1. Feche o jogo e faça backup independente da instalação estável `oot-rgds-plus/`.
+2. Extraia o ZIP no diretório Ports, mantendo os seis launchers junto de
+   `oot-rgds-plus-1024-phase3/`.
+3. Forneça ROM compatível local em `oot-rgds-plus-1024-phase3/baserom.z64`; não
+   está incluída no pacote.
+4. Para avaliação inicial, use `Ocarina of Time - Optimized 1024.sh` (SDL, flags
+   shader/textura/KMS off). Não representa desempenho certificado.
 
-Detalhes sobre preparação/ROM, coexistência, rollback, build e verificação: `tools/phase3/INSTALL_PHASE3.md`. Estado técnico e limitações: `PHASE3_README.md`.
+A árvore estável não deve ser escrita. A semeadura inicial de dados é descrita em
+`tools/phase3/INSTALL_PHASE3.md`; dados experimentais existentes não são
+sobrescritos. Rollback: feche o jogo e use o launcher estável. Não sincronize saves
+experimental de volta automaticamente nem execute duas instâncias no mesmo diretório.
 
-**Limitações:** G6 está bloqueado por licença/proveniência; G7 não foi executado. O alvo 1024×768/60 Hz não é uma alegação de 60 FPS físico. A compatibilidade de runtime com BananaOS v0.8.1 e o primeiro boot no aparelho ainda precisam das verificações descritas nos relatórios.
+Limites: ELF/ZIP passaram auditoria estática, mas runtime reconstruction permanece
+false; SDK rootfs é subset v0.5.0, não rootfs 0.8.1 real; nenhum hardware/SSH foi
+utilizado. Não alegar 60 FPS. Consulte `PHASE3_README.md` e `reports/GATES_G0_G7_STATUS.md`.

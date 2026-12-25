@@ -53,19 +53,37 @@ Registro das decisões desta entrega (branch `p3/tooling`, base `187bb92`). Deci
 
 ## D-FINAL-01 — Estado integrado prevalece sobre snapshots de frente
 
-- **Estado consolidado (2026-12-25, HEAD de integração `6a83f30`):** os seis perfis/launchers estão integrados; KMS tem implementação integrada e compilação cruzada/configuração experimental, mantendo SDL fallback; shader exact/textura constante e censo são opt-in. A tabela detalhada é `tools/phase3/profile_table.py` e `tools/phase3/README_PHASE3.md`.
-- **Correção de documentação histórica:** notas desta branch que diziam que `tools/phase3/pack_phase3.py` estava ausente, que KMS era um contrato inerte ou que shader exact/textura eram contratos sem consumidor descreviam checkpoints anteriores e não devem ser repetidas como estado atual. `pack_phase3.py` está presente; KMS e flags de shader foram integrados ao código. A existência/compilação desses caminhos não prova validação física ou equivalência integral.
-- **Artefato final ainda pendente:** não há `dist/`, `work/player-integration-3/`, runtime final nem ZIP final no worktree `p3/finaldocs`. Empacotamento documentado em relatório de frente usou runtime baseline apenas para teste do empacotador; não atribuir esse pacote/hashes ao runtime Phase 3. Hash final fica explicitamente `a preencher no build final`.
-- **Gates:** G6 está bloqueado por licença/proveniência; G7 não foi executado (sem aparelho/SSH/campanha). G0–G5 têm evidência parcial/offline por escopos e não devem ser promovidos a aprovação do candidato integrado sem rerun final.
-- **Por quê:** evitar que checkpoints anteriores e resultados de branches individuais contradigam o código integrado; separar presença de código, compilação, testes host, equivalência e prova física.
+- **Estado consolidado (2026-12-25, snapshot `501cdf5`):** seis perfis/launchers, KMS integrado opt-in e flags de shader/textura/censo com consumidores integrados; SDL permanece caminho normal/fallback. Perfis em `tools/phase3/profile_table.py`.
+- **Build/pacote final disponíveis:** runtime linkado em `9f0ce05`, 58.944.728 B, SHA-256 `9a60dbd1f2c631335b161cab7430d7c6a007fe60836d5f5691d63f7e71615f54`; ZIP Phase 3 SHA-256 `6bc16bd352d3b567925ffd2196916d8c28579fbf82e5a208df3d3b35ce510dec`; ELF selado SHA-256 `99682f4613bf0404427d442f2b947054101fd57138e17cbec51176db6f11e4c5`.
+- **Verificação:** `make test-all` final 365 PASS, 0 FAIL/ERROR (`logs/final-test-all-2.log`); ZIP e `audit_compat` finais sem erros estruturais. O log anterior tinha falhas; ambas as execuções permanecem evidência histórica separada.
+- **Limite:** G6 bloqueado e G7 não executado. Build/fixtures não provam equivalência global, execução em rootfs 0.8.1 ou 60 FPS. `reports/FINAL_ENGINEERING_REPORT.md` é a referência de estado.
 
 ## D-FINAL-02 — Instalação e coexistência do pacote experimental
 
 - **Decisão:** documentar instalação lado a lado da árvore estável, com ROM do usuário colocada apenas na pasta experimental, preservação de saves/config existentes e rollback por launcher estável. A semeadura inicial é permitida apenas se os dados experimentais ainda não existem; nunca sincronizar ou sobrescrever estado experimental automaticamente.
-- **Estado de distribuição:** instruções são prospectivas até o lead gerar/verificar o pacote final. Não chamar o ZIP baseline de pacote Phase 3. `INSTALL.md`, `tools/phase3/INSTALL_PHASE3.md` e `CHECKPOINT.md` mantêm placeholder de SHA até build final.
+- **Estado de distribuição:** há ZIP Phase 3 experimental identificado por SHA nos docs de instalação. Não chamar o ZIP baseline de pacote Phase 3; o ZIP não é release público, pois G6 está bloqueado.
 - **Reversão:** SDL e os perfis Reference/Optimized permanecem rotas controláveis; KMS, shader/textura e censo não são habilitados indiscriminadamente. Não sugerir remover saves/cache para resolver falhas.
 
 ## D-FINAL-03 — Claims de desempenho e evidência
 
 - **Decisão:** 1024×768, alvo 60 Hz e três poses são configuração solicitada; não chamar de 60 FPS obtidos. Relatórios offline de ISA, timings de host, counters estimados/modelados e testes fixtures são evidência das respectivas classes, não benchmark do RG DS Plus.
 - **Limites:** SDK/rootfs local é subset v0.5.0 incompleto; validação completa requer rootfs v0.8.1 e aparelho. G7 futuro precisa distinguir flip físico por CRTC de host swap rate e incluir as condições listadas em `reports/GATES_G0_G7_STATUS.md`.
+
+
+## D-FINAL-04 — Identidade do build e resultados finais (2026-12-25)
+
+- Baseline `187bb92e49466f5586a6da11594ab156d599702b`; runtime linkado em
+  `9f0ce05`, 58.944.728 B, SHA-256
+  `9a60dbd1f2c631335b161cab7430d7c6a007fe60836d5f5691d63f7e71615f54`.
+- ZIP Phase 3 experimental SHA-256
+  `6bc16bd352d3b567925ffd2196916d8c28579fbf82e5a208df3d3b35ce510dec`; ELF selado
+  `99682f4613bf0404427d442f2b947054101fd57138e17cbec51176db6f11e4c5`. O ZIP
+  reference legado `acfa94e5b127b30c662283dc22bd1b5c85e16a3274bd190d30a33991ddb918e4`
+  não é Phase 3 instalável.
+- `make test-all` final registra 365 PASS, 0 FAIL/ERROR. Não apaga o histórico de
+  falhas do run anterior nem fecha equivalência ampla, G6 ou G7.
+- Perfis: shader exact e texture const OFF em optimized/reference/direct_kms/diagnostic;
+  ambos ON em experimental_gles/max_experimental. KMS retry de SDL somente no exit
+  dedicado `77`, uma vez.
+- G6 segue BLOCKED; G7 NEEDS_HARDWARE/não executado. O pacote é experimental, não
+  release. Referência canônica: `reports/FINAL_ENGINEERING_REPORT.md`.

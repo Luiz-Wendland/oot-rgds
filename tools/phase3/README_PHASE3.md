@@ -24,3 +24,10 @@ Flags exportadas são parâmetros de execução/configuração, não prova de qu
 O launcher usa pasta de dados experimental distinta da estável. Se estiver vazia, o primeiro uso pode copiar saves/config regulares da instalação estável, com verificação e sem sobrescrever estado experimental preexistente. ROM compatível é necessária localmente; ROM, saves, cache e credenciais não pertencem ao pacote nem a relatórios compartilhados. Logs diagnósticos são limitados e ainda devem passar por revisão antes de compartilhar.
 
 Nenhum resultado offline representa teste físico. G6 permanece bloqueado e G7 não foi executado; 60 Hz não é promessa de 60 FPS. O SDK local usa subset rootfs v0.5.0/incompleto, não rootfs real v0.8.1.
+
+
+## Artefato final e ressalvas
+
+ZIP Phase 3 experimental SHA-256: `6bc16bd352d3b567925ffd2196916d8c28579fbf82e5a208df3d3b35ce510dec`. O launcher KMS tenta SDL novamente somente no exit dedicado `77`, uma vez; não repete em crash/erro genérico. O runtime linkado mede 58.944.728 B (SHA-256 `9a60dbd1f2c631335b161cab7430d7c6a007fe60836d5f5691d63f7e71615f54`); ELF selado SHA-256 `99682f4613bf0404427d442f2b947054101fd57138e17cbec51176db6f11e4c5`.
+
+G6 está bloqueado, G7 não foi executado; não há validação física nem alegação de 60 FPS. Snapshot/dim de produção e lifecycle KMS conservam riscos residuais de revisão adversarial. Consulte `reports/ADVERSARIAL_REVIEW.md`.

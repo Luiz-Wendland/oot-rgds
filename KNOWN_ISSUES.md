@@ -1,16 +1,29 @@
-# Known issues — integração Phase 3
+# Known issues — Fase III integrada
 
-Atualizado para o estado integrado em `6a83f30` (2026-12-25). Os relatos abaixo distinguem pendências atuais de evidência histórica; commits de outras frentes não significam que todos os gates foram rerodados no candidato final.
+Atualizado para snapshot `501cdf5` (2026-12-25). Os testes e auditorias são offline;
+nenhum hardware, SSH ou rede foi usado.
 
-1. **Runtime e pacote final ausentes.** Não há `dist/` nem `work/player-integration-3/` no worktree atual; não há runtime Phase 3 selado, recipe final, ZIP final ou SHA-256 final. O empacotamento anterior com runtime baseline só valida o mecanismo/estrutura. Lead precisa buildar/selar/empacotar o runtime integrado e rodar `verify_phase3_zip.py`.
-2. **G6 bloqueado.** Licença e proveniência completas não foram aprovadas; `ROM-free` não significa autorização de redistribuição. Ver `reports/LICENSE_AND_PROVENANCE_STATUS.md`. Nenhum pacote deve ser divulgado publicamente.
-3. **G7 não executado.** Não houve aparelho, SSH ou campanha física. Sem medidas de flip por CRTC, telas/input/touch/suspend/áudio e estabilidade térmica, não declarar 60 FPS, scanout 60 Hz ou aceitação física.
-4. **Rootfs SDK limitado.** O SDK local inclui subset v0.5.0 incompleto, não um rootfs real v0.8.1. Compilação/ABI offline não confirma patches SDL, GLES/GBM/ALSA nem execução sob firmware alvo.
-5. **Sem equivalência global presumida.** PASS de fixtures específicos, análise ISA ou compilação cruzada não prova equivalência visual/áudio do jogo completo. G1–G5 continuam parciais/abertos conforme `reports/GATES_G0_G7_STATUS.md`; repetir no candidato final e anexar logs/hashes aplicáveis.
-6. **KMS depende de validação física.** Implementado/integrado como opt-in, SDL continua fallback; seleção real de conectores/CRTCs, touch inferior, flips, rotação, fences, recuperação e suspend precisam de aparelho. Não interpretar “compilado” como “testado no dispositivo”.
-7. **Flags experimentais têm escopos separados.** Shader exact/textura constante são opt-in; a flag KMS é opt-in; o censo de passes exige `RGDS_P3_PASS_CENSUS=1`. Confira consumidor e perfil antes de combinar flags. Não há prova que todas as combinações foram testadas no hardware.
-8. **First run requer ROM local correta.** Sem `baserom.z64` compatível não há preparo/execução. O pacote deve permanecer ROM/save/cache-free. Estado de usuário experimental existente não deve ser substituído pela cópia inicial da instalação estável.
-9. **Tracker ainda requer fechamento pós-integração.** Os relatórios das equipes descrevem bases/worktrees anteriores e evidências por escopo; lead deve atualizar `IMPLEMENTATION_TRACKER.md`, executar `tools/check_phase3_coverage.py` e distinguir estado implementado, compilado, testado e equivalente. Esta unidade de documentação não modifica o tracker.
-10. **`make test` local depende de donor ausente.** Nesta unidade, a suite parou em `tests/phase3_fid16_fixture.py` com `FileNotFoundError` ao ler `donor/src/code/z_play.c`. O donor não foi materializado nem alterado; fixtures de perfis, pass census, shaders e diagnóstico foram executadas individualmente e passaram. Reexecutar suite completa em checkout com donor preparado.
+1. **G6 bloqueado:** direitos/proveniência não resolvidos; quatro funções derivadas
+   do donor sem liberação e sem licença ampla. ROM-free não equivale a permissão.
+2. **G7 não executado:** nenhuma campanha física, flip por CRTC ou medida de 60
+   imagens distintas/s. Sem claim de 60 FPS.
+3. **Rootfs incompleto:** SDK usa subset BananaOS v0.5.0; ELF máximo GLIBC 2.34 é
+   evidência estática e não certifica execução em rootfs 0.8.1.
+4. **Runtime reconstruction:** contrato do pacote informa `false`; ROM do usuário
+   não foi usada para demonstrar reconstrução.
+5. **KMS residual:** apesar de correções e fixtures offline, hotplug, `ENODEV`/
+   `EACCES`, recovery/resume e DRM real seguem por validar. Snapshot/dim pinado em
+   produção não está demonstrado; evitar alegar repaint/fidelidade completa.
+6. **Input:** não prometer que todos os gamepads são separados corretamente do
+   touchscreen nem que `SDL_BANANA_PANELS` existe em todos os ambientes.
+7. **Fidelidade:** FID-05 ainda depende de oráculo externo independente/licenciado;
+   FID-16 E/F têm teste offline, mas C e glows/sol em cenas reais permanecem abertos.
+8. **Shader exato:** domínio não finito (NaN/Inf/`cw=0`) não provado; o teste de
+   2048 chaves não é oráculo independente porque compartilha analisador.
+9. **Performance:** Bifrost ISA, `ActiveTexture`, tamanhos e modelos não são tempos
+   ou FPS. Pass census fixture não mede cenas retail.
+10. **ZIP experimental:** estruturalmente auditado, mas não é release público.
+    SHA-256 `6bc16bd352d3b567925ffd2196916d8c28579fbf82e5a208df3d3b35ce510dec`.
 
-Procedimentos retomáveis e comandos: `CHECKPOINT.md`, `tools/phase3/INSTALL_PHASE3.md`, `reports/BUILD_REPORT.md` e `reports/PHASE3_PROFILES_AND_PACKAGING.md`.
+Ver `reports/ADVERSARIAL_REVIEW.md`, `reports/GATES_G0_G7_STATUS.md` e
+`reports/FINAL_ENGINEERING_REPORT.md` para matriz completa e rollback.

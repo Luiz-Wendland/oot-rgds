@@ -1,7 +1,6 @@
 # Fase III — estado integrado e reprodução
 
-**Branch experimental local:** `p3/finaldocs`, integrada sobre a base `6a83f30`.
-**Estado:** código, perfis e ferramentas integrados; pacote/runtime final ainda pendente. Não é release estável nem autorização de publicação. A branch está separada da instalação estável.
+**Branch experimental:** `p3/finalreports`, snapshot `501cdf5` sobre baseline `187bb92`. Runtime linkado em `9f0ce05`; build ARM64, ELF selado e ZIP experimental final disponíveis. Não é release estável nem autorização de publicação.
 
 ## Visão geral
 
@@ -48,9 +47,9 @@ python3 tools/check_phase3_coverage.py \
   --tracker IMPLEMENTATION_TRACKER.md --reports-dir reports
 ```
 
-Alvos agregados disponíveis incluem `make test-fidelity`, `make test-shaders`, `make test-audio`, `make test-renderer`, `make test-replay`, `make test-presentation`, `make test-kms-mock`, `make test-sanitizers` e `make test-all`. Consulte `reports/BUILD_REPORT.md` e os relatórios individuais antes de interpretar PASS/SKIP; ausência de fixture pode produzir SKIP. Nesta execução documental, `make test` parou em `tests/phase3_fid16_fixture.py` porque não há `donor/` dentro deste worktree; os fixtures Phase 3 listados acima foram executados individualmente e passaram. Não converter isso em PASS agregado. Para criar build ARM64, consulte `tools/phase3/INSTALL_PHASE3.md` e use checkout/donor e plan apropriados. Não execute `--clean` em árvore compartilhada sem confirmar o alvo.
+Alvos agregados disponíveis incluem `make test-fidelity`, `make test-shaders`, `make test-audio`, `make test-renderer`, `make test-replay`, `make test-presentation`, `make test-kms-mock`, `make test-sanitizers` e `make test-all`. Consulte `reports/BUILD_REPORT.md` e os relatórios individuais antes de interpretar PASS/SKIP; ausência de fixture pode produzir SKIP. Execução final integrada: `make test-all` 365 PASS, 0 FAIL, 0 ERROR em `logs/final-test-all-2.log`. Execuções anteriores falharam em fixtures/gates específicos antes das correções; consulte o relatório de build e não misture snapshots. Para criar build ARM64, consulte `tools/phase3/INSTALL_PHASE3.md` e use checkout/donor e plan apropriados. Não execute `--clean` em árvore compartilhada sem confirmar o alvo.
 
-**Ainda não há build ARM64 final desta árvore integrada nem ZIP Phase 3 final.** A validação atual de empacotamento usa o runtime baseline apenas como teste de estrutura, não como runtime Phase 3. O lead deve fornecer runtime selado + recipe (ou runtime/link receipt/strip), então rodar:
+**Há build ARM64 final e ZIP Phase 3 experimental verificado.** Runtime linkado: 58.944.728 B, SHA-256 `9a60dbd1f2c631335b161cab7430d7c6a007fe60836d5f5691d63f7e71615f54`; ELF selado SHA-256 `99682f4613bf0404427d442f2b947054101fd57138e17cbec51176db6f11e4c5`. Identidade e limitações em `reports/SDK_AND_ELF_VALIDATION.md`. Para reproduzir/verificar:
 
 ```bash
 python3 tools/phase3/pack_phase3.py \
@@ -65,7 +64,7 @@ python3 tools/phase3/verify_phase3_zip.py \
   --report /path/to/phase3-verify-report.json
 ```
 
-Com alternativa de entrada já selada, `pack_phase3.py --elf game.elf --recipe recipe.json ...` também está disponível. O ZIP e o SHA-256 final **não existem ainda**: registrar após o build, como `SHA-256 do ZIP final: a preencher no build final`. Não atribuir hashes do ZIP baseline ao artefato Phase 3.
+Com alternativa de entrada já selada, `pack_phase3.py --elf game.elf --recipe recipe.json ...` também está disponível. ZIP final: `dist/oot-rgds-plus-1024-phase3-experimental.zip`, SHA-256 `6bc16bd352d3b567925ffd2196916d8c28579fbf82e5a208df3d3b35ce510dec`. O ZIP reference legado `acfa94e5b127b30c662283dc22bd1b5c85e16a3274bd190d30a33991ddb918e4` é baseline 187bb92, não instalar como Phase 3.
 
 ## Instalação, coexistência e rollback
 
@@ -78,7 +77,7 @@ Rollback: sair do jogo e abrir o launcher estável; para abandonar apenas a expe
 - **G6 bloqueado:** licença/proveniência e decisão de publicação não resolvidas. ROM-free não equivale a licença.
 - **G7 não executado:** não houve validação no aparelho, SSH, flip físico nem campanha de FPS. 60 Hz/1024×768 é alvo, sem alegação de 60 FPS.
 - Rootfs do SDK local é subset v0.5.0 e incompleto; não é rootfs BananaOS v0.8.1. Compilar/validar ABI offline não substitui teste contra firmware real.
-- Não há build/runtime final integrado; resultado de empacotamento com baseline apenas verifica o empacotador e as invariantes estruturais.
+- Build/ZIP final existem e passaram auditoria estrutural; não há runtime reconstruction verificada nem execução física.
 - FID-16 e equivalência completa devem ser julgados pelo relatório/gate aplicável, sem generalizar PASS de fixture para equivalência do jogo inteiro.
 - KMS, lower independente, sensores/touch, suspend/resume, sincronização de painéis e rendimento sustentado dependem de evidência no hardware.
 

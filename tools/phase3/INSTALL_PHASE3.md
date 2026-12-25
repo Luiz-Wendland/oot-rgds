@@ -2,9 +2,9 @@
 
 ## Estado do artefato
 
-Este checkout contém código de launcher, instalador/empacotador e documentação, mas **não contém o ZIP Phase 3 final nem o runtime/recipe final**. O lead deve fazer o build final após receber o runtime. Não instalar o ZIP de referência como se fosse candidato Phase 3: ele usa runtime baseline em testes de empacotamento. Hash do ZIP final: **a preencher no build final**.
+ZIP Phase 3 experimental disponível em `dist/oot-rgds-plus-1024-phase3-experimental.zip`; SHA-256 `6bc16bd352d3b567925ffd2196916d8c28579fbf82e5a208df3d3b35ce510dec`. ELF selado SHA-256 `99682f4613bf0404427d442f2b947054101fd57138e17cbec51176db6f11e4c5`. O ZIP de referência (`acfa94e5b127b30c662283dc22bd1b5c85e16a3274bd190d30a33991ddb918e4`) é baseline e não é o candidato Phase 3.
 
-## Instalação no BananaOS Ports (após gerar e verificar o ZIP final)
+## Instalação no BananaOS Ports (pacote experimental existente)
 
 1. Feche o jogo. Faça backup independente da pasta estável `oot-rgds-plus/`, incluindo ROM, saves e `oot-rgds-native/`.
 2. Extraia `oot-rgds-plus-1024-phase3-experimental.zip` no diretório Ports. Mantenha os seis launchers ao lado de `oot-rgds-plus-1024-phase3/`.
@@ -49,7 +49,7 @@ python3 tools/phase3/verify_phase3_zip.py \
   --report /path/to/phase3-verify-report.json
 ```
 
-Também é aceito `--elf /path/to/game.elf --recipe /path/to/recipe.json` em vez do par runtime/link receipt. O empacotador valida closure, permissões, launchers, ELF AArch64, recipe/trust e ausência de ROM/save/cache. Após o build, registrar SHA-256 calculado do ZIP aqui e no checkpoint; **não preencher antes de existir artefato**.
+Também é aceito `--elf /path/to/game.elf --recipe /path/to/recipe.json` em vez do par runtime/link receipt. O empacotador valida closure, permissões, launchers, ELF AArch64, recipe/trust e ausência de ROM/save/cache. O artefato atual já está identificado acima; ao regenerá-lo, calcular SHA-256 novamente e atualizar os relatórios com o hash efetivo.
 
 Reexecutar `make test`, `python3 tools/phase3/test_shaders.py`, `bash tools/phase3/test_diag.sh`, as quatro fixtures `tests/p3_profiles_*_fixture.py`, `python3 tests/phase3_pass_census_fixture.py` e coverage checker. `run_fidelity_gate.sh`/`make test-all` devem ter SKIP explicado e ser rerodados em ambiente adequado. Separar teste host, compilação ARM64, equivalência demonstrada e validação física.
 
