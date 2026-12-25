@@ -1,0 +1,91 @@
+# date: 2026-12-25T16:20:50Z
+## refs
+v0.6.0.1 26cd684dece12c90ddc5c71165a98c95085d9d6b
+v0.7.0 e66e52342ad42cb8346a5534403ef1ba4be55ea3
+v0.8.0 2c04ba1c61a88284f231a6fd1ca883e0034dac33
+v0.8.1 c2d91a2ccc60c0635d1de1171a0ef874fece658b
+main 4323ca9d7caeda0cf92d28e6c52359a2d1a19ada
+fix/0.8.2-rc2 df373a89487c6ba420628d9a6ad2abc9542f99af
+## log dates
+26cd684dece12c90ddc5c71165a98c95085d9d6b 2026-12-04 11:07:14 +0100 BananaOS 0.6.0.1: Update follows the repository to the Bananalinux organization
+e66e52342ad42cb8346a5534403ef1ba4be55ea3 2026-12-09 19:01:26 -0500 Merge pull request #457 from Bananalinux/fix/sftp-hides-romsync
+2c04ba1c61a88284f231a6fd1ca883e0034dac33 2026-12-16 14:17:37 -0500 Release: bump VERSION to 0.8.0
+c2d91a2ccc60c0635d1de1171a0ef874fece658b 2026-12-18 10:05:51 -0500 Recovery: require backups and mark offline repair as experimental (#582)
+4323ca9d7caeda0cf92d28e6c52359a2d1a19ada 2026-12-18 10:37:56 -0500 Merge pull request #586 from Bananalinux/fix/gpt-582-main
+df373a89487c6ba420628d9a6ad2abc9542f99af 2026-12-22 17:58:55 -0500 Release: identify developer firmware as 0.8.2-rc2
+## VERSION and stage files (version/board are copied by post-build.sh)
+v0.8.1 VERSION: 0.8.1
+origin/main VERSION: 0.7.0
+origin/fix/0.8.2-rc2 VERSION: 0.8.2-rc2
+v0.6.0.1 VERSION: 0.6.0.1
+v0.8.1 stage: Beta
+# the version the settings screen's About shows, and the board (an update package must be for the same one)
+cp "$(dirname "$0")/../../../VERSION" "$T/etc/banana/version"
+echo "${2:-rgds}" > "$T/etc/banana/board"
+# which build this is, for a build that names itself (tools/fullsend/build-fw.sh refuses to build a worktree that
+# cannot record it, rather than shipping an image whose origin nobody can tell)
+if [ -n "${BANANA_BUILD_ID:-}" ]; then
+    printf '%s\n' "$BANANA_BUILD_ID" > "$T/etc/banana/build"
+else
+    rm -f "$T/etc/banana/build"
+## patch inventories
+v0.6.0.1 kernel_patches=22 sdl=[0001-banana-panels.patch,0002-banana-zero-copy-panels.patch,]
+v0.7.0 kernel_patches=22 sdl=[0001-banana-panels.patch,0002-banana-zero-copy-panels.patch,]
+v0.8.0 kernel_patches=25 sdl=[0001-banana-panels.patch,0002-banana-zero-copy-panels.patch,0003-evdev-touch-focus-window.patch,0004-offscreen-panels-mouse-focus.patch,]
+v0.8.1 kernel_patches=25 sdl=[0001-banana-panels.patch,0002-banana-zero-copy-panels.patch,0003-evdev-touch-focus-window.patch,0004-offscreen-panels-mouse-focus.patch,]
+origin/main kernel_patches=25 sdl=[0001-banana-panels.patch,0002-banana-zero-copy-panels.patch,]
+origin/fix/0.8.2-rc2 kernel_patches=25 sdl=[0001-banana-panels.patch,0002-banana-zero-copy-panels.patch,0003-evdev-touch-focus-window.patch,]
+## Mesa package
+MESA3D_PANFROST_VERSION = 25.0.7
+MESA3D_PANFROST_SOURCE = mesa-$(MESA3D_PANFROST_VERSION).tar.xz
+MESA3D_PANFROST_SITE = https://archive.mesa3d.org
+MESA3D_PANFROST_LICENSE = MIT, SGI, Khronos
+v0.6.0.1 mesa: MESA3D_PANFROST_VERSION = 25.0.7
+origin/fix/0.8.2-rc2 mesa: MESA3D_PANFROST_VERSION = 25.0.7
+## pending VOP2 patch (present, not applied)
+buildroot/pending-patches/linux/0001-drm-rockchip-vop2-start-video-ports-in-step.patch
+buildroot/pending-patches/linux/0001-drm-rockchip-vop2-start-video-ports-in-step.patch
+## main vs v0.8.1
+5aa0e8de76a5afe277c18066c4ad91fe4052bee5
+33	2
+## rc2 vs v0.8.1 relevant paths diff
+ .../sdl2/0004-offscreen-panels-mouse-focus.patch   | 65 ----------------------
+ 1 file changed, 65 deletions(-)
+## kernel configuration lines
+CONFIG_LOCALVERSION="-banana"
+CONFIG_DRM_PANFROST=m
+CONFIG_CPU_FREQ_DEFAULT_GOV_SCHEDUTIL=y
+# CONFIG_VIDEO_ROCKCHIP_RGA is not set
+CONFIG_PREEMPT=y
+CONFIG_HZ=250
+CONFIG_ROCKCHIP_VOP2=y
+CONFIG_SYNC_FILE=y
+CONFIG_DMABUF_HEAPS=y
+CONFIG_CMA_SIZE_MBYTES=128
+## kernel tarball pin
+BR2_TOOLCHAIN_EXTERNAL_BOOTLIN=y
+BR2_TOOLCHAIN_EXTERNAL_BOOTLIN_AARCH64_GLIBC_STABLE=y
+BR2_LINUX_KERNEL_CUSTOM_TARBALL_LOCATION="https://github.com/gregkh/linux/archive/refs/tags/v7.2.7.tar.gz"
+## run-port marker/env lines
+5:# KMSDRM display 0: SDL_KMSDRM_FIRST, Banana's SDL patch); the bottom one stays dark unless the port draws there too
+6:# (bananad lights it then: one_panel_dark's follow). Their files and settings go under /data/home, not the read-only
+54:export HOME=/data/home XDG_DATA_HOME=/data/home/.local/share XDG_CONFIG_HOME=/data/home/.config XDG_RUNTIME_DIR=/run
+56:export SDL_KMSDRM_FIRST=${BANANA_TOP:-DSI-2} TERM=linux
+61:# only after SDL is up. SDL's KMSDRM skips a device it can't be master of (SDL_KMSDRM_REQUIRE_DRM_MASTER, on by
+64:export SDL_KMSDRM_REQUIRE_DRM_MASTER=0
+67:one_panel_dark top follow
+## systems.conf ports perf
+[ports]
+name = Ports
+maker = PortMaster
+ext = sh
+run = /usr/libexec/banana/run-port %ROM%
+perf = performance
+flat = yes
+## diffstat v0.6.0.1..v0.8.1 relevant
+ ...graph-card2-balance-multi-port-references.patch | 115 ++++++++++++
+ ...020-soc-rockchip-rk3568-bl31-suspend-mode.patch |  90 +++++++++
+ ...pply-rk817-charger-display-soc-as-the-bsp.patch | 204 +++++++++++++++++++++
+ .../sdl2/0003-evdev-touch-focus-window.patch       |  39 ++++
+ .../sdl2/0004-offscreen-panels-mouse-focus.patch   |  65 +++++++
+ 5 files changed, 513 insertions(+)
