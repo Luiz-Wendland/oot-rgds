@@ -3393,6 +3393,17 @@ int run_fixture(RgdsGetProc get){
     assert(!texture_names&&!framebuffer_names);
     puts("PASS: context loss and persistent resume errors return control for shutdown");
     assert(rgds_gles_open(counted_get));printf("GLES renderer: %s\n",rgds_gles_renderer());
+    int presentation_epoch=rgds_gles_presentation_epoch();
+    rgds_gles_set_menu_visible(1);
+    assert(rgds_gles_presentation_epoch()==presentation_epoch+1);
+    rgds_gles_set_menu_visible(1);
+    assert(rgds_gles_presentation_epoch()==presentation_epoch+1);
+    rgds_gles_set_presentation_filter(2,75);
+    assert(rgds_gles_presentation_epoch()==presentation_epoch+2);
+    rgds_gles_set_presentation_filter(2,75);
+    assert(rgds_gles_presentation_epoch()==presentation_epoch+2);
+    rgds_gles_set_menu_visible(0);
+    rgds_gles_set_presentation_filter(0,0);
     api->init();assert(!api->z_is_from_0_to_1());
     float v[39];struct GfxCombineConsts cc={.prim={255,0,0,255},.env={0,255,0,255},.fog={0,0,255,255}};
     api->set_combine_consts(&cc);api->start_frame();use(direct(CCS_PRIM,CCS_1),0);

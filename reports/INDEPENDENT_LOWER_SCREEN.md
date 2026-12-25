@@ -1,7 +1,7 @@
 # INDEPENDENT_LOWER_SCREEN — implementação da tela inferior independente
 
-Data: 2026-12-25. Fase III, worktree `work/wt-kms` (branch `p3/kms`, base
-`187bb92`). Escopo: tela inferior (CRTC/plano/BO/FBO próprios) com
+Data: 2026-12-25. Atualização pós-revisões adversariais 4/5/6; worktree
+`work/wt-kmsfix` (branch `p3/kmsfix`, base `1f1ae81`). Escopo: tela inferior (CRTC/plano/BO/FBO próprios) com
 atualização dirty/event-driven, preservando UI 320×240, menus, touch e
 lifecycle, com fallback SDL. **Sem execução no aparelho, sem SSH, sem medição
 física.** Evidência offline: C2 (código), C3 (fixtures host e compilação
@@ -34,9 +34,9 @@ AArch64), C5/C6 (hipóteses de hardware).
 ### 1.2 Gatilho dirty/event-driven (sem 10 Hz fixo)
 
 - A UI continua sendo desenhada no tick lógico (~20 Hz) e
-  `rgds_ui_draw` devolve `changed`. Só quando `changed` é verdadeiro
-  `rgds_gles_bottom` faz upload e `banana_platform.c` chama
-  `rgds_display_present_lower(&display,0)`.
+  `rgds_ui_draw` devolve `changed`. Quando `changed` é verdadeiro,
+  `banana_platform.c` faz upload e passa `force=1` à apresentação lower para
+  marcar/consumir o dirty. Chamadas `force=0` são retry de dirty retido.
 - `rgds_display_present_lower(d, force)`:
   - backend SDL: no-op (o compose SDL continua desenhando o lower na próxima
     pose/swap, preservando o caminho default);
@@ -76,8 +76,9 @@ AArch64), C5/C6 (hipóteses de hardware).
   tem seu slot reutilizado; um evento de sequência errada/atrasado não libera
   BO mostrado nem pendente.
 - `p3_present_suspend`/`resume_*` limpam pendências e exigem re-render;
-  `p3_kms_suspend` para o backend e `p3_kms_resume` revalida master/blobs/
-  modo/planos, roda TEST_ONLY das rotações, reativa e limpa os BOs;
+  `p3_kms_suspend` para o backend e `p3_kms_resume` tenta reaquisição de
+  master conforme estado local, revalida blobs/modo/planos por TEST_ONLY,
+  reativa sem limpar os BOs ativos antes da retomada;
   `rgds_platform_restore_after_resume` força
   `rgds_gles_bottom` + `rgds_display_present_lower(force=1)` e, se
   `present_now`, recompõe o upper via `rgds_display_present_menu(force=1)`.
@@ -103,14 +104,14 @@ AArch64), C5/C6 (hipóteses de hardware).
   gate offline para verificar `flip_top−flip_bottom`; não há promessa de
   sincronia de meio frame (VPs podem estar defasados 6–8 ms sem o patch de
   kernel; fase real é C6).
-- Snapshot de dim/pose congelada: no caminho composto KMS (menu/dim/filtro),
-  o compositor lê `present_top`. No gameplay direto, `present_top` é a textura
-  EGLImage do slot superior mostrado (última pose apresentada), portanto o dim
-  é composto a partir da última pose apresentada congelada enquanto pausado,
-  sem novo render da cena. `p3_present_note_dim` registra o slot de snapshot
-  (`dim_snapshot_slot`) e o fixture testa que um flip novo durante dim não
-  altera o snapshot pinado. A paridade pixel desse dim e o comportamento com
-  poses enfileiradas continuam C6.
+- Snapshot de dim/pose congelada: o caminho composto usa `present_top` e
+  recusa compor quando a textura fonte também seria o destino; a aquisição
+  exclui o slot-fonte para evitar feedback loop. `present_top` ainda é uma
+  textura EGLImage de BO, não uma cópia persistente independente.
+  `p3_present_note_dim` é apenas estado/telemetria e **não é chamado em
+  produção**; portanto não se afirma pinagem de snapshot por esse helper.
+  Resume/recovery preservam BOs e adotam slot 0 como SHOWN. Comportamento após
+  perda real de contexto, paridade do dim e pinagem física continuam C6.
 - Composição do upper no menu é orientada por epoch
   (`rgds_gles_presentation_epoch` = mudanças de filtro/menu + estado do
   overlay) e `force`: mudanças só de UI inferior não recompõem/reflipam a
@@ -198,3 +199,22 @@ AArch64), C5/C6 (hipóteses de hardware).
   draw/escrita/flip do lower estático no caminho direto é trabalho estrutural
   (D3) e o modelo de banda da Fase 2 é D4, não previsão. Escrita+flip do
   lower continuam quando a UI muda (até 20 Hz), como exige o contrato.
+
+## 4. Atualização pós-reviews adversariais (C2/C3)
+
+- `changed` da UI agora pede apresentação forçada do lower após upload; dirty
+  permanece retido em busy/rejeição. O gate cobre fluxo de backend e compilação,
+  mas não emula a UI real nem comprova flips no hardware.
+- Touch KMS rejeita ABS_X/Y genérico, mantém a rejeição do touchscreen superior,
+  não faz rescan com `RGDS_KMS_INPUT=none` e sintetiza UP ao observar
+  `SYN_DROPPED`. A detecção e a matriz de orientação no aparelho continuam C6.
+- Gamepad/teclado via SDL sem `SDL_BANANA_PANELS` **não está garantido**; não
+  existe implementação evdev própria de gamepad. A configuração KMS continua
+  experimental/fail-closed quanto ao touchscreen, mas não deve ser promovida
+  como funcional sem validação de input C6.
+- O loader EGL usa `eglGetProcAddress` para extensões e `kms_check.sh` valida
+  símbolos core via `nm -D` do subset SDK. Isto é C3, não evidência da versão
+  de libs/driver instalada no aparelho.
+- Hotplug/ENODEV/EACCES, retry do compose durante flip pendente, repaint sem
+  nova pose após perda real do contexto e pinagem persistente do snapshot
+  permanecem limitações. Nenhuma afirmação de estabilidade física ou FPS.

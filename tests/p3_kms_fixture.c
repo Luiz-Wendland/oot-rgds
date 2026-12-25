@@ -5,6 +5,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <fcntl.h>
 #include <unistd.h>
 
 /* Host stubs for hardware-facing symbols referenced by p3_kms.c. The
@@ -23,6 +24,8 @@ const char *rgds_gles_renderer(void) { return "stub"; }
 int rgds_gles_open_scanout_upper(const unsigned *c, int n, int w, int h) { (void)c; (void)n; (void)w; (void)h; return 0; }
 int rgds_gles_open_scanout_lower(const unsigned *c, int n, int w, int h) { (void)c; (void)n; (void)w; (void)h; return 0; }
 int rgds_gles_select_scanout_upper(int s) { (void)s; return 0; }
+int rgds_gles_present_top_scanout_slot(void) { return -1; }
+void rgds_gles_restore_present_top(int s) { (void)s; }
 int rgds_gles_bind_scanout_fbo(int p, int s) { (void)p; (void)s; return 0; }
 int rgds_gles_can_direct_upper(int w, int h) { (void)w; (void)h; return 0; }
 int rgds_gles_compose_scanout_upper(int s, int w, int h, int o) { (void)s; (void)w; (void)h; (void)o; return 0; }
@@ -30,6 +33,25 @@ int rgds_gles_draw_lower_scanout(int s, int w, int h) { (void)s; (void)w; (void)
 int rgds_gles_debug_capture_kms(int u, int l, int w, int h, unsigned char *p, size_t b) { (void)u; (void)l; (void)w; (void)h; (void)p; (void)b; return 0; }
 
 int main(void) {
+    assert(!strcmp(p3_kms_loader_symbol("drm","set_client_cap"),"drmSetClientCap"));
+    assert(!strcmp(p3_kms_loader_symbol("drm","atomic_commit"),"drmModeAtomicCommit"));
+    assert(!strcmp(p3_kms_loader_symbol("gbm","gbm_bo_get_modifier"),"gbm_bo_get_modifier"));
+    assert(!strcmp(p3_kms_loader_symbol("egl","egl_get_display"),"eglGetDisplay"));
+    assert(!strcmp(p3_kms_loader_symbol("egl","egl_get_proc_address"),"eglGetProcAddress"));
+    assert(p3_kms_loader_symbol("drm","set_client_cap")!=NULL);
+    assert(p3_kms_loader_symbol("egl","missing_symbol")==NULL);
+    /* Early KMS failure must not mistake calloc-zeroed touch fds for open
+     * descriptors and close the host process stdio. */
+    struct P3Kms *failed_kms=NULL;
+    char failure_reason[160];
+    for(int fd=0;fd<=2;fd++)assert(fcntl(fd,F_GETFD)>=0);
+    int sentinel_fd=open("/dev/null",O_RDONLY|O_CLOEXEC);
+    assert(sentinel_fd>=3);
+    assert(!p3_kms_open(&failed_kms,failure_reason,sizeof failure_reason));
+    assert(failed_kms==NULL);
+    for(int fd=0;fd<=2;fd++)assert(fcntl(fd,F_GETFD)>=0);
+    assert(fcntl(sentinel_fd,F_GETFD)>=0);
+    close(sentinel_fd);
     /* Card scan: enumerate and sort numerically; no card0 assumption. */
     char dir[] = "/tmp/p3kms-cards-XXXXXX";
     assert(mkdtemp(dir));
@@ -78,6 +100,10 @@ int main(void) {
     assert(p3_kms_touch_axis_scale(2000, 0, 1000, &x) && x == 1.0);
     assert(!p3_kms_touch_axis_scale(5, 10, 10, &x));
     assert(!p3_kms_touch_axis_scale(5, 0, 10, NULL));
+    assert(!p3_kms_touch_capable(0,1,0,0,0)); /* ADC gamepad ABS_X/Y */
+    assert(p3_kms_touch_capable(1,0,0,1,0));   /* MT tracking */
+    assert(p3_kms_touch_capable(0,1,1,0,0));   /* BTN_TOUCH */
+    assert(p3_kms_touch_capable(0,1,0,0,1));   /* direct property */
 
     puts("PASS: P3 KMS pure helpers (card discovery scan, BO geometry validation, touch axis scaling)");
     return 0;

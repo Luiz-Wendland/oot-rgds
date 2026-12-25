@@ -84,7 +84,12 @@ static void viewport(GLint x, GLint y, GLsizei w, GLsizei h) {
 static void use_prog(GLuint p) { assert(p == compose_id || p == plain_id); last_program = p; }
 static void bind_vao(GLuint v) { assert(v == vao_id); last_vao = v; }
 static void bind_sampler(GLuint u, GLuint s) { assert(u <= 2 && !s); }
-static void u_i(GLint loc, GLint v) { if (loc == 1) { last_flip = v; if (last_program == plain_id) { if (v) lower_flip_seen++; else upper_flip_seen++; } } }
+static void u_i(GLint loc, GLint v) {
+    if ((last_program==plain_id&&loc==12)||(last_program==compose_id&&loc==11)) {
+        last_flip=v;
+        if(last_program==plain_id){if(v)lower_flip_seen++;else upper_flip_seen++;}
+    }
+}
 static void u_f(GLint loc, GLfloat v) { (void)loc; (void)v; }
 static void read_px(GLint x, GLint y, GLsizei w, GLsizei h, GLenum fmt, GLenum type, void *out) {
     assert(x >= 0 && y >= 0 && w > 0 && h > 0 && fmt == GL_RGBA && type == GL_UNSIGNED_BYTE && out);
@@ -104,7 +109,8 @@ static void last_image_draw(void) {
     progs_drawn++;
 }
 int rgds_perf_overlay_compose(const struct rgds_gl_dispatch *gl, int h, int x, int y, int w, int height, GLint loc) {
-    (void)gl; assert(h > 0 && x == 0 && y == 0 && w > 0 && height > 0 && loc == 1);
+    (void)gl; assert(h > 0 && x == 0 && y == 0 && w > 0 && height > 0 &&
+                     loc == 12 && last_program==plain_id);
     overlay_calls++; return 1;
 }
 
@@ -144,6 +150,10 @@ int main(void) {
         assert(attach_depth[t.scanout_upper[i].fbo] == t.scanout_depth);
     }
     assert(!rgds_targets_open_scanout_upper(&t, &svc, up, 3, 1024, 768)); /* no double open */
+    GLuint bad_low[2]={204,0};
+    unsigned generated_before=generated,deleted_before=deleted;
+    assert(!rgds_targets_open_scanout_lower(&t,&svc,bad_low,2,1024,768));
+    assert(generated==generated_before&&deleted==deleted_before&&t.scanout_lower_count==0);
     fail_status = 1;
     assert(!rgds_targets_open_scanout_lower(&t, &svc, low, 2, 1024, 768));
     assert(t.scanout_lower_count == 0);
@@ -183,7 +193,7 @@ int main(void) {
     /* Now compositor per-panel FBO helpers. */
     struct RgdsCompositor c; memset(&c, 0, sizeof c);
     c.compose = compose_id; c.compose_plain = plain_id; c.cvao = vao_id; c.bottom = bottom_id;
-    c.compose_flip = c.compose_plain_flip = 1; c.compose_dim = 2;
+    c.compose_flip = 11; c.compose_plain_flip = 12; c.compose_dim = 2;
     c.compose_filter_mode = 3; c.compose_filter_intensity = 4;
     struct RgdsComposeServices csvc = { &gl, &stats, fail, check };
     draws = invalidates = lower_flip_seen = upper_flip_seen = 0;

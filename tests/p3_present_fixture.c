@@ -196,6 +196,19 @@ static void test_lower_pool_busy_and_resume(void) {
     assert(p3_present_resume_begin(&p) && p.state == P3_STATE_RECOVERING);
     assert(p3_present_resume_complete(&p) && p.state == P3_STATE_ACTIVE);
     assert(p.needs_rerender && p.resumes == 1);
+    assert(p3_present_adopt_active_slots(&p));
+    assert(p.panel[P3_PANEL_TOP].shown==0);
+    assert(p.panel[P3_PANEL_TOP].slot[0].state==P3_SLOT_SHOWN);
+    assert(p3_present_acquire_upper_excluding(&p,0,0,&u)&&u!=0);
+    assert(p3_present_cancel_slot(&p,P3_PANEL_TOP,u));
+
+    /* Transient resume failures return to SUSPENDED so a later retry works. */
+    assert(p3_present_suspend(&p));
+    assert(p3_present_resume_begin(&p));
+    assert(p3_present_resume_failed(&p)&&p.state==P3_STATE_SUSPENDED);
+    assert(p3_present_resume_begin(&p));
+    assert(p3_present_resume_complete(&p));
+    assert(p3_present_adopt_active_slots(&p));
 
     /* Recovery with dropped display ownership releases; without dropped it
      * refuses while a flip is pending. */
@@ -282,6 +295,10 @@ static void test_discovery_selection_mock(void) {
     cand[4].plane_id = 25;
     /* Plane not possible on chosen CRTC rejected. */
     cand[4].plane_possible_crtcs = 1u << 0;
+    assert(!p3_discovery_select(cand, 5, crtcs, 3, 0, out, reason, sizeof reason));
+    /* One physical connector cannot be selected twice for two CRTCs. */
+    cand[4].plane_possible_crtcs = 1u << 2;
+    cand[4].connector_id = cand[1].connector_id;
     assert(!p3_discovery_select(cand, 5, crtcs, 3, 0, out, reason, sizeof reason));
 }
 

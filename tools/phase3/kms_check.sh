@@ -37,6 +37,30 @@ echo "== host: p3_kms pure helper fixture (mock, no hardware)"
     -o "$OUT/p3_kms_fixture"
 "$OUT/p3_kms_fixture"
 
+echo "== SDK: verify loader table names against exported symbols (nm -D)"
+check_symbol() {
+    local lib="$1" symbol="$2"
+    if ! nm -D --defined-only "$lib" | awk '{print $NF}' | grep -Fxq "$symbol"; then
+        echo "ERROR: $symbol not exported by $lib" >&2
+        exit 1
+    fi
+}
+DRM_SO="$(find "$SDK/rootfs/usr/lib" -maxdepth 1 -name 'libdrm.so.*' -type f | sort | head -1)"
+GBM_SO="$(find "$SDK/rootfs/usr/lib" -maxdepth 1 -name 'libgbm.so.*' -type f | sort | head -1)"
+EGL_SO="$(find "$SDK/rootfs/usr/lib" -maxdepth 1 -name 'libEGL.so.*' -type f | sort | head -1)"
+[[ -n "$DRM_SO" && -n "$GBM_SO" && -n "$EGL_SO" ]]
+for sym in drmSetClientCap drmSetMaster drmDropMaster drmModeGetResources \
+    drmModeGetConnector drmModeGetPlane drmModeObjectGetProperties \
+    drmModeGetProperty drmModeCreatePropertyBlob drmModeAddFB2WithModifiers \
+    drmModeAddFB2 drmModeRmFB drmModeAtomicAlloc drmModeAtomicFree \
+    drmModeAtomicAddProperty drmModeAtomicCommit; do check_symbol "$DRM_SO" "$sym"; done
+for sym in gbm_create_device gbm_device_destroy gbm_bo_create_with_modifiers \
+    gbm_bo_create gbm_bo_destroy gbm_bo_get_handle gbm_bo_get_stride \
+    gbm_bo_get_modifier; do check_symbol "$GBM_SO" "$sym"; done
+for sym in eglGetDisplay eglInitialize eglTerminate eglBindAPI eglChooseConfig \
+    eglCreateContext eglDestroyContext eglMakeCurrent eglGetProcAddress \
+    eglQueryString eglGetError eglCreateImage eglDestroyImage; do check_symbol "$EGL_SO" "$sym"; done
+
 echo "== host: KMS display integration fixture (mock p3_kms/SDL/GLES)"
 "$HOSTCC" "${WARN[@]}" "${SAN[@]}" -DRGDS_P3_KMS "${COMMON_INC[@]}" "${SDL_TEST_INC[@]}" \
     "$ROOT/port/platform_display.c" "$ROOT/port/p3_present.c" \

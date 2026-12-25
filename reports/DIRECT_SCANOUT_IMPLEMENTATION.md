@@ -1,7 +1,8 @@
 # DIRECT_SCANOUT_IMPLEMENTATION — backend KMS/DRM opt-in 1024×768 1:1 (RG DS Plus)
 
-Data: 2026-12-25. Fase III, worktree `work/wt-kms` (branch `p3/kms`, base
-`187bb92`). Escopo: implementação de apresentação opt-in KMS/DRM para o RG DS
+Data: 2026-12-25. Atualização pós-revisões adversariais 4/5/6; worktree
+`work/wt-kmsfix` (branch `p3/kmsfix`, base `1f1ae81`). Escopo: implementação
+de apresentação opt-in KMS/DRM para o RG DS
 Plus, mantendo SDL como default e fallback. **Nenhum teste foi executado no
 aparelho, por SSH ou com benchmark físico.** Classes de evidência usadas:
 C2 (código), C3 (compilação/teste offline), C5 (inferência) e C6 (hipótese
@@ -33,8 +34,8 @@ equivalência física de pixel.
   fence nativo `EGL_ANDROID_native_fence_sync`/`eglDupNativeFenceFDANDROID` em
   `IN_FENCE_FD` quando exposto (senão `glFinish`, contabilizado), faz flip
   nonblock com `PAGE_FLIP_EVENT`, lê eventos por CRTC (`tv_sec/tv_usec`),
-  recupera após timeout/CRTC failure de forma limitada, repinta ambos os
-  painéis a partir das texturas GL persistentes, desabilita planos e reseta
+  possui caminho de recovery de timeout (a política de hotplug/commit errors
+  continua incompleta; recovery preserva BOs e exige verificação), desabilita planos e reseta
   rotação para `ROTATE_0` no teardown, libera FDs/FBs/BOs/blobs e volta a SDL.
   Inclui leitura evdev própria da tela inferior (MT protocol B/single-touch),
   rejeitando o dispositivo I2C3 superior pelo mesmo critério de
@@ -194,13 +195,13 @@ Captura/canonical:
   `SDL_BANANA_PANELS=stack`; KMS já soltou master/fechou fd).
 - Depois de ativo: commit rejeitado libera apenas o slot novo e mantém o BO
   mostrado; nunca troca para SDL no meio da sessão; timeout mantém o slot
-  `QUEUED`/pending e não libera BO; recuperação limitada (até 3 tentativas)
-  solta master, readquire, refaz TEST_ONLY/ativação, limpa slots e repinta
-  inferior/superior das texturas persistentes; nova falha fica em recuperação
-  sem loop infinito e o teardown encerra com segurança.
-- Suspend descarta tokens/pendências (hardware já solta/revalida no resume);
-  resume revalida master/blob/modo/planos, roda TEST_ONLY das rotações e
-  reativa; `restore_after_resume` força lower e recompõe menu/upper quando
+  `QUEUED`/pending e não libera BO. Recovery/teardown são caminhos
+  experimentais: não há recuperação completa de hotplug/commit errors e não
+  se garante repaint de ambos os painéis a partir de snapshot persistente.
+- Suspend descarta tokens/pendências; resume tenta adquirir master quando o
+  estado local diz que ele foi perdido, refaz blobs/TEST_ONLY e reativa (não
+  consulta de forma independente o estado real de master do kernel);
+  `restore_after_resume` força lower e recompõe menu/upper quando
   `present_now`.
 - Teardown: espera flips pendentes (até ~100 ms), desabilita planos e reseta
   `rotation=ROTATE_0`, fecha GLES/FBOs/texturas/EGLImages, encerra EGL, destrói
@@ -316,3 +317,33 @@ Comandos executados no worktree (host x86_64 e cross AArch64):
 - **C6 build final:** link completo/checagem de `DT_NEEDED` do ELF final e
   execução no menu/aparelho ficam para a integração do lead; o script offline
   valida apenas objetos AArch64 e fixtures host.
+
+## 9. Atualização pós-reviews adversariais (C2/C3, sem hardware)
+
+- Corrigido o mapeamento do loader: campos internos usam uma tabela explícita
+  para nomes exportados de libdrm/libgbm/libEGL; `kms_check.sh` verifica os
+  exports do subset SDK com `nm -D`. Extensões EGL são resolvidas com
+  `eglGetProcAddress`, não `SDL_LoadFunction`.
+- FDs de touch começam em `-1`; o teste de falha precoce confirma que stdin
+  permanece aberto. Touch exige `INPUT_PROP_DIRECT`, `BTN_TOUCH` ou MT
+  tracking; ABS_X/Y genérico de gamepad não é suficiente. `SYN_DROPPED`
+  sintetiza UP para contatos ativos e `RGDS_KMS_INPUT=none` não inicia rescan.
+- Mudanças efetivas de menu/filtro avançam `presentation_epoch`; o teste GLES
+  chama os setters reais. Lower alterado passa `force=1`. Resume/recovery
+  preservam o conteúdo existente e adotam slot 0 como SHOWN; composição
+  exclui o slot usado como fonte para impedir feedback loop. Clears forçam
+  máscaras de cor/depth graváveis. Close tenta resetar planos mesmo após
+  suspend, desde que o processo ainda seja DRM master.
+- Se `IN_FENCE_FD` rejeitar um fence criado, tenta-se uma vez o mesmo commit
+  após `glFinish`; isso é fallback síncrono contabilizado, não uma garantia
+  de baixo custo.
+- **Ainda não resolvido/limitado:** recuperação de hotplug/ENODEV/EACCES e
+  retry do estado composto ainda não estão completos; não existe leitura
+  evdev própria do gamepad; `present_top` é uma textura BO (não snapshot
+  persistente separado), e `p3_present_note_dim` não é chamado em produção.
+  Falha real de EGL/context loss, resolução/orientação, touchscreen, gamepad,
+  suspensão, fence e teardown permanecem C6. Nenhuma alegação de funcionamento
+  físico, FPS, tearing ou equivalência visual foi feita.
+- **Fora desta ownership:** R6-05/R6-07/R6-08/R6-12/R6-13/R6-14 e R3-08
+  pertencem a diagnóstico/telemetria/áudio/launcher/UI prep. Nenhum dos
+  arquivos desses subsistemas foi alterado nesta rodada; seguem para o lead.
