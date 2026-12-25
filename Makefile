@@ -212,3 +212,157 @@ target-modules:
 	@echo 'Module archive only; not an installable game.'
 clean:
 	rm -rf build
+
+# ===========================================================================
+# PHASE3_TARGETS — alvos da Fase III (aditivos; não alteram `make test`)
+# ===========================================================================
+# Todo alvo é offline e usa o toolchain/SDK local. Fixtures de outras equipes
+# (tests/phase3_*.py|.sh) são descobertas condicionalmente; quando não existem,
+# o alvo imprime SKIP claro (ou falha com PHASE3_STRICT=1). `make test` original
+# permanece inalterado.
+PHASE3_STRICT ?= 0
+PHASE3_UB_DIR := build/phase3-ubsan
+.PHONY: test-fidelity test-shaders test-audio test-renderer test-replay \
+        test-presentation test-kms-mock test-sanitizers test-all \
+        shader-isa-report shader-diff check-phase3-coverage
+
+check-phase3-coverage:
+	@python3 tools/check_phase3_coverage.py --tracker IMPLEMENTATION_TRACKER.md --reports-dir reports
+
+test-fidelity:
+	@bash tools/phase3/run_fidelity_gate.sh --worktree "$(CURDIR)" $(FIDELITY_ARGS)
+
+test-shaders: build/shader_pool_fixture build/shader_pool_reference_fixture build/material_key_fixture build/material_key_reference_fixture build/alpha_proof_fixture
+	@set -e; \
+	base=0330e221fa0593c9c4409f3602e3d77121cb3ae8; \
+	if git cat-file -e "$$base^{commit}" 2>/dev/null; then \
+	  python3 tests/shader_source_parity.py; \
+	else \
+	  echo "SKIP shader_source_parity: objeto $$base ausente no clone local (offline; use clone completo/fetch explícito)" >&2; \
+	fi; \
+	./build/shader_pool_fixture; \
+	./build/shader_pool_reference_fixture; \
+	./build/material_key_fixture; \
+	./build/material_key_reference_fixture; \
+	./build/alpha_proof_fixture; \
+	found=0; \
+	for f in tests/phase3_*shader*.py tests/phase3_*shader*.sh; do \
+	  [ -f "$$f" ] || continue; found=1; \
+	  case "$$f" in *.py) python3 "$$f" ;; *.sh) bash "$$f" ;; esac; \
+	done; \
+	if [ "$$found" = 0 ]; then \
+	  echo "SKIP: nenhum tests/phase3_*shader*.{py,sh} presente (baseline shader/material/alpha rodou acima)" >&2; \
+	  [ "$(PHASE3_STRICT)" != 1 ] || exit 2; \
+	fi
+
+test-audio: build/audio_pump_clock_fixture build/runtime_audio_fixture build/phase3_fixture
+	@set -e; \
+	./build/audio_pump_clock_fixture; \
+	./build/runtime_audio_fixture; \
+	SDL_VIDEODRIVER=offscreen SDL_AUDIODRIVER=dummy SDL_VIDEO_GL_DRIVER=$(SDL_TEST_GL_DRIVER) EGL_PLATFORM=surfaceless LIBGL_ALWAYS_SOFTWARE=1 ./build/phase3_fixture; \
+	found=0; \
+	for f in tests/phase3_*audio*.py tests/phase3_*audio*.sh tests/phase3_*pcm*.py tests/phase3_*pcm*.sh; do \
+	  [ -f "$$f" ] || continue; found=1; \
+	  case "$$f" in *.py) python3 "$$f" ;; *.sh) bash "$$f" ;; esac; \
+	done; \
+	if [ "$$found" = 0 ]; then \
+	  echo "SKIP: nenhum tests/phase3_*audio*.{py,sh} presente (fixtures baseline de áudio/pump/suspend rodaram acima)" >&2; \
+	  [ "$(PHASE3_STRICT)" != 1 ] || exit 2; \
+	fi
+
+test-renderer: build/gles_fixture.so build/compositor_fixture build/render_targets_fixture build/panel_fixture
+	@set -e; \
+	python3 tests/run_gles.py "$(CURDIR)/build/gles_fixture.so"; \
+	./build/compositor_fixture; \
+	./build/render_targets_fixture; \
+	./build/panel_fixture; \
+	found=0; \
+	for f in tests/phase3_*render*.py tests/phase3_*render*.sh; do \
+	  [ -f "$$f" ] || continue; found=1; \
+	  case "$$f" in *.py) python3 "$$f" ;; *.sh) bash "$$f" ;; esac; \
+	done; \
+	if [ "$$found" = 0 ]; then \
+	  echo "SKIP: nenhum tests/phase3_*render*.{py,sh} presente (fixtures baseline GLES/compositor/alvos/panel rodaram acima)" >&2; \
+	  [ "$(PHASE3_STRICT)" != 1 ] || exit 2; \
+	fi
+
+test-replay: build/replay_record_fixture build/replay_state_fixture build/replay_vertices_fixture build/replay_vertices_candidate_fixture
+	@set -e; \
+	./build/replay_record_fixture; \
+	./build/replay_state_fixture; \
+	./build/replay_vertices_fixture; \
+	./build/replay_vertices_candidate_fixture; \
+	found=0; \
+	for f in tests/phase3_*replay*.py tests/phase3_*replay*.sh; do \
+	  [ -f "$$f" ] || continue; found=1; \
+	  case "$$f" in *.py) python3 "$$f" ;; *.sh) bash "$$f" ;; esac; \
+	done; \
+	if [ "$$found" = 0 ]; then \
+	  echo "SKIP: nenhum tests/phase3_*replay*.{py,sh} presente (fixtures baseline de replay/record/vertentes rodaram acima)" >&2; \
+	  [ "$(PHASE3_STRICT)" != 1 ] || exit 2; \
+	fi
+
+test-presentation: build/compositor_fixture build/render_targets_fixture build/panel_fixture
+	@set -e; \
+	./build/compositor_fixture; \
+	./build/render_targets_fixture; \
+	./build/panel_fixture; \
+	found=0; \
+	for f in tests/phase3_*present*.py tests/phase3_*present*.sh; do \
+	  [ -f "$$f" ] || continue; found=1; \
+	  case "$$f" in *.py) python3 "$$f" ;; *.sh) bash "$$f" ;; esac; \
+	done; \
+	if [ "$$found" = 0 ]; then \
+	  echo "SKIP: nenhum tests/phase3_*present*.{py,sh} presente (fixtures baseline compositor/alvos/panel rodaram acima)" >&2; \
+	  [ "$(PHASE3_STRICT)" != 1 ] || exit 2; \
+	fi
+
+test-kms-mock:
+	@set -e; \
+	found=0; \
+	for f in tests/phase3_*kms*.py tests/phase3_*kms*.sh; do \
+	  [ -f "$$f" ] || continue; found=1; \
+	  case "$$f" in *.py) python3 "$$f" ;; *.sh) bash "$$f" ;; esac; \
+	done; \
+	if [ "$$found" = 0 ]; then \
+	  echo "SKIP: nenhum fixture KMS mock (tests/phase3_*kms*.{py,sh}) presente; alvo não executa nada (defina PHASE3_STRICT=1 para falhar)" >&2; \
+	  [ "$(PHASE3_STRICT)" != 1 ] || exit 2; \
+	fi
+
+# UBSan focado (mesmo conjunto do CI) + fixtures phase3_*sanitiz* opcionais.
+test-sanitizers: | build
+	@set -e; mkdir -p "$(PHASE3_UB_DIR)"; \
+	$(CC) -std=c11 -O2 -g -Wall -Wextra -Werror -fsanitize=undefined -fno-sanitize-recover=undefined -Iport port/frame_clock.c tests/clock_fixture.c -o "$(PHASE3_UB_DIR)/clock"; \
+	./$(PHASE3_UB_DIR)/clock; \
+	$(CC) -std=c11 -O2 -g -Wall -Wextra -Werror -fsanitize=undefined -fno-sanitize-recover=undefined -Iport port/platform_identity.c tests/platform_identity_fixture.c -o "$(PHASE3_UB_DIR)/identity"; \
+	./$(PHASE3_UB_DIR)/identity; \
+	$(CC) -std=c11 -O2 -g -Wall -Wextra -Werror -fsanitize=undefined -fno-sanitize-recover=undefined -Iport tests/audio_pump_clock_fixture.c -o "$(PHASE3_UB_DIR)/audio-clock"; \
+	./$(PHASE3_UB_DIR)/audio-clock; \
+	$(CC) -std=c11 -O2 -g -Wall -Wextra -Werror -fsanitize=undefined -fno-sanitize-recover=undefined -DRGDS_SETTINGS_TESTING -Iport port/rgds_settings.c port/rgds_settings_store.c tests/rgds_settings_fixture.c -o "$(PHASE3_UB_DIR)/settings"; \
+	./$(PHASE3_UB_DIR)/settings; \
+	$(CC) -std=c11 -O2 -g -Wall -Wextra -Werror -fsanitize=undefined -fno-sanitize-recover=undefined -Icontracts -Iport tests/agent5_gpu_fixture.c -o "$(PHASE3_UB_DIR)/overlay"; \
+	./$(PHASE3_UB_DIR)/overlay; \
+	found=0; \
+	for f in tests/phase3_*sanitiz*.py tests/phase3_*sanitiz*.sh; do \
+	  [ -f "$$f" ] || continue; found=1; \
+	  case "$$f" in *.py) python3 "$$f" ;; *.sh) bash "$$f" ;; esac; \
+	done; \
+	if [ "$$found" = 0 ]; then \
+	  echo "SKIP: nenhum tests/phase3_*sanitiz*.{py,sh} presente (UBSan baseline rodou acima)" >&2; \
+	  [ "$(PHASE3_STRICT)" != 1 ] || exit 2; \
+	fi
+
+# Relatórios ISA/diff de shaders: scripts fornecidos pela equipe de shaders.
+# Sobrescreva SHADER_ISA_SCRIPT / SHADER_DIFF_SCRIPT se o caminho for outro.
+SHADER_ISA_SCRIPT ?= $(firstword $(wildcard tools/phase3/shader_isa_report.py tools/phase3/shader_isa_report.sh tools/shader_isa_report.py tools/shader_isa_report.sh))
+SHADER_DIFF_SCRIPT ?= $(firstword $(wildcard tools/phase3/shader_diff.py tools/phase3/shader_diff.sh tools/shader_diff.py tools/shader_diff.sh))
+shader-isa-report:
+	@test -n "$(SHADER_ISA_SCRIPT)" || { echo "ERRO: shader-isa-report sem script (esperado tools/phase3/shader_isa_report.py|.sh); passe SHADER_ISA_SCRIPT=... ou aguarde a entrega da equipe de shaders" >&2; exit 2; }
+	@case "$(SHADER_ISA_SCRIPT)" in *.py) python3 "$(SHADER_ISA_SCRIPT)" $(SHADER_ISA_ARGS) ;; *.sh) bash "$(SHADER_ISA_SCRIPT)" $(SHADER_ISA_ARGS) ;; *) echo "ERRO: script ISA não suportado: $(SHADER_ISA_SCRIPT)" >&2; exit 2 ;; esac
+
+shader-diff:
+	@test -n "$(SHADER_DIFF_SCRIPT)" || { echo "ERRO: shader-diff sem script (esperado tools/phase3/shader_diff.py|.sh); passe SHADER_DIFF_SCRIPT=... e SHADER_DIFF_ARGS=... ou aguarde a entrega da equipe de shaders" >&2; exit 2; }
+	@case "$(SHADER_DIFF_SCRIPT)" in *.py) python3 "$(SHADER_DIFF_SCRIPT)" $(SHADER_DIFF_ARGS) ;; *.sh) bash "$(SHADER_DIFF_SCRIPT)" $(SHADER_DIFF_ARGS) ;; *) echo "ERRO: script diff não suportado: $(SHADER_DIFF_SCRIPT)" >&2; exit 2 ;; esac
+
+test-all: test test-fidelity test-shaders test-audio test-renderer test-replay test-presentation test-kms-mock test-sanitizers
+	@echo "PASS: test-all concluído (com eventuais SKIPs explícitos de fixtures ausentes)"

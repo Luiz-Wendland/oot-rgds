@@ -57,6 +57,13 @@ ifeq ($(RGDS_PRIVATE_AUTOSAVE),1)
 GAME_FLAGS += -DRGDS_PRIVATE_AUTOSAVE
 HOST_FLAGS += -DRGDS_PRIVATE_AUTOSAVE
 endif
+# Phase III integration hooks (empty by default; set on command line/integrator).
+# Example: RGDS_NATIVE_EXTRA_MODULES="p3_kms_display p3_kms_lower" make ...
+RGDS_NATIVE_EXTRA_MODULES ?=
+RGDS_NATIVE_EXTRA_HOST_FLAGS ?=
+RGDS_NATIVE_EXTRA_GAME_FLAGS ?=
+HOST_FLAGS += $(RGDS_NATIVE_EXTRA_HOST_FLAGS)
+GAME_FLAGS += $(RGDS_NATIVE_EXTRA_GAME_FLAGS)
 # The original donor source census, minus the old fixed-address PC RDRAM shim.
 GAME_EXCLUDE := \
   src/audio/tables/samplebank_table.c src/audio/tables/sequence_table.c src/audio/tables/soundfont_table.c \
@@ -100,6 +107,7 @@ NATIVE_MODULES := native_room_jpeg native_depth gfx_rgds_gles rgds_shader_source
 ifneq ($(strip $(PLAN)),)
 NATIVE_MODULES += native_vrom native_vrom_lookup native_texture_order native_messages
 endif
+NATIVE_MODULES += $(RGDS_NATIVE_EXTRA_MODULES)
 ASSET_BUILDDIR := build/$(VERSION)
 ASSET_EXTRACTED := extracted/$(VERSION)
 include port/asset_srcs.mk
