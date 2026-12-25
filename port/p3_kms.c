@@ -18,18 +18,12 @@
 #include <poll.h>
 #include <sys/ioctl.h>
 #include <linux/input.h>
-#ifdef RGDS_P3_KMS_USE_LIBDRM_HEADERS
+/* libdrm headers provide only types/constants; every libdrm function is
+ * resolved through SDL_LoadObject at runtime. Build p3_kms.c with
+ * -I sdk/libdrm -I sdk/libdrm/include/drm (no libdrm link/DT_NEEDED). */
 #include <xf86drm.h>
 #include <xf86drmMode.h>
 #include <drm_fourcc.h>
-#endif
-
-/* Minimal libdrm ABI is included only when headers are available. The
- * production build passes -I sdk/libdrm -I sdk/libdrm/include/drm. Host
- * pure helpers compile without any DRM header. */
-#ifndef RGDS_P3_KMS_USE_LIBDRM_HEADERS
-#error "Define RGDS_P3_KMS_USE_LIBDRM_HEADERS with sdk/libdrm include paths"
-#endif
 
 #define KMS_W 1024
 #define KMS_H 768
