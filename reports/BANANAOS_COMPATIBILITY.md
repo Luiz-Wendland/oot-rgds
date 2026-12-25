@@ -68,3 +68,16 @@
 - Comandos-base: `git ls-remote <repo>`; `gh release list -R <repo>`; `git show <ref>:<path>`; `git ls-tree`; `git diff --stat`; `git rev-list --left-right --count`.
 
 **Limitações:** tudo é C2/C4; nenhum teste físico, SSH ou benchmark foi executado. A ausência de mudança de comportamento no aparelho, sincronia VOP2 e ganhos de performance permanecem C6.
+
+
+## 7. Estado do candidato Phase 3 final
+
+O ELF final selado passa validação estrutural: AArch64 `ET_EXEC`, interpretador
+`/lib/ld-linux-aarch64.so.1`, `e_flags=0`, GLIBC máximo 2.34 e `DT_NEEDED` limitado
+a SDL2, libm, libc e loader. ZIP Phase 3 SHA-256
+`6bc16bd352d3b567925ffd2196916d8c28579fbf82e5a208df3d3b35ce510dec`; auditoria
+final sem erros. Isso não muda o limite central: o SDK rootfs é subset v0.5.0
+incompleto, não rootfs 0.8.1; nenhum teste de execução/first boot no aparelho foi
+feito. G0/G5 são apenas parcialmente sustentados por evidência estática/offline,
+G6 está bloqueado e G7 não executado. Não afirmar compatibilidade runtime oficial
+confirmada ao vivo nem 60 FPS.
