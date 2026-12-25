@@ -5,7 +5,13 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-SDK="${RGDS_PHASE3_SDK:-/home/luiz/dev/oot-rgds-phase3/sdk}"
+SDK="${RGDS_PHASE3_SDK:-}"
+if [[ -z "$SDK" ]]; then
+  for d in "$ROOT" "$ROOT/.." "$ROOT/../.."; do
+    if [[ -d "$d/sdk/toolchain" ]]; then SDK="$(cd "$d/sdk" && pwd)"; break; fi
+  done
+fi
+SDK="${SDK:-$ROOT/../sdk}"
 CC="${RGDS_AARCH64_CC:-$SDK/toolchain/bin/aarch64-buildroot-linux-gnu-gcc}"
 HOSTCC="${HOSTCC:-cc}"
 OUT="${KMS_CHECK_OUT:-/tmp/opencode/p3-kms-check}"
