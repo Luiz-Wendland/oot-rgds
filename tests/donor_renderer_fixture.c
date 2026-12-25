@@ -1520,7 +1520,9 @@ static Gfx palette_collisions[]={
     gsDPLoadTLUT_pal256(0x09000000),COLLISION_RECT(96),
     gsSPEndDisplayList()
 };
-static unsigned expand_collision5(unsigned v){return (v*255+15)/31;}
+/* FID-05: match the production CI decoder's standard 5->8 bit replication
+ * oracle (port/rgds_texture_key.h) instead of a separate rounding formula. */
+static unsigned expand_collision5(unsigned v){return (v<<3)|(v>>2);}
 static void check_palette_collisions(void){
     for(unsigned k=0;k<6;k++){
         uint16_t c=collision_colors[k%3==1][0];

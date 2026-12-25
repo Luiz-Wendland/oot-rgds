@@ -190,6 +190,7 @@ test: build/shader_pool_fixture build/shader_pool_reference_fixture build/materi
 	./build/miyoo_fixes_fixture
 	./build/logic_trace_timing_fixture
 	python3 tests/phase3_fid16_fixture.py
+	python3 tests/phase3_fid05_fixture.py
 	python3 tests/native_save_ownership.py
 	python3 tests/phase1_prep_fixtures.py
 	python3 tests/tool_fixtures.py

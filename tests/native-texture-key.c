@@ -73,6 +73,17 @@ static int check_decode(void) {
     if (c[0] != 0x84 || c[1] != 0x00 || c[2] != 0x42 || c[3] != 0) return 4;
     rgds_texture_decode_ci(c, false, 0x001F);
     if (c[0] != 0x00 || c[1] != 0x00 || c[1] != 0x00 || c[2] != 0x7B || c[3] != 255) return 5;
+    /* FID-05: exhaustive 32 levels per RGB component and both alpha bits,
+     * plus every 8-bit IA16 pair, using standard 5->8 bit replication. */
+    for (uint32_t v = 0; v < 0x10000u; v++) {
+        unsigned r = v >> 11, g = (v >> 6) & 31u, b = (v >> 1) & 31u, a = v & 1u;
+        rgds_texture_decode_ci(c, false, (uint16_t)v);
+        if (c[0] != ((r << 3) | (r >> 2)) || c[1] != ((g << 3) | (g >> 2)) ||
+            c[2] != ((b << 3) | (b >> 2)) || c[3] != (a ? 255u : 0u)) return 6;
+        rgds_texture_decode_ci(c, true, (uint16_t)v);
+        if (c[0] != (v >> 8) || c[1] != (v >> 8) || c[2] != (v >> 8) ||
+            c[3] != (v & 0xffu)) return 7;
+    }
     return 0;
 }
 
