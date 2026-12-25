@@ -326,6 +326,20 @@ void *rgds_gles_take_preview(size_t *bytes);
 /* RGBA8888 bottom data in row-major top-down order. Exact dirty row
  * span when enabled; first publication and resume upload full data. */
 int rgds_gles_bottom(const uint8_t rgba[RGDS_W*RGDS_H*4]);
+/* Phase 3 opt-in KMS scanout hooks. Scanout targets borrow EGLImage-backed
+ * color textures owned by p3_kms; lower slots are color-only. */
+int rgds_gles_open_scanout_upper(const unsigned *colors,int count,int width,int height);
+int rgds_gles_open_scanout_lower(const unsigned *colors,int count,int width,int height);
+int rgds_gles_select_scanout_upper(int slot);
+int rgds_gles_can_direct_upper(int width,int height);
+int rgds_gles_presentation_epoch(void);
+/* Compose one layer to a scanout slot FBO after a draw or menu change. */
+int rgds_gles_compose_scanout_upper(int slot,int width,int height,int with_overlay);
+int rgds_gles_draw_lower_scanout(int slot,int width,int height);
+/* KMS stacked capture: lower rows first, then upper, both bottom-up like
+ * the SDL default-framebuffer capture. Uses only slot FBOs already drawn. */
+int rgds_gles_debug_capture_kms(int upper_slot,int lower_slot,int w,int h,
+                                uint8_t *rgba,size_t bytes);
 /* Compose top/bottom into the current default framebuffer; no swap. */
 int rgds_gles_compose(int width,int height);
 int rgds_gles_probe_top(void);

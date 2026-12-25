@@ -206,3 +206,52 @@ int rgds_compositor_draw(struct RgdsCompositor *c,const struct RgdsComposeServic
     compose_layer(svc,h,l.lower,c->bottom,1,(RGDS_P2_COMPOSE_STATE&&overlay)?-1:flip,plain);
     return 1;
 }
+
+static int scanout_prepare(const struct RgdsComposeServices *svc,GLuint fbo,int w,int h){
+    if(!svc||!svc->gl||!fbo||w<=0||h<=0)return svc->fail("invalid scanout composition");
+    svc->gl->BindFramebuffer(GL_FRAMEBUFFER,fbo);svc->stats->work.fbo_binds++;
+    svc->gl->Disable(GL_DEPTH_TEST);svc->gl->Disable(GL_SCISSOR_TEST);
+    svc->gl->Disable(GL_BLEND);svc->gl->Disable(GL_POLYGON_OFFSET_FILL);
+    const GLenum att=GL_COLOR_ATTACHMENT0;
+    svc->gl->InvalidateFramebuffer(GL_FRAMEBUFFER,1,&att);
+    svc->stats->compose_full_overwrites++;
+    return 1;
+}
+int rgds_compositor_upper_to_fbo(struct RgdsCompositor *c,const struct RgdsComposeServices *svc,
+                                 GLuint top,GLuint fbo,int w,int h,int with_overlay){
+    if(!c||!scanout_prepare(svc,fbo,w,h))return 0;
+    const int plain=RGDS_P2_COMPOSE_PLAIN&&c->compose_plain!=0;
+    const int upper_plain=plain&&!c->filter_mode&&!c->menu_visible;
+    compose_use(svc,upper_plain?c->compose_plain:c->compose);
+    svc->gl->BindVertexArray(c->cvao);svc->gl->BindSampler(0,0);
+    if(!upper_plain){
+        compose_i(svc,c->compose_dim,c->menu_visible);
+        compose_i(svc,c->compose_filter_mode,c->filter_mode);
+        compose_f(svc,c->compose_filter_intensity,c->filter_intensity);
+    }
+    compose_layer(svc,h,(DobraRect){0,0,w,h},top,0,
+                  upper_plain?c->compose_plain_flip:c->compose_flip,upper_plain);
+    if(with_overlay){
+        GLint flip=plain?c->compose_plain_flip:c->compose_flip;
+        int overlay=rgds_perf_overlay_compose(svc->gl,h,0,0,w,h,flip);
+        if(overlay)svc->stats->compose_uniform_calls++;
+    }
+    return 1;
+}
+int rgds_compositor_lower_to_fbo(struct RgdsCompositor *c,const struct RgdsComposeServices *svc,
+                                 GLuint fbo,int w,int h){
+    if(!c||!scanout_prepare(svc,fbo,w,h))return 0;
+    const int plain=RGDS_P2_COMPOSE_PLAIN&&c->compose_plain!=0;
+    if(plain){
+        compose_use(svc,c->compose_plain);svc->gl->BindVertexArray(c->cvao);
+        svc->gl->BindSampler(0,0);
+        compose_layer(svc,h,(DobraRect){0,0,w,h},c->bottom,1,c->compose_plain_flip,1);
+    }else{
+        compose_use(svc,c->compose);svc->gl->BindVertexArray(c->cvao);
+        svc->gl->BindSampler(0,0);
+        compose_i(svc,c->compose_dim,0);compose_i(svc,c->compose_filter_mode,0);
+        compose_f(svc,c->compose_filter_intensity,0);
+        compose_layer(svc,h,(DobraRect){0,0,w,h},c->bottom,1,c->compose_flip,0);
+    }
+    return 1;
+}

@@ -44,4 +44,11 @@ int rgds_compositor_bottom(struct RgdsCompositor *c,const struct RgdsComposeServ
  * counting a completed composition. No global state cache survives. */
 int rgds_compositor_draw(struct RgdsCompositor *c,const struct RgdsComposeServices *svc,
                          GLuint top,int w,int h);
+/* Phase 3 KMS scanout helpers: same shaders/mapping as compose_draw, but
+ * each layer goes to its own color attachment (no stacked FBO). Upper uses
+ * flip_y=0 and optional effects/overlay; lower is nearest flip_y=1. */
+int rgds_compositor_upper_to_fbo(struct RgdsCompositor *c,const struct RgdsComposeServices *svc,
+                                 GLuint top,GLuint fbo,int w,int h,int with_overlay);
+int rgds_compositor_lower_to_fbo(struct RgdsCompositor *c,const struct RgdsComposeServices *svc,
+                                 GLuint fbo,int w,int h);
 #endif

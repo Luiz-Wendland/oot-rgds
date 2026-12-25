@@ -9,15 +9,25 @@
 #define PREVIEW_W 64
 #define PREVIEW_H 112
 struct RgdsPreviewTarget {GLuint fbo,color,depth;void *dst;int complete;};
+/* Phase 3 opt-in scanout targets: color textures are imported EGLImages of
+ * LINEAR GBM BOs owned by p3_kms. Upper slots share one D24 texture so DEC
+ * can still sample depth; lower slots are color-only (nearest full-screen). */
+#define RGDS_SCANOUT_UPPER_SLOTS 3
+#define RGDS_SCANOUT_LOWER_SLOTS 2
+struct RgdsScanoutLower {GLuint fbo,color;int width,height;};
 struct RgdsRenderTargets {
     struct RgdsPreviewTarget preview;
     struct UpperTarget upper_targets[3],*upper_selected;
+    struct UpperTarget scanout_upper[RGDS_SCANOUT_UPPER_SLOTS],*scanout_selected;
+    struct RgdsScanoutLower scanout_lower[RGDS_SCANOUT_LOWER_SLOTS];
+    GLuint scanout_depth;
+    int scanout_upper_count,scanout_lower_count;
     GLuint present_top,fbo,depth,top;
     GLuint depth_fbo,depth_rgba,depth_program;
     GLuint decal_fbo,decal_color,decal_original;
-    /* One color-only alias for canonical, preview and each upper preset.
-     * They borrow existing color storage; no new render target images. */
-    GLuint decal_aliases[5];
+    /* One color-only alias for canonical, preview, each upper preset and
+     * each scanout upper slot. Borrows existing color storage. */
+    GLuint decal_aliases[8];
     int decal_active;
     int keep_upper_depth;
 };
@@ -33,6 +43,13 @@ void rgds_targets_open_top(struct RgdsRenderTargets *t,const struct RgdsTargetSe
 int rgds_targets_open_canonical(struct RgdsRenderTargets *t,const struct RgdsTargetServices *svc);
 int rgds_targets_prepare_upper(struct RgdsRenderTargets *t,const struct RgdsTargetServices *svc,int preset,int width,int height);
 int rgds_targets_select_upper(struct RgdsRenderTargets *t,int preset);
+int rgds_targets_open_scanout_upper(struct RgdsRenderTargets *t,const struct RgdsTargetServices *svc,
+    const GLuint colors[RGDS_SCANOUT_UPPER_SLOTS],int count,int width,int height);
+int rgds_targets_open_scanout_lower(struct RgdsRenderTargets *t,const struct RgdsTargetServices *svc,
+    const GLuint colors[RGDS_SCANOUT_LOWER_SLOTS],int count,int width,int height);
+int rgds_targets_select_scanout_upper(struct RgdsRenderTargets *t,int slot);
+void rgds_targets_close_scanout_upper(struct RgdsRenderTargets *t,const struct RgdsTargetServices *svc);
+void rgds_targets_close_scanout_lower(struct RgdsRenderTargets *t,const struct RgdsTargetServices *svc);
 int rgds_targets_open_preview(struct RgdsRenderTargets *t,const struct RgdsTargetServices *svc);
 int rgds_targets_read_rgba(const struct RgdsTargetServices *svc,GLuint fbo,int x,int y,int w,int h,void *out,const char *label);
 int rgds_targets_capture_preview(struct RgdsRenderTargets *t,const struct RgdsTargetServices *svc);

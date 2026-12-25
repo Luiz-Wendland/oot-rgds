@@ -109,6 +109,105 @@ int rgds_targets_select_upper(struct RgdsRenderTargets *t,int preset){
     t->upper_selected=preset?&t->upper_targets[preset-1]:NULL;return 1;
 }
 
+
+/* Imported scanout targets. The EGLImage color textures and BOs belong to
+ * the KMS owner; this module owns only the FBOs, DEC aliases and the shared
+ * D24 texture. A failed transaction never publishes partial slots. */
+int rgds_targets_open_scanout_upper(struct RgdsRenderTargets *t,const struct RgdsTargetServices *svc,
+    const GLuint colors[RGDS_SCANOUT_UPPER_SLOTS],int count,int width,int height){
+    if(!t||!svc||!svc->gl||!colors||count<1||count>RGDS_SCANOUT_UPPER_SLOTS||width<=0||height<=0)
+        return 0;
+    if(t->scanout_upper_count)
+        return svc->fail("scanout upper targets already open");
+    GLuint depth=0;
+    for(unsigned i=0;i<(unsigned)count;i++)
+        if(!colors[i])return svc->fail("scanout upper color texture missing");
+    svc->gl->GenTextures(1,&depth);
+    if(!depth)return svc->fail("scanout depth allocation");
+    rgds_target_bind_texture(svc,0,depth);
+    svc->gl->TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_NEAREST);
+    svc->gl->TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_NEAREST);
+    svc->gl->TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_CLAMP_TO_EDGE);
+    svc->gl->TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);
+    svc->gl->TexImage2D(GL_TEXTURE_2D,0,GL_DEPTH_COMPONENT24,width,height,0,
+                        GL_DEPTH_COMPONENT,GL_UNSIGNED_INT,NULL);
+    for(int i=0;i<count;i++){
+        struct UpperTarget u={.width=width,.height=height,.color=colors[i],.depth=depth};
+        svc->gl->GenFramebuffers(1,&u.fbo);
+        if(!u.fbo){
+            for(int k=0;k<i;k++)svc->gl->DeleteFramebuffers(1,&t->scanout_upper[k].fbo);
+            svc->gl->DeleteTextures(1,&depth);
+            return svc->fail("scanout upper framebuffer allocation");
+        }
+        rgds_target_bind(svc,GL_FRAMEBUFFER,u.fbo);
+        rgds_target_attach(svc,GL_FRAMEBUFFER,GL_COLOR_ATTACHMENT0,GL_TEXTURE_2D,u.color,0);
+        rgds_target_attach(svc,GL_FRAMEBUFFER,GL_DEPTH_ATTACHMENT,GL_TEXTURE_2D,depth,0);
+        if(rgds_target_check_fbo(svc,GL_FRAMEBUFFER)!=GL_FRAMEBUFFER_COMPLETE){
+            for(int k=0;k<i;k++)svc->gl->DeleteFramebuffers(1,&t->scanout_upper[k].fbo);
+            svc->gl->DeleteFramebuffers(1,&u.fbo);
+            svc->gl->DeleteTextures(1,&depth);
+            memset(t->scanout_upper,0,sizeof t->scanout_upper);
+            return svc->fail("incomplete scanout upper target");
+        }
+        t->scanout_upper[i]=u;
+    }
+    t->scanout_depth=depth;
+    t->scanout_upper_count=count;
+    return 1;
+}
+int rgds_targets_open_scanout_lower(struct RgdsRenderTargets *t,const struct RgdsTargetServices *svc,
+    const GLuint colors[RGDS_SCANOUT_LOWER_SLOTS],int count,int width,int height){
+    if(!t||!svc||!svc->gl||!colors||count<1||count>RGDS_SCANOUT_LOWER_SLOTS||width<=0||height<=0)
+        return 0;
+    if(t->scanout_lower_count)
+        return svc->fail("scanout lower targets already open");
+    for(int i=0;i<count;i++){
+        if(!colors[i])return svc->fail("scanout lower color texture missing");
+        struct RgdsScanoutLower l={.color=colors[i],.width=width,.height=height};
+        svc->gl->GenFramebuffers(1,&l.fbo);
+        if(!l.fbo){
+            for(int k=0;k<i;k++)svc->gl->DeleteFramebuffers(1,&t->scanout_lower[k].fbo);
+            memset(t->scanout_lower,0,sizeof t->scanout_lower);
+            return svc->fail("scanout lower framebuffer allocation");
+        }
+        rgds_target_bind(svc,GL_FRAMEBUFFER,l.fbo);
+        rgds_target_attach(svc,GL_FRAMEBUFFER,GL_COLOR_ATTACHMENT0,GL_TEXTURE_2D,l.color,0);
+        if(rgds_target_check_fbo(svc,GL_FRAMEBUFFER)!=GL_FRAMEBUFFER_COMPLETE){
+            for(int k=0;k<i;k++)svc->gl->DeleteFramebuffers(1,&t->scanout_lower[k].fbo);
+            svc->gl->DeleteFramebuffers(1,&l.fbo);
+            memset(t->scanout_lower,0,sizeof t->scanout_lower);
+            return svc->fail("incomplete scanout lower target");
+        }
+        t->scanout_lower[i]=l;
+    }
+    t->scanout_lower_count=count;
+    return 1;
+}
+int rgds_targets_select_scanout_upper(struct RgdsRenderTargets *t,int slot){
+    if(!t)return 0;
+    if(slot<0||slot>=t->scanout_upper_count||!t->scanout_upper[slot].fbo){
+        t->scanout_selected=NULL;return 0;
+    }
+    t->scanout_selected=&t->scanout_upper[slot];return 1;
+}
+void rgds_targets_close_scanout_upper(struct RgdsRenderTargets *t,const struct RgdsTargetServices *svc){
+    if(!t||!svc||!svc->gl)return;
+    if(svc->gl->DeleteFramebuffers)svc->gl->DeleteFramebuffers(3,t->decal_aliases+5);
+    memset(t->decal_aliases+5,0,3*sizeof t->decal_aliases[0]);
+    for(int i=0;i<t->scanout_upper_count;i++)
+        if(t->scanout_upper[i].fbo)svc->gl->DeleteFramebuffers(1,&t->scanout_upper[i].fbo);
+    memset(t->scanout_upper,0,sizeof t->scanout_upper);
+    t->scanout_upper_count=0;t->scanout_selected=NULL;
+    if(t->scanout_depth){svc->gl->DeleteTextures(1,&t->scanout_depth);t->scanout_depth=0;}
+}
+void rgds_targets_close_scanout_lower(struct RgdsRenderTargets *t,const struct RgdsTargetServices *svc){
+    if(!t||!svc||!svc->gl)return;
+    for(int i=0;i<t->scanout_lower_count;i++)
+        if(t->scanout_lower[i].fbo)svc->gl->DeleteFramebuffers(1,&t->scanout_lower[i].fbo);
+    memset(t->scanout_lower,0,sizeof t->scanout_lower);
+    t->scanout_lower_count=0;
+}
+
 void rgds_targets_end_decal(struct RgdsRenderTargets *t,const struct RgdsTargetServices *svc){
     if(!t->decal_active)return;
     rgds_target_bind(svc,GL_FRAMEBUFFER,t->decal_original);
@@ -139,8 +238,15 @@ int rgds_targets_select_decal(struct RgdsRenderTargets *t,const struct RgdsTarge
         /* UpperTarget pointers always refer to the three fixed slots.
          * Each slot's images are created once and never resized in
          * place. The aliases die before those images at context close. */
-        unsigned slot=is_preview?1u:upper?2u+(unsigned)(upper-t->upper_targets):0u;
-        if(slot>=sizeof t->decal_aliases/sizeof t->decal_aliases[0])
+        unsigned slot=0;
+        uintptr_t up=(uintptr_t)upper,beg=(uintptr_t)t->upper_targets,
+                  end=beg+sizeof t->upper_targets,scbeg=(uintptr_t)t->scanout_upper,
+                  scend=scbeg+sizeof t->scanout_upper;
+        if(is_preview)slot=1u;
+        else if(upper&&up>=beg&&up<end)slot=2u+(unsigned)((up-beg)/sizeof t->upper_targets[0]);
+        else if(upper&&up>=scbeg&&up<scend)slot=5u+(unsigned)((up-scbeg)/sizeof t->scanout_upper[0]);
+        if(slot>=sizeof t->decal_aliases/sizeof t->decal_aliases[0]||
+           (slot>=5u&&slot>=5u+(unsigned)t->scanout_upper_count))
             return svc->fail("invalid decal alias slot");
         GLuint alias=t->decal_aliases[slot];
         if(!alias){
@@ -226,8 +332,9 @@ void rgds_targets_close_aliases_upper(struct RgdsRenderTargets *t,const struct R
     if(t->decal_fbo)svc->gl->DeleteFramebuffers(1,&t->decal_fbo);
     /* Delete all color aliases before deleting any borrowed storage. */
     if(svc->gl->DeleteFramebuffers)svc->gl->DeleteFramebuffers(5,t->decal_aliases);
-    memset(t->decal_aliases,0,sizeof t->decal_aliases);
+    memset(t->decal_aliases,0,5*sizeof t->decal_aliases[0]);
     t->decal_fbo=t->decal_color=t->decal_original=0;t->decal_active=0;
+    rgds_targets_close_scanout_upper(t,svc);
     for(unsigned i=0;i<sizeof t->upper_targets/sizeof t->upper_targets[0];i++)
         if(t->upper_targets[i].fbo)free_upper_target(svc,&t->upper_targets[i]);
     t->upper_selected=NULL;

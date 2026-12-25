@@ -49,6 +49,7 @@ static struct {
     uint32_t material_trace_seen[SHADER_LIMIT];
     int vp[4],sc[4],sc_on;
     int blend,depthtest,depthmask,decal,ready,frame,frame_draws;
+    unsigned presentation_epoch;
     char error[1024];
 } s;
 static struct RgdsShaderPool shaders;
@@ -729,10 +730,12 @@ static int draw_recorded_impl(unsigned pose,int hidden){
     if(!rec.sealed||s.frame||pose<1||pose>3||s.error[0])return 0;
     if(hidden&&(pose!=3||targets.preview.dst||rec.preview_batches))return 0;
     GLuint held_top=targets.present_top;
-    const int lazy=RGDS_P2_LAZY_CANONICAL&&!hidden&&pose==3&&targets.upper_selected&&
+    const struct UpperTarget *selected=hidden?targets.upper_selected:
+        targets.scanout_selected?targets.scanout_selected:targets.upper_selected;
+    const int lazy=RGDS_P2_LAZY_CANONICAL&&!hidden&&pose==3&&selected&&
         !s.canonical_force&&!targets.preview.dst&&!rec.preview_batches&&!rec.logo_done;
     if(pose==3)s.canonical_force=0;
-    const struct UpperTarget *upper=pose==3&&!lazy?NULL:targets.upper_selected;
+    const struct UpperTarget *upper=pose==3&&!lazy?NULL:selected;
     enum GpuProbe mode=upper_probe(upper);
     start_impl(1,upper);
     s.canonical=(pose==3);
@@ -793,10 +796,10 @@ static int draw_recorded_impl(unsigned pose,int hidden){
         }else fprintf(stderr,"[native-logo] incomplete batch boundaries\n");
         free(probe);
     }
-    if(pose==3&&targets.upper_selected&&!lazy&&!hidden){
+    if(pose==3&&selected&&!lazy&&!hidden){
         /* Keep the real canonical color/depth and preview for the game.
          * Replay the same current pose at the presentation resolution. */
-        upper=targets.upper_selected;
+        upper=selected;
         mode=upper_probe(upper);
         work_bind_fbo(GL_FRAMEBUFFER,upper->fbo);
         gl.Disable(GL_SCISSOR_TEST);gl.DepthMask(GL_TRUE);
@@ -1009,6 +1012,68 @@ int rgds_gles_bottom(const uint8_t rgba[RGDS_W*RGDS_H*4]){
     if(!s.ready||!rgba||s.error[0])return 0;
     return rgds_compositor_bottom(&compositor,&compose_services,rgba);
 }
+int rgds_gles_open_scanout_upper(const unsigned *colors,int count,int width,int height){
+    if(!s.ready||s.frame||rec.recording||s.error[0])return fail("invalid scanout upper open");
+    return rgds_targets_open_scanout_upper(&targets,&target_services,colors,count,width,height);
+}
+int rgds_gles_open_scanout_lower(const unsigned *colors,int count,int width,int height){
+    if(!s.ready||s.frame||rec.recording||s.error[0])return fail("invalid scanout lower open");
+    return rgds_targets_open_scanout_lower(&targets,&target_services,colors,count,width,height);
+}
+int rgds_gles_select_scanout_upper(int slot){
+    if(!s.ready||s.frame||rec.recording||s.error[0])return 0;
+    return rgds_targets_select_scanout_upper(&targets,slot);
+}
+int rgds_gles_can_direct_upper(int width,int height){
+    if(!s.ready||s.frame||s.error[0])return 0;
+    const struct UpperTarget *u=targets.upper_selected;
+    return u&&u->fbo&&u->width==width&&u->height==height&&
+           !compositor.filter_mode&&!compositor.menu_visible&&
+           !rgds_perf_overlay_enabled();
+}
+int rgds_gles_presentation_epoch(void){return (int)s.presentation_epoch;}
+int rgds_gles_compose_scanout_upper(int slot,int width,int height,int with_overlay){
+    if(!s.ready||s.frame||s.error[0]||slot<0||slot>=targets.scanout_upper_count||
+       !targets.scanout_upper[slot].fbo)return fail("invalid scanout upper compose");
+    GLuint top=targets.present_top?targets.present_top:targets.top;
+    if(!rgds_compositor_upper_to_fbo(&compositor,&compose_services,top,
+            targets.scanout_upper[slot].fbo,width,height,with_overlay))return 0;
+    if(s.current)gl.UseProgram(s.current->id);
+    apply_depth();blend(s.blend);
+    if(!check("scanout upper compose"))return 0;
+    s.stats.compositions++;
+    return 1;
+}
+int rgds_gles_draw_lower_scanout(int slot,int width,int height){
+    if(!s.ready||s.frame||s.error[0]||slot<0||slot>=targets.scanout_lower_count||
+       !targets.scanout_lower[slot].fbo)return fail("invalid scanout lower draw");
+    if(!rgds_compositor_lower_to_fbo(&compositor,&compose_services,
+            targets.scanout_lower[slot].fbo,width,height))return 0;
+    if(s.current)gl.UseProgram(s.current->id);
+    apply_depth();blend(s.blend);
+    if(!check("scanout lower draw"))return 0;
+    return 1;
+}
+int rgds_gles_debug_capture_kms(int upper_slot,int lower_slot,int w,int h,
+                                uint8_t *rgba,size_t bytes){
+    if(!s.ready||s.frame||s.error[0]||!rgba||w<=0||h<=0||(h&1)||
+       bytes!=(size_t)w*(size_t)h*4u)return 0;
+    int ph=h/2;
+    if(upper_slot<0||upper_slot>=targets.scanout_upper_count||
+       lower_slot<0||lower_slot>=targets.scanout_lower_count||
+       !targets.scanout_upper[upper_slot].fbo||!targets.scanout_lower[lower_slot].fbo)
+        return 0;
+    if(targets.scanout_upper[upper_slot].width!=w||
+       targets.scanout_upper[upper_slot].height!=ph||
+       targets.scanout_lower[lower_slot].width!=w||
+       targets.scanout_lower[lower_slot].height!=ph)return 0;
+    size_t half=(size_t)w*(size_t)ph*4u;
+    if(!rgds_targets_read_rgba(&target_services,targets.scanout_lower[lower_slot].fbo,
+                               0,0,w,ph,rgba,"kms lower capture"))return 0;
+    if(!rgds_targets_read_rgba(&target_services,targets.scanout_upper[upper_slot].fbo,
+                               0,0,w,ph,rgba+half,"kms upper capture"))return 0;
+    return 1;
+}
 int rgds_gles_compose(int w,int h){
     /* A failed frame must never become a swap candidate. */
     if(!s.ready||s.frame||s.error[0])return fail("invalid composition");
@@ -1113,6 +1178,7 @@ void rgds_gles_close(void){
     audit_close();
 #endif
     rgds_targets_close_aliases_upper(&targets,&target_services);
+    rgds_targets_close_scanout_lower(&targets,&target_services);
     rgds_perf_overlay_gl_close(&gl);
     rgds_textures_close_samplers(&textures,&texture_services);
     rgds_targets_close_preview(&targets,&target_services);
