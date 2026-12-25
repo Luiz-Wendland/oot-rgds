@@ -1,8 +1,68 @@
+diff --git a/include/buffers.h b/include/buffers.h
+index 2a690d273..00ae5b1c7 100644
+--- a/include/buffers.h
++++ b/include/buffers.h
+@@ -5,6 +5,9 @@
+ #include "ultra64.h"
+ 
+ extern u16 gZBuffer[SCREEN_HEIGHT][SCREEN_WIDTH]; // 0x25800 bytes
++// PORT (FID-16): pause/transition RGBA5551 capture image, 320x240 (153600 bytes), kept
++// separate from gZBuffer so captured colors can never be read as depth.
++extern u16 gPauseBgFrameBuffer[SCREEN_HEIGHT][SCREEN_WIDTH]; // 0x25800 bytes
+ extern u64 gGfxSPTaskOutputBuffer[0x3000]; // 0x18000 bytes
+ extern u64 gGfxSPTaskYieldBuffer[OS_YIELD_DATA_SIZE / sizeof(u64)]; // 0xC00 bytes
+ extern u64 gGfxSPTaskStack[SP_DRAM_STACK_SIZE64]; // 0x400 bytes
+diff --git a/include/fid16_safety.h b/include/fid16_safety.h
+new file mode 100644
+index 000000000..38492b5fd
+--- /dev/null
++++ b/include/fid16_safety.h
+@@ -0,0 +1,38 @@
++#ifndef RGDS_FID16_SAFETY_H
++#define RGDS_FID16_SAFETY_H
++
++/* FID-16 (F): bounds used before any CPU read of gZBuffer on the native
++ * path. The N64 framebuffer is fixed at 320x240. Coordinates inside the
++ * framebuffer are returned unchanged so the projection and glow formulas in
++ * z_kankyo.c and z_lights.c keep their original N64 arithmetic; coordinates
++ * outside it clamp to the nearest edge instead of indexing out of bounds. */
++#define RGDS_FID16_SCREEN_WIDTH  320
++#define RGDS_FID16_SCREEN_HEIGHT 240
++
++static int rgds_fid16_clamp_x(int x) {
++    if (x < 0) {
++        return 0;
++    }
++    if (x >= RGDS_FID16_SCREEN_WIDTH) {
++        return RGDS_FID16_SCREEN_WIDTH - 1;
++    }
++    return x;
++}
++
++static int rgds_fid16_clamp_y(int y) {
++    if (y < 0) {
++        return 0;
++    }
++    if (y >= RGDS_FID16_SCREEN_HEIGHT) {
++        return RGDS_FID16_SCREEN_HEIGHT - 1;
++    }
++    return y;
++}
++
++/* Bounds-checked equivalent of gZBuffer[y][x] for the native/CPU path. */
++static unsigned short rgds_fid16_read_zbuf(
++    const unsigned short zbuf[RGDS_FID16_SCREEN_HEIGHT][RGDS_FID16_SCREEN_WIDTH], int x, int y) {
++    return zbuf[rgds_fid16_clamp_y(y)][rgds_fid16_clamp_x(x)];
++}
++
++#endif
 diff --git a/include/scene.h b/include/scene.h
-index fbcbc40..6d20d23 100644
+index fbcbc4044..6d20d23d7 100644
 --- a/include/scene.h
 +++ b/include/scene.h
-@@ -59,3 +59,7 @@ typedef struct SCmdBase {
+@@ -57,7 +57,11 @@ typedef struct Spawn {
+ typedef struct SCmdBase {
+     /* 0x00 */ u8  code;
      /* 0x01 */ u8  data1;
 +#ifdef PORT_RGDS_NATIVE
 +    uintptr_t data2; /* native command payload at offset 8 */
@@ -10,12 +70,16 @@ index fbcbc40..6d20d23 100644
      /* 0x04 */ u32 data2;
 +#endif
  } SCmdBase;
-@@ -93,3 +97,3 @@ typedef struct SCmdRoomList {
+ 
+ typedef struct SCmdPlayerEntryList {
+@@ -91,11 +95,15 @@ typedef struct SCmdRoomList {
+ } SCmdRoomList;
+ 
  typedef struct SCmdWindSettings {
 -#ifdef __3DS__
 +#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
      /* PORT: bytes 4-7 are one CMD_BBBB word (a<<24|b<<16|c<<8|d); on little-endian they sit reversed */
-@@ -97,3 +101,7 @@ typedef struct SCmdWindSettings {
+     /* 0x00 */ u8  code;
      /* 0x01 */ u8  data1;
 +#ifdef PORT_RGDS_NATIVE
 +    char pad[6]; /* native payload starts at 8 */
@@ -23,7 +87,11 @@ index fbcbc40..6d20d23 100644
      /* 0x02 */ char pad[2];
 +#endif
      /* 0x04 */ u8  unk_07;
-@@ -122,3 +130,7 @@ typedef struct SCmdSpecialFiles {
+     /* 0x05 */ u8  z;
+     /* 0x06 */ u8  y;
+@@ -120,13 +128,21 @@ typedef struct SCmdSpawnList {
+ typedef struct SCmdSpecialFiles {
+     /* 0x00 */ u8  code;
      /* 0x01 */ u8  naviQuestHintFileId;
 +#ifdef PORT_RGDS_NATIVE
 +    u32 keepObjectId __attribute__((aligned(8)));
@@ -31,7 +99,9 @@ index fbcbc40..6d20d23 100644
      /* 0x04 */ u32 keepObjectId;
 +#endif
  } SCmdSpecialFiles;
-@@ -128,3 +140,7 @@ typedef struct SCmdRoomBehavior {
+ 
+ typedef struct SCmdRoomBehavior {
+     /* 0x00 */ u8  code;
      /* 0x01 */ u8  gpFlag1;
 +#ifdef PORT_RGDS_NATIVE
 +    u32 gpFlag2 __attribute__((aligned(8)));
@@ -39,12 +109,16 @@ index fbcbc40..6d20d23 100644
      /* 0x04 */ u32 gpFlag2;
 +#endif
  } SCmdRoomBehavior;
-@@ -168,3 +184,3 @@ typedef struct SCmdLightSettingList {
+ 
+ typedef struct SCmdMesh {
+@@ -166,11 +182,15 @@ typedef struct SCmdLightSettingList {
+ } SCmdLightSettingList;
+ 
  typedef struct SCmdTimeSettings {
 -#ifdef __3DS__
 +#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
      /* PORT: bytes 4-7 are one CMD_BBBB word (a<<24|b<<16|c<<8|d); on little-endian they sit reversed */
-@@ -172,3 +188,7 @@ typedef struct SCmdTimeSettings {
+     /* 0x00 */ u8  code;
      /* 0x01 */ u8  data1;
 +#ifdef PORT_RGDS_NATIVE
 +    char pad[6]; /* native payload starts at 8 */
@@ -52,12 +126,16 @@ index fbcbc40..6d20d23 100644
      /* 0x02 */ char pad[2];
 +#endif
      /* 0x04 */ u8  unk_04;
-@@ -188,3 +208,3 @@ typedef struct SCmdTimeSettings {
+     /* 0x05 */ u8  timeSpeed;
+     /* 0x06 */ u8  min;
+@@ -186,11 +206,15 @@ typedef struct SCmdTimeSettings {
+ } SCmdTimeSettings;
+ 
  typedef struct SCmdSkyboxSettings {
 -#ifdef __3DS__
 +#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
      /* PORT: bytes 4-7 are one CMD_BBBB word (a<<24|b<<16|c<<8|d); on little-endian they sit reversed */
-@@ -192,3 +212,7 @@ typedef struct SCmdSkyboxSettings {
+     /* 0x00 */ u8  code;
      /* 0x01 */ u8  data1;
 +#ifdef PORT_RGDS_NATIVE
 +    char pad[6]; /* native payload starts at 8 */
@@ -65,12 +143,16 @@ index fbcbc40..6d20d23 100644
      /* 0x02 */ char pad[2];
 +#endif
      /* 0x04 */ u8  unk_04;
-@@ -208,3 +232,3 @@ typedef struct SCmdSkyboxSettings {
+     /* 0x05 */ u8  envLightMode;
+     /* 0x06 */ u8  skyboxConfig;
+@@ -206,11 +230,15 @@ typedef struct SCmdSkyboxSettings {
+ } SCmdSkyboxSettings;
+ 
  typedef struct SCmdSkyboxDisables {
 -#ifdef __3DS__
 +#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
      /* PORT: bytes 4-7 are one CMD_BBBB word (a<<24|b<<16|c<<8|d); on little-endian they sit reversed */
-@@ -212,3 +236,7 @@ typedef struct SCmdSkyboxDisables {
+     /* 0x00 */ u8  code;
      /* 0x01 */ u8  data1;
 +#ifdef PORT_RGDS_NATIVE
 +    char pad[6]; /* native payload starts at 8 */
@@ -78,7 +160,11 @@ index fbcbc40..6d20d23 100644
      /* 0x02 */ char pad[2];
 +#endif
      /* 0x04 */ char pad2[2];
-@@ -228,3 +256,7 @@ typedef struct SCmdEndMarker {
+     /* 0x06 */ u8  sunMoonDisabled;
+     /* 0x07 */ u8  skyboxDisabled;
+@@ -226,7 +254,11 @@ typedef struct SCmdSkyboxDisables {
+ typedef struct SCmdEndMarker {
+     /* 0x00 */ u8  code;
      /* 0x01 */ u8  data1;
 +#ifdef PORT_RGDS_NATIVE
 +    u32 data2 __attribute__((aligned(8)));
@@ -86,12 +172,16 @@ index fbcbc40..6d20d23 100644
      /* 0x04 */ u32 data2;
 +#endif
  } SCmdEndMarker;
-@@ -238,3 +270,3 @@ typedef struct SCmdExitList {
+ 
+ typedef struct SCmdExitList {
+@@ -236,11 +268,15 @@ typedef struct SCmdExitList {
+ } SCmdExitList;
+ 
  typedef struct SCmdSoundSettings {
 -#ifdef __3DS__
 +#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
      /* PORT: bytes 4-7 are one CMD_BBBB word (a<<24|b<<16|c<<8|d); on little-endian they sit reversed */
-@@ -242,3 +274,7 @@ typedef struct SCmdSoundSettings {
+     /* 0x00 */ u8  code;
      /* 0x01 */ u8  specId;
 +#ifdef PORT_RGDS_NATIVE
 +    char pad[6]; /* native payload starts at 8 */
@@ -99,12 +189,16 @@ index fbcbc40..6d20d23 100644
      /* 0x02 */ char pad[2];
 +#endif
      /* 0x04 */ u8  seqId;
-@@ -256,3 +292,3 @@ typedef struct SCmdSoundSettings {
+     /* 0x05 */ u8  natureAmbienceId;
+     /* 0x06 */ char pad2[2];
+@@ -254,11 +290,15 @@ typedef struct SCmdSoundSettings {
+ } SCmdSoundSettings;
+ 
  typedef struct SCmdEchoSettings {
 -#ifdef __3DS__
 +#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
      /* PORT: bytes 4-7 are one CMD_BBBB word (a<<24|b<<16|c<<8|d); on little-endian they sit reversed */
-@@ -260,3 +296,7 @@ typedef struct SCmdEchoSettings {
+     /* 0x00 */ u8  code;
      /* 0x01 */ u8  data1;
 +#ifdef PORT_RGDS_NATIVE
 +    char pad[6]; /* native payload starts at 8 */
@@ -112,7 +206,11 @@ index fbcbc40..6d20d23 100644
      /* 0x02 */ char pad[2];
 +#endif
      /* 0x04 */ u8  echo;
-@@ -286,3 +326,7 @@ typedef struct SCmdMiscSettings {
+     /* 0x05 */ char pad2[3];
+ #else
+@@ -284,7 +324,11 @@ typedef struct SCmdAltHeaders {
+ typedef struct SCmdMiscSettings {
+     /* 0x00 */ u8  code;
      /* 0x01 */ u8  sceneCamType;
 +#ifdef PORT_RGDS_NATIVE
 +    u32 area __attribute__((aligned(8)));
@@ -120,7 +218,11 @@ index fbcbc40..6d20d23 100644
      /* 0x04 */ u32 area;
 +#endif
  } SCmdMiscSettings;
-@@ -493,16 +537,21 @@ typedef enum SceneCommandTypeID {
+ 
+ typedef union SceneCmd {
+@@ -491,26 +535,31 @@ typedef enum SceneCommandTypeID {
+     /* 0x1A */ SCENE_CMD_ID_MAX
+ } SceneCommandTypeID;
  
 +#ifdef PORT_RGDS_NATIVE
 +#define RGDS_SCENE_PTR(x) ((uintptr_t)(x))
@@ -147,12 +249,18 @@ index fbcbc40..6d20d23 100644
 -    { SCENE_CMD_ID_ROOM_LIST, numRooms, CMD_PTR(roomList) }
 +    { SCENE_CMD_ID_ROOM_LIST, numRooms, RGDS_SCENE_PTR(roomList) }
  
-@@ -512,3 +561,3 @@ typedef enum SceneCommandTypeID {
+ #define SCENE_CMD_WIND_SETTINGS(xDir, yDir, zDir, strength) \
+     { SCENE_CMD_ID_WIND_SETTINGS, 0, CMD_BBBB(xDir, yDir, zDir, strength) }
+ 
  #define SCENE_CMD_SPAWN_LIST(spawnList) \
 -    { SCENE_CMD_ID_SPAWN_LIST, 0, CMD_PTR(spawnList) }
 +    { SCENE_CMD_ID_SPAWN_LIST, 0, RGDS_SCENE_PTR(spawnList) }
  
-@@ -525,18 +574,18 @@ typedef enum SceneCommandTypeID {
+ #define SCENE_CMD_SPECIAL_FILES(naviQuestHintFileId, keepObjectId) \
+     { SCENE_CMD_ID_SPECIAL_FILES, naviQuestHintFileId, CMD_W(keepObjectId) }
+@@ -523,22 +572,22 @@ typedef enum SceneCommandTypeID {
+     { SCENE_CMD_ID_UNDEFINED_9, 0, CMD_W(0) }
+ 
  #define SCENE_CMD_ROOM_SHAPE(roomShape) \
 -    { SCENE_CMD_ID_ROOM_SHAPE, 0, CMD_PTR(roomShape) }
 +    { SCENE_CMD_ID_ROOM_SHAPE, 0, RGDS_SCENE_PTR(roomShape) }
@@ -177,12 +285,20 @@ index fbcbc40..6d20d23 100644
 -    { SCENE_CMD_ID_LIGHT_SETTINGS_LIST, numLightSettings, CMD_PTR(lightSettingsList) }
 +    { SCENE_CMD_ID_LIGHT_SETTINGS_LIST, numLightSettings, RGDS_SCENE_PTR(lightSettingsList) }
  
-@@ -552,3 +601,3 @@ typedef enum SceneCommandTypeID {
+ #define SCENE_CMD_TIME_SETTINGS(hour, min, timeSpeed) \
+     { SCENE_CMD_ID_TIME_SETTINGS, 0, CMD_BBBB(hour, min, timeSpeed, 0) }
+@@ -550,7 +599,7 @@ typedef enum SceneCommandTypeID {
+     { SCENE_CMD_ID_SKYBOX_DISABLES, 0, CMD_BBBB(disableSky, disableSunMoon, 0, 0) }
+ 
  #define SCENE_CMD_EXIT_LIST(exitList) \
 -    { SCENE_CMD_ID_EXIT_LIST, 0, CMD_PTR(exitList) }
 +    { SCENE_CMD_ID_EXIT_LIST, 0, RGDS_SCENE_PTR(exitList) }
  
-@@ -564,6 +613,6 @@ typedef enum SceneCommandTypeID {
+ #define SCENE_CMD_END() \
+     { SCENE_CMD_ID_END, 0, CMD_W(0) }
+@@ -562,10 +611,10 @@ typedef enum SceneCommandTypeID {
+     { SCENE_CMD_ID_ECHO_SETTINGS, 0, CMD_BBBB(0, 0, 0, echo) }
+ 
  #define SCENE_CMD_CUTSCENE_DATA(cutsceneData) \
 -    { SCENE_CMD_ID_CUTSCENE_DATA, 0, CMD_PTR(cutsceneData) }
 +    { SCENE_CMD_ID_CUTSCENE_DATA, 0, RGDS_SCENE_PTR(cutsceneData) }
@@ -191,11 +307,15 @@ index fbcbc40..6d20d23 100644
 -    { SCENE_CMD_ID_ALTERNATE_HEADER_LIST, 0, CMD_PTR(alternateHeaderList) }
 +    { SCENE_CMD_ID_ALTERNATE_HEADER_LIST, 0, RGDS_SCENE_PTR(alternateHeaderList) }
  
+ #define SCENE_CMD_MISC_SETTINGS(sceneCamType, worldMapLocation) \
+     { SCENE_CMD_ID_MISC_SETTINGS, sceneCamType, CMD_W(worldMapLocation) }
 diff --git a/include/ultra64/gbi.h b/include/ultra64/gbi.h
-index fe248cd..b1f54b9 100644
+index fe248cdf6..b1f54b90f 100644
 --- a/include/ultra64/gbi.h
 +++ b/include/ultra64/gbi.h
-@@ -1073,3 +1073,7 @@ typedef struct Tri {
+@@ -1071,7 +1071,11 @@ typedef struct Tri {
+  * First 8 words are integer portion of the 4x4 matrix
+  * Last 8 words are the fraction portion of the 4x4 matrix
   */
 +#ifdef PORT_RGDS_NATIVE
 +typedef signed int Mtx_t[4][4];
@@ -203,7 +323,11 @@ index fe248cd..b1f54b9 100644
  typedef long int Mtx_t[4][4];
 +#endif
  typedef union Mtx {
-@@ -1683,2 +1687,10 @@ typedef struct Gnoop {
+     Mtx_t   m;
+     struct {
+@@ -1681,11 +1685,20 @@ typedef struct Gnoop {
+     union {
+         // The exact form of this callback is intentionally left unspecified, a display list
          // parser may choose the return value and parameters so long as it is consistent.
 +#ifdef PORT_RGDS_NATIVE
 +        /* The packet contains a 32-bit operand, never a host pointer. */
@@ -214,11 +338,17 @@ index fe248cd..b1f54b9 100644
 +        unsigned int addr;
 +#else
          void       (*callback)();
-@@ -1688,2 +1700,3 @@ typedef struct Gnoop {
+         const char*  str;
+         unsigned int u32;
+         float        f32;
          void*        addr;
 +#endif
      } value;
-@@ -1890,3 +1903,7 @@ typedef struct Gsetcolor {
+ } Gnoop;
+ 
+@@ -1888,7 +1901,11 @@ typedef struct Gsetcolor {
+     unsigned char prim_min_level;
+     unsigned char prim_level;
      union {
 +#ifdef PORT_RGDS_NATIVE
 +        unsigned int color; /* packed RGBA word */
@@ -226,7 +356,11 @@ index fe248cd..b1f54b9 100644
          unsigned long color;
 +#endif
          struct {
-@@ -1970,2 +1987,8 @@ typedef struct Gtexrect {
+             unsigned char r;
+             unsigned char g;
+@@ -1968,10 +1985,17 @@ typedef struct Gtexrect {
+  * Textured rectangles are 128 bits not 64 bits
+  */
  typedef struct TexRect {
 +#ifdef PORT_RGDS_NATIVE
 +    unsigned int w0;
@@ -235,11 +369,16 @@ index fe248cd..b1f54b9 100644
 +    unsigned int w3;
 +#else
      unsigned long w0;
-@@ -1974,2 +1997,3 @@ typedef struct TexRect {
+     unsigned long w1;
+     unsigned long w2;
      unsigned long w3;
 +#endif
  } TexRect;
-@@ -2045,2 +2069,19 @@ typedef union Gfx {
+ 
+ #ifdef F3DEX_GBI_2
+@@ -2043,20 +2067,37 @@ typedef union Gfx {
+ /*
+  * DMA macros
   */
 +/* ARM64: static references are lowered to linker-resolved fixup records.
 + * Dynamic packet operands must fit the native/segmented 32-bit window. */
@@ -259,122 +398,203 @@ index fe248cd..b1f54b9 100644
 +#endif
 +
  #define gDma0p(pkt, c, s, l)                \
-@@ -2051,3 +2092,3 @@ _DW({                                       \
+ _DW({                                       \
+     Gfx *_g = (Gfx *)(pkt);                 \
+                                             \
+     _g->words.w0 = (_SHIFTL((c), 24,  8) |  \
                      _SHIFTL((l),  0, 24));  \
 -    _g->words.w1 = (unsigned int)(s);       \
 +    _g->words.w1 = RGDS_DYNAMIC_ADDRESS(s);       \
  })
-@@ -2058,3 +2099,3 @@ _DW({                                       \
+ 
+ #define gsDma0p(c, s, l)    \
+ {                           \
+    (_SHIFTL((c), 24,  8) |  \
      _SHIFTL((l),  0, 24)),  \
 -    (unsigned int)(s)       \
 +    RGDS_STATIC_ADDRESS(s)       \
  }
-@@ -2068,3 +2109,3 @@ _DW({                                       \
+ 
+ #define gDma1p(pkt, c, s, l, p)             \
+@@ -2066,7 +2107,7 @@ _DW({                                       \
+     _g->words.w0 = (_SHIFTL((c), 24,  8) |  \
+                     _SHIFTL((p), 16,  8) |  \
                      _SHIFTL((l),  0, 16));  \
 -    _g->words.w1 = (unsigned int)(s);       \
 +    _g->words.w1 = RGDS_DYNAMIC_ADDRESS(s);       \
  })
-@@ -2076,3 +2117,3 @@ _DW({                                       \
+ 
+ #define gsDma1p(c, s, l, p) \
+@@ -2074,7 +2115,7 @@ _DW({                                       \
+    (_SHIFTL((c), 24,  8) |  \
+     _SHIFTL((p), 16,  8) |  \
      _SHIFTL((l),  0, 16)),  \
 -    (unsigned int)(s)       \
 +    RGDS_STATIC_ADDRESS(s)       \
  }
-@@ -2087,3 +2128,3 @@ _DW({                                                   \
+ 
+ #define gDma2p(pkt, c, adrs, len, idx, ofs)             \
+@@ -2085,7 +2126,7 @@ _DW({                                                   \
+                     _SHIFTL(((len) - 1) / 8, 19, 5) |   \
+                     _SHIFTL((ofs) / 8,        8, 8) |   \
                      _SHIFTL((idx),            0, 8));   \
 -    _g->words.w1 = (unsigned int)(adrs);                \
 +    _g->words.w1 = RGDS_DYNAMIC_ADDRESS(adrs);                \
  })
-@@ -2096,3 +2137,3 @@ _DW({                                                   \
+ 
+ #define gsDma2p(c, adrs, len, idx, ofs) \
+@@ -2094,7 +2135,7 @@ _DW({                                                   \
+     _SHIFTL(((len) - 1) / 8, 19, 5) |   \
+     _SHIFTL((ofs) / 8,        8, 8) |   \
      _SHIFTL((idx),            0, 8)),   \
 -    (unsigned int)(adrs)                \
 +    RGDS_STATIC_ADDRESS(adrs)                \
  }
-@@ -2129,3 +2170,3 @@ _DW({                                               \
+ 
+ #define gSPNoOp(pkt)    gDma0p(pkt, G_SPNOOP, 0, 0)
+@@ -2127,7 +2168,7 @@ _DW({                                               \
+     _g->words.w0 = (_SHIFTL(G_VTX,      24, 8) |    \
+                     _SHIFTL((n),        12, 8) |    \
                      _SHIFTL((v0) + (n),  1, 7));    \
 -    _g->words.w1 = (unsigned int)(v);               \
 +    _g->words.w1 = RGDS_DYNAMIC_ADDRESS(v);               \
  })
-@@ -2137,3 +2178,3 @@ _DW({                                               \
+ 
+ # define    gsSPVertex(v, n, v0)    \
+@@ -2135,7 +2176,7 @@ _DW({                                               \
+    (_SHIFTL(G_VTX,      24, 8) |    \
+     _SHIFTL((n),        12, 8) |    \
      _SHIFTL((v0) + (n),  1, 7)),    \
 -    (unsigned int)(v)               \
 +    RGDS_STATIC_ADDRESS(v)               \
  }
-@@ -2728,3 +2769,3 @@ _DW({                                                                       \
+ #elif   (defined(F3DEX_GBI) || defined(F3DLP_GBI))
+ /*
+@@ -2726,7 +2767,7 @@ _DW({                                                                       \
+     Gfx *_g = (Gfx *)(pkt);                                                 \
+                                                                             \
      _g->words.w0 = _SHIFTL(G_RDPHALF_1, 24, 8);                             \
 -    _g->words.w1 = (unsigned int)(dl);                                      \
 +    _g->words.w1 = RGDS_DYNAMIC_ADDRESS(dl);                                      \
                                                                              \
-@@ -2741,3 +2782,3 @@ _DW({                                                                       \
+     _g = (Gfx *)(pkt);                                                      \
+                                                                             \
+@@ -2739,7 +2780,7 @@ _DW({                                                                       \
+ #define gsSPBranchLessZrg(dl, vtx, zval, near, far, flag, zmin, zmax)   \
+ {                                                                       \
      _SHIFTL(G_RDPHALF_1, 24, 8),                                        \
 -    (unsigned int)(dl),                                                 \
 +    RGDS_STATIC_ADDRESS(dl),                                                 \
  },                                                                      \
-@@ -2767,3 +2808,3 @@ _DW({                                               \
+ {                                                                       \
+    (_SHIFTL(G_BRANCH_Z, 24, 8) |                                        \
+@@ -2765,7 +2806,7 @@ _DW({                                               \
+     Gfx *_g = (Gfx *)(pkt);                         \
+                                                     \
      _g->words.w0 = _SHIFTL(G_RDPHALF_1, 24, 8);     \
 -    _g->words.w1 = (unsigned int)(dl);              \
 +    _g->words.w1 = RGDS_DYNAMIC_ADDRESS(dl);              \
                                                      \
-@@ -2780,3 +2821,3 @@ _DW({                                               \
+     _g = (Gfx *)(pkt);                              \
+                                                     \
+@@ -2778,7 +2819,7 @@ _DW({                                               \
+ #define gsSPBranchLessZraw(dl, vtx, zval)   \
+ {                                           \
      _SHIFTL(G_RDPHALF_1, 24, 8),            \
 -    (unsigned int)(dl),                     \
 +    RGDS_STATIC_ADDRESS(dl),                     \
  },                                          \
-@@ -2800,3 +2841,3 @@ _DW({                                                       \
+ {                                           \
+    (_SHIFTL(G_BRANCH_Z, 24,  8) |           \
+@@ -2798,24 +2839,24 @@ _DW({                                                       \
+     Gfx *_g = (Gfx *)(pkt);                                 \
+                                                             \
      _g->words.w0 = _SHIFTL(G_RDPHALF_1, 24, 8);             \
 -    _g->words.w1 = (unsigned int)(uc_dstart);               \
 +    _g->words.w1 = RGDS_DYNAMIC_ADDRESS(uc_dstart);               \
                                                              \
-@@ -2806,3 +2847,3 @@ _DW({                                                       \
+     _g = (Gfx *)(pkt);                                      \
+                                                             \
+     _g->words.w0 = (_SHIFTL(G_LOAD_UCODE,        24,  8) |  \
                      _SHIFTL((int)(uc_dsize) - 1,  0, 16));  \
 -    _g->words.w1 = (unsigned int)(uc_start);                \
 +    _g->words.w1 = RGDS_DYNAMIC_ADDRESS(uc_start);                \
  })
-@@ -2812,3 +2853,3 @@ _DW({                                                       \
+ 
+ #define gsSPLoadUcodeEx(uc_start, uc_dstart, uc_dsize)  \
+ {                                                       \
      _SHIFTL(G_RDPHALF_1, 24, 8),                        \
 -    (unsigned int)(uc_dstart),                          \
 +    RGDS_STATIC_ADDRESS(uc_dstart),                          \
  },                                                      \
-@@ -2817,3 +2858,3 @@ _DW({                                                       \
+ {                                                       \
+    (_SHIFTL(G_LOAD_UCODE,        24,  8) |              \
      _SHIFTL((int)(uc_dsize) - 1,  0, 16)),              \
 -    (unsigned int)(uc_start),                           \
 +    RGDS_STATIC_ADDRESS(uc_start),                           \
  }
-@@ -2845,3 +2886,3 @@ _DW({                                               \
+ 
+ #define gSPLoadUcode(pkt, uc_start, uc_dstart)  \
+@@ -2843,7 +2884,7 @@ _DW({                                               \
+                     _SHIFTL((flag), 23, 1) |        \
+                     _SHIFTL((dmem) / 8, 13, 10) |   \
                      _SHIFTL((size) - 1, 0, 12));    \
 -    _g->words.w1 = (unsigned int)(dram);            \
 +    _g->words.w1 = RGDS_DYNAMIC_ADDRESS(dram);            \
  })
-@@ -2854,3 +2895,3 @@ _DW({                                               \
+ 
+ #define gsSPDma_io(flag, dmem, dram, size)  \
+@@ -2852,7 +2893,7 @@ _DW({                                               \
+     _SHIFTL((flag),     23,  1) |           \
+     _SHIFTL((dmem) / 8, 13, 10) |           \
      _SHIFTL((size) - 1,  0, 12)),           \
 -    (unsigned int)(dram)                    \
 +    RGDS_STATIC_ADDRESS(dram)                    \
  }
-@@ -3496,3 +3537,3 @@ _DW({                                               \
+ 
+ #define gSPDmaRead(pkt,dmem,dram,size)  gSPDma_io((pkt),0,(dmem),(dram),(size))
+@@ -3494,7 +3535,7 @@ _DW({                                               \
+                     _SHIFTL(fmt,         21,  3) |  \
+                     _SHIFTL(siz,         19,  2) |  \
                      _SHIFTL((width) - 1,  0, 12));  \
 -    _g->words.w1 = (unsigned int)(i);               \
 +    _g->words.w1 = RGDS_DYNAMIC_ADDRESS(i);               \
  })
-@@ -3505,3 +3546,3 @@ _DW({                                               \
+ 
+ #define gsSetImage(cmd, fmt, siz, width, i) \
+@@ -3503,7 +3544,7 @@ _DW({                                               \
+     _SHIFTL(fmt,         21,  3) |          \
+     _SHIFTL(siz,         19,  2) |          \
      _SHIFTL((width) - 1,  0, 12)),          \
 -    (unsigned int)(i)                       \
 +    RGDS_STATIC_ADDRESS(i)                       \
  }
+ 
+ #define gDPSetColorImage(pkt, f, s, w, i)   gSetImage(pkt, G_SETCIMG, f, s, w, i)
 diff --git a/port/src/audio_microcode.c b/port/src/audio_microcode.c
-index 69c48b6..bf5cf94 100644
+index 69c48b6f9..bf5cf9401 100644
 --- a/port/src/audio_microcode.c
 +++ b/port/src/audio_microcode.c
-@@ -127,2 +127,6 @@ extern int svcQueryMemory(PortMemInfo* info, unsigned* pageFlags, unsigned addr)
+@@ -125,6 +125,10 @@ extern int svcQueryMemory(PortMemInfo* info, unsigned* pageFlags, unsigned addr)
+  * buffer). On N64 that just reads other RDRAM (garbage audio); on 3DS hardware unmapped memory
+  * faults (Azahar only logs it). Regions are cached so this is ~free per command. */
  static int ext_range_ok(u32 addr, u32 len) {
 +#ifdef PORT_RGDS_NATIVE
 +    extern int PortRgds_AudioRangeOk(u32 addr,u32 len);
 +    return PortRgds_AudioRangeOk(addr,len);
 +#else
      static u32 sBase[4], sEnd[4];
-@@ -143,2 +147,3 @@ static int ext_range_ok(u32 addr, u32 len) {
+     static int sNext = 0;
+     PortMemInfo mi;
+@@ -141,16 +145,23 @@ static int ext_range_ok(u32 addr, u32 len) {
+     sEnd[sNext] = mi.base_addr + mi.size;
+     sNext = (sNext + 1) & 3;
      return end <= mi.base_addr + mi.size;
 +#endif
  }
-@@ -148,4 +153,9 @@ extern u8 gAudioHeap[];
+ 
+ extern u8 gAudioHeap[];
+ 
  static void* ext_ptr(u32 addr, u32 len) {
 +#ifdef PORT_RGDS_NATIVE
 +    if (addr >= 0x80000000u) return NULL;
@@ -384,11 +604,15 @@ index 69c48b6..bf5cf94 100644
      /* fast path: nearly everything (sample DMA buffers, states, reverb, AI buffers) is in the audio heap */
 +#ifndef PORT_RGDS_NATIVE
      if (addr >= (u32)gAudioHeap && addr + len >= addr && addr + len <= (u32)gAudioHeap + 0x38000u) {
-@@ -153,2 +163,3 @@ static void* ext_ptr(u32 addr, u32 len) {
+         return (void*)(uintptr_t)addr;
      }
 +#endif /* Linux validates the actual mapping, not a truncated heap pointer. */
      if (addr < 0x00100000u || !ext_range_ok(addr, len)) {
-@@ -906,3 +917,20 @@ void PortAudio_RunTask(OSTask* task) {
+         static unsigned sBadN = 0;
+         if ((sBadN++ & 1023) == 0) PortDbgX("[audio] ucode: out-of-range RDRAM addr (ignored)", addr);
+@@ -904,7 +915,24 @@ static void PortAudio_SimdSelfTest(void) {
+ void PortAudio_RunTask(OSTask* task) {
+     const Acmd* cmd;
      u32 n, k;
 +#ifdef PORT_RGDS_NATIVE
 +    /* Acmd operands are checked separately by ext_ptr. Validate the
@@ -409,16 +633,20 @@ index 69c48b6..bf5cf94 100644
      if (task == NULL || task->t.data_ptr == NULL || !sPortAudioUcodeEnable) return;
 +#endif
      cmd = (const Acmd*)task->t.data_ptr;
+     n = (u32)(task->t.data_size / sizeof(Acmd));
+ #if defined(__3DS__) && defined(__ARM_ARCH_6K__)
 diff --git a/port/src/gfx/gfx_pc.c b/port/src/gfx/gfx_pc.c
-index 0032ed8..d827bb6 100644
+index 0032ed878..d827bb6eb 100644
 --- a/port/src/gfx/gfx_pc.c
 +++ b/port/src/gfx/gfx_pc.c
-@@ -18,3 +18,3 @@
+@@ -16,13 +16,25 @@
+ 
+ #include "gfx_pc.h"
  #include "port_prof.h"
 -#include "gfx_cc.h"
 +#include <gfx_cc.h>
  #include "gfx_window_manager_api.h"
-@@ -22,2 +22,9 @@
+ #include "gfx_rendering_api.h"
  #include "gfx_screen_config.h"
 +#ifdef PORT_RGDS_NATIVE
 +#include "gfx_rgds_gles.h"
@@ -428,7 +656,7 @@ index 0032ed8..d827bb6 100644
 +#include "rgds_cc_key.h"
 +#endif
  
-@@ -25,2 +32,7 @@ uintptr_t gfx_port_segments[16];
+ uintptr_t gfx_port_segments[16];
  unsigned int gfx_port_tri_count;
 +#ifdef PORT_RGDS_NATIVE
 +static const void *sRgdsLogoDl;
@@ -436,12 +664,20 @@ index 0032ed8..d827bb6 100644
 +void PortRgds_LogoWatch(const void *dl,int visible){sRgdsLogoDl=dl;sRgdsLogoVisible=visible;}
 +#endif
  unsigned int gfx_port_frame_index;
-@@ -47,3 +59,3 @@ extern char __end__[];
+ extern uintptr_t gSegments[];
+ 
+@@ -45,7 +57,7 @@ extern char __end__[];
+  * lives at k^7 (base is u64-aligned). Every raw texel/palette read below indexes
+  * through this to recover N64 byte order. Geometry (Vtx/Gfx) is unaffected — it's
   * typed struct fields the compiler already lays out correctly for LE. */
 -#ifdef __3DS__
 +#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
  /* PORT (2026-09-24): texel reads (TEXB) now come from the logical-order staging buffer built by
-@@ -110,5 +122,14 @@ struct TextureHashmapNode {
+  * gfx_gather_texture(); palette reads (TEXP) still read memory in place, so they keep the
+  * per-8-byte swizzle of natively-compiled (u64-array) assets. */
+@@ -108,9 +120,18 @@ struct TextureHashmapNode {
+     uint8_t fmt, siz;
+     uint32_t size_bytes; /* PORT: part of the key -- tile loads can share a start address */
      uint32_t pal_hash;   /* PORT: CI textures: hash of the palette colors they use (0 otherwise) */
 +    bool tlut_ia; /* CI palette interpretation is part of its identity */
      uint32_t line_size_bytes; /* PORT: the tile's row pitch: same bytes, different width = different texture */
@@ -457,38 +693,56 @@ index 0032ed8..d827bb6 100644
 -    uint8_t mirror_key;       /* PORT: MIRROR+CLAMP per axis (gfx_upload_texture may build the mirrored copy in) */
 +    uint32_t mirror_key;      /* MIRROR+CLAMP flags and tile spans, not just sampler flags */
      
-@@ -164,2 +185,5 @@ static struct RDP {
+     uint32_t texture_id;
+     uint8_t cms, cmt;
+@@ -162,6 +183,9 @@ static struct RDP {
+         uint32_t size_bytes;
+         uint32_t line_size_bytes;            /* bytes loaded per row */
          uint32_t full_image_line_size_bytes; /* source row stride (== line for LOADBLOCK) */
 +#ifdef PORT_RGDS_NATIVE
 +        uint32_t load_tile_pitch; /* pitch of the load descriptor, not the render descriptor */
 +#endif
      } loaded_texture[2];
-@@ -173,2 +197,5 @@ static struct RDP {
+     /* PORT (2026-09-25): the 8 RDP tile descriptors (was: only the render tile). Texture unit i draws
+      * with tile first_tile + i (G_TEXTURE's tile), whose TMEM slot is tmem != 0 (libultraship's model:
+@@ -171,12 +195,19 @@ static struct RDP {
+         uint8_t siz;
+         uint8_t palette; /* CI4 palette bank (G_SETTILE palette field) */
          uint8_t cms, cmt;
 +#ifdef PORT_RGDS_NATIVE
 +        uint8_t masks, maskt;
 +#endif
          uint8_t shifts, shiftt;
-@@ -179,2 +206,6 @@ static struct RDP {
+         uint16_t uls, ult, lrs, lrt; // U10.2
+         uint32_t line_size_bytes;
+         uint16_t tmem;
+     } tiles[8];
      uint8_t first_tile;
 +#ifdef PORT_RGDS_NATIVE
 +    uint8_t texture_level;
 +    uint16_t prim_depth, prim_dz;
 +#endif
      bool drawing_rect; /* texture rectangles take no bilinear half-texel offset */
-@@ -192,2 +223,5 @@ static struct RDP {
+     bool textures_changed[2];
+     /* PORT (2026-09-25): TLUT memory like the RDP's upper TMEM: 256 colors (logical big-endian RGBA5551),
+@@ -190,15 +221,33 @@ static struct RDP {
+     uint8_t prim_lod_frac;
+ 
      struct RGBA env_color, prim_color, fog_color, fill_color;
 +#ifdef PORT_RGDS_NATIVE
 +    uint8_t blend_alpha;
 +#endif
      struct XYWidthHeight viewport, scissor;
-@@ -197,2 +231,5 @@ static struct RDP {
+     bool viewport_or_scissor_changed;
+     void *z_buf_address;
+     void *color_image_address;
      uint32_t color_image_width;
 +#ifdef PORT_RGDS_NATIVE
 +    uint32_t color_image_size, color_image_format;
 +#endif
      float vp_raw[4];          /* N64 viewport: x, y (bottom origin), width, height, in N64 pixels */
-@@ -201,2 +238,14 @@ static struct RDP {
+     uint32_t scissor_raw[4];  /* G_SETSCISSOR ulx, uly, lrx, lry (10.2) */
+ } rdp;
  
 +#ifdef PORT_RGDS_NATIVE
 +/* Physical word shadow for bounded LOADBLOCK and LOADTILE writes.
@@ -503,7 +757,11 @@ index 0032ed8..d827bb6 100644
 +#endif
 +
  static struct RenderingState {
-@@ -221,2 +270,7 @@ static size_t buf_vbo_len;
+     bool depth_test;
+     bool depth_mask;
+@@ -219,6 +268,11 @@ static bool dropped_frame;
+ static float buf_vbo[MAX_BUFFERED * (26 * 3)]; // 3 vertices in a triangle and 26 floats per vtx
+ static size_t buf_vbo_len;
  static size_t buf_vbo_num_tris;
 +#ifdef PORT_RGDS_NATIVE
 +static int sNativeRecording;
@@ -511,7 +769,11 @@ index 0032ed8..d827bb6 100644
 +extern int gPortReplayBroken;
 +#endif
  #ifdef __3DS__
-@@ -458,2 +512,9 @@ static void gfx_flush_impl(void) {
+ /* bench=1 (3ds_main.c): the array path on alternate frames, to A/B the indexed batches on hardware */
+ int gPortLegacyVbo;
+@@ -456,6 +510,13 @@ static void gfx_flush_impl(void) {
+         }
+         sBatchId++; /* vertex reuse is per batch */
          sBatchSub = sBatchBehind = 0;
 +#elif defined(PORT_RGDS_NATIVE)
 +        if (sNativeRecording) {
@@ -521,7 +783,11 @@ index 0032ed8..d827bb6 100644
 +            gfx_rapi->draw_triangles(buf_vbo, buf_vbo_len, buf_vbo_num_tris);
 +        }
  #else
-@@ -469,105 +530,4 @@ static void gfx_flush_impl(void) {
+         gfx_rapi->draw_triangles(buf_vbo, buf_vbo_len, buf_vbo_num_tris);
+ #endif
+@@ -467,125 +528,13 @@ static void gfx_flush_impl(void) {
+ /* PORT (2026-09-25): combiner key (gfx_cc.h), decoded from the raw G_SETCOMBINE words per the RDP
+  * mux tables (A,B: 4 bits, C: 5 bits, D: 3 bits for RGB; 3 bits each for alpha, where C has its own
   * table). Replaces the sm64 3-bit encoding (no ONE / COMBINED / alpha broadcasts, cycle 1 dropped). */
 -static uint8_t cc_rgb_src(uint32_t v, int slot) {
 -    switch (v) {
@@ -629,7 +895,8 @@ index 0032ed8..d827bb6 100644
 +static uint64_t gfx_cc_key(bool two_cycle, bool use_alpha, bool test_first_alpha) {
 +    return rgds_cc_key(rdp.combine_mode, two_cycle, use_alpha, test_first_alpha);
  }
-@@ -576,14 +536,3 @@ static uint64_t gfx_cc_key(bool two_cycle, bool use_alpha) {
+ 
+ /* which inputs a key reads: SHADER_OPT_TEX0/TEX1, and bits 8.. = 1 << CCS_* for the constants */
  static uint32_t gfx_cc_usage(uint64_t key) {
 -    uint32_t u = 0;
 -    for (int i = 0; i < 16; i++) {
@@ -645,7 +912,11 @@ index 0032ed8..d827bb6 100644
 -    return u;
 +    return rgds_cc_usage(key);
  }
-@@ -639,11 +588,17 @@ void gfx_texture_cache_invalidate_range(const void* start, uint32_t size) {
+ 
+ /* PORT (2026-09-24): textures are cached by source address, which assumes texture memory never
+@@ -637,15 +586,21 @@ static void gfx_texture_cache_invalidate_now(const void* start, uint32_t size) {
+ #else
+ void gfx_texture_cache_invalidate_range(const void* start, uint32_t size) {
  #endif
 -    const uint8_t* s = (const uint8_t*)start;
 -    const uint8_t* e = s + size;
@@ -668,7 +939,11 @@ index 0032ed8..d827bb6 100644
              n->texture_addr = (const uint8_t*)1;
 -        }
      }
-@@ -659,9 +614,17 @@ int gPortTexCacheFlush; /* set by the renderer when it had to free every texture
+ }
+ 
+@@ -657,13 +612,21 @@ static struct TextureHashmapNode* sImpNode; /* its cache node */
+ 
+ int gPortTexCacheFlush; /* set by the renderer when it had to free every texture (out of memory) */
  
 -static uint8_t tile_mirror_key(const struct TileDesc* t) {
 -    return (uint8_t)(((t->cms & (G_TX_MIRROR | G_TX_CLAMP)) == (G_TX_MIRROR | G_TX_CLAMP)) |
@@ -691,7 +966,11 @@ index 0032ed8..d827bb6 100644
 +#endif
 +    uint32_t mirror_key = tile_mirror_key(sImpTile);
      size_t hash = (uintptr_t)orig_addr;
-@@ -677,3 +640,12 @@ static bool gfx_texture_cache_lookup(int tile, struct TextureHashmapNode **n, co
+     hash = (hash >> 5) & 0x3ff;
+     struct TextureHashmapNode **node;
+@@ -675,7 +638,16 @@ static bool gfx_texture_cache_lookup(int tile, struct TextureHashmapNode **n, co
+     node = &gfx_texture_cache.hashmap[hash];
+     while (*node != NULL && *node - gfx_texture_cache.pool < gfx_texture_cache.pool_pos) {
          if ((*node)->texture_addr == orig_addr && (*node)->fmt == fmt && (*node)->siz == siz && (*node)->size_bytes == size_bytes &&
 -            (*node)->pal_hash == pal_hash && (*node)->line_size_bytes == sImpTile->line_size_bytes &&
 +            (*node)->pal_hash == pal_hash && (*node)->tlut_ia == tlut_ia &&
@@ -705,13 +984,21 @@ index 0032ed8..d827bb6 100644
 +                                 pal_count * sizeof(*pal)) == 0) &&
 +#endif
              (*node)->mirror_key == mirror_key) {
-@@ -688,2 +660,5 @@ static bool gfx_texture_cache_lookup(int tile, struct TextureHashmapNode **n, co
+             gfx_rapi->select_texture(tile, (*node)->texture_id);
+             *n = *node;
+@@ -686,6 +658,9 @@ static bool gfx_texture_cache_lookup(int tile, struct TextureHashmapNode **n, co
+     if (gfx_texture_cache.pool_pos == sizeof(gfx_texture_cache.pool) / sizeof(struct TextureHashmapNode)) {
+         // Pool is full. We just invalidate everything and start over.
          gfx_texture_cache.pool_pos = 0;
 +#ifdef PORT_RGDS_NATIVE
 +        memset(gfx_texture_cache.hashmap, 0, sizeof(gfx_texture_cache.hashmap));
 +#endif
  #ifdef __3DS__
-@@ -712,3 +687,13 @@ static bool gfx_texture_cache_lookup(int tile, struct TextureHashmapNode **n, co
+         {
+             static int sWraps;
+@@ -710,7 +685,17 @@ static bool gfx_texture_cache_lookup(int tile, struct TextureHashmapNode **n, co
+     (*node)->next = NULL;
+     (*node)->texture_addr = orig_addr;
      (*node)->pal_hash = pal_hash;
 +    (*node)->tlut_ia = tlut_ia;
      (*node)->line_size_bytes = sImpTile->line_size_bytes;
@@ -725,7 +1012,11 @@ index 0032ed8..d827bb6 100644
 +        memcpy((*node)->palette_snapshot, pal, pal_count * sizeof(*pal));
 +#endif
      (*node)->mirror_key = mirror_key;
-@@ -814,3 +799,14 @@ static void gfx_upload_texture(uint8_t* buf, uint32_t width, uint32_t height) {
+     (*node)->width = (*node)->height = 0;
+     (*node)->fmt = fmt;
+@@ -812,7 +797,18 @@ static void gfx_upload_texture(uint8_t* buf, uint32_t width, uint32_t height) {
+         return;
+     }
  #endif
 -#ifdef __3DS__
 +#ifdef PORT_RGDS_NATIVE
@@ -741,7 +1032,11 @@ index 0032ed8..d827bb6 100644
 +#endif
 +#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
      {
-@@ -824,5 +820,5 @@ static void gfx_upload_texture(uint8_t* buf, uint32_t width, uint32_t height) {
+         /* PORT (2026-10-12): MIRROR + CLAMP (the Lens of Truth's circle mask): the RDP mirrors within the mask and
+          * clamps at the tile's edges; the PICA can only do one of the two, and CLAMP_TO_EDGE alone lost the mirrored
+@@ -822,9 +818,9 @@ static void gfx_upload_texture(uint8_t* buf, uint32_t width, uint32_t height) {
+         static uint8_t sMirrorBuf[128 * 128 * 4];
+         const struct TileDesc* t = sImpTile;
          int ms = t != NULL && (t->cms & (G_TX_MIRROR | G_TX_CLAMP)) == (G_TX_MIRROR | G_TX_CLAMP) &&
 -                 (uint32_t)((t->lrs - t->uls) / 4 + 1) > width;
 +                 t->lrs >= t->uls && (uint32_t)((t->lrs - t->uls) / 4 + 1) > width;
@@ -749,7 +1044,11 @@ index 0032ed8..d827bb6 100644
 -                 (uint32_t)((t->lrt - t->ult) / 4 + 1) > height;
 +                 t->lrt >= t->ult && (uint32_t)((t->lrt - t->ult) / 4 + 1) > height;
          if ((ms || mt) && (width << ms) * (height << mt) <= 128 * 128) {
-@@ -928,10 +924,4 @@ static void import_texture_ci4(int tile) {
+             uint32_t w2 = width << ms, h2 = height << mt, x, y;
+             for (y = 0; y < h2; y++) {
+@@ -926,14 +922,8 @@ static void import_texture_ci4(int tile) {
+         uint8_t byte = TEXB(rdp.loaded_texture[tile].addr, i / 2);
+         uint8_t idx = (byte >> (4 - (i % 2) * 4)) & 0xf;
          uint16_t col16 = rdp.tlut[((sImpTile->palette & 15) * 16 + idx) & 0xFF]; /* bank + index */
 -        uint8_t a = col16 & 1;
 -        uint8_t r = col16 >> 11;
@@ -762,7 +1061,11 @@ index 0032ed8..d827bb6 100644
 +        rgds_texture_decode_ci(rgba32_buf + 4*i,
 +            rgds_texture_tlut_ia16(G_IM_FMT_CI, rdp.other_mode_h), col16);
      }
-@@ -948,10 +938,4 @@ static void import_texture_ci8(int tile) {
+     
+     uint32_t width = sImpTile->line_size_bytes * 2;
+@@ -946,14 +936,8 @@ static void import_texture_ci8(int tile) {
+     for (uint32_t i = 0; i < rdp.loaded_texture[tile].size_bytes; i++) {
+         uint8_t idx = TEXB(rdp.loaded_texture[tile].addr, i);
          uint16_t col16 = rdp.tlut[idx];
 -        uint8_t a = col16 & 1;
 -        uint8_t r = col16 >> 11;
@@ -775,7 +1078,11 @@ index 0032ed8..d827bb6 100644
 +        rgds_texture_decode_ci(rgba32_buf + 4*i,
 +            rgds_texture_tlut_ia16(G_IM_FMT_CI, rdp.other_mode_h), col16);
      }
-@@ -1009,3 +993,6 @@ static void import_texture_rgba32(int tile) {
+     
+     uint32_t width = sImpTile->line_size_bytes;
+@@ -1007,7 +991,10 @@ static void import_texture_rgba32(int tile) {
+  * logical byte k at address ^ 7; the few asset arrays the decomp emits as u32[] (Kokiri, other townsfolk:
+  * textures only 4-byte aligned in the ROM) keep it at address ^ 3. Reading those with ^ 7 scrambled
   * their palettes and texels (striped hair, camouflage skin). Table: port/src_gen/u32_asset_ranges.c. */
 -#ifdef __3DS__
 +#ifdef PORT_RGDS_NATIVE
@@ -783,7 +1090,11 @@ index 0032ed8..d827bb6 100644
 +#define gfx_src_swizzle(p) PortRgds_TextureSwizzle(p)
 +#elif defined(__3DS__)
  #include "port_u32_assets.h"
-@@ -1053,2 +1040,21 @@ static uintptr_t gfx_src_swizzle(const void* p) {
+ static uintptr_t gfx_src_swizzle(const void* p) {
+     static const PortU32Asset* sSorted[256];
+@@ -1051,6 +1038,25 @@ static uintptr_t gfx_src_swizzle(const void* p) {
+  * stride = full image width) and unswizzles natively-compiled assets by ABSOLUTE address, which is
+  * byte-identical to the old base-relative ^7 for 8-aligned bases. Returns staged size, 0 on overflow. */
  static uint8_t sTexStage[65536] __attribute__((aligned(32)));
 +#ifdef PORT_RGDS_NATIVE
 +#ifndef RGDS_P2_DEFER_TMEM_GATHER
@@ -805,16 +1116,27 @@ index 0032ed8..d827bb6 100644
 +}
 +#else
  static uint32_t gfx_gather_texture(int tile) {
-@@ -1068,3 +1074,3 @@ static uint32_t gfx_gather_texture(int tile) {
+     const uint8_t* src = rdp.loaded_texture[tile].addr;
+     uint32_t size = rdp.loaded_texture[tile].size_bytes;
+@@ -1066,13 +1072,14 @@ static uint32_t gfx_gather_texture(int tile) {
+     rows = size / row;
+     dst_stride = sImpTile->line_size_bytes;
      if (dst_stride < row) dst_stride = row;
 -    if (rows * dst_stride > sizeof(sTexStage)) return 0;
 +    if (rows > sizeof(sTexStage) / dst_stride) return 0;
      for (y = 0; y < rows; y++) {
-@@ -1075,2 +1081,3 @@ static uint32_t gfx_gather_texture(int tile) {
+         for (x = 0; x < row; x++) sTexStage[y * dst_stride + x] = TEX_SRC_BYTE_X(src + y * full + x, sw);
+         for (; x < dst_stride; x++) sTexStage[y * dst_stride + x] = 0;
+     }
+     return rows * dst_stride;
  }
 +#endif
  
-@@ -1116,5 +1123,26 @@ static void import_texture_impl(int unit, int tile_index) {
+ #ifdef PORT_TEXDUMP
+ /* DEBUG TOOL (opt-in, build with PORT_EXTRA=-DPORT_TEXDUMP): write every uniquely-addressed
+@@ -1114,9 +1121,30 @@ static void import_texture_impl(int unit, int tile_index) {
+ #ifdef PORT_ICONGEN
+     if (!sMeshRedecode)
  #endif
 -    if (gfx_texture_cache_lookup(unit, &rendering_state.textures[unit], rdp.loaded_texture[tile].addr, fmt, siz, rdp.loaded_texture[tile].size_bytes)) {
 +#ifdef PORT_RGDS_NATIVE
@@ -842,7 +1164,11 @@ index 0032ed8..d827bb6 100644
 +        item.shadow,rdp.loaded_texture[tile].size_bytes,0,0);
 +#endif
      sImpNode = rendering_state.textures[unit];
-@@ -1141,4 +1169,25 @@ static void import_texture_impl(int unit, int tile_index) {
+ #ifdef __3DS__
+     /* Crash-proof the texel read: a bad segment/asset pointer can leave a texture
+@@ -1139,8 +1167,29 @@ static void import_texture_impl(int unit, int tile_index) {
+ 
+     const uint8_t* orig_addr = rdp.loaded_texture[tile].addr;
      uint32_t orig_size = rdp.loaded_texture[tile].size_bytes;
 +#ifdef PORT_RGDS_NATIVE
 +    if ((!item.shadow && (!orig_addr || !orig_size)) || !sImpTile->line_size_bytes) {
@@ -868,7 +1194,11 @@ index 0032ed8..d827bb6 100644
      if (staged == 0) return;
 +#endif
      rdp.loaded_texture[tile].addr = sTexStage; /* decoders read the logical-order staging copy */
-@@ -1181,3 +1230,7 @@ static void import_texture_impl(int unit, int tile_index) {
+     rdp.loaded_texture[tile].size_bytes = staged;
+     if (fmt == G_IM_FMT_RGBA) {
+@@ -1179,7 +1228,11 @@ static void import_texture_impl(int unit, int tile_index) {
+         }
+     } else {
      unsupported:
 +#ifdef PORT_RGDS_NATIVE
 +        rgds_gles_reject_texture(fmt, siz, staged, sImpTile->line_size_bytes);
@@ -876,7 +1206,11 @@ index 0032ed8..d827bb6 100644
          fprintf(stderr, "[gfx] unsupported texture fmt %d siz %d (skipped)\n", fmt, siz);
 +#endif
      }
-@@ -1276,2 +1329,23 @@ static uint32_t interp_mix(uint32_t a, uint32_t b) {
+     rdp.loaded_texture[tile].addr = orig_addr;
+     rdp.loaded_texture[tile].size_bytes = orig_size;
+@@ -1274,6 +1327,27 @@ static uint32_t interp_mix(uint32_t a, uint32_t b) {
+     return h;
+ }
  
 +#ifdef PORT_RGDS_NATIVE
 +#include "rgds_mote_trace.h"
@@ -900,7 +1234,11 @@ index 0032ed8..d827bb6 100644
 +#endif
 +
  static void interp_group(uint32_t w0, uint32_t w1) {
-@@ -1304,3 +1378,9 @@ static void interp_group(uint32_t w0, uint32_t w1) {
+     int op = (w0 >> 8) & 0xFF;
+     if (op == PORT_INTERP_OP_PUSH) {
+@@ -1302,7 +1376,13 @@ static void interp_group(uint32_t w0, uint32_t w1) {
+             sGrpVtx[sGrpDepth] = 0;
+         }
          sGrpDepth++;
 +#ifdef PORT_RGDS_NATIVE
 +        rgds_mote_push(&mote_trace,sGrpDepth,INTERP_DEPTH,w1);
@@ -910,31 +1248,46 @@ index 0032ed8..d827bb6 100644
 +        rgds_mote_pop(&mote_trace,sGrpDepth);
 +#endif
          if (sGrpDepth > 0) {
-@@ -1550,2 +1630,5 @@ void gfx_interp_pass(float t, int record) {
+             sGrpDepth--;
+         }
+@@ -1548,6 +1628,9 @@ void gfx_interp_pass(float t, int record) {
+     sInterpStamp++;
+     sGrpDepth = 0;
      sInterpRecord = record;
 +#ifdef PORT_RGDS_NATIVE
 +    rgds_mote_begin(&mote_trace);
 +#endif
  }
-@@ -1589,3 +1672,5 @@ static uint32_t sRecStamp = 1;
+ 
+ /* ---- PORT (2026-09-30): replay (60 fps without walking the display list again) ----
+@@ -1587,25 +1670,35 @@ typedef struct {
+ static RecVtx* sRecVtx;
+ static uint32_t sRecStamp = 1;
  static int sRecVtxMax;
 +#ifdef __3DS__
  static float (*sRecClip)[4]; /* per source, per replay */
 +#endif
  /* the triangle being emitted (gfx_sp_tri1_impl): its loaded vertices' sources and clip positions */
-@@ -1594,2 +1679,5 @@ static uint16_t sRecTriSrc[3];
+ static int sRecTriOk;
+ static uint16_t sRecTriSrc[3];
  static float sRecTriPos[3][3]; /* x y w */
 +#ifdef PORT_RGDS_NATIVE
 +static float sNativeSrcClip[REC_SRC][2][4];
 +#endif
  
-@@ -1600,3 +1688,5 @@ static void gfx_replay_alloc(void) {
+ static void gfx_replay_alloc(void) {
+     if (sRecVtx == NULL) {
+         sRecMP = malloc(sizeof(*sRecMP) * REC_SLOTS);
+         sRecSrc = malloc(sizeof(RecSrc) * REC_SRC);
          sRecVtx = malloc(sizeof(RecVtx) * REC_VTX);
 +#ifdef __3DS__
          sRecClip = malloc(sizeof(*sRecClip) * REC_SRC);
 +#endif
      }
-@@ -1607,3 +1697,6 @@ void gfx_replay_begin(void) {
+ }
+ 
+ /* 3ds_main.c, before the walk */
+ void gfx_replay_begin(void) {
      gfx_replay_alloc();
 -    gPortReplayRec = sRecVtx != NULL && sRecMP != NULL && sRecSrc != NULL && sRecClip != NULL;
 +    gPortReplayRec = sRecVtx != NULL && sRecMP != NULL && sRecSrc != NULL;
@@ -942,48 +1295,84 @@ index 0032ed8..d827bb6 100644
 +    gPortReplayRec = gPortReplayRec && sRecClip != NULL;
 +#endif
      gPortReplayBroken = !gPortReplayRec;
-@@ -1657,2 +1750,6 @@ static void rec_load_vertex(int dest, const Vtx_t* v, const int16_t* prev) {
+     sRecSlotN = sRecSrcN = 0;
+     sRecSlotCur = -1;
+@@ -1655,6 +1748,10 @@ static void rec_load_vertex(int dest, const Vtx_t* v, const int16_t* prev) {
+     s->hy = rsp.half_px_y;
+     s->A = (4.0f / 3.0f) / ((float)gfx_current_dimensions.width / (float)gfx_current_dimensions.height);
      s->slot = (uint16_t)slot;
 +#ifdef PORT_RGDS_NATIVE
 +    if (sNativeRecording)
 +        rgds_pose_project(sNativeSrcClip[sRecSrcN], s->ob, sRecMP[s->slot], s->hx, s->hy, s->A);
 +#endif
      sLoadSrc[dest] = (uint16_t)sRecSrcN++;
-@@ -1820,2 +1917,5 @@ const float* gfx_gpu_slot_row_ptr(uint16_t slot, int k) {
+ }
+ 
+@@ -1818,6 +1915,9 @@ const float* gfx_gpu_slot_row_ptr(uint16_t slot, int k) {
+     return &sGpuSlot[slot].rows[k < 0 || k > 2 ? 2 : k][0][0];
+ }
  
 +#ifdef __3DS__
 +/* This CPU replay writes the Citro3D-specific portrait VBO. The Linux
 + * backend must use its own native replay storage and clip coordinates. */
  /* rewrite the VBO positions for replay k (0: t = 1/3, 1: t = 2/3, 2: the recorded t = 1) */
-@@ -1870,2 +1970,3 @@ void gfx_replay_positions(int k, bool z_is_from_0_to_1) {
+ void gfx_replay_positions(int k, bool z_is_from_0_to_1) {
+     int pos_dummy;
+@@ -1868,6 +1968,7 @@ void gfx_replay_positions(int k, bool z_is_from_0_to_1) {
+         }
+     }
  }
 +#endif
  
-@@ -1888,3 +1989,3 @@ static void gfx_sp_matrix(uint8_t parameters, const int32_t *addr) {
+ static void gfx_sp_matrix(uint8_t parameters, const int32_t *addr) {
+     float matrix[4][4];
+@@ -1886,7 +1987,7 @@ static void gfx_sp_matrix(uint8_t parameters, const int32_t *addr) {
+                    host the two 16-bit halves land swapped, so element k lives at
+                    halfword (k ^ 1). */
                  int sk = k ^ 1;
 -                int32_t fixed = ((int32_t)ip[sk] << 16) | fp[sk];
 +int32_t fixed = (int32_t)(((uint32_t)(uint16_t)ip[sk] << 16) | fp[sk]);
                  matrix[i][j] = fixed / 65536.0f;
-@@ -2393,2 +2494,3 @@ static void gfx_sp_vertex_gpu(size_t n_vertices, size_t dest_index, const Vtx* v
+             }
+         }
+@@ -2391,6 +2492,7 @@ static void gfx_sp_vertex_gpu(size_t n_vertices, size_t dest_index, const Vtx* v
+ }
+ #endif
  
 +
  static void gfx_sp_vertex_impl(size_t n_vertices, size_t dest_index, const Vtx *vertices) {
-@@ -2412,2 +2514,4 @@ static void gfx_sp_vertex_impl(size_t n_vertices, size_t dest_index, const Vtx *
+     mp_update(); /* (lazy, see gpu_slot_get) */
+     /* PORT PERF (2026-10-01): loop invariants hoisted - the aspect squeeze was a float division per
+@@ -2410,6 +2512,8 @@ static void gfx_sp_vertex_impl(size_t n_vertices, size_t dest_index, const Vtx *
+         sPVStamp[dest_index] = 0; /* its packed form (gfx_sp_tri1_impl) is stale */
+ #ifdef __3DS__
          sBatchStamp[dest_index] = 0; /* and so is its VBO copy in the current batch */
 +#endif
 +#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
          if (gPortReplayRec) {
-@@ -2447,2 +2551,5 @@ static void gfx_sp_vertex_impl(size_t n_vertices, size_t dest_index, const Vtx *
+             rec_load_vertex((int)dest_index, v, sVtxPrev != NULL ? sVtxPrev[i] : NULL);
+         }
+@@ -2445,6 +2549,9 @@ static void gfx_sp_vertex_impl(size_t n_vertices, size_t dest_index, const Vtx *
+         d->w = w;
+         
          if (rsp.geometry_mode & G_FOG) {
 +#ifdef PORT_RGDS_NATIVE
 +            d->color.a = native_fog_factor(z, w, rsp.fog_mul, rsp.fog_offset);
 +#else
              if (fabsf(w) < 0.001f) {
-@@ -2461,2 +2568,3 @@ static void gfx_sp_vertex_impl(size_t n_vertices, size_t dest_index, const Vtx *
+                 // To avoid division by zero
+                 w = 0.001f;
+@@ -2459,6 +2566,7 @@ static void gfx_sp_vertex_impl(size_t n_vertices, size_t dest_index, const Vtx *
+             if (fog_z < 0) fog_z = 0;
+             if (fog_z > 255) fog_z = 255;
              d->color.a = fog_z; // Use alpha variable to store fog factor
 +#endif
          } else {
-@@ -2479,6 +2587,13 @@ typedef struct {
+             d->color.a = v->cn[3];
+         }
+@@ -2477,10 +2585,17 @@ typedef struct {
+     float x, y, z, w; /* clip space (N64 z) */
+     float uv[2][2];   /* per texture unit, normalized to the uploaded texture */
      float c[4];       /* shade rgba 0..1 */
 +#ifdef __3DS__
      float s;          /* stereo: clip-space horizontal offset at full shift (stereo_offset); interpolated
@@ -997,14 +1386,22 @@ index 0032ed8..d827bb6 100644
 +
 +#ifdef __3DS__
  /* PORT (2026-09-30): stereoscopic depth per vertex, in clip units for a shift of 1 (the shader scales it
-@@ -2492,6 +2607,2 @@ typedef struct {
+  * by the eye's +-shift, so the disparity is shift * s / w). Piecewise AFFINE in w around the convergence
+  * c (Link's distance): behind him s = w - c (true stereo), in front of him s = STEREO_NEAR_SLOPE * (w - c)
+@@ -2490,10 +2605,6 @@ typedef struct {
+  * shader: bent split edges = white crack dots, and a flat near floor; a smooth curve interpolated
+  * across big ground triangles took the far vertex's depth.) 2D/ortho draws (w exactly 1) stay at the
   * screen; 0 when 3D is off. Vertices behind the camera (w <= 0, floors under it) follow the near slope. */
 -/* per loaded vertex: packed form cached for the triangles sharing it (gfx_sp_tri1_impl) */
 -static PVtx sPVCache[MAX_VERTICES + 4];
 -static uint32_t sPVState = 1;
 -
  #define STEREO_NEAR_SLOPE 1.0f /* 1 = true stereo everywhere (v4); the split below is skipped */
-@@ -2542,8 +2653,4 @@ static void stereo_probe_tri(const PVtx* t[3]) {
+ 
+ /* PORT (2026-09-30, stereo v4): automatic convergence against stereo-window violations. Geometry in front
+@@ -2540,12 +2651,8 @@ static void stereo_probe_tri(const PVtx* t[3]) {
+     }
+ }
  static inline float stereo_conv(void) {
 -#ifdef __3DS__
      extern float gPortStereoSep, gPortStereoConv;
@@ -1013,17 +1410,25 @@ index 0032ed8..d827bb6 100644
 -    return 0.0f;
 -#endif
  }
-@@ -2557,2 +2664,5 @@ static inline float stereo_offset(float w) {
+ static inline float stereo_offset(float w) {
+     float c = stereo_conv();
+@@ -2555,6 +2662,9 @@ static inline float stereo_offset(float w) {
+     return w >= c ? w - c : STEREO_NEAR_SLOPE * (w - c);
+ }
  
 +#endif
 +
 +#if !defined(PORT_RGDS_NATIVE)
  /* split thresholds (settings split_ratio x100, split_px, split_depth: measurement knobs for the cost/accuracy
-@@ -2577,3 +2687,2 @@ void gfx_split_thresholds(int coarse) {
+  * trade-off). PORT PERF (2026-10-02): swept against the N64 (tools/statediff, the 7 most shading-sensitive
+  * scenes + perfbench, GPU path): 1.15/10/6 -> 1.5/24/3 cut the split share 6.5% -> 1.6% of the frame and
+@@ -2575,10 +2685,21 @@ void gfx_split_thresholds(int coarse) {
+ #define SUBDIV_MAX_RATIO gPortSplitRatio
+ #define SUBDIV_MIN_PIXELS gPortSplitMinPx
  #define SUBDIV_MAX_DEPTH gPortSplitDepth
 -#define SUBDIV_FLAT_RANGE (2.5f / 255.0f) /* shade/fog spread below which splitting changes nothing visible */
  /* settings.txt shade_split=0: no splitting for the N64's screen-linear shade/fog interpolation (the GPU
-@@ -2581,2 +2690,14 @@ void gfx_split_thresholds(int coarse) {
+  * interpolates perspective-correctly, like PC ports). Near-plane and guard-band handling stay. */
  int gPortShadeSplit = 1;
 +#define SUBDIV_ENABLED gPortShadeSplit
 +#else
@@ -1038,7 +1443,11 @@ index 0032ed8..d827bb6 100644
 +#endif
 +#define SUBDIV_FLAT_RANGE (2.5f / 255.0f) /* shade/fog spread below which splitting changes nothing visible */
  
-@@ -2667,2 +2788,17 @@ static void tj_add(float x0, float y0, float x1, float y1, float x2, float y2, i
+ #ifdef __3DS__
+ /* PORT PERF (2026-09-30): indexed batches (gfx_citro3d.c). Each vertex is written once per batch straight
+@@ -2665,6 +2786,21 @@ static void tj_add(float x0, float y0, float x1, float y1, float x2, float y2, i
+     sTjN++;
+ }
  #endif
 +#ifdef PORT_RGDS_NATIVE
 +/* RDP SET_PRIM_DEPTH supplies a 15-bit window-space depth.
@@ -1056,13 +1465,21 @@ index 0032ed8..d827bb6 100644
 +}
 +#endif
  static void gfx_pack_tri(const PVtx* t[3], bool z_is_from_0_to_1) {
-@@ -2703,2 +2839,5 @@ static void gfx_pack_tri(const PVtx* t[3], bool z_is_from_0_to_1) {
+     if (buf_vbo_num_tris == MAX_BUFFERED) {
+         gfx_flush();
+@@ -2701,6 +2837,9 @@ static void gfx_pack_tri(const PVtx* t[3], bool z_is_from_0_to_1) {
+     for (int i = 0; i < 3; i++) {
+         const PVtx* p = t[i];
          float z = p->z, w = p->w;
 +#ifdef PORT_RGDS_NATIVE
 +        if (native_prim_z_enabled()) z = native_prim_z_ndc() * w;
 +#endif
          if (z_is_from_0_to_1) {
-@@ -2718,3 +2857,20 @@ static void gfx_pack_tri(const PVtx* t[3], bool z_is_from_0_to_1) {
+             z = (z + w) / 2.0f;
+         }
+@@ -2716,7 +2855,24 @@ static void gfx_pack_tri(const PVtx* t[3], bool z_is_from_0_to_1) {
+         buf_vbo[buf_vbo_len++] = p->c[1];
+         buf_vbo[buf_vbo_len++] = p->c[2];
          buf_vbo[buf_vbo_len++] = p->c[3];
 +#ifdef __3DS__
          buf_vbo[buf_vbo_len++] = p->s;
@@ -1083,45 +1500,77 @@ index 0032ed8..d827bb6 100644
 +        }
 +#endif
      }
-@@ -2738,3 +2894,5 @@ static void pvtx_mid_screen(const PVtx* a, const PVtx* b, PVtx* m) {
+     if (++buf_vbo_num_tris == MAX_BUFFERED) {
+         gfx_flush();
+@@ -2736,7 +2892,9 @@ static void pvtx_mid_screen(const PVtx* a, const PVtx* b, PVtx* m) {
+     for (int i = 0; i < 4; i++) {
+         m->c[i] = 0.5f * (a->c[i] + b->c[i]);
      }
 +#ifdef __3DS__
      m->s = 0.5f * (a->s * qa + b->s * qb) * w; /* like x/y: the split point stays on the shifted edge */
 +#endif
  }
-@@ -2763,3 +2921,3 @@ static float pvtx_edge_score(const PVtx* a, const PVtx* b) {
+ 
+ /* how much an edge needs splitting: screen length in N64 pixels, if its w ratio is significant */
+@@ -2761,7 +2919,7 @@ static float pvtx_edge_score(const PVtx* a, const PVtx* b) {
+  * recursion depth, no triangle-wide flatness test. Recursion goes on until no edge qualifies, so each edge ends
+  * up with exactly the points its own recursion gives, whatever order a triangle splits its edges in. */
  static bool sub_edge_splits(const PVtx* a, const PVtx* b, int level) {
 -    return level < SUBDIV_MAX_DEPTH && gPortShadeSplit && pvtx_edge_score(a, b) > 0.0f;
 +    return level < SUBDIV_MAX_DEPTH && SUBDIV_ENABLED && pvtx_edge_score(a, b) > 0.0f;
  }
-@@ -2772,3 +2930,3 @@ static void gfx_subdiv_tri(const PVtx* a, const PVtx* b, const PVtx* c, const ui
+ 
+ static void gfx_subdiv_tri(const PVtx* a, const PVtx* b, const PVtx* c, const uint8_t lv[3], int guard, bool zf) {
+@@ -2770,7 +2928,7 @@ static void gfx_subdiv_tri(const PVtx* a, const PVtx* b, const PVtx* c, const ui
+     float bestScore = 0.0f;
+     if (guard < 4 * 8) { /* never reached in practice (edge levels bound the recursion) */
          for (int e = 0; e < 3; e++) {
 -            if (lv[e] < SUBDIV_MAX_DEPTH && gPortShadeSplit) {
 +            if (lv[e] < SUBDIV_MAX_DEPTH && SUBDIV_ENABLED) {
                  float sc = pvtx_edge_score(t[e], t[(e + 1) % 3]);
-@@ -2833,3 +2991,5 @@ static void gfx_subdiv_outline(const PVtx* a, const PVtx* b, const PVtx* c, bool
+                 if (sc > bestScore) {
+                     bestScore = sc;
+@@ -2831,7 +2989,9 @@ static void gfx_subdiv_outline(const PVtx* a, const PVtx* b, const PVtx* c, bool
+         g.uv[i >> 1][i & 1] = (a->uv[i >> 1][i & 1] + b->uv[i >> 1][i & 1] + c->uv[i >> 1][i & 1]) * (1.0f / 3.0f);
+         g.c[i] = (a->c[i] + b->c[i] + c->c[i]) * (1.0f / 3.0f);
      }
 +#ifdef __3DS__
      g.s = (a->s + b->s + c->s) * (1.0f / 3.0f);
 +#endif
      for (i = 0; i < n; i++) {
-@@ -2859,3 +3019,5 @@ static void pvtx_lerp_clip(const PVtx* a, const PVtx* b, float t, PVtx* o) {
+         const PVtx* f[3] = { &g, &poly[i], &poly[(i + 1) % n] };
+         gfx_pack_tri(f, zf);
+@@ -2857,7 +3017,9 @@ static void pvtx_lerp_clip(const PVtx* a, const PVtx* b, float t, PVtx* o) {
+     for (int i = 0; i < 4; i++) {
+         o->c[i] = a->c[i] + (b->c[i] - a->c[i]) * t;
      }
 +#ifdef __3DS__
      o->s = a->s + (b->s - a->s) * t;
 +#endif
  }
-@@ -2873,2 +3035,3 @@ static void gfx_emit_tri_one(const PVtx* a, const PVtx* b, const PVtx* c, bool z
+ 
+ /* NoN microcode: nothing is clipped or rejected at the near plane; depth in front of it clamps */
+@@ -2871,6 +3033,7 @@ static void gfx_emit_tri_one(const PVtx* a, const PVtx* b, const PVtx* c, bool z
+ 
+ /* stereo: split triangles that cross the convergence plane w = c (see stereo_offset) */
  static void gfx_emit_tri(const PVtx* a, const PVtx* b, const PVtx* c, bool zf) {
 +#ifdef __3DS__
      float cv = stereo_conv();
-@@ -2886,5 +3049,3 @@ static void gfx_emit_tri(const PVtx* a, const PVtx* b, const PVtx* c, bool zf) {
+     const PVtx* t[3] = { a, b, c };
+     int nearCnt = 0;
+@@ -2884,9 +3047,7 @@ static void gfx_emit_tri(const PVtx* a, const PVtx* b, const PVtx* c, bool zf) {
+         gfx_emit_tri_one(a, b, c, zf);
+         return;
      }
 -#ifdef __3DS__
      sCurVidx = NULL; /* pieces split at the convergence plane are new vertices */
 -#endif
      PVtx side[2][4];
-@@ -2913,4 +3074,30 @@ static void gfx_emit_tri(const PVtx* a, const PVtx* b, const PVtx* c, bool zf) {
+     int n[2] = { 0, 0 };
+     for (int i = 0; i < 3; i++) {
+@@ -2911,8 +3072,34 @@ static void gfx_emit_tri(const PVtx* a, const PVtx* b, const PVtx* c, bool zf) {
+             gfx_emit_tri_one(&side[k][0], &side[k][i], &side[k][i + 1], zf);
+         }
      }
 +#else
 +    gfx_emit_tri_one(a, b, c, zf);
@@ -1152,7 +1601,11 @@ index 0032ed8..d827bb6 100644
 +#endif
 +
  static void gfx_emit_tri_one(const PVtx* a, const PVtx* b, const PVtx* c, bool zf) {
-@@ -2928,2 +3115,17 @@ static void gfx_emit_tri_one(const PVtx* a, const PVtx* b, const PVtx* c, bool z
+     const PVtx* t[3] = { a, b, c };
+     PVtx poly[9], tmp[9];
+@@ -2926,6 +3113,21 @@ static void gfx_emit_tri_one(const PVtx* a, const PVtx* b, const PVtx* c, bool z
+         const PVtx* p = t[i];
+         outside |= p->w <= 0.0f || p->x < -r * p->w || p->x > r * p->w || p->y < -r * p->w || p->y > r * p->w;
      }
 +#ifdef PORT_RGDS_NATIVE
 +    if (outside && sNativeRecording && sRecTriOk) {
@@ -1170,7 +1623,11 @@ index 0032ed8..d827bb6 100644
 +    }
 +#endif
      if (!outside) {
-@@ -3003,2 +3205,10 @@ static void gfx_emit_tri_one(const PVtx* a, const PVtx* b, const PVtx* c, bool z
+         bool big = false, near = false;
+         /* PORT PERF (2026-10-01): the split only exists because the RDP interpolates shade/fog screen-
+@@ -3001,6 +3203,14 @@ static void gfx_emit_tri_one(const PVtx* a, const PVtx* b, const PVtx* c, bool z
+         n = m;
+     }
      for (int i = 0; i < n; i++) {
 +#ifdef PORT_RGDS_NATIVE
 +        /* Match Miyoo project(): fog is derived from the clipped
@@ -1181,7 +1638,11 @@ index 0032ed8..d827bb6 100644
 +        }
 +#endif
          pvtx_clamp_near(&poly[i]);
-@@ -3027,3 +3237,12 @@ static inline void gfx_select_target(void) {
+     }
+     for (int i = 1; i + 1 < n; i++) {
+@@ -3025,7 +3235,16 @@ static inline void gfx_select_target(void) {
+     }
+ }
  static void gfx_select_target_slow(void) {
 -#ifdef __3DS__
 +#ifdef PORT_RGDS_NATIVE
@@ -1195,7 +1656,11 @@ index 0032ed8..d827bb6 100644
 +    }
 +#elif defined(__3DS__)
      extern void Port3ds_SetDrawTarget(void* addr, int width, int height);
-@@ -3790,2 +4009,19 @@ static void gpu_emit_tri(const uint8_t vidx[3]) {
+     void* want = gfx_cimg_is_screen() ? NULL : rdp.color_image_address;
+     sTargetDirty = false;
+@@ -3788,6 +4007,23 @@ static void gpu_emit_tri(const uint8_t vidx[3]) {
+ }
+ #endif
  
 +#ifdef PORT_RGDS_NATIVE
 +/* Call only after the canonical pose is outside. Keep the original
@@ -1215,13 +1680,21 @@ index 0032ed8..d827bb6 100644
 +#endif
 +
  static void gfx_sp_tri1_impl(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_idx);
-@@ -3805,2 +4041,5 @@ static void gfx_sp_tri1_impl(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_id
+ static void gfx_sp_tri1(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_idx) {
+     uint64_t t0 = PERF_T(), f0 = gPortPerfFlush;
+@@ -3803,6 +4039,9 @@ static void gfx_sp_tri1_impl(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_id
+ #endif
+     gfx_select_target();
      gfx_port_tri_count++;
 +#ifdef PORT_RGDS_NATIVE
 +    if (mote_trace.depth > 0) p110_trace_first_triangle();
 +#endif
  #ifdef __3DS__
-@@ -3830,4 +4069,11 @@ static void gfx_sp_tri1_impl(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_id
+     { extern u32 gPortPerfTrisIn; gPortPerfTrisIn++; gPortPerfRoomTris += sInRoomDl != 0; }
+ #endif
+@@ -3828,8 +4067,15 @@ static void gfx_sp_tri1_impl(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_id
+     //if (rand()%2) return;
+     
      if (v1->clip_rej & v2->clip_rej & v3->clip_rej) {
 +#ifdef PORT_RGDS_NATIVE
 +        const uint8_t vertices[] = {vtx1_idx, vtx2_idx, vtx3_idx};
@@ -1233,7 +1706,11 @@ index 0032ed8..d827bb6 100644
          return;
 +#endif
      }
-@@ -3878,2 +4124,10 @@ static void gfx_sp_tri1_impl(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_id
+     
+     /* PORT PERF: cache the debug env lookup — this is per-triangle; an uncached getenv()
+@@ -3876,6 +4122,14 @@ static void gfx_sp_tri1_impl(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_id
+ #endif
+ 
      bool depth_test = (rsp.geometry_mode & G_ZBUFFER) == G_ZBUFFER;
 +#ifdef PORT_RGDS_NATIVE
 +    /* G_ZBUFFER controls RSP vertex Z; RDP Z_CMP controls compare.
@@ -1244,7 +1721,11 @@ index 0032ed8..d827bb6 100644
 +                 (depth_test || native_prim_z_enabled());
 +#endif
      if (depth_test != rendering_state.depth_test) {
-@@ -3925,4 +4179,14 @@ static void gfx_sp_tri1_impl(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_id
+         gfx_flush();
+         gfx_rapi->set_depth_test(depth_test);
+@@ -3923,23 +4177,51 @@ static void gfx_sp_tri1_impl(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_id
+     bool use_fog = (rdp.other_mode_l >> 30) == G_BL_CLR_FOG;
+     bool texture_edge = (rdp.other_mode_l & CVG_X_ALPHA) == CVG_X_ALPHA;
      bool alpha_threshold = (rdp.other_mode_l & (3U << G_MDSFT_ALPHACOMPARE)) == G_AC_THRESHOLD;
 +#ifdef PORT_RGDS_NATIVE
 +    static struct RgdsBlendCache blend_cache = {.key=~0u};
@@ -1259,7 +1740,8 @@ index 0032ed8..d827bb6 100644
      bool cutout = texture_edge || (alpha_threshold && blend);
 +#endif
  
-@@ -3931,3 +4195,7 @@ static void gfx_sp_tri1_impl(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_id
+     /* the key only changes with the combine words and the two flags: decode once per change */
+     static uint64_t sKeyRaw = ~0ull, sKeyVal;
      static uint32_t sKeyFlags = ~0u, sKeyUsage;
 -    uint32_t keyFlags = (two_cycle ? 1 : 0) | (use_alpha ? 2 : 0);
 +    bool test_first_alpha = false;
@@ -1268,12 +1750,13 @@ index 0032ed8..d827bb6 100644
 +#endif
 +    uint32_t keyFlags = (two_cycle ? 1 : 0) | (use_alpha ? 2 : 0) | (test_first_alpha ? 4 : 0);
      if (rdp.combine_mode != sKeyRaw || keyFlags != sKeyFlags) {
-@@ -3935,3 +4203,3 @@ static void gfx_sp_tri1_impl(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_id
+         sKeyRaw = rdp.combine_mode;
          sKeyFlags = keyFlags;
 -        sKeyVal = gfx_cc_key(two_cycle, use_alpha);
 +        sKeyVal = gfx_cc_key(two_cycle, use_alpha, test_first_alpha);
          sKeyUsage = gfx_cc_usage(sKeyVal);
-@@ -3940,4 +4208,18 @@ static void gfx_sp_tri1_impl(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_id
+     }
+     uint64_t cc_id0 = sKeyVal;
      uint32_t usage = sKeyUsage;
 +#ifdef PORT_RGDS_NATIVE
 +    uint32_t cc_id1 = rgds_material_flags(material, usage, rdp.other_mode_h, rdp.other_mode_l, rgba16);
@@ -1292,21 +1775,33 @@ index 0032ed8..d827bb6 100644
 +    }
 +#endif
      if (rendering_state.shader_program == NULL || cc_id0 != rendering_state.cc_id0 || cc_id1 != rendering_state.cc_id1) {
-@@ -3960,2 +4242,6 @@ static void gfx_sp_tri1_impl(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_id
+         gfx_flush();
+         struct ShaderProgram *prg = gfx_rapi->lookup_shader(cc_id0, cc_id1);
+@@ -3958,6 +4240,10 @@ static void gfx_sp_tri1_impl(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_id
+     /* constant inputs (only the ones the key reads, so unrelated color changes don't split batches) */
+     struct GfxCombineConsts consts;
      memset(&consts, 0, sizeof(consts));
 +#ifdef PORT_RGDS_NATIVE
 +    if (cc_id1 & RGDS_SHADER_OPT_ALPHA_THRESHOLD)
 +        consts.alpha_ref = rdp.blend_alpha;
 +#endif
      if (usage & ((1u << (8 + CCS_PRIM)) | (1u << (8 + CCS_PRIMA)))) {
-@@ -3969,2 +4255,6 @@ static void gfx_sp_tri1_impl(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_id
+         memcpy(consts.prim, &rdp.prim_color, 4);
+     }
+@@ -3967,6 +4253,10 @@ static void gfx_sp_tri1_impl(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_id
+     if (use_fog) {
+         memcpy(consts.fog, &rdp.fog_color, 4);
      }
 +#ifdef PORT_RGDS_NATIVE
 +    else if (cc_id1 & RGDS_SHADER_OPT_BLEND_FOG_WEIGHT)
 +        consts.fog[3] = rdp.fog_color.a;
 +#endif
      if (usage & (1u << (8 + CCS_PRIMLODF))) {
-@@ -3985,2 +4275,11 @@ static void gfx_sp_tri1_impl(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_id
+         consts.prim_lod_frac = rdp.prim_lod_frac;
+     }
+@@ -3983,6 +4273,15 @@ static void gfx_sp_tri1_impl(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_id
+         if (distance_frac < 0.0f) distance_frac = 0.0f;
+         if (distance_frac > 1.0f) distance_frac = 1.0f;
          consts.lod_frac = distance_frac * 255.0f;
 +#ifdef PORT_RGDS_NATIVE
 +        /* ParaLLEl-RDP compute_lod_2cycle: in clamp mode, max_level=0
@@ -1318,7 +1813,11 @@ index 0032ed8..d827bb6 100644
 +            consts.lod_frac = 255;
 +#endif
      }
-@@ -4006,2 +4305,20 @@ static void gfx_sp_tri1_impl(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_id
+     if (memcmp(&consts, &rendering_state.consts, sizeof(consts)) != 0) {
+         gfx_flush();
+@@ -4004,18 +4303,49 @@ static void gfx_sp_tri1_impl(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_id
+     const struct TileDesc* utile[2];
+     float tex_width[2] = { 1.0f, 1.0f }, tex_height[2] = { 1.0f, 1.0f };
      bool linear_filter = (rdp.other_mode_h & (3U << G_MDSFT_TEXTFILT)) != G_TF_POINT;
 +#ifdef PORT_RGDS_NATIVE
 +    /* A cached texture may be used by both units with different wrap
@@ -1339,19 +1838,21 @@ index 0032ed8..d827bb6 100644
 +    }
 +#endif
      for (int i = 0; i < 2; i++) {
-@@ -4010,2 +4327,5 @@ static void gfx_sp_tri1_impl(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_id
+         int ti = (i == 1 && rdp.first_tile >= 2) ? rdp.first_tile : (rdp.first_tile + i) & 7;
+         utile[i] = &rdp.tiles[ti];
          if (used_textures[i]) {
 +#ifdef PORT_RGDS_NATIVE
 +            bool imported = rdp.textures_changed[i];
 +#endif
              if (rdp.textures_changed[i]) {
-@@ -4013,2 +4333,5 @@ static void gfx_sp_tri1_impl(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_id
+                 gfx_flush();
                  import_texture(i, ti);
 +#ifdef PORT_RGDS_NATIVE
 +                if (rgds_gles_error()[0]) return;
 +#endif
                  rdp.textures_changed[i] = false;
-@@ -4017,3 +4340,10 @@ static void gfx_sp_tri1_impl(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_id
+             }
+             const struct TileDesc* t = utile[i];
              struct TextureHashmapNode* node = rendering_state.textures[i];
 +#ifdef PORT_RGDS_NATIVE
 +            if (imported || linear_filter != unit_filter[i] || t->cms != unit_cms[i] || t->cmt != unit_cmt[i]) {
@@ -1362,38 +1863,62 @@ index 0032ed8..d827bb6 100644
              if (linear_filter != node->linear_filter || t->cms != node->cms || t->cmt != node->cmt) {
 +#endif
                  gfx_flush();
-@@ -4154,3 +4484,5 @@ emit_vertices:;
+                 gfx_rapi->set_sampler_parameters(i, linear_filter, t->cms, t->cmt);
+                 node->linear_filter = linear_filter;
+@@ -4152,7 +4482,9 @@ emit_vertices:;
+         p->c[1] = v_arr[i]->color.g * (1.0f / 255.0f);
+         p->c[2] = v_arr[i]->color.b * (1.0f / 255.0f);
          p->c[3] = v_arr[i]->color.a * (1.0f / 255.0f);
 +#ifdef __3DS__
          p->s = stereo_offset(p->w);
 +#endif
          sPVCache[vidx[i]] = *p;
-@@ -4162,3 +4494,5 @@ emit_vertices:;
+         sPVStamp[vidx[i]] = sPVState;
+     }
+@@ -4160,7 +4492,9 @@ emit_vertices:;
+         uint64_t te = PERF_T(), fe = gPortPerfFlush;
+ #ifdef __3DS__
          sCurVidx = vidx; /* unsplit, the triangle's vertices are the loaded ones (reusable) */
 -        if (gPortReplayRec) { /* replay recipes of split/clipped pieces refer to these three */
 +#endif
 +#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
 +        if (gPortReplayRec) {
              int i;
-@@ -4176,2 +4510,4 @@ emit_vertices:;
+             sRecTriOk = 1;
+             for (i = 0; i < 3; i++) {
+@@ -4174,6 +4508,8 @@ emit_vertices:;
+         gfx_emit_tri(&pv[0], &pv[1], &pv[2], sTC.z_is_from_0_to_1);
+ #ifdef __3DS__
          sCurVidx = NULL;
 +#endif
 +#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
          sRecTriOk = 0;
-@@ -4309,2 +4645,5 @@ static void gfx_sp_moveword(uint8_t index, uint16_t offset, uint32_t data) {
+ #endif
+         gPortPerfEmit += (PERF_T() - te) - (gPortPerfFlush - fe);
+@@ -4307,6 +4643,9 @@ static void gfx_sp_moveword(uint8_t index, uint16_t offset, uint32_t data) {
+ }
+ 
  static void gfx_sp_texture(uint16_t sc, uint16_t tc, uint8_t level, uint8_t tile, uint8_t on) {
 +#ifdef PORT_RGDS_NATIVE
 +    rdp.texture_level = level & 7u;
 +#endif
      rsp.texture_scaling_factor.s = sc;
-@@ -4405,2 +4744,6 @@ static void gfx_dp_set_tile(uint8_t fmt, uint32_t siz, uint32_t line, uint32_t t
+     rsp.texture_scaling_factor.t = tc;
+     if (rdp.first_tile != (tile & 7)) {
+@@ -4403,6 +4742,10 @@ static void gfx_dp_set_tile(uint8_t fmt, uint32_t siz, uint32_t line, uint32_t t
+     t->palette = palette;
+     t->cms = cms;
      t->cmt = cmt;
 +#ifdef PORT_RGDS_NATIVE
 +    t->masks = masks & 15u;
 +    t->maskt = maskt & 15u;
 +#endif
      t->shifts = shifts;
-@@ -4457,2 +4800,10 @@ static void gfx_dp_load_tlut(uint8_t tile, uint32_t high_index) {
+     t->shiftt = shiftt;
+     t->line_size_bytes = line * 8;
+@@ -4455,6 +4798,14 @@ static void gfx_dp_load_tlut(uint8_t tile, uint32_t high_index) {
+         }
+     }
      sTlutHashValid = 0; /* palette hashes are recomputed on the next CI lookup */
 +#ifdef PORT_RGDS_NATIVE
 +    /* Standard upper-bank TLUT loads replicate each big-endian entry
@@ -1404,7 +1929,11 @@ index 0032ed8..d827bb6 100644
 +                              rdp.tiles[tile & 7].tmem, dest, count);
 +#endif
      rdp.textures_changed[0] = true;
-@@ -4517,2 +4868,8 @@ static void gfx_dp_load_block(uint8_t tile, uint32_t uls, uint32_t ult, uint32_t
+     rdp.textures_changed[1] = true;
+ }
+@@ -4515,11 +4866,20 @@ static void gfx_dp_load_block(uint8_t tile, uint32_t uls, uint32_t ult, uint32_t
+             break;
+     }
      uint32_t size_bytes = (lrs + 1) << word_size_shift;
 +#ifdef PORT_RGDS_NATIVE
 +    const struct TileDesc *load_desc = &rdp.tiles[tile & 7];
@@ -1413,13 +1942,19 @@ index 0032ed8..d827bb6 100644
 +                         uls, ult, dxt, rdp.texture_to_load.addr, size_bytes);
 +#endif
      rdp.loaded_texture[slot].size_bytes = size_bytes;
-@@ -4522,2 +4879,5 @@ static void gfx_dp_load_block(uint8_t tile, uint32_t uls, uint32_t ult, uint32_t
+     if (size_bytes > 4096) { static int _w2=0; if(!_w2){_w2=1; fprintf(stderr, "[gfx] texture >4096B clamped\n");} size_bytes = 4096; }
+     rdp.loaded_texture[slot].addr = rdp.texture_to_load.addr;
+     rdp.loaded_texture[slot].line_size_bytes = rdp.loaded_texture[slot].size_bytes;
      rdp.loaded_texture[slot].full_image_line_size_bytes = rdp.loaded_texture[slot].size_bytes;
 +#ifdef PORT_RGDS_NATIVE
 +    rdp.loaded_texture[slot].load_tile_pitch = 0;
 +#endif
      
-@@ -4562,2 +4922,13 @@ static void gfx_dp_load_tile(uint8_t tile, uint32_t uls, uint32_t ult, uint32_t
+     rdp.textures_changed[0] = true;
+     rdp.textures_changed[1] = true;
+@@ -4560,6 +4920,17 @@ static void gfx_dp_load_tile(uint8_t tile, uint32_t uls, uint32_t ult, uint32_t
+     rdp.loaded_texture[slot].size_bytes = tile_line * tile_height;
+     rdp.loaded_texture[slot].line_size_bytes = tile_line;
      rdp.loaded_texture[slot].full_image_line_size_bytes = full_line;
 +#ifdef PORT_RGDS_NATIVE
 +    rdp.loaded_texture[slot].load_tile_pitch = rdp.tiles[tile & 7].line_size_bytes;
@@ -1433,7 +1968,11 @@ index 0032ed8..d827bb6 100644
 +                         tile_width <= rdp.texture_to_load.width-offset_x);
 +#endif
      rdp.textures_changed[0] = true;
-@@ -4743,2 +5114,9 @@ static void gfx_dp_texture_rectangle_impl(int32_t ulx, int32_t uly, int32_t lrx,
+     rdp.textures_changed[1] = true;
+ }
+@@ -4741,6 +5112,13 @@ static void gfx_dp_texture_rectangle_impl(int32_t ulx, int32_t uly, int32_t lrx,
+      * bilinear smeared 1-pixel HUD/minimap lines (tools/statediff fbdiff). Point-sample instead. */
+     uint32_t saved_omh_filter = rdp.other_mode_h;
      bool one_to_one = (dsdx == (1 << 10) || dsdx == -(1 << 10)) && (dtdy == (1 << 10) || dtdy == -(1 << 10));
 +#ifdef PORT_RGDS_NATIVE
 +    /* Keep the donor's integer-aligned HUD shortcut. Fractional S/T
@@ -1443,14 +1982,18 @@ index 0032ed8..d827bb6 100644
 +        rdp.tiles[tile & 7].shifts, rdp.tiles[tile & 7].shiftt);
 +#endif
      if (one_to_one) {
-@@ -4854,2 +5232,6 @@ static void gfx_dp_set_color_image(uint32_t format, uint32_t size, uint32_t widt
+         rdp.other_mode_h = (rdp.other_mode_h & ~(3U << G_MDSFT_TEXTFILT)) | G_TF_POINT;
+     }
+@@ -4852,15 +5230,29 @@ static void gfx_dp_set_color_image(uint32_t format, uint32_t size, uint32_t widt
+ #endif
+     rdp.color_image_address = address;
      rdp.color_image_width = width + 1; /* the command carries width - 1 */
 +#ifdef PORT_RGDS_NATIVE
 +    rdp.color_image_format = format;
 +    rdp.color_image_size = size;
 +#endif
      sTargetDirty = true;
-@@ -4857,2 +5239,12 @@ static void gfx_dp_set_color_image(uint32_t format, uint32_t size, uint32_t widt
+ }
  
 +/* Both partial SETOTHERMODE_H and the complete RDPSETOTHERMODE may
 + * change TLUT interpretation without reloading palette or index bytes. */
@@ -1463,12 +2006,18 @@ index 0032ed8..d827bb6 100644
 +}
 +
  static void gfx_sp_set_other_mode(uint32_t shift, uint32_t num_bits, uint64_t mode) {
-@@ -4862,3 +5254,3 @@ static void gfx_sp_set_other_mode(uint32_t shift, uint32_t num_bits, uint64_t mo
+     uint64_t mask = (((uint64_t)1 << num_bits) - 1) << shift;
+     uint64_t om = rdp.other_mode_l | ((uint64_t)rdp.other_mode_h << 32);
+     om = (om & ~mask) | mode;
      rdp.other_mode_l = (uint32_t)om;
 -    rdp.other_mode_h = (uint32_t)(om >> 32);
 +    gfx_set_other_mode_h((uint32_t)(om >> 32));
  }
-@@ -4927,2 +5319,7 @@ static inline void *seg_addr(uintptr_t w1) {
+ 
+ 
+@@ -4925,6 +5317,11 @@ static inline void *seg_addr(uintptr_t w1) {
+         }
+         return (void *) v;
      }
 +#elif defined(PORT_RGDS_NATIVE)
 +    if (w1 == 0 || w1 >= 0x10000000u) return (void*)w1;
@@ -1476,7 +2025,11 @@ index 0032ed8..d827bb6 100644
 +    if (!v || v > UINTPTR_MAX - (w1 & 0x00ffffffu)) __builtin_trap();
 +    return (void*)(v + (w1 & 0x00ffffffu));
  #else
-@@ -5149,2 +5546,7 @@ static void gfx_run_dl(Gfx* cmd) {
+     if (w1 >= 0x10000000u || w1 == 0) {
+         return (void *) w1; /* native pointer (or NULL) */
+@@ -5147,6 +5544,11 @@ static void gfx_run_dl(Gfx* cmd) {
+                     }
+                 }
                  break;
 +#elif defined(PORT_RGDS_NATIVE)
 +            case (uint8_t)G_NOOP:
@@ -1484,7 +2037,11 @@ index 0032ed8..d827bb6 100644
 +                    interp_group(cmd->words.w0, cmd->words.w1);
 +                break;
  #endif
-@@ -5172,2 +5574,10 @@ static void gfx_run_dl(Gfx* cmd) {
+             // RSP commands:
+             case G_MTX:
+@@ -5170,6 +5572,14 @@ static void gfx_run_dl(Gfx* cmd) {
+                 break;
+             case G_MOVEMEM:
  #ifdef F3DEX_GBI_2
 +#ifdef PORT_RGDS_NATIVE
 +                /* Donor documents the logo's raw LookAt at 01:002e50 as
@@ -1495,7 +2052,11 @@ index 0032ed8..d827bb6 100644
 +                    (C0(8,8)*8==24&&cmd->words.w1==0x01002e60u)))break;
 +#endif
                  gfx_sp_movemem(C0(0, 8), C0(8, 8) * 8, seg_addr(cmd->words.w1));
-@@ -5214,3 +5624,20 @@ static void gfx_run_dl(Gfx* cmd) {
+ #else
+                 gfx_sp_movemem(C0(16, 8), 0, seg_addr(cmd->words.w1));
+@@ -5212,7 +5622,24 @@ static void gfx_run_dl(Gfx* cmd) {
+ #endif
+                 if (C0(16, 1) == 0) {
                      // Push return address
 +#ifdef PORT_RGDS_NATIVE
 +                    Gfx *target=(Gfx *)seg_addr(cmd->words.w1);
@@ -1516,7 +2077,11 @@ index 0032ed8..d827bb6 100644
                      gfx_run_dl((Gfx *)seg_addr(cmd->words.w1));
 +#endif
                  } else {
-@@ -5262,3 +5689,13 @@ static void gfx_run_dl(Gfx* cmd) {
+                     cmd = (Gfx *)seg_addr(cmd->words.w1);
+                     --cmd; // increase after break
+@@ -5260,7 +5687,17 @@ static void gfx_run_dl(Gfx* cmd) {
+                     rej &= rsp.loaded_vertices[k].clip_rej;
+                 }
                  if (v0 <= vn && vn < MAX_VERTICES && rej != 0) {
 +#ifdef PORT_RGDS_NATIVE
 +                    uint8_t vertices[MAX_VERTICES];
@@ -1530,12 +2095,20 @@ index 0032ed8..d827bb6 100644
                      return;
 +#endif
                  }
-@@ -5333,3 +5770,3 @@ static void gfx_run_dl(Gfx* cmd) {
+                 break;
+             }
+@@ -5331,7 +5768,7 @@ static void gfx_run_dl(Gfx* cmd) {
+                  * (hi 24 bits in w0, lo word in w1). OoT's Gfx_SetupDL_* presets (z_rcp.c, 72
+                  * uses) rely on it; unhandled, every draw after a preset inherited stale state
                   * (e.g. the HUD drew in FILL cycle with the scene's FOG blender -> flat dark boxes). */
 -                rdp.other_mode_h = cmd->words.w0 & 0x00FFFFFFu;
 +                gfx_set_other_mode_h(cmd->words.w0 & 0x00FFFFFFu);
                  rdp.other_mode_l = cmd->words.w1;
-@@ -5363,2 +5800,10 @@ static void gfx_run_dl(Gfx* cmd) {
+                 break;
+             
+@@ -5361,9 +5798,24 @@ static void gfx_run_dl(Gfx* cmd) {
+                 gfx_dp_set_prim_color(C1(24, 8), C1(16, 8), C1(8, 8), C1(0, 8));
+                 rdp.prim_lod_frac = C0(0, 8);
                  break;
 +#ifdef PORT_RGDS_NATIVE
 +            case G_SETPRIMDEPTH:
@@ -1546,7 +2119,7 @@ index 0032ed8..d827bb6 100644
 +                break;
 +#endif
              case G_SETFOGCOLOR:
-@@ -5366,2 +5811,9 @@ static void gfx_run_dl(Gfx* cmd) {
+                 gfx_dp_set_fog_color(C1(24, 8), C1(16, 8), C1(8, 8), C1(0, 8));
                  break;
 +#ifdef PORT_RGDS_NATIVE
 +            case G_SETBLENDCOLOR:
@@ -1556,19 +2129,31 @@ index 0032ed8..d827bb6 100644
 +                break;
 +#endif
              case G_SETFILLCOLOR:
-@@ -5484,3 +5936,3 @@ void gfx_start_frame(void) {
+                 gfx_dp_set_fill_color(cmd->words.w1);
+                 break;
+@@ -5482,7 +5934,7 @@ void gfx_start_frame(void) {
+      * the next frame's room geometry: Chamber of the Sages pedestal worst; see gfx_sp_vertex) */
+     memset(rsp.current_lookat, 0, sizeof(rsp.current_lookat));
      rsp.lights_changed = true;
 -    sPVState++; /* the stereo convergence changes per frame */
 +    sPVState++; /* Do not reuse packed vertices across frames. */
  #ifdef __3DS__
-@@ -5497,2 +5949,6 @@ void gfx_start_frame(void) {
+     sGpuSlotN = 0, sGpuSlotCur = -1; /* GPU path: slots are per frame; draw state re-sent on first use */
+     sGpuCull = -1, sGpuFogOn = -1, sGpuConvSet = -1.0f, sGpuLin = -1;
+@@ -5495,6 +5947,10 @@ void gfx_start_frame(void) {
+     sPrerenderedRecent = (sBgThisFrame || sStereoRoomThisFrame) ? 20 : sPrerenderedRecent > 0 ? sPrerenderedRecent - 1 : 0;
+     sBgLastFrame = sBgThisFrame; gPortPrerenderedFrame = sBgLastFrame || sStereoRoomThisFrame; sStereoRoomThisFrame = 0;
      sBgThisFrame = 0;
 +#ifdef PORT_RGDS_NATIVE
 +    /* Game tasks begin in F3DEX2; microcode changes are local to the DL. */
 +    sUcodeS2dex = false;
 +#endif
      if (!gPortEventsExternal) {
-@@ -5576,2 +6032,9 @@ void gfx_run(Gfx *commands) {
+         gfx_wapi->handle_events();
+     }
+@@ -5574,6 +6030,13 @@ void gfx_run(Gfx *commands) {
+             memcpy(sAltP[k], rsp.P_matrix, sizeof(sAltP[k]));
+         }
      }
 +#elif defined(PORT_RGDS_NATIVE)
 +    if (sNativeRecording) {
@@ -1578,13 +2163,21 @@ index 0032ed8..d827bb6 100644
 +        }
 +    }
  #endif
-@@ -5619,2 +6082,5 @@ void gfx_run(Gfx *commands) {
+     PROF_SET(PROF_DL);
+     gfx_run_dl(commands);
+@@ -5617,6 +6080,9 @@ void gfx_run(Gfx *commands) {
+ #endif
+     double t1 = gfx_wapi->get_time();
      //printf("Process %f %f\n", t1, t1 - t0);
 +#ifdef PORT_RGDS_NATIVE
 +    if (sNativeRecording) return; /* seal, draw and present in the native loop */
 +#endif
  #ifdef __3DS__
-@@ -5681,2 +6147,20 @@ void gfx_replay_frame(int k) {
+     if (gPortReplayRec) {
+         /* the walk only recorded: draw its first shown frame (t = 1/3, 2/3, or the logic frame) */
+@@ -5679,6 +6145,24 @@ void gfx_replay_frame(int k) {
+ }
+ #endif
  
 +#ifdef PORT_RGDS_NATIVE
 +/* Called exactly once after the game has built a logic update's display list.
@@ -1605,11 +2198,15 @@ index 0032ed8..d827bb6 100644
 +}
 +#endif
  void gfx_end_frame(void) {
+     if (!dropped_frame) {
+         gfx_wapi->swap_buffers_end();
 diff --git a/src/audio/internal/heap.c b/src/audio/internal/heap.c
-index e00e7af..ba26e18 100644
+index e00e7af43..ba26e1852 100644
 --- a/src/audio/internal/heap.c
 +++ b/src/audio/internal/heap.c
-@@ -7,2 +7,8 @@
+@@ -5,6 +5,12 @@
+ #include "ultra64.h"
+ #include "versions.h"
  #include "audio.h"
 +#ifdef PORT_RGDS_NATIVE
 +#include "font64_cache.h"
@@ -1618,13 +2215,21 @@ index e00e7af..ba26e18 100644
 +extern void PortRgds_AudioCancelPreload(AudioPreloadReq* preload);
 +#endif
  
-@@ -99,2 +105,5 @@ void AudioHeap_DiscardFont(s32 fontId) {
+ void AudioHeap_InitSampleCaches(u32 persistentSampleCacheSize, u32 temporarySampleCacheSize);
+ SampleCacheEntry* AudioHeap_AllocTemporarySampleCacheEntry(u32 size);
+@@ -97,6 +103,9 @@ void AudioHeap_DiscardFont(s32 fontId) {
+             AudioSeq_AudioListPushBack(&gAudioCtx.noteFreeLists.disabled, &note->listItem);
+         }
      }
 +#ifdef PORT_RGDS_NATIVE
 +    PortRgds_AudioForgetFont(fontId);
 +#endif
  }
-@@ -1019,7 +1028,16 @@ void AudioHeap_Init(void) {
+ 
+ /**
+@@ -1017,11 +1026,20 @@ void AudioHeap_Init(void) {
+                              spec->numReverbs * 0x18 + FRAMERATE_CONST(0x140, 0x1C0);
+ 
      // Calculate sizes for various caches on the audio heap
 +#ifdef PORT_RGDS_NATIVE
 +#define RGDS_FONT_POOL(n) ((n) * FONT64_CACHE_SCALE)
@@ -1643,24 +2248,38 @@ index e00e7af..ba26e18 100644
 +        font64_fatal(gAudioCtx.specId, "native audio session cache exceeds heap");
 +#endif
      miscPoolSize = gAudioCtx.sessionPool.size - cachePoolSize - 0x100;
-@@ -1042,3 +1060,3 @@ void AudioHeap_Init(void) {
+ 
+     if (gAudioCtx.externalPool.startRamAddr != NULL) {
+@@ -1040,13 +1058,14 @@ void AudioHeap_Init(void) {
+ 
+     // Persistent Pool Split (split into Sequences, SoundFonts, Samples pools)
      gAudioCtx.persistentCommonPoolSplit.seqCacheSize = spec->persistentSeqCacheSize;
 -    gAudioCtx.persistentCommonPoolSplit.fontCacheSize = spec->persistentFontCacheSize;
 +    gAudioCtx.persistentCommonPoolSplit.fontCacheSize = RGDS_FONT_POOL(spec->persistentFontCacheSize);
      gAudioCtx.persistentCommonPoolSplit.sampleBankCacheSize = spec->persistentSampleBankCacheSize;
-@@ -1048,3 +1066,4 @@ void AudioHeap_Init(void) {
+     AudioHeap_InitPersistentPoolsAndCaches(&gAudioCtx.persistentCommonPoolSplit);
+ 
+     // Temporary Pool Split (split into Sequences, SoundFonts, Samples pools)
      gAudioCtx.temporaryCommonPoolSplit.seqCacheSize = spec->temporarySeqCacheSize;
 -    gAudioCtx.temporaryCommonPoolSplit.fontCacheSize = spec->temporaryFontCacheSize;
 +    gAudioCtx.temporaryCommonPoolSplit.fontCacheSize = RGDS_FONT_POOL(spec->temporaryFontCacheSize);
 +#undef RGDS_FONT_POOL
      gAudioCtx.temporaryCommonPoolSplit.sampleBankCacheSize = spec->temporarySampleBankCacheSize;
-@@ -1167,2 +1186,5 @@ void AudioHeap_Init(void) {
+     AudioHeap_InitTemporaryPoolsAndCaches(&gAudioCtx.temporaryCommonPoolSplit);
+ 
+@@ -1165,6 +1184,9 @@ void AudioHeap_Init(void) {
+     AudioLoad_InitSlowLoads();
+     AudioLoad_InitScriptLoads();
      AudioLoad_InitAsyncLoads();
 +#ifdef PORT_RGDS_NATIVE
 +    PortRgds_AudioForgetTransientFonts();
 +#endif
      gAudioCtx.unk_4 = 0x1000;
-@@ -1308,3 +1330,7 @@ SampleCacheEntry* AudioHeap_AllocTemporarySampleCacheEntry(u32 size) {
+     AudioLoad_LoadPermanentSamples();
+ 
+@@ -1306,7 +1328,11 @@ SampleCacheEntry* AudioHeap_AllocTemporarySampleCacheEntry(u32 size) {
+             }
+ 
              // Overlap, skip this preload.
 +#ifdef PORT_RGDS_NATIVE
 +            PortRgds_AudioCancelPreload(preload);
@@ -1668,22 +2287,34 @@ index e00e7af..ba26e18 100644
              preload->isFree = true;
 +#endif
          }
+     }
+ 
 diff --git a/src/audio/internal/load.c b/src/audio/internal/load.c
-index 4d3d8ff..45147e9 100644
+index 4d3d8ffcb..45147e9c2 100644
 --- a/src/audio/internal/load.c
 +++ b/src/audio/internal/load.c
-@@ -12,2 +12,6 @@
+@@ -10,6 +10,10 @@
+ #include "ultra64.h"
+ #include "versions.h"
  #include "audio.h"
 +#ifdef PORT_RGDS_NATIVE
 +#include "native_soundfont.h"
 +#include "native_audio.h"
 +#endif
  
-@@ -84,2 +88,3 @@ s32 gAudioContextInitialized = false;
+ #define MK_ASYNC_MSG(retData, tableType, id, loadStatus) \
+     (((retData) << 24) | ((tableType) << 16) | ((id) << 8) | (loadStatus))
+@@ -82,6 +86,7 @@ void* sUnusedHandler = NULL;
+ 
+ s32 gAudioContextInitialized = false;
  
 +
  /**
-@@ -122,2 +127,7 @@ void AudioLoad_DecreaseSampleDmaTtls(void) {
+  * original name: Nas_WaveDmaFrameWork
+  */
+@@ -120,6 +125,11 @@ void AudioLoad_DecreaseSampleDmaTtls(void) {
+ /**
+  * original name: Nas_WaveDmaCallBack
   */
 +#ifdef PORT_RGDS_NATIVE
 +void* AudioLoad_DmaSampleData(u32 devAddr, u32 size, s32 arg2, u8* dmaIndexRef, s32 medium) {
@@ -1691,11 +2322,19 @@ index 4d3d8ff..45147e9 100644
 +}
 +#else
  void* AudioLoad_DmaSampleData(u32 devAddr, u32 size, s32 arg2, u8* dmaIndexRef, s32 medium) {
-@@ -215,2 +225,3 @@ void* AudioLoad_DmaSampleData(u32 devAddr, u32 size, s32 arg2, u8* dmaIndexRef,
+     s32 pad1;
+     SampleDma* dma;
+@@ -213,6 +223,7 @@ void* AudioLoad_DmaSampleData(u32 devAddr, u32 size, s32 arg2, u8* dmaIndexRef,
+     *dmaIndexRef = dmaIndex;
+     return (devAddr - dmaDevAddr) + dma->ramAddr;
  }
 +#endif
  
-@@ -380,2 +391,7 @@ void AudioLoad_SetSampleFontLoadStatus(s32 sampleBankId, s32 loadStatus) {
+ /**
+  * original name: Nas_WaveDmaNew
+@@ -378,6 +389,11 @@ void AudioLoad_SetSampleFontLoadStatus(s32 sampleBankId, s32 loadStatus) {
+ /**
+  * original name: Nas_BankHeaderInit
   */
 +#ifdef PORT_RGDS_NATIVE
 +void AudioLoad_InitTable(AudioTable* table, u32 romAddr, u16 unkMediumParam) {
@@ -1703,11 +2342,19 @@ index 4d3d8ff..45147e9 100644
 +}
 +#else
  void AudioLoad_InitTable(AudioTable* table, u32 romAddr, u16 unkMediumParam) {
-@@ -392,2 +408,3 @@ void AudioLoad_InitTable(AudioTable* table, u32 romAddr, u16 unkMediumParam) {
+     s32 i;
+ 
+@@ -390,6 +406,7 @@ void AudioLoad_InitTable(AudioTable* table, u32 romAddr, u16 unkMediumParam) {
+         }
+     }
  }
 +#endif
  
-@@ -500,3 +517,7 @@ void AudioLoad_AsyncLoad(s32 tableType, s32 id, s32 nChunks, s32 retData, OSMesg
+ /**
+  * original name: Nas_PreLoadBank
+@@ -498,7 +515,11 @@ s32 AudioLoad_SyncLoadInstrument(s32 fontId, s32 instId, s32 drumId) {
+  */
+ void AudioLoad_AsyncLoad(s32 tableType, s32 id, s32 nChunks, s32 retData, OSMesgQueue* retQueue) {
      if (AudioLoad_AsyncLoadInner(tableType, id, nChunks, retData, retQueue) == NULL) {
 +#ifdef PORT_RGDS_NATIVE
 +        rgds_audio_async_fail(retQueue);
@@ -1715,12 +2362,20 @@ index 4d3d8ff..45147e9 100644
          osSendMesg(retQueue, (OSMesg)0xFFFFFFFF, OS_MESG_NOBLOCK);
 +#endif
      }
-@@ -879,3 +900,3 @@ SoundFontData* AudioLoad_SyncLoadFont(u32 fontId) {
+ }
+ 
+@@ -877,7 +898,7 @@ SoundFontData* AudioLoad_SyncLoadFont(u32 fontId) {
+  * original name: __Load_Bank
+  */
  void* AudioLoad_SyncLoad(u32 tableType, u32 id, s32* didAllocate) {
 -    u32 size;
 +    u32 size, allocSize;
      AudioTable* table;
-@@ -898,2 +919,7 @@ void* AudioLoad_SyncLoad(u32 tableType, u32 id, s32* didAllocate) {
+     s32 pad;
+     u32 medium;
+@@ -896,6 +917,11 @@ void* AudioLoad_SyncLoad(u32 tableType, u32 id, s32* didAllocate) {
+         table = AudioLoad_GetLoadTable(tableType);
+         size = table->entries[realId].size;
          size = ALIGN16(size);
 +#ifdef PORT_RGDS_NATIVE
 +        allocSize = rgds_audio_alloc_size(tableType, realId, size);
@@ -1728,27 +2383,45 @@ index 4d3d8ff..45147e9 100644
 +        allocSize = size;
 +#endif
  #ifdef __3DS__
-@@ -914,3 +940,3 @@ void* AudioLoad_SyncLoad(u32 tableType, u32 id, s32* didAllocate) {
+         /* Guard: a garbage table entry (bad harvested symbol) with an absurd size
+          * would alloc/DMA gigabytes and hang boot. Skip it instead. */
+@@ -912,21 +938,21 @@ void* AudioLoad_SyncLoad(u32 tableType, u32 id, s32* didAllocate) {
+         romAddr = table->entries[realId].romAddr;
+         switch (cachePolicy) {
              case 0:
 -                ramAddr = AudioHeap_AllocPermanent(tableType, realId, size);
 +                ramAddr = AudioHeap_AllocPermanent(tableType, realId, allocSize);
                  if (ramAddr == NULL) {
-@@ -921,3 +947,3 @@ void* AudioLoad_SyncLoad(u32 tableType, u32 id, s32* didAllocate) {
+                     return ramAddr;
+                 }
+                 break;
+ 
              case 1:
 -                ramAddr = AudioHeap_AllocCached(tableType, size, CACHE_PERSISTENT, realId);
 +                ramAddr = AudioHeap_AllocCached(tableType, allocSize, CACHE_PERSISTENT, realId);
                  if (ramAddr == NULL) {
-@@ -928,3 +954,3 @@ void* AudioLoad_SyncLoad(u32 tableType, u32 id, s32* didAllocate) {
+                     return ramAddr;
+                 }
+                 break;
+ 
              case 2:
 -                ramAddr = AudioHeap_AllocCached(tableType, size, CACHE_TEMPORARY, realId);
 +                ramAddr = AudioHeap_AllocCached(tableType, allocSize, CACHE_TEMPORARY, realId);
                  if (ramAddr == NULL) {
-@@ -936,3 +962,3 @@ void* AudioLoad_SyncLoad(u32 tableType, u32 id, s32* didAllocate) {
+                     return ramAddr;
+                 }
+@@ -934,7 +960,7 @@ void* AudioLoad_SyncLoad(u32 tableType, u32 id, s32* didAllocate) {
+ 
+             case 3:
              case 4:
 -                ramAddr = AudioHeap_AllocCached(tableType, size, CACHE_EITHER, realId);
 +                ramAddr = AudioHeap_AllocCached(tableType, allocSize, CACHE_EITHER, realId);
                  if (ramAddr == NULL) {
-@@ -1043,2 +1069,10 @@ AudioTable* AudioLoad_GetLoadTable(s32 tableType) {
+                     return ramAddr;
+                 }
+@@ -1041,6 +1067,14 @@ AudioTable* AudioLoad_GetLoadTable(s32 tableType) {
+  * @param sampleBankReloc information on the sampleBank containing raw audio samples
+  */
  void AudioLoad_RelocateFont(s32 fontId, SoundFontData* fontDataStartAddr, SampleBankRelocInfo* sampleBankReloc) {
 +#ifdef PORT_RGDS_NATIVE
 +    Font64Bank banks[2];
@@ -1759,11 +2432,17 @@ index 4d3d8ff..45147e9 100644
 +    rgds_font_publish(fontId, fontDataStartAddr, banks);
 +#else
      u32 soundOffset;     // Relative offset from the beginning of fontData directly to the tunedSample/envelope
-@@ -1170,2 +1204,3 @@ void AudioLoad_RelocateFont(s32 fontId, SoundFontData* fontDataStartAddr, Sample
+     u32 soundListOffset; // Relative offset from the beginning of fontData to the list of soundOffsets/sfxs
+     Instrument* inst;
+@@ -1168,11 +1202,17 @@ void AudioLoad_RelocateFont(s32 fontId, SoundFontData* fontDataStartAddr, Sample
+     gAudioCtx.soundFontList[fontId].drums = (Drum**)fontData[0];
+     gAudioCtx.soundFontList[fontId].soundEffects = (SoundEffect*)fontData[1];
      gAudioCtx.soundFontList[fontId].instruments = (Instrument**)(fontData + 2);
 +#endif
  }
-@@ -1175,2 +1210,7 @@ void AudioLoad_RelocateFont(s32 fontId, SoundFontData* fontDataStartAddr, Sample
+ 
+ /**
+  * original name: Nas_FastCopy
   */
 +#ifdef PORT_RGDS_NATIVE
 +void AudioLoad_SyncDma(u32 devAddr, u8* ramAddr, u32 size, s32 medium) {
@@ -1771,11 +2450,19 @@ index 4d3d8ff..45147e9 100644
 +}
 +#else
  void AudioLoad_SyncDma(u32 devAddr, u8* ramAddr, u32 size, s32 medium) {
-@@ -1198,2 +1238,3 @@ void AudioLoad_SyncDma(u32 devAddr, u8* ramAddr, u32 size, s32 medium) {
+     OSMesgQueue* msgQueue = &gAudioCtx.syncDmaQueue;
+     OSIoMesg* ioMesg = &gAudioCtx.syncDmaIoMesg;
+@@ -1196,6 +1236,7 @@ void AudioLoad_SyncDma(u32 devAddr, u8* ramAddr, u32 size, s32 medium) {
+         osRecvMesg(msgQueue, NULL, OS_MESG_BLOCK);
+     }
  }
 +#endif
  
-@@ -1208,2 +1249,8 @@ void AudioLoad_SyncDmaUnkMedium(u32 devAddr, u8* addr, u32 size, s32 unkMediumPa
+ /**
+  * original name: Nas_FastDiskCopy
+@@ -1206,6 +1247,12 @@ void AudioLoad_SyncDmaUnkMedium(u32 devAddr, u8* addr, u32 size, s32 unkMediumPa
+ /**
+  * original name: Nas_StartDma
   */
 +#ifdef PORT_RGDS_NATIVE
 +s32 AudioLoad_Dma(OSIoMesg* mesg, u32 priority, s32 direction, u32 devAddr, void* ramAddr, u32 size,
@@ -1784,11 +2471,19 @@ index 4d3d8ff..45147e9 100644
 +}
 +#else
  s32 AudioLoad_Dma(OSIoMesg* mesg, u32 priority, s32 direction, u32 devAddr, void* ramAddr, u32 size,
-@@ -1244,2 +1291,3 @@ s32 AudioLoad_Dma(OSIoMesg* mesg, u32 priority, s32 direction, u32 devAddr, void
+                   OSMesgQueue* reqQueue, s32 medium, const char* dmaFuncType) {
+     OSPiHandle* handle;
+@@ -1242,6 +1289,7 @@ s32 AudioLoad_Dma(OSIoMesg* mesg, u32 priority, s32 direction, u32 devAddr, void
+     sDmaHandler(handle, mesg, direction);
+     return 0;
  }
 +#endif
  
-@@ -1257,2 +1305,8 @@ void AudioLoad_SyncLoadSimple(u32 tableType, u32 fontId) {
+ /**
+  * original name: __OfsToLbaOfs
+@@ -1255,6 +1303,12 @@ void AudioLoad_Unused1(void) {
+ void AudioLoad_SyncLoadSimple(u32 tableType, u32 fontId) {
+     s32 didAllocate;
  
 +#ifdef PORT_RGDS_NATIVE
 +    if (tableType == FONT_TABLE) {
@@ -1797,12 +2492,20 @@ index 4d3d8ff..45147e9 100644
 +    }
 +#endif
      AudioLoad_SyncLoad(tableType, fontId, &didAllocate);
-@@ -1264,3 +1318,3 @@ void AudioLoad_SyncLoadSimple(u32 tableType, u32 fontId) {
+ }
+ 
+@@ -1262,7 +1316,7 @@ void AudioLoad_SyncLoadSimple(u32 tableType, u32 fontId) {
+  * original name: __Load_Bank_BG
+  */
  void* AudioLoad_AsyncLoadInner(s32 tableType, s32 id, s32 nChunks, s32 retData, OSMesgQueue* retQueue) {
 -    u32 size;
 +    u32 size, allocSize;
      AudioTable* table;
-@@ -1315,3 +1369,9 @@ void* AudioLoad_AsyncLoadInner(s32 tableType, s32 id, s32 nChunks, s32 retData,
+     void* ramAddr;
+     s32 medium;
+@@ -1313,11 +1367,23 @@ void* AudioLoad_AsyncLoadInner(s32 tableType, s32 id, s32 nChunks, s32 retData,
+     ramAddr = AudioLoad_SearchCaches(tableType, realId);
+     if (ramAddr != NULL) {
          loadStatus = LOAD_STATUS_COMPLETE;
 +#ifdef PORT_RGDS_NATIVE
 +        if (osSendMesg(retQueue, (OSMesg)(uintptr_t)(u32)MK_ASYNC_MSG(retData, 0, 0, LOAD_STATUS_NOT_LOADED),
@@ -1812,7 +2515,8 @@ index 4d3d8ff..45147e9 100644
          osSendMesg(retQueue, (OSMesg)MK_ASYNC_MSG(retData, 0, 0, LOAD_STATUS_NOT_LOADED), OS_MESG_NOBLOCK);
 +#endif
      } else {
-@@ -1320,2 +1380,8 @@ void* AudioLoad_AsyncLoadInner(s32 tableType, s32 id, s32 nChunks, s32 retData,
+         table = AudioLoad_GetLoadTable(tableType);
+         size = table->entries[realId].size;
          size = ALIGN16(size);
 +#ifdef PORT_RGDS_NATIVE
 +        allocSize = tableType == FONT_TABLE ? font64_cache_size(table->entries[realId].size) : size;
@@ -1821,39 +2525,66 @@ index 4d3d8ff..45147e9 100644
 +        allocSize = size;
 +#endif
          medium = table->entries[id].medium;
-@@ -1327,3 +1393,3 @@ void* AudioLoad_AsyncLoadInner(s32 tableType, s32 id, s32 nChunks, s32 retData,
+         cachePolicy = table->entries[id].cachePolicy;
+         devAddr = table->entries[realId].romAddr;
+@@ -1325,7 +1391,7 @@ void* AudioLoad_AsyncLoadInner(s32 tableType, s32 id, s32 nChunks, s32 retData,
+ 
+         switch (cachePolicy) {
              case 0:
 -                ramAddr = AudioHeap_AllocPermanent(tableType, realId, size);
 +                ramAddr = AudioHeap_AllocPermanent(tableType, realId, allocSize);
                  if (ramAddr == NULL) {
-@@ -1335,3 +1401,3 @@ void* AudioLoad_AsyncLoadInner(s32 tableType, s32 id, s32 nChunks, s32 retData,
+                     return ramAddr;
+                 }
+@@ -1333,14 +1399,14 @@ void* AudioLoad_AsyncLoadInner(s32 tableType, s32 id, s32 nChunks, s32 retData,
+                 break;
+ 
              case 1:
 -                ramAddr = AudioHeap_AllocCached(tableType, size, CACHE_PERSISTENT, realId);
 +                ramAddr = AudioHeap_AllocCached(tableType, allocSize, CACHE_PERSISTENT, realId);
                  if (ramAddr == NULL) {
-@@ -1342,3 +1408,3 @@ void* AudioLoad_AsyncLoadInner(s32 tableType, s32 id, s32 nChunks, s32 retData,
+                     return ramAddr;
+                 }
+                 break;
+ 
              case 2:
 -                ramAddr = AudioHeap_AllocCached(tableType, size, CACHE_TEMPORARY, realId);
 +                ramAddr = AudioHeap_AllocCached(tableType, allocSize, CACHE_TEMPORARY, realId);
                  if (ramAddr == NULL) {
-@@ -1350,3 +1416,3 @@ void* AudioLoad_AsyncLoadInner(s32 tableType, s32 id, s32 nChunks, s32 retData,
+                     return ramAddr;
+                 }
+@@ -1348,7 +1414,7 @@ void* AudioLoad_AsyncLoadInner(s32 tableType, s32 id, s32 nChunks, s32 retData,
+ 
+             case 3:
              case 4:
 -                ramAddr = AudioHeap_AllocCached(tableType, size, CACHE_EITHER, realId);
 +                ramAddr = AudioHeap_AllocCached(tableType, allocSize, CACHE_EITHER, realId);
                  if (ramAddr == NULL) {
-@@ -1429,2 +1495,5 @@ void AudioLoad_Init(void* heap, u32 heapSize) {
+                     return ramAddr;
+                 }
+@@ -1427,6 +1493,9 @@ void AudioLoad_InitSoundFont(s32 fontId) {
+  */
+ void AudioLoad_Init(void* heap, u32 heapSize) {
      s32 pad[18];
 +#ifdef PORT_RGDS_NATIVE
 +    u32 nativeInitSize, nativePermanentSize;
 +#endif
      s32 numFonts;
-@@ -1455,2 +1524,5 @@ void AudioLoad_Init(void* heap, u32 heapSize) {
+     void* ramAddr;
+     s32 i;
+@@ -1453,6 +1522,9 @@ void AudioLoad_Init(void* heap, u32 heapSize) {
+ #endif
+     }
  
 +#ifdef PORT_RGDS_NATIVE
 +    rgds_font_reset_owners();
 +#endif
      // 1000 is a conversion from seconds to milliseconds
-@@ -1510,3 +1582,7 @@ void AudioLoad_Init(void* heap, u32 heapSize) {
+ #if !OOT_PAL_N64
+     switch (osTvType) {
+@@ -1508,18 +1580,38 @@ void AudioLoad_Init(void* heap, u32 heapSize) {
+ 
+     if (heap == NULL) {
          gAudioCtx.audioHeap = gAudioHeap;
 +#ifdef PORT_RGDS_NATIVE
 +        gAudioCtx.audioHeapSize = sizeof(gAudioHeap);
@@ -1861,7 +2592,9 @@ index 4d3d8ff..45147e9 100644
          gAudioCtx.audioHeapSize = gAudioHeapInitSizes.heapSize;
 +#endif
      } else {
-@@ -1516,2 +1592,14 @@ void AudioLoad_Init(void* heap, u32 heapSize) {
+         gAudioCtx.audioHeap = heap;
+         gAudioCtx.audioHeapSize = heapSize;
+     }
  
 +#ifdef PORT_RGDS_NATIVE
 +    if (gAudioCtx.audioHeapSize < FONT64_HEAP_BYTES ||
@@ -1876,7 +2609,9 @@ index 4d3d8ff..45147e9 100644
 +    nativePermanentSize = gAudioHeapInitSizes.permanentPoolSize * FONT64_CACHE_SCALE;
 +#endif
      for (i = 0; i < (s32)gAudioCtx.audioHeapSize / 8; i++) {
-@@ -1521,3 +1609,7 @@ void AudioLoad_Init(void* heap, u32 heapSize) {
+         ((u64*)gAudioCtx.audioHeap)[i] = 0;
+     }
+ 
      // Main Pool Split (split entirety of audio heap into initPool and sessionPool)
 +#ifdef PORT_RGDS_NATIVE
 +    AudioHeap_InitMainPools(nativeInitSize);
@@ -1884,7 +2619,11 @@ index 4d3d8ff..45147e9 100644
      AudioHeap_InitMainPools(gAudioHeapInitSizes.initPoolSize);
 +#endif
  
-@@ -1552,2 +1644,7 @@ void AudioLoad_Init(void* heap, u32 heapSize) {
+     // Initialize the audio interface buffers
+     for (i = 0; i < ARRAY_COUNT(gAudioCtx.aiBuffers); i++) {
+@@ -1550,12 +1642,18 @@ void AudioLoad_Init(void* heap, u32 heapSize) {
+         AudioLoad_InitSoundFont(i);
+     }
  
 +#ifdef PORT_RGDS_NATIVE
 +    ramAddr = AudioHeap_Alloc(&gAudioCtx.initPool, nativePermanentSize);
@@ -1892,11 +2631,18 @@ index 4d3d8ff..45147e9 100644
 +    AudioHeap_InitPool(&gAudioCtx.permanentPool, ramAddr, nativePermanentSize);
 +#else
      ramAddr = AudioHeap_Alloc(&gAudioCtx.initPool, gAudioHeapInitSizes.permanentPoolSize);
-@@ -1558,2 +1655,3 @@ void AudioLoad_Init(void* heap, u32 heapSize) {
+     if (ramAddr == NULL) {
+         gAudioHeapInitSizes.permanentPoolSize = 0;
+     }
+ 
      AudioHeap_InitPool(&gAudioCtx.permanentPool, ramAddr, gAudioHeapInitSizes.permanentPoolSize);
 +#endif
      gAudioContextInitialized = true;
-@@ -1689,3 +1787,9 @@ void AudioLoad_ProcessSlowLoads(s32 resetStatus) {
+     osSendMesg(gAudioCtx.taskStartQueueP, (OSMesg)gAudioCtx.totalTaskCount, OS_MESG_NOBLOCK);
+ }
+@@ -1687,7 +1785,13 @@ void AudioLoad_ProcessSlowLoads(s32 resetStatus) {
+         switch (gAudioCtx.slowLoads[i].state) {
+             case SLOW_LOAD_STATE_LOADING:
                  if (slowLoad->medium != MEDIUM_UNK) {
 +#ifdef PORT_RGDS_NATIVE
 +                    if (osRecvMesg(&slowLoad->msgQueue, NULL, OS_MESG_BLOCK) != 0)
@@ -1906,13 +2652,21 @@ index 4d3d8ff..45147e9 100644
                      osRecvMesg(&slowLoad->msgQueue, NULL, OS_MESG_BLOCK);
 +#endif
                  }
-@@ -1831,2 +1935,5 @@ AudioAsyncLoad* AudioLoad_StartAsyncLoad(u32 devAddr, void* ramAddr, u32 size, s
+ 
+                 if (resetStatus != 0) {
+@@ -1829,6 +1933,9 @@ AudioAsyncLoad* AudioLoad_StartAsyncLoad(u32 devAddr, void* ramAddr, u32 size, s
+ 
+     // no more available async loads
      if (i == ARRAY_COUNT(gAudioCtx.asyncLoads)) {
 +#ifdef PORT_RGDS_NATIVE
 +        font64_fatal(0, "async audio load slots exhausted");
 +#endif
          return NULL;
-@@ -1942,3 +2049,8 @@ void AudioLoad_FinishAsyncLoad(AudioAsyncLoad* asyncLoad) {
+     }
+ 
+@@ -1940,7 +2047,12 @@ void AudioLoad_FinishAsyncLoad(AudioAsyncLoad* asyncLoad) {
+     doneMsg = (OSMesg)asyncLoad->retMsg;
+     if (1) {}
      asyncLoad->status = 0;
 +#ifdef PORT_RGDS_NATIVE
 +    if (osSendMesg(asyncLoad->retQueue, doneMsg, OS_MESG_NOBLOCK) != 0)
@@ -1921,7 +2675,11 @@ index 4d3d8ff..45147e9 100644
      osSendMesg(asyncLoad->retQueue, doneMsg, OS_MESG_NOBLOCK);
 +#endif
  }
-@@ -1950,2 +2062,9 @@ void AudioLoad_ProcessAsyncLoad(AudioAsyncLoad* asyncLoad, s32 resetStatus) {
+ 
+ /**
+@@ -1948,6 +2060,13 @@ void AudioLoad_FinishAsyncLoad(AudioAsyncLoad* asyncLoad) {
+  */
+ void AudioLoad_ProcessAsyncLoad(AudioAsyncLoad* asyncLoad, s32 resetStatus) {
      AudioTable* sampleBankTable = gAudioCtx.sampleBankTable;
 +#ifdef PORT_RGDS_NATIVE
 +    /* Each submitted chunk is complete in the native synchronous PI shim. */
@@ -1931,7 +2689,11 @@ index 4d3d8ff..45147e9 100644
 +    }
 +#endif
  
-@@ -1964,3 +2083,7 @@ void AudioLoad_ProcessAsyncLoad(AudioAsyncLoad* asyncLoad, s32 resetStatus) {
+     if (asyncLoad->delay >= 2) {
+         asyncLoad->delay--;
+@@ -1962,7 +2081,11 @@ void AudioLoad_ProcessAsyncLoad(AudioAsyncLoad* asyncLoad, s32 resetStatus) {
+         asyncLoad->status = 0;
+         return;
      } else if (osRecvMesg(&asyncLoad->msgQueue, NULL, OS_MESG_NOBLOCK) == -1) {
 -        // If the previous DMA step isn't done, return.
 +        // The native shim has no in-flight PI operation after submission.
@@ -1940,21 +2702,30 @@ index 4d3d8ff..45147e9 100644
 +                               "missing asynchronous PI completion");
 +#endif
          return;
-@@ -2192,2 +2315,3 @@ s32 AudioLoad_ProcessSamplePreloads(s32 resetStatus) {
+     }
+ 
+@@ -2190,6 +2313,7 @@ void AudioLoad_RelocateFontAndPreloadSamples(s32 fontId, SoundFontData* fontData
+ s32 AudioLoad_ProcessSamplePreloads(s32 resetStatus) {
+     Sample* sample;
      AudioPreloadReq* preload;
 +    OSMesg preloadMessage;
      u32 preloadIndex;
-@@ -2200,3 +2324,3 @@ s32 AudioLoad_ProcessSamplePreloads(s32 resetStatus) {
+     u32 key;
+     u32 nChunks;
+@@ -2198,16 +2322,21 @@ s32 AudioLoad_ProcessSamplePreloads(s32 resetStatus) {
+     if (gAudioCtx.preloadSampleStackTop > 0) {
+         if (resetStatus != 0) {
              // Clear result queue and preload stack and return.
 -            osRecvMesg(&gAudioCtx.preloadSampleQueue, (OSMesg*)&preloadIndex, OS_MESG_NOBLOCK);
 +            osRecvMesg(&gAudioCtx.preloadSampleQueue, NULL, OS_MESG_NOBLOCK);
              gAudioCtx.preloadSampleStackTop = 0;
-@@ -2204,3 +2328,3 @@ s32 AudioLoad_ProcessSamplePreloads(s32 resetStatus) {
+             return false;
          }
 -        if (osRecvMesg(&gAudioCtx.preloadSampleQueue, (OSMesg*)&preloadIndex, OS_MESG_NOBLOCK) == -1) {
 +        if (osRecvMesg(&gAudioCtx.preloadSampleQueue, &preloadMessage, OS_MESG_NOBLOCK) == -1) {
              // Previous preload is not done yet.
-@@ -2209,3 +2333,8 @@ s32 AudioLoad_ProcessSamplePreloads(s32 resetStatus) {
+             return false;
+         }
  
 -        preloadIndex >>= 24;
 +        preloadIndex = (u32)(uintptr_t)preloadMessage >> 24;
@@ -1964,7 +2735,11 @@ index 4d3d8ff..45147e9 100644
 +            PortRgds_AudioDmaFault("PRELOAD", 0, 0, "invalid preload completion index");
 +#endif
          preload = &gAudioCtx.preloadSampleStack[preloadIndex];
-@@ -2313,2 +2442,8 @@ void AudioLoad_AddUsedSample(TunedSample* tunedSample) {
+ 
+         if (!preload->isFree) {
+@@ -2311,6 +2440,12 @@ s32 AudioLoad_GetSamplesForFont(s32 fontId, Sample** sampleSet) {
+ void AudioLoad_AddUsedSample(TunedSample* tunedSample) {
+     Sample* sample = tunedSample->sample;
  
 +#ifdef PORT_RGDS_NATIVE
 +    s32 i;
@@ -1973,7 +2748,11 @@ index 4d3d8ff..45147e9 100644
 +        if (gAudioCtx.usedSamples[i] == sample) return;
 +#endif
      if ((sample->size != 0) && sample->unk_bit26 && (sample->medium != MEDIUM_RAM)) {
-@@ -2528,7 +2663,11 @@ void AudioLoad_ProcessScriptLoads(void) {
+         gAudioCtx.usedSamples[gAudioCtx.numUsedSamples++] = sample;
+     }
+@@ -2526,11 +2661,15 @@ void AudioLoad_ScriptLoad(s32 tableType, s32 id, s8* status) {
+  */
+ void AudioLoad_ProcessScriptLoads(void) {
      u32 temp;
 -    u32 sp20;
 +    OSMesg scriptMessage;
@@ -1988,49 +2767,94 @@ index 4d3d8ff..45147e9 100644
 +            PortRgds_AudioDmaFault("SCRIPTLOAD", 0, 0, "invalid or failed script load result");
 +#endif
          status = sScriptLoadDonePointers[temp];
+         if (status != NULL) {
+             *status = 0;
 diff --git a/src/audio/internal/synthesis.c b/src/audio/internal/synthesis.c
-index 6ca2c59..9ce0fcc 100644
+index 6ca2c59eb..9ce0fccbe 100644
 --- a/src/audio/internal/synthesis.c
 +++ b/src/audio/internal/synthesis.c
-@@ -883,3 +883,3 @@ Acmd* AudioSynth_ProcessNote(s32 noteIndex, NoteSampleState* sampleState, NoteSy
+@@ -881,7 +881,7 @@ Acmd* AudioSynth_ProcessNote(s32 noteIndex, NoteSampleState* sampleState, NoteSy
+         sample = sampleState->tunedSample->sample;
+         loopInfo = sample->loop;
          loopEndPos = loopInfo->header.end;
 -        sampleAddr = (u32)sample->sampleAddr;
 +        sampleAddr = RGDS_AUDIO_ADDRESS(sample->sampleAddr);
          resampledTempLen = 0;
+ 
+         for (curPart = 0; curPart < nParts; curPart++) {
+diff --git a/src/buffers/zbuffer.c b/src/buffers/zbuffer.c
+index 69c445b63..4ace3dafe 100644
+--- a/src/buffers/zbuffer.c
++++ b/src/buffers/zbuffer.c
+@@ -2,4 +2,14 @@
+ #include "buffers.h"
+ #include "ultra64/ultratypes.h"
+ 
+-ALIGNED(64) u16 gZBuffer[SCREEN_HEIGHT][SCREEN_WIDTH];
++/* Explicit zero initialization: boot depth reads see zero (glows hidden, sun
++ * offscreen), the same observable state as before; no valid depth is written
++ * by the N64 renderer in the native target. */
++ALIGNED(64) u16 gZBuffer[SCREEN_HEIGHT][SCREEN_WIDTH] = { { 0 } };
++
++/* FID-16 (E): 320x240 RGBA5551 capture storage for pause/transition. It must
++ * never alias gZBuffer: on the N64 the RDP reused the z-buffer RAM for this
++ * image, which poisons native CPU depth queries with color bits. Explicitly
++ * zero-initialized as before; the pause state machine requests a capture
++ * before any restore uses it. */
++ALIGNED(64) u16 gPauseBgFrameBuffer[SCREEN_HEIGHT][SCREEN_WIDTH] = { { 0 } };
 diff --git a/src/code/z_actor.c b/src/code/z_actor.c
-index 5749853..a09d7b9 100644
+index 57498533b..a09d7b911 100644
 --- a/src/code/z_actor.c
 +++ b/src/code/z_actor.c
-@@ -2640,3 +2640,3 @@ void Actor_Draw(PlayState* play, Actor* actor) {
+@@ -2638,7 +2638,7 @@ void Actor_Draw(PlayState* play, Actor* actor) {
+         }
+     }
  
 -#ifdef __3DS__
 +#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
      /* PORT: 60 fps interpolation group (port_interp.h): this actor's transforms, keyed by the actor
-@@ -2669,3 +2669,3 @@ void Actor_Draw(PlayState* play, Actor* actor) {
+      * instance (Zelda64Recomp actor_transform_tagging.c; Ship of Harkinian RecordOpenChild(actor)) */
+     {
+@@ -2667,7 +2667,7 @@ void Actor_Draw(PlayState* play, Actor* actor) {
+     }
+ 
      if (actor->shape.shadowDraw != NULL) {
 -#ifdef __3DS__
 +#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
          /* PORT (2026-10-07): the shadow's matrices in a group of their own. In the actor's group they took the
-@@ -2678,3 +2678,3 @@ void Actor_Draw(PlayState* play, Actor* actor) {
+          * draw function's places on frames it draws nothing (a blinking rupee about to vanish): the next
+          * frame's rupee blended from the flat, wide shadow matrix and stood up as a huge spike in the
+@@ -2676,12 +2676,12 @@ void Actor_Draw(PlayState* play, Actor* actor) {
+         gPortInterpPush(POLY_XLU_DISP++, PORT_INTERP_ID_SHADOW, 0);
+ #endif
          actor->shape.shadowDraw(actor, lights, play);
 -#ifdef __3DS__
 +#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
          gPortInterpPop(POLY_OPA_DISP++);
-@@ -2683,3 +2683,3 @@ void Actor_Draw(PlayState* play, Actor* actor) {
+         gPortInterpPop(POLY_XLU_DISP++);
+ #endif
      }
 -#ifdef __3DS__
 +#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
  #ifdef PORT_ACTOR_PROF
-@@ -3347,3 +3347,3 @@ Actor* Actor_Spawn(ActorContext* actorCtx, PlayState* play, s16 actorId, f32 pos
+     gDPNoOpTag(POLY_OPA_DISP++, 0x3D5DFFFF);
+     gDPNoOpTag(POLY_XLU_DISP++, 0x3D5DFFFF);
+@@ -3345,7 +3345,7 @@ Actor* Actor_Spawn(ActorContext* actorCtx, PlayState* play, s16 actorId, f32 pos
+         /* PORT: actor overlays are statically linked native; the profile is a
+          * real pointer, no N64 vram->ram relocation. N64/GC/iQue keep the stock
           * relocation math so the ROM byte-matches. */
 -#ifdef __3DS__
 +#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
          profile = overlayEntry->profile;
+ #else
+         profile = (void*)(uintptr_t)((overlayEntry->profile != NULL)
 diff --git a/src/code/z_demo.c b/src/code/z_demo.c
-index 0506481..1550d8d 100644
+index 0506481d0..1550d8d45 100644
 --- a/src/code/z_demo.c
 +++ b/src/code/z_demo.c
-@@ -31,2 +31,7 @@
+@@ -29,6 +29,11 @@
+ #include "play_state.h"
+ #include "player.h"
  #include "save.h"
 +#ifdef PORT_RGDS_NATIVE
 +#include "message.h"
@@ -2038,23 +2862,38 @@ index 0506481..1550d8d 100644
 +#include "native_cutscene.h"
 +#endif
  
-@@ -187,3 +192,3 @@ void Cutscene_DrawDebugInfo(PlayState* play, Gfx** dlist, CutsceneContext* csCtx
+ #include "assets/scenes/indoors/tokinoma/tokinoma_scene.h"
+ 
+@@ -185,7 +190,7 @@ void Cutscene_DrawDebugInfo(PlayState* play, Gfx** dlist, CutsceneContext* csCtx
+ }
+ #endif
  
 -#ifdef __3DS__
 +#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
  void Cutscene_EnsureNormalized(void* script);
-@@ -195,3 +200,3 @@ void Cutscene_InitContext(PlayState* play, CutsceneContext* csCtx) {
+ extern u32 gCsSceneLoadGeneration;
+ #endif
+@@ -193,7 +198,7 @@ extern u32 gCsSceneLoadGeneration;
+ void Cutscene_InitContext(PlayState* play, CutsceneContext* csCtx) {
+     csCtx->state = CS_STATE_IDLE;
      csCtx->timer = 0.0f;
 -#ifdef __3DS__
 +#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
      /* PORT: reset the scene-cutscene byte-order-normalization guard once per scene load,
-@@ -215,2 +220,5 @@ void Cutscene_StopManual(PlayState* play, CutsceneContext* csCtx) {
+      * so a scene reload (e.g. title-demo loop) re-normalizes freshly-DMA'd packed data. */
+     gCsSceneNormalized = NULL;
+@@ -213,12 +218,22 @@ void Cutscene_StopManual(PlayState* play, CutsceneContext* csCtx) {
+ }
+ 
  void Cutscene_UpdateManual(PlayState* play, CutsceneContext* csCtx) {
 +#ifdef PORT_RGDS_NATIVE
 +    (void)Cutscene_TrySkipOnepoint(play, csCtx);
 +#endif
      if (gSaveContext.save.cutsceneIndex < CS_INDEX_0) {
-@@ -221,2 +229,9 @@ void Cutscene_UpdateManual(PlayState* play, CutsceneContext* csCtx) {
+         sManualCutsceneHandlers[csCtx->state](play, csCtx);
+     }
+ }
+ 
  void Cutscene_UpdateScripted(PlayState* play, CutsceneContext* csCtx) {
 +#ifdef PORT_RGDS_NATIVE
 +    if (CHECK_BTN_ALL(play->state.input[0].press.button, BTN_START) && csCtx->state != CS_STATE_IDLE) {
@@ -2064,7 +2903,11 @@ index 0506481..1550d8d 100644
 +    }
 +#endif
  #if DEBUG_FEATURES
-@@ -613,2 +628,21 @@ void CutsceneCmd_Destination(PlayState* play, CutsceneContext* csCtx, CsCmdDesti
+     {
+         Input* input = &play->state.input[0];
+@@ -611,6 +626,25 @@ void CutsceneCmd_Destination(PlayState* play, CutsceneContext* csCtx, CsCmdDesti
+         titleDemoSkipped = true;
+     }
  
 +#ifdef PORT_RGDS_NATIVE
 +    /* Universal cutscene skip when PortRgds_SkipCutsceneEnabled() is active.
@@ -2086,17 +2929,29 @@ index 0506481..1550d8d 100644
 +    }
 +#endif
      if ((csCtx->curFrame == cmd->startFrame) || titleDemoSkipped ||
-@@ -1401,3 +1435,3 @@ void CutsceneCmd_Destination(PlayState* play, CutsceneContext* csCtx, CsCmdDesti
+         (DEBUG_FEATURES && (csCtx->curFrame > 20) && CHECK_BTN_ALL(play->state.input[0].press.button, BTN_START) &&
+          (gSaveContext.fileNum != 0xFEDC))) {
+@@ -1399,7 +1433,7 @@ void CutsceneCmd_Destination(PlayState* play, CutsceneContext* csCtx, CsCmdDesti
+                     Flags_GetEventChkInf(EVENTCHKINF_BD) && Flags_GetEventChkInf(EVENTCHKINF_BE) &&
+                     Flags_GetEventChkInf(EVENTCHKINF_BF) && Flags_GetEventChkInf(EVENTCHKINF_AD)) {
                      play->csCtx.script = SEGMENTED_TO_VIRTUAL(gTowerBarrierCs);
 -#ifdef __3DS__
 +#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
                      Cutscene_EnsureNormalized(play->csCtx.script); /* static array */
-@@ -1834,3 +1868,3 @@ void CutsceneCmd_Text(PlayState* play, CutsceneContext* csCtx, CsCmdText* cmd) {
+ #endif
+                     play->csCtx.curFrame = 0;
+@@ -1832,7 +1866,7 @@ void CutsceneCmd_Text(PlayState* play, CutsceneContext* csCtx, CsCmdText* cmd) {
+     }
+ }
  
 -#ifdef __3DS__
 +#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
  /* --- PORT: cutscene packed-field byte-order normalization -------------------------
-@@ -2147,3 +2181,7 @@ void Cutscene_ForgetNormalizedRange(void* start, void* end) {
+  * OoT cutscene scripts are authored as packed BIG-ENDIAN words (CMD_BBH/CMD_HH/CMD_HBB
+  * in cutscene_commands.h). On this little-endian port the packed u32 VALUE is correct but
+@@ -2145,11 +2179,21 @@ void Cutscene_ForgetNormalizedRange(void* start, void* end) {
+  * is normalized exactly once before it runs. Static arrays live in the executable image (below
+  * __end__) and are never reloaded; anything else is loaded data (per-scene-load guard). */
  void Cutscene_EnsureNormalized(void* script) {
 +#ifdef PORT_RGDS_NATIVE
 +    extern char __executable_start[], _end[];
@@ -2104,7 +2959,7 @@ index 0506481..1550d8d 100644
      extern char __end__[];
 +#endif
      if (script == NULL) {
-@@ -2151,3 +2189,9 @@ void Cutscene_EnsureNormalized(void* script) {
+         return;
      }
 +#ifdef PORT_RGDS_NATIVE
 +    /* AArch64 low arena and the linked ELF are different address ranges.
@@ -2114,17 +2969,27 @@ index 0506481..1550d8d 100644
      if ((uintptr_t)script < (uintptr_t)__end__) {
 +#endif
          Cutscene_NormalizePackedFieldsOnce(script);
-@@ -2169,3 +2213,3 @@ void Cutscene_ProcessScript(PlayState* play, CutsceneContext* csCtx, u8* script)
+     } else {
+         Cutscene_NormalizeLoadedScript(script);
+@@ -2167,7 +2211,7 @@ void Cutscene_ProcessScript(PlayState* play, CutsceneContext* csCtx, u8* script)
+     s32 csFrameCount;
+     s16 j;
  
 -#ifdef __3DS__
 +#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
      u8* csScriptStart = script; /* PORT_CS_BOUNDS */
-@@ -2185,3 +2229,3 @@ void Cutscene_ProcessScript(PlayState* play, CutsceneContext* csCtx, u8* script)
+ 
+     Cutscene_EnsureNormalized(script);
+@@ -2183,12 +2227,18 @@ void Cutscene_ProcessScript(PlayState* play, CutsceneContext* csCtx, u8* script)
+         return;
+     }
  
 -#ifdef __3DS__
 +#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
      if (totalEntries < 0 || totalEntries > 100000) { /* PORT: garbage script -> stop safely */
-@@ -2191,2 +2235,8 @@ void Cutscene_ProcessScript(PlayState* play, CutsceneContext* csCtx, u8* script)
+         csCtx->state = CS_STATE_STOP; return;
+     }
+ #endif
  
 +#ifdef PORT_RGDS_NATIVE
 +    if (Cutscene_TrySkipScripted(play, csCtx, csScriptStart, script, totalEntries, csFrameCount)) {
@@ -2133,32 +2998,113 @@ index 0506481..1550d8d 100644
 +#endif
 +
  #if DEBUG_FEATURES
-@@ -2199,3 +2249,3 @@ void Cutscene_ProcessScript(PlayState* play, CutsceneContext* csCtx, u8* script)
+     if (CHECK_BTN_ALL(play->state.input[0].press.button, BTN_DRIGHT)) {
+         csCtx->state = CS_STATE_STOP;
+@@ -2197,7 +2247,7 @@ void Cutscene_ProcessScript(PlayState* play, CutsceneContext* csCtx, u8* script)
+ #endif
+ 
      for (i = 0; i < totalEntries; i++) {
 -#ifdef __3DS__
 +#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
          if (script < csScriptStart || (script - csScriptStart) > 0x40000) {
-@@ -2600,3 +2650,3 @@ void Cutscene_ProcessScript(PlayState* play, CutsceneContext* csCtx, u8* script)
+             /* PORT: safety guard against a runaway script pointer (desync) */
+             csCtx->state = CS_STATE_STOP; return;
+@@ -2598,7 +2648,7 @@ void Cutscene_ProcessScript(PlayState* play, CutsceneContext* csCtx, u8* script)
+                 MemCpy(&cmdEntries, script, 4);
+                 script += sizeof(cmdEntries);
  
 -#ifdef __3DS__
 +#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
                  if (cmdEntries < 0 || cmdEntries > 1000) { /* PORT: garbage -> stop safely */
-@@ -2837,3 +2887,3 @@ void Cutscene_SetScript(PlayState* play, void* script) {
+                     csCtx->state = CS_STATE_STOP; return;
+                 }
+@@ -2835,7 +2885,7 @@ void Cutscene_SetScript(PlayState* play, void* script) {
+     } else {
+         play->csCtx.script = script;
      }
 -#ifdef __3DS__
 +#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
      /* PORT: normalize once (static arrays: once ever; loaded data: once per scene load) */
+     Cutscene_EnsureNormalized(play->csCtx.script);
+ #endif
+diff --git a/src/code/z_kankyo.c b/src/code/z_kankyo.c
+index eaee6a495..8757144ab 100644
+--- a/src/code/z_kankyo.c
++++ b/src/code/z_kankyo.c
+@@ -28,6 +28,7 @@
+ #include "cutscene.h"
+ #include "frame_advance.h"
+ #include "environment.h"
++#include "fid16_safety.h"
+ #include "play_state.h"
+ #include "player.h"
+ #include "save.h"
+@@ -272,8 +273,10 @@ LightningStrike gLightningStrike;
+ 
+ s16 sLightningFlashAlpha;
+ 
+-s16 sSunDepthTestX;
+-s16 sSunDepthTestY;
++/* Explicit initial coordinates (previously implicit BSS zero). The first
++ * graph callback reads (0,0), yielding depth 0/offscreen exactly as before. */
++s16 sSunDepthTestX = 0;
++s16 sSunDepthTestY = 0;
+ 
+ #pragma increment_block_number "gc-eu:224 gc-eu-mq:224 gc-jp:224 gc-jp-ce:224 gc-jp-mq:224 gc-us:224 gc-us-mq:224" \
+                                "ique-cn:224 ntsc-1.0:208 ntsc-1.1:208 ntsc-1.2:208 pal-1.0:224 pal-1.1:224"
+@@ -310,7 +313,9 @@ u16 Environment_GetPixelDepth(s32 x, s32 y) {
+     extern u16 PortZBuf_Read(s32 x, s32 y);
+     s32 pixelDepth = PortZBuf_Read(x, y);
+ #else
+-    s32 pixelDepth = gZBuffer[y][x];
++    // FID-16 (F): clamp before the native gZBuffer read; valid x/y keep the
++    // exact N64 lookup (PortZBuf_Read handles bounds on the 3DS branch).
++    s32 pixelDepth = rgds_fid16_read_zbuf(gZBuffer, x, y);
+ #endif
+ 
+     return pixelDepth;
+diff --git a/src/code/z_lights.c b/src/code/z_lights.c
+index 29e5abae3..b5b003f72 100644
+--- a/src/code/z_lights.c
++++ b/src/code/z_lights.c
+@@ -1,5 +1,6 @@
+ #include "avoid_ub.h"
+ #include "buffers.h"
++#include "fid16_safety.h"
+ #include "gfx.h"
+ #include "gfx_setupdl.h"
+ #include "sys_matrix.h"
+@@ -356,8 +357,11 @@ void Lights_GlowCheck(PlayState* play) {
+                            << 2;
+                 }
+ #else
+-                zBuf = gZBuffer[(s32)((wY * -(SCREEN_HEIGHT / 2)) + (SCREEN_HEIGHT / 2))]
+-                               [(s32)((wX * (SCREEN_WIDTH / 2)) + (SCREEN_WIDTH / 2))]
++                // FID-16 (F): clamp the computed pixel before reading gZBuffer.
++                // Inside the framebuffer the coordinate arithmetic is unchanged.
++                zBuf = rgds_fid16_read_zbuf(gZBuffer,
++                                            (s32)((wX * (SCREEN_WIDTH / 2)) + (SCREEN_WIDTH / 2)),
++                                            (s32)((wY * -(SCREEN_HEIGHT / 2)) + (SCREEN_HEIGHT / 2)))
+                        << 2;
+ #endif
+                 if (1) {}
 diff --git a/src/code/z_message.c b/src/code/z_message.c
-index 4ac21e2..a69d892 100644
+index 4ac21e24d..a69d892c5 100644
 --- a/src/code/z_message.c
 +++ b/src/code/z_message.c
-@@ -10,2 +10,5 @@
+@@ -8,6 +8,9 @@
+ #include "language_array.h"
+ #include "memory_utils.h"
  #include "message_data_static.h"
 +#ifdef PORT_RGDS_NATIVE
 +#include "native_dialogue.h"
 +#endif
  #if PLATFORM_N64
-@@ -347,2 +350,7 @@ u8 Message_ShouldAdvance(PlayState* play) {
+ #include "n64dd.h"
+ #endif
+@@ -345,6 +348,11 @@ void Message_UpdateOcarinaMemoryGame(PlayState* play) {
+ 
+ u8 Message_ShouldAdvance(PlayState* play) {
      Input* input = &play->state.input[0];
 +#ifdef PORT_RGDS_NATIVE
 +    if (CHECK_BTN_ALL(input->press.button, BTN_A)) {
@@ -2166,7 +3112,11 @@ index 4ac21e2..a69d892 100644
 +    }
 +#endif
  
-@@ -358,2 +366,7 @@ u8 Message_ShouldAdvanceSilent(PlayState* play) {
+     if (CHECK_BTN_ALL(input->press.button, BTN_A) || CHECK_BTN_ALL(input->press.button, BTN_B) ||
+         CHECK_BTN_ALL(input->press.button, BTN_CUP)) {
+@@ -356,6 +364,11 @@ u8 Message_ShouldAdvance(PlayState* play) {
+ 
+ u8 Message_ShouldAdvanceSilent(PlayState* play) {
      Input* input = &play->state.input[0];
 +#ifdef PORT_RGDS_NATIVE
 +    if (CHECK_BTN_ALL(input->press.button, BTN_A)) {
@@ -2174,19 +3124,31 @@ index 4ac21e2..a69d892 100644
 +    }
 +#endif
  
-@@ -1295,2 +1308,5 @@ void Message_DrawTextWide(PlayState* play, Gfx** gfxP) {
+     return CHECK_BTN_ALL(input->press.button, BTN_A) || CHECK_BTN_ALL(input->press.button, BTN_B) ||
+            CHECK_BTN_ALL(input->press.button, BTN_CUP);
+@@ -1293,6 +1306,9 @@ void Message_DrawTextWide(PlayState* play, Gfx** gfxP) {
+                     msgCtx->choiceTextId = msgCtx->textId;
+                     msgCtx->stateTimer = 4;
                      msgCtx->choiceIndex = 0;
 +#ifdef PORT_RGDS_NATIVE
 +                    rgds_dialogue_choice(msgCtx);
 +#endif
                      Font_LoadMessageBoxIcon(font, TEXTBOX_ICON_ARROW);
-@@ -1629,2 +1645,5 @@ void Message_DrawText(PlayState* play, Gfx** gfxP) {
+                 }
+                 break;
+@@ -1627,6 +1643,9 @@ void Message_DrawText(PlayState* play, Gfx** gfxP) {
+                     msgCtx->choiceTextId = msgCtx->textId;
+                     msgCtx->stateTimer = 4;
                      msgCtx->choiceIndex = 0;
 +#ifdef PORT_RGDS_NATIVE
 +                    rgds_dialogue_choice(msgCtx);
 +#endif
                      Font_LoadMessageBoxIcon(font, TEXTBOX_ICON_ARROW);
-@@ -1712,2 +1731,8 @@ void Message_DrawText(PlayState* play, Gfx** gfxP) {
+                 }
+                 break;
+@@ -1710,6 +1729,12 @@ void Message_DrawText(PlayState* play, Gfx** gfxP) {
+     if (msgCtx->textDelayTimer == 0) {
+         msgCtx->textDrawPos = i + 1;
          msgCtx->textDelayTimer = msgCtx->textDelay;
 +#ifdef PORT_RGDS_NATIVE
 +        if (msgCtx->textDelay == 0 && msgCtx->msgMode == MSGMODE_TEXT_DISPLAYING && !sTextIsCredits) {
@@ -2195,7 +3157,11 @@ index 4ac21e2..a69d892 100644
 +        }
 +#endif
      } else {
-@@ -2620,2 +2645,21 @@ void Message_OpenText(PlayState* play, u16 textId) {
+         msgCtx->textDelayTimer--;
+     }
+@@ -2618,6 +2643,25 @@ void Message_OpenText(PlayState* play, u16 textId) {
+         gSaveContext.eventInf[0] = gSaveContext.eventInf[1] = gSaveContext.eventInf[2] = gSaveContext.eventInf[3] = 0;
+     }
  
 +#ifdef PORT_RGDS_NATIVE
 +    {
@@ -2217,11 +3183,19 @@ index 4ac21e2..a69d892 100644
 +    }
 +#else
      if (sTextIsCredits) {
-@@ -2713,2 +2757,3 @@ void Message_OpenText(PlayState* play, u16 textId) {
+         Message_FindCreditsMessage(play, textId);
+         msgCtx->msgLength = font->msgLength;
+@@ -2711,6 +2755,7 @@ void Message_OpenText(PlayState* play, u16 textId) {
+         }
+ #endif
      }
 +#endif
      msgCtx->textBoxProperties = font->charTexBuf[0];
-@@ -3191,3 +3236,10 @@ void Message_DrawMain(PlayState* play, Gfx** p) {
+     msgCtx->textBoxType = msgCtx->textBoxProperties >> 4;
+     msgCtx->textBoxPos = msgCtx->textBoxProperties & 0xF;
+@@ -3189,7 +3234,14 @@ void Message_DrawMain(PlayState* play, Gfx** p) {
+                         CHECK_QUEST_ITEM(QUEST_SONG_MINUET + gOcarinaSongItemMap[msgCtx->ocarinaStaff->state])) {
+                         sLastPlayedSong = msgCtx->unk_E3F2 = msgCtx->lastPlayedSong = msgCtx->ocarinaStaff->state;
                          msgCtx->msgMode = MSGMODE_OCARINA_CORRECT_PLAYBACK;
 +#ifdef PORT_RGDS_NATIVE
 +                        {
@@ -2232,7 +3206,11 @@ index 4ac21e2..a69d892 100644
                          msgCtx->stateTimer = 20;
 +#endif
                          if (msgCtx->ocarinaAction == OCARINA_ACTION_CHECK_NOWARP) {
-@@ -4307,2 +4359,10 @@ void Message_Update(PlayState* play) {
+                             if (msgCtx->ocarinaStaff->state < OCARINA_SONG_SARIAS ||
+                                 msgCtx->ocarinaStaff->state == OCARINA_SONG_SCARECROW_SPAWN) {
+@@ -4305,6 +4357,14 @@ void Message_Update(PlayState* play) {
+                 }
+                 break;
              case MSGMODE_TEXT_DISPLAYING:
 +#ifdef PORT_RGDS_NATIVE
 +                if (CHECK_BTN_ALL(input->press.button, BTN_A) &&
@@ -2243,11 +3221,15 @@ index 4ac21e2..a69d892 100644
 +                }
 +#endif
                  if (msgCtx->textBoxType != TEXTBOX_TYPE_NONE_BOTTOM && YREG(31) == 0 &&
+                     CHECK_BTN_ALL(input->press.button, BTN_B) && !msgCtx->textUnskippable) {
+                     sTextboxSkipped = true;
 diff --git a/src/code/z_parameter.c b/src/code/z_parameter.c
-index 2451623..adbdc19 100644
+index 2451623fb..adbdc19d6 100644
 --- a/src/code/z_parameter.c
 +++ b/src/code/z_parameter.c
-@@ -30,3 +30,6 @@
+@@ -28,7 +28,10 @@
+ #include "assets/textures/parameter_static/parameter_static.h"
+ #include "assets/textures/do_action_static/do_action_static.h"
  #include "assets/textures/icon_item_static/icon_item_static.h"
 -#ifdef __3DS__
 +#ifdef PORT_RGDS_NATIVE
@@ -2255,7 +3237,11 @@ index 2451623..adbdc19 100644
 +#endif
 +#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
  #include "port_minimap.h"
-@@ -1469,2 +1472,10 @@ u8 Item_Give(PlayState* play, u8 item) {
+ #endif
+ 
+@@ -1467,6 +1470,14 @@ u8 Item_Give(PlayState* play, u8 item) {
+         if (item == ITEM_SWORD_BIGGORON) {
+             gSaveContext.save.info.playerData.swordHealth = 8;
  
 +#ifdef PORT_RGDS_NATIVE
 +            gSaveContext.save.info.inventory.equipment &=
@@ -2266,11 +3252,19 @@ index 2451623..adbdc19 100644
 +            }
 +#else
              if (ALL_EQUIP_VALUE(EQUIP_TYPE_SWORD) ==
-@@ -1479,2 +1490,3 @@ u8 Item_Give(PlayState* play, u8 item) {
+                 ((1 << EQUIP_INV_SWORD_KOKIRI) | (1 << EQUIP_INV_SWORD_MASTER) | (1 << EQUIP_INV_SWORD_BIGGORON) |
+                  (1 << EQUIP_INV_SWORD_BROKENGIANTKNIFE))) {
+@@ -1477,6 +1488,7 @@ u8 Item_Give(PlayState* play, u8 item) {
+                     Interface_LoadItemIcon1(play, 0);
+                 }
              }
 +#endif
          } else if (item == ITEM_SWORD_MASTER) {
-@@ -1859,3 +1871,8 @@ u8 Item_Give(PlayState* play, u8 item) {
+             gSaveContext.save.info.equips.buttonItems[0] = ITEM_SWORD_MASTER;
+             gSaveContext.save.info.equips.equipment &= (u16) ~(0xF << (EQUIP_TYPE_SWORD * 4));
+@@ -1857,7 +1869,12 @@ u8 Item_Give(PlayState* play, u8 item) {
+             }
+         }
      } else if ((item >= ITEM_WEIRD_EGG) && (item <= ITEM_CLAIM_CHECK)) {
 +#ifdef PORT_RGDS_NATIVE
 +        extern int PortRgds_FixDekuNutUpgradeEnabled(void);
@@ -2279,57 +3273,90 @@ index 2451623..adbdc19 100644
          if (item == ITEM_POACHERS_SAW) {
 +#endif
              //! @bug Setting this shared flag makes getting the Deku Nut upgrade impossible
-@@ -2172,3 +2189,3 @@ void Interface_LoadActionLabel(InterfaceContext* interfaceCtx, u16 action, s16 l
+             SET_ITEMGETINF(ITEMGETINF_FOREST_STAGE_NUT_UPGRADE);
+         }
+@@ -2170,7 +2187,7 @@ void Interface_LoadActionLabel(InterfaceContext* interfaceCtx, u16 action, s16 l
+         osRecvMesg(&interfaceCtx->loadQueue, NULL, OS_MESG_BLOCK);
+     } else {
          gSegments[7] = OS_K0_TO_PHYSICAL(interfaceCtx->doActionSegment);
 -#ifdef __3DS__
 +#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
          {
-@@ -3229,3 +3246,3 @@ void Interface_Draw(PlayState* play) {
+             // PORT: sDoActionTextures are segment-7 addresses on the N64 (0x07000000 + n * DO_ACTION_TEX_SIZE),
+             // but natively-linked asset symbols here, so SEGMENTED_TO_VIRTUAL returned the static
+@@ -3227,12 +3244,14 @@ void Interface_Draw(PlayState* play) {
+ 
+     OPEN_DISPS(play->state.gfxCtx, "../z_parameter.c", 3405);
  
 -#ifdef __3DS__
 +#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
      /* PORT: the touch panel draws the B/C item icons from here (valid while this keeps being bumped) */
-@@ -3235,2 +3252,4 @@ void Interface_Draw(PlayState* play) {
+     gPortHudIconSeg = interfaceCtx->iconItemSegment;
+     gPortHudSerial++;
+     gPortHudKeys = -1; /* set below where the small-key counter is drawn */
      gPortHudNavi = interfaceCtx->naviCalling && !IS_PAUSED(&play->pauseCtx) && (play->csCtx.state == CS_STATE_IDLE);
 +#endif
 +#ifdef __3DS__
      /* stereo: the whole HUD is a flat layer at screen depth, including its perspective-drawn parts
-@@ -3246,3 +3265,3 @@ void Interface_Draw(PlayState* play) {
+      * (the spinning A button, the 3D rupee/heart effects) - G_NOOP tag, see gfx_pc.c */
+     gDPNoOpTag(OVERLAY_DISP++, 0x3D5E3D03);
+@@ -3244,12 +3263,12 @@ void Interface_Draw(PlayState* play) {
+     gSPSegment(OVERLAY_DISP++, 0x0B, interfaceCtx->mapSegment);
+ 
      if (pauseCtx->debugState == PAUSE_DEBUG_STATE_CLOSED) {
 -#ifdef __3DS__
 +#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
          Gfx* portHudStart;
-@@ -3251,3 +3270,3 @@ void Interface_Draw(PlayState* play) {
+ #endif
+         Interface_InitVertices(play);
          func_8008A994(interfaceCtx);
 -#ifdef __3DS__
 +#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
          portHudStart = OVERLAY_DISP; /* see gPortHudTop below */
-@@ -3278,3 +3297,3 @@ void Interface_Draw(PlayState* play) {
+ #endif
+         Health_DrawMeter(play);
+@@ -3276,7 +3295,7 @@ void Interface_Draw(PlayState* play) {
+             case SCENE_GANONS_TOWER_COLLAPSE_INTERIOR:
+             case SCENE_INSIDE_GANONS_CASTLE_COLLAPSE:
              case SCENE_TREASURE_BOX_SHOP:
 -#ifdef __3DS__
 +#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
                  gPortHudKeys = gSaveContext.save.info.inventory.dungeonKeys[gSaveContext.mapIndex];
-@@ -3367,3 +3386,3 @@ void Interface_Draw(PlayState* play) {
+ #endif
+                 if (gSaveContext.save.info.inventory.dungeonKeys[gSaveContext.mapIndex] >= 0) {
+@@ -3365,11 +3384,11 @@ void Interface_Draw(PlayState* play) {
+ 
+         if ((R_PAUSE_BG_PRERENDER_STATE != PAUSE_BG_PRERENDER_PROCESS) &&
              (R_PAUSE_BG_PRERENDER_STATE != PAUSE_BG_PRERENDER_READY)) {
 -#ifdef __3DS__
 +#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
              /* PORT (2026-10-07): "HUD off" keeps the Z-target reticle: it is gameplay, not HUD. The HUD drawn so
-@@ -3371,3 +3390,3 @@ void Interface_Draw(PlayState* play) {
+              * far is dropped here instead of at the end, and the rewind below starts after the reticle. */
              extern int gPortHudTop;
 -            if (!gPortHudTop) {
 +            if (gPortHudTop < 2) {
                  OVERLAY_DISP = portHudStart;
-@@ -3487,3 +3506,3 @@ void Interface_Draw(PlayState* play) {
+             }
+             Attention_Draw(&play->actorCtx.attention, play);
+@@ -3485,13 +3504,13 @@ void Interface_Draw(PlayState* play) {
+             Interface_DrawActionLabel(play->state.gfxCtx, interfaceCtx->doActionSegment + DO_ACTION_TEX_SIZE);
+         }
  
 -#ifdef __3DS__
 +#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
          /* PORT (2026-09-30): optional "HUD off" (touch panel HUD pad): everything above still runs
-@@ -3493,3 +3512,3 @@ void Interface_Draw(PlayState* play) {
+          * (minimap export, button states, the icon pointer the panel uses), only its drawing is dropped
+          * by rewinding the overlay list. Hearts, rupees, items and the map are on the touch screen. */
+         {
              extern int gPortHudTop;
 -            if (!gPortHudTop) {
 +            if (gPortHudTop == 0) {
                  OVERLAY_DISP = portHudStart;
-@@ -4270,4 +4289,11 @@ void Interface_Update(PlayState* play) {
+             }
+         }
+@@ -4268,8 +4287,15 @@ void Interface_Update(PlayState* play) {
+     if (gSaveContext.rupeeAccumulator != 0) {
+         if (gSaveContext.rupeeAccumulator > 0) {
              if (gSaveContext.save.info.playerData.rupees < CUR_CAPACITY(UPG_WALLET)) {
 +#ifdef PORT_RGDS_NATIVE
 +                extern int PortRgds_FastRupeeEnabled(void);
@@ -2341,7 +3368,11 @@ index 2451623..adbdc19 100644
                  gSaveContext.save.info.playerData.rupees++;
 +#endif
                  SFX_PLAY_CENTERED(NA_SE_SY_RUPY_COUNT);
-@@ -4279,2 +4305,8 @@ void Interface_Update(PlayState* play) {
+             } else {
+                 PRINTF(T("ルピー数ＭＡＸ = %d\n", "Rupee Amount MAX = %d\n"), CUR_CAPACITY(UPG_WALLET));
+@@ -4277,6 +4303,12 @@ void Interface_Update(PlayState* play) {
+                 gSaveContext.rupeeAccumulator = 0;
+             }
          } else if (gSaveContext.save.info.playerData.rupees != 0) {
 +#ifdef PORT_RGDS_NATIVE
 +            extern int PortRgds_FastRupeeEnabled(void);
@@ -2350,62 +3381,110 @@ index 2451623..adbdc19 100644
 +            SFX_PLAY_CENTERED(NA_SE_SY_RUPY_COUNT);
 +#else
              if (gSaveContext.rupeeAccumulator <= -50) {
-@@ -4293,2 +4325,3 @@ void Interface_Update(PlayState* play) {
+                 gSaveContext.rupeeAccumulator += 10;
+                 gSaveContext.save.info.playerData.rupees -= 10;
+@@ -4291,6 +4323,7 @@ void Interface_Update(PlayState* play) {
+                 gSaveContext.save.info.playerData.rupees--;
+                 SFX_PLAY_CENTERED(NA_SE_SY_RUPY_COUNT);
              }
 +#endif
          } else {
+             gSaveContext.rupeeAccumulator = 0;
+         }
 diff --git a/src/code/z_play.c b/src/code/z_play.c
-index 94f321a..f5dbce2 100644
+index 94f321abf..5f8264b29 100644
 --- a/src/code/z_play.c
 +++ b/src/code/z_play.c
-@@ -48,2 +48,6 @@
+@@ -46,6 +46,10 @@
+ #include "frame_advance.h"
+ #include "light.h"
  #include "play_state.h"
 +#ifdef PORT_RGDS_NATIVE
 +#include "native_scene_bounds.h"
 +#include "native_play_hud.h"
 +#endif
  #include "player.h"
-@@ -290,3 +294,3 @@ void Play_Destroy(GameState* thisx) {
+ #include "save.h"
+ #include "vis.h"
+@@ -288,7 +292,7 @@ void Play_Destroy(GameState* thisx) {
+ #endif
+ }
  
 -#ifdef __3DS__
 +#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
  extern void PortDbg(const char* str);
-@@ -1517,2 +1521,5 @@ void Play_Draw(PlayState* this) {
+ #else
+ #define PortDbg(str) ((void)0)
+@@ -703,7 +707,7 @@ void Play_Update(PlayState* this) {
+                         PRINTF(T("fbdemo_init呼出し失敗！\n", "fbdemo_init call failed!\n"));
+                         gTransitionTileState = TRANS_TILE_OFF;
+                     } else {
+-                        gTransitionTile.zBuffer = (u16*)gZBuffer;
++                        gTransitionTile.zBuffer = (u16*)gPauseBgFrameBuffer;
+                         gTransitionTileState = TRANS_TILE_READY;
+                         R_UPDATE_RATE = 1;
+                     }
+@@ -1515,6 +1519,9 @@ void Play_Draw(PlayState* this) {
+ #else
+     Gfx_SetupFrame(gfxCtx, 0, 0, 0);
  #endif
 +#if defined(PORT_RGDS_NATIVE) && !defined(__3DS__)
 +    rgds_play_hud_update(this);
 +#endif
  
-@@ -1594,3 +1601,3 @@ void Play_Draw(PlayState* this) {
+     if (!DEBUG_FEATURES || (R_HREG_MODE != HREG_MODE_PLAY) || R_PLAY_RUN_DRAW) {
+         POLY_OPA_DISP = Play_SetFog(this, POLY_OPA_DISP);
+@@ -1592,7 +1599,7 @@ void Play_Draw(PlayState* this) {
+             // content and can be used by `PreRender_ApplyFilters` below.
+             Sched_FlushTaskQueue();
  
 -#ifndef __3DS__
 +#if !defined(__3DS__) && !defined(PORT_RGDS_NATIVE)
              // PORT: skipped - the captured image is already antialiased (2x2 supersampled), and the CPU
-@@ -1732,3 +1739,6 @@ void Play_Draw(PlayState* this) {
-             this->pauseBgPreRender.fbufSave = (u16*)gZBuffer;
+             // filter would read the texture-layout pixels permuted (see Port3ds_CaptureFrame5551)
+             PreRender_ApplyFilters(&this->pauseBgPreRender);
+@@ -1729,8 +1736,12 @@ void Play_Draw(PlayState* this) {
+             // Copy the frame buffer contents at this point in the display list to the zbuffer
+             // The zbuffer must then stay untouched until unpausing
+             this->pauseBgPreRender.fbuf = gfxCtx->curFrameBuffer;
+-            this->pauseBgPreRender.fbufSave = (u16*)gZBuffer;
 -#ifdef __3DS__
++            /* FID-16 (E): keep the 5551 capture out of gZBuffer. */
++            this->pauseBgPreRender.fbufSave = (u16*)gPauseBgFrameBuffer;
 +#ifdef PORT_RGDS_NATIVE
 +            { extern void PortRgds_RequestFrame5551(void* dst);
 +              PortRgds_RequestFrame5551(this->pauseBgPreRender.fbufSave); }
 +#elif defined(__3DS__)
              {
-@@ -1744,3 +1754,3 @@ void Play_Draw(PlayState* this) {
+                 // PORT: no RDP copy into RAM; the renderer reads this frame back into fbufSave when it
+                 // finishes (gfx_3ds.c Port3ds_CaptureFrame5551)
+@@ -1742,7 +1753,7 @@ void Play_Draw(PlayState* this) {
+ #endif
+             if (R_PAUSE_BG_PRERENDER_STATE == PAUSE_BG_PRERENDER_SETUP) {
                  this->pauseBgPreRender.cvgSave = (u8*)gfxCtx->curFrameBuffer;
 -#ifndef __3DS__
 +#if !defined(__3DS__) && !defined(PORT_RGDS_NATIVE)
                  PreRender_DrawCoverage(&this->pauseBgPreRender, &gfxP);
-@@ -1962,2 +1972,6 @@ void Play_SpawnScene(PlayState* this, s32 sceneId, s32 spawn) {
+ #endif
+ 
+@@ -1960,6 +1971,10 @@ void Play_SpawnScene(PlayState* this, s32 sceneId, s32 spawn) {
+     SceneTableEntry* scene;
+     UNUSED_NDEBUG u32 size;
  
 +#ifdef PORT_RGDS_NATIVE
 +    if (sceneId<0 || sceneId>=SCENE_ID_MAX || spawn<0)
 +        PortRgds_SceneFault("scene or spawn index",sceneId,spawn);
 +#endif
  #if PLATFORM_N64
+     if ((B_80121220 != NULL) && (B_80121220->unk_48 != NULL)) {
+         scene = B_80121220->unk_48(sceneId, gSceneTable);
 diff --git a/src/code/z_player_lib.c b/src/code/z_player_lib.c
-index 3b79bc6..058738d 100644
+index 3b79bc687..058738dd6 100644
 --- a/src/code/z_player_lib.c
 +++ b/src/code/z_player_lib.c
-@@ -1104,2 +1104,12 @@ void Player_DrawImpl(PlayState* play, void** skeleton, Vec3s* jointTable, s32 dL
+@@ -1102,6 +1102,16 @@ void Player_DrawImpl(PlayState* play, void** skeleton, Vec3s* jointTable, s32 dL
+     if (eyesIndex < 0) {
+         eyesIndex = sPlayerFaces[face].eyeIndex;
      }
 +#ifdef PORT_RGDS_NATIVE
 +    extern int PortRgds_FixSleepingEyesEnabled(void);
@@ -2418,7 +3497,11 @@ index 3b79bc6..058738d 100644
 +    }
 +#endif
  
-@@ -1621,5 +1631,36 @@ void Player_DrawHookshotReticle(PlayState* play, Player* this, f32 arg2) {
+ #ifndef AVOID_UB
+     gSPSegment(POLY_OPA_DISP++, 0x08, SEGMENTED_TO_VIRTUAL(sEyeTextures[eyesIndex]));
+@@ -1619,9 +1629,40 @@ void Player_DrawHookshotReticle(PlayState* play, Player* this, f32 arg2) {
+         gSPDisplayList(OVERLAY_DISP++, gLinkAdultHookshotReticleDL);
+ 
          CLOSE_DISPS(play->state.gfxCtx, "../z_player_lib.c", 2592);
 +#ifdef PORT_RGDS_NATIVE
 +    } else {
@@ -2455,7 +3538,11 @@ index 3b79bc6..058738d 100644
 +#endif
 +
  // Coordinates of the player focus position, in the head limb's own model space.
-@@ -1831,2 +1872,9 @@ void Player_PostLimbDrawGameplay(PlayState* play, s32 limbIndex, Gfx** dList, Ve
+ Vec3f sPlayerFocusOffsetFromHead = { 1100.0f, -700.0f, 0.0f };
+ 
+@@ -1829,6 +1870,13 @@ void Player_PostLimbDrawGameplay(PlayState* play, s32 limbIndex, Gfx** dList, Ve
+                                                    (this->heldItemAction == PLAYER_IA_HOOKSHOT) ? 38600.0f : 77600.0f);
+                     }
                  }
 +#ifdef PORT_RGDS_NATIVE
 +            } else if ((this->heldItemAction >= PLAYER_IA_BOW) && (this->heldItemAction <= PLAYER_IA_SLINGSHOT)) {
@@ -2465,18 +3552,26 @@ index 3b79bc6..058738d 100644
 +                }
 +#endif
              }
-@@ -2028,2 +2076,6 @@ void Player_DrawPauseImpl(PlayState* play, void* gameplayKeep, void* linkObject,
+ 
+             if ((this->unk_862 != 0) || ((func_8002DD6C(this) == 0) && (heldActor != NULL))) {
+@@ -2026,6 +2074,10 @@ void Player_DrawPauseImpl(PlayState* play, void* gameplayKeep, void* linkObject,
+      * page, hardware v19) and took an off-screen slot. */
+ #endif
  
 +#ifdef PORT_RGDS_NATIVE
 +    { extern void PortRgds_RequestPreview(void*,unsigned,unsigned);
 +      PortRgds_RequestPreview(colorFrameBuffer,(unsigned)width,(unsigned)height); }
 +#endif
      gDPSetColorImage(POLY_OPA_DISP++, G_IM_FMT_RGBA, G_IM_SIZ_16b, width, colorFrameBuffer);
+     gDPSetCycleType(POLY_OPA_DISP++, G_CYC_FILL);
+     gDPSetRenderMode(POLY_OPA_DISP++, G_RM_NOOP, G_RM_NOOP2);
 diff --git a/src/overlays/actors/ovl_Object_Kankyo/z_object_kankyo.c b/src/overlays/actors/ovl_Object_Kankyo/z_object_kankyo.c
-index 568f211..376d410 100644
+index 568f21147..376d41016 100644
 --- a/src/overlays/actors/ovl_Object_Kankyo/z_object_kankyo.c
 +++ b/src/overlays/actors/ovl_Object_Kankyo/z_object_kankyo.c
-@@ -7,2 +7,11 @@
+@@ -5,6 +5,15 @@
+  */
+ 
  #include "z_object_kankyo.h"
 +#ifdef PORT_RGDS_NATIVE
 +#include "port_interp.h"
@@ -2488,21 +3583,33 @@ index 568f211..376d410 100644
 +               "ObjectKankyoEffect layout changed");
 +#endif
  
-@@ -269,2 +278,6 @@ void ObjectKankyo_Fairies(ObjectKankyo* this, PlayState* play) {
+ #include "libc64/qrand.h"
+ #include "array_count.h"
+@@ -267,6 +276,10 @@ void ObjectKankyo_Fairies(ObjectKankyo* this, PlayState* play) {
+         viewForwardsY = viewForwards.y;
+         viewForwardsZ = viewForwards.z;
  
 +#ifdef PORT_RGDS_NATIVE
 +        u8 previousState = this->effects[i].state;
 +        this->effects[i].rgdsInterpSkip = 0;
 +#endif
          switch (this->effects[i].state) {
-@@ -443,2 +456,6 @@ void ObjectKankyo_Fairies(ObjectKankyo* this, PlayState* play) {
+             case 0: // init
+                 this->effects[i].base.x = play->view.eye.x + viewForwardsX * 80.0f;
+@@ -441,6 +454,10 @@ void ObjectKankyo_Fairies(ObjectKankyo* this, PlayState* play) {
+                         this->effects[i].base.z + this->effects[i].pos.z - baseZ > maxDist ||
+                         this->effects[i].base.z + this->effects[i].pos.z - baseZ < -maxDist) {
  
 +#ifdef PORT_RGDS_NATIVE
 +                        /* A wrap is a discontinuity, not a flight across the camera. */
 +                        this->effects[i].rgdsInterpSkip = 1;
 +#endif
                          // when a fairy moves off screen, wrap around to the other side
-@@ -479,2 +496,9 @@ void ObjectKankyo_Fairies(ObjectKankyo* this, PlayState* play) {
+                         if (this->effects[i].base.x + this->effects[i].pos.x - baseX > maxDist) {
+                             this->effects[i].base.x = baseX - maxDist;
+@@ -477,6 +494,13 @@ void ObjectKankyo_Fairies(ObjectKankyo* this, PlayState* play) {
+             default:
+                 break;
          }
 +#ifdef PORT_RGDS_NATIVE
 +        /* New/reconfigured trail slots start at their canonical pose.
@@ -2512,7 +3619,11 @@ index 568f211..376d410 100644
 +        }
 +#endif
      }
-@@ -593,4 +617,15 @@ void ObjectKankyo_DrawFairies(Actor* thisx, PlayState* play2) {
+ }
+ 
+@@ -591,8 +615,19 @@ void ObjectKankyo_DrawFairies(Actor* thisx, PlayState* play2) {
+ 
+             Matrix_Mult(&play->billboardMtxF, MTXMODE_APPLY);
              Matrix_RotateZ(DEG_TO_RAD(play->state.frames * 20.0f), MTXMODE_APPLY);
 +#ifdef PORT_RGDS_NATIVE
 +            /* One stable child identity per mote inside the existing actor group.
@@ -2528,42 +3639,66 @@ index 568f211..376d410 100644
 +            gPortInterpPop(POLY_XLU_DISP++);
 +#endif
          }
+         CLOSE_DISPS(play->state.gfxCtx, "../z_object_kankyo.c", 922);
+     }
 diff --git a/src/overlays/actors/ovl_Object_Kankyo/z_object_kankyo.h b/src/overlays/actors/ovl_Object_Kankyo/z_object_kankyo.h
-index a225f53..7286b32 100644
+index a225f53bc..7286b3236 100644
 --- a/src/overlays/actors/ovl_Object_Kankyo/z_object_kankyo.h
 +++ b/src/overlays/actors/ovl_Object_Kankyo/z_object_kankyo.h
-@@ -12,2 +12,5 @@ typedef struct ObjectKankyoEffect {
+@@ -10,6 +10,9 @@ typedef void (*ObjectKankyoActionFunc)(struct ObjectKankyo*, struct PlayState*);
+ 
+ typedef struct ObjectKankyoEffect {
      /* 0x00 */ u8 state;
 +#ifdef PORT_RGDS_NATIVE
 +    /* 0x01 */ u8 rgdsInterpSkip; // presentation-only; original alignment padding
 +#endif
      /* 0x04 */ Vec3f pos; // relative to base
+     /* 0x10 */ Vec3f prevPos;
+     /* 0x1C */ Vec3f base;
 diff --git a/src/overlays/actors/ovl_player_actor/z_player.c b/src/overlays/actors/ovl_player_actor/z_player.c
-index 01dfc3a..f1aea32 100644
+index 01dfc3a19..f1aea320f 100644
 --- a/src/overlays/actors/ovl_player_actor/z_player.c
 +++ b/src/overlays/actors/ovl_player_actor/z_player.c
-@@ -7,2 +7,5 @@
+@@ -5,6 +5,9 @@
+  */
+ 
  #include "overlays/actors/ovl_Bg_Heavy_Block/z_bg_heavy_block.h"
 +#ifdef PORT_RGDS_NATIVE
 +#include "rgds_fix_rules.h"
 +#endif
  #include "overlays/actors/ovl_Demo_Kankyo/z_demo_kankyo.h"
-@@ -2622,3 +2625,3 @@ s32 Player_ItemIsItemAction(s32 item1, s32 itemAction) {
+ #include "overlays/actors/ovl_En_Boom/z_en_boom.h"
+ #include "overlays/actors/ovl_En_Arrow/z_en_arrow.h"
+@@ -2620,7 +2623,7 @@ s32 Player_ItemIsItemAction(s32 item1, s32 itemAction) {
+     }
+ }
  
 -#ifdef __3DS__
 +#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
  #include "inventory.h"
-@@ -2737,3 +2740,3 @@ void Player_ProcessItemButtons(Player* this, PlayState* play) {
+ /* PORT: bottom-screen touch buttons. The OCARINA button is a virtual fifth item button
+  * that always holds the owned ocarina; the BOOTS button cycles the owned boots. Both are requested by
+@@ -2735,7 +2738,7 @@ void Player_ProcessItemButtons(Player* this, PlayState* play) {
+         if (this->itemAction >= PLAYER_IA_FISHING_POLE) {
+             if (!Player_ItemIsInUse(this, B_BTN_ITEM) && !Player_ItemIsInUse(this, C_BTN_ITEM(0)) &&
                  !Player_ItemIsInUse(this, C_BTN_ITEM(1)) && !Player_ItemIsInUse(this, C_BTN_ITEM(2))
 -#ifdef __3DS__
 +#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
                  && !Player_ItemIsInUse(this, Port_VirtualOcarinaItem(play))
-@@ -2752,3 +2755,3 @@ void Player_ProcessItemButtons(Player* this, PlayState* play) {
+ #endif
+             ) {
+@@ -2750,7 +2753,7 @@ void Player_ProcessItemButtons(Player* this, PlayState* play) {
+             }
+         }
  
 -#ifdef __3DS__
 +#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)
          if (gPortTouchBoots) {
-@@ -7482,4 +7485,10 @@ s32 Player_ActionHandler_2(Player* this, PlayState* play) {
+             gPortTouchBoots = 0;
+             Port_CycleBoots(play, this);
+@@ -7480,8 +7483,14 @@ s32 Player_ActionHandler_2(Player* this, PlayState* play) {
+                 this->yaw = this->actor.shape.rot.y = chest->dyna.actor.shape.rot.y;
+                 func_80832224(this);
  
 +#ifdef PORT_RGDS_NATIVE
 +                extern int PortRgds_FastChestsEnabled(void);
@@ -2574,7 +3709,11 @@ index 01dfc3a..f1aea32 100644
                      (Item_CheckObtainability(giEntry->itemId) == ITEM_NONE)) {
 +#endif
                      Player_AnimPlayOnceAdjusted(play, this, this->ageProperties->unk_98);
-@@ -8027,3 +8036,12 @@ s32 func_8083FD78(Player* this, f32* arg1, s16* arg2, PlayState* play) {
+                     Player_StartAnimMovement(play, this,
+                                              PLAYER_ANIM_MOVEMENT_RESET_BY_AGE | ANIM_FLAG_UPDATE_XZ |
+@@ -8025,7 +8034,16 @@ s32 func_8083FD78(Player* this, f32* arg1, s16* arg2, PlayState* play) {
+         if (this->focusActor != NULL) {
+             func_8083DB98(this, true);
          } else {
 +#ifdef PORT_RGDS_NATIVE
 +            {
@@ -2587,7 +3726,11 @@ index 01dfc3a..f1aea32 100644
              Math_SmoothStepToS(&this->actor.focus.rot.x, sControlInput->rel.stick_y * 240.0f, 14, 4000, 30);
 +#endif
              func_80836AB8(this, true);
-@@ -8342,2 +8360,11 @@ void Player_ChooseNextIdleAnim(PlayState* play, Player* this) {
+         }
+     } else {
+@@ -8340,11 +8358,21 @@ void Player_ChooseNextIdleAnim(PlayState* play, Player* this) {
+                     //
+                     // Note that `FIDGET_SWORD_SWING` is the first common fidget type, which is why
                      // all operations are done relative to this type.
 +#ifdef PORT_RGDS_NATIVE
 +                    extern int PortRgds_FixTwoHandedIdleEnabled(void);
@@ -2599,11 +3742,17 @@ index 01dfc3a..f1aea32 100644
 +                            Player_GetMeleeWeaponHeld2(this), PortRgds_FixTwoHandedIdleEnabled())) {
 +#else
                      if (((commonType + FIDGET_SWORD_SWING != FIDGET_SWORD_SWING) &&
-@@ -8347,2 +8374,3 @@ void Player_ChooseNextIdleAnim(PlayState* play, Player* this) {
+                          (commonType + FIDGET_SWORD_SWING != FIDGET_ADJUST_SHIELD)) ||
+                         ((this->rightHandType == PLAYER_MODELTYPE_RH_SHIELD) &&
+                          ((commonType + FIDGET_SWORD_SWING == FIDGET_ADJUST_SHIELD) ||
                            (Player_GetMeleeWeaponHeld2(this) != 0)))) {
 +#endif
                          //! @bug It is possible for `FIDGET_ADJUST_SHIELD` to be used even if
-@@ -11100,2 +11128,9 @@ void Player_UpdateInterface(PlayState* play, Player* this) {
+                         //! a shield is not currently equipped. This is because of how being shieldless
+                         //! is implemented. There is no sword-only model type, only
+@@ -11098,6 +11126,13 @@ void Player_UpdateInterface(PlayState* play, Player* this) {
+             }
+         }
  
 +#ifdef PORT_RGDS_NATIVE
 +        {
@@ -2613,11 +3762,19 @@ index 01dfc3a..f1aea32 100644
 +        }
 +#else
          if (doAction != DO_ACTION_PUTAWAY) {
-@@ -11108,2 +11143,3 @@ void Player_UpdateInterface(PlayState* play, Player* this) {
+             this->putAwayCooldownTimer = 20;
+         } else if (this->putAwayCooldownTimer != 0) {
+@@ -11106,6 +11141,7 @@ void Player_UpdateInterface(PlayState* play, Player* this) {
+             doAction = DO_ACTION_NONE;
+             this->putAwayCooldownTimer--;
          }
 +#endif
  
-@@ -11315,2 +11351,28 @@ void Player_ProcessSceneCollision(PlayState* play, Player* this) {
+         Interface_SetDoAction(play, doAction);
+ 
+@@ -11313,6 +11349,32 @@ void Player_ProcessSceneCollision(PlayState* play, Player* this) {
+ 
+         yawDiff = this->actor.shape.rot.y - (s16)(this->actor.wallYaw + 0x8000);
          sTouchedWallFlags = SurfaceType_GetWallFlags(&play->colCtx, this->actor.wallPoly, this->actor.wallBgId);
 +#ifdef PORT_RGDS_NATIVE
 +        {
@@ -2646,7 +3803,11 @@ index 01dfc3a..f1aea32 100644
 +        }
 +#endif
          sShapeYawToTouchedWall = ABS(yawDiff);
-@@ -12472,2 +12534,19 @@ s16 func_8084ABD8(PlayState* play, Player* this, s32 arg2, s16 arg3) {
+ 
+         yawDiff = this->yaw - (s16)(this->actor.wallYaw + 0x8000);
+@@ -12470,6 +12532,23 @@ s16 func_8084ABD8(PlayState* play, Player* this, s32 arg2, s16 arg3) {
+     s16 temp2;
+     s16 temp3;
  
 +#ifdef PORT_RGDS_NATIVE
 +    {
@@ -2666,17 +3827,29 @@ index 01dfc3a..f1aea32 100644
 +                    (s32)((1.0f - Math_CosS(aimStickY * 200)) * 1500.0f);
 +#else
      if (!func_8002DD78(this) && !func_808334B4(this) && !arg2) {
-@@ -12483,2 +12562,3 @@ s16 func_8084ABD8(PlayState* play, Player* this, s32 arg2, s16 arg3) {
+         temp2 = sControlInput->rel.stick_y * 240.0f;
+         Math_SmoothStepToS(&this->actor.focus.rot.x, temp2, 14, 4000, 30);
+@@ -12481,6 +12560,7 @@ s16 func_8084ABD8(PlayState* play, Player* this, s32 arg2, s16 arg3) {
+         temp1 = (this->stateFlags1 & PLAYER_STATE1_23) ? 3500 : 14000;
+         temp3 = ((sControlInput->rel.stick_y >= 0) ? 1 : -1) *
                  (s32)((1.0f - Math_CosS(sControlInput->rel.stick_y * 200)) * 1500.0f);
 +#endif
          this->actor.focus.rot.x += temp3;
-@@ -12493,2 +12573,5 @@ s16 func_8084ABD8(PlayState* play, Player* this, s32 arg2, s16 arg3) {
+         this->actor.focus.rot.x = CLAMP(this->actor.focus.rot.x, -temp1, temp1);
+ 
+@@ -12491,6 +12571,9 @@ s16 func_8084ABD8(PlayState* play, Player* this, s32 arg2, s16 arg3) {
+         temp2 += temp3;
+         this->actor.focus.rot.y = CLAMP(temp2, -temp1, temp1) + this->actor.shape.rot.y;
      }
 +#ifdef PORT_RGDS_NATIVE
 +    }
 +#endif
  
-@@ -12971,2 +13054,9 @@ void Player_Action_8084BF1C(Player* this, PlayState* play) {
+     this->unk_6AE_rotFlags |= UNK6AE_ROT_FOCUS_Y;
+     return func_80836AB8(this, (play->shootingGalleryStatus != 0) || func_8002DD78(this) || func_808334B4(this)) - arg3;
+@@ -12969,6 +13052,13 @@ void Player_Action_8084BF1C(Player* this, PlayState* play) {
+     }
+ 
      this->skelAnime.playSpeed = phi_f2 * phi_f0;
 +#ifdef PORT_RGDS_NATIVE
 +    {
@@ -2686,7 +3859,11 @@ index 01dfc3a..f1aea32 100644
 +    }
 +#endif
  
-@@ -13154,2 +13244,9 @@ void Player_Action_8084C760(Player* this, PlayState* play) {
+     if (this->av2.actionVar2 >= 0) {
+         if ((this->actor.wallPoly != NULL) && (this->actor.wallBgId != BGCHECK_SCENE)) {
+@@ -13152,6 +13242,13 @@ void Player_Action_8084C760(Player* this, PlayState* play) {
+             if (!Player_TryLeavingCrawlspace(this, play)) {
+                 // Move forward and back while inside the crawlspace
                  this->speedXZ = sControlInput->rel.stick_y * 0.03f;
 +#ifdef PORT_RGDS_NATIVE
 +                {
@@ -2696,7 +3873,11 @@ index 01dfc3a..f1aea32 100644
 +                }
 +#endif
              }
-@@ -14267,2 +14364,10 @@ void Player_Action_8084EFC0(Player* this, PlayState* play) {
+         }
+         return;
+@@ -14265,6 +14362,14 @@ static AnimSfxEntry D_80854A34[] = {
+ 
+ void Player_Action_8084EFC0(Player* this, PlayState* play) {
      Player_DecelerateToZero(this);
 +#ifdef PORT_RGDS_NATIVE
 +    {
@@ -2707,7 +3888,11 @@ index 01dfc3a..f1aea32 100644
 +    }
 +#endif
  
-@@ -14876,2 +14981,11 @@ void Player_Action_FaroresWindArrive(Player* this, PlayState* play) {
+     if (LinkAnimation_Update(play, &this->skelAnime)) {
+         func_8083C0E8(this, play);
+@@ -14874,6 +14979,15 @@ void Player_Action_8085063C(Player* this, PlayState* play) {
+ 
+ void Player_Action_FaroresWindArrive(Player* this, PlayState* play) {
      s32 respawnData = gSaveContext.respawn[RESPAWN_MODE_TOP].data;
 +#ifdef PORT_RGDS_NATIVE
 +    {
@@ -2719,11 +3904,15 @@ index 01dfc3a..f1aea32 100644
 +    }
 +#endif
  
+     if (this->av2.appearTimer > 20) {
+         this->actor.draw = Player_Draw;
 diff --git a/src/overlays/misc/ovl_kaleido_scope/z_kaleido_scope.c b/src/overlays/misc/ovl_kaleido_scope/z_kaleido_scope.c
-index 9e06063..bcc7f13 100644
+index 9e060635b..bcc7f1369 100644
 --- a/src/overlays/misc/ovl_kaleido_scope/z_kaleido_scope.c
 +++ b/src/overlays/misc/ovl_kaleido_scope/z_kaleido_scope.c
-@@ -1864,2 +1864,10 @@ void KaleidoScope_DrawUIOverlay(PlayState* play) {
+@@ -1862,6 +1862,14 @@ void KaleidoScope_DrawUIOverlay(PlayState* play) {
+ 
+     // Draw UI_OVERLAY_QUAD_INFO_BG_LEFT, UI_OVERLAY_QUAD_INFO_BG_RIGHT
      gSPDisplayList(POLY_OPA_DISP++, gInfoPanelBgDL);
 +#ifdef PORT_RGDS_NATIVE
 +    {
@@ -2734,18 +3923,30 @@ index 9e06063..bcc7f13 100644
 +    }
 +#endif
  
-@@ -3678,2 +3686,5 @@ void KaleidoScope_Update(PlayState* play) {
+     if ((pauseCtx->cursorSpecialPos == PAUSE_CURSOR_PAGE_LEFT) && (pauseCtx->mainState == PAUSE_MAIN_STATE_IDLE)) {
+         gDPSetPrimColor(POLY_OPA_DISP++, 0, 0, sLRSelectedPrimR, sLRSelectedPrimG, sLRSelectedPrimB, sLRSelectedPrimA);
+@@ -3676,6 +3684,9 @@ void KaleidoScope_Update(PlayState* play) {
+     static s16 sMainStateAfterSongPlayerPlayingDone = PAUSE_MAIN_STATE_IDLE;
+     static s16 sDelayTimer = 10;
      static s16 D_8082B260 = 0;
 +#ifdef PORT_RGDS_NATIVE
 +    static s16 sRgdsPauseDuration;
 +#endif
      PauseContext* pauseCtx = &play->pauseCtx;
-@@ -3900,3 +3911,3 @@ void KaleidoScope_Update(PlayState* play) {
+     InterfaceContext* interfaceCtx = &play->interfaceCtx;
+     GameOverContext* gameOverCtx = &play->gameOverCtx;
+@@ -3898,7 +3909,7 @@ void KaleidoScope_Update(PlayState* play) {
+                                     PAUSE_PLAYER_SEGMENT_RENDER_TEXTURE(pauseCtx->playerSegment), NULL, sPreRenderCvg);
+ 
              KaleidoScope_DrawPlayerWork(play);
 -#ifndef __3DS__ // PORT: Player_DrawPause renders straight into the preview texture (z_player_lib.c)
 +#if !defined(__3DS__) && !defined(PORT_RGDS_NATIVE) // PORT: direct preview texture
              KaleidoScope_SetupPlayerPreRender(play);
-@@ -4104,2 +4115,11 @@ void KaleidoScope_Update(PlayState* play) {
+ #endif
+ 
+@@ -4102,6 +4113,15 @@ void KaleidoScope_Update(PlayState* play) {
+ 
+                 KaleidoScope_SetDefaultCursor(play);
                  KaleidoScope_ProcessPlayerPreRender();
 +#ifdef PORT_RGDS_NATIVE
 +                {
@@ -2757,13 +3958,17 @@ index 9e06063..bcc7f13 100644
 +                }
 +#endif
              }
-@@ -4308,3 +4328,5 @@ void KaleidoScope_Update(PlayState* play) {
+ 
+             pauseCtx->itemPagePitch = pauseCtx->equipPagePitch = pauseCtx->mapPagePitch = pauseCtx->questPagePitch -=
+@@ -4306,12 +4326,31 @@ void KaleidoScope_Update(PlayState* play) {
+                             AudioOcarina_SetInstrument(OCARINA_INSTRUMENT_OFF);
+ #endif
                          } else {
 +#ifndef PORT_RGDS_NATIVE
                              SFX_PLAY_CENTERED(NA_SE_SY_PIECE_OF_HEART);
 +#endif
                              Play_SaveSceneFlags(play);
-@@ -4312,4 +4334,21 @@ void KaleidoScope_Update(PlayState* play) {
+                             gSaveContext.save.info.playerData.savedSceneId = play->sceneId;
                              Sram_WriteSave(&play->sramCtx);
 +#ifdef PORT_RGDS_NATIVE
 +                            {
@@ -2786,7 +3991,11 @@ index 9e06063..bcc7f13 100644
 +                            }
 +#elif !PLATFORM_GC
                              sDelayTimer = 90;
-@@ -4733,2 +4772,9 @@ void KaleidoScope_Update(PlayState* play) {
+ #else
+                             sDelayTimer = 3;
+@@ -4731,6 +4770,13 @@ void KaleidoScope_Update(PlayState* play) {
+ 
+         case PAUSE_STATE_RESUME_GAMEPLAY:
              pauseCtx->state = PAUSE_STATE_OFF;
 +#ifdef PORT_RGDS_NATIVE
 +            /* Native accelerated duration is scoped to the pause session. */
@@ -2796,3 +4005,5 @@ index 9e06063..bcc7f13 100644
 +            }
 +#endif
              R_UPDATE_RATE = 3;
+             R_PAUSE_BG_PRERENDER_STATE = PAUSE_BG_PRERENDER_OFF;
+ 
