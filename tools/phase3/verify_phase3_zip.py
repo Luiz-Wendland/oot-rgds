@@ -9,6 +9,7 @@ absence of RPATH/RUNPATH, and absence of ROM/saves/cache/credentials.
 import argparse
 import hashlib
 import json
+import os
 from pathlib import Path, PurePosixPath
 import re
 import shutil
@@ -199,8 +200,9 @@ def audit_elf_recipe(elf_path, recipe_path):
     if actual_ranges != sorted(expected_ranges, key=lambda row: row[1]):
         raise ValueError("recipe.json ranges do not match sealed ELF reservations + overlay spans")
 
+    c_env = {**os.environ, "LC_ALL": "C"}
     proc = subprocess.run(["readelf", "-dW", str(elf_path)],
-                          capture_output=True, text=True, check=True)
+                          capture_output=True, text=True, check=True, env=c_env)
     needed = set(re.findall(r"\(NEEDED\).*?\[([^\]]+)\]", proc.stdout))
     extra = needed - ALLOWED_NEEDED
     if extra:
@@ -209,10 +211,32 @@ def audit_elf_recipe(elf_path, recipe_path):
         raise ValueError("game.elf contains RPATH/RUNPATH")
     if "(SONAME)" in proc.stdout:
         raise ValueError("game.elf unexpectedly defines SONAME")
+    ph = subprocess.run(["readelf", "-lW", str(elf_path)],
+                        capture_output=True, text=True, check=True, env=c_env)
+    m = re.search(r"Requesting program interpreter:\s*([^\]]+)\]", ph.stdout)
+    interp = m.group(1).strip() if m else None
+    if interp != "/lib/ld-linux-aarch64.so.1":
+        raise ValueError(f"unexpected ELF interpreter: {interp!r}")
+    hdr = subprocess.run(["readelf", "-hW", str(elf_path)],
+                         capture_output=True, text=True, check=True, env=c_env)
+    fm = re.search(r"Flags:\s*0x([0-9a-fA-F]+)", hdr.stdout)
+    e_flags = int(fm.group(1), 16) if fm else None
+    if e_flags != 0:
+        raise ValueError(f"unexpected AArch64 e_flags: {e_flags}")
+    ver = subprocess.run(["readelf", "-VW", str(elf_path)],
+                         capture_output=True, text=True, check=True, env=c_env)
+    glibc_vers = sorted(set(re.findall(r"\bGLIBC_(\d+)\.(\d+)\b", ver.stdout)),
+                        key=lambda x: (int(x[0]), int(x[1])))
+    glibc_max = ("%s.%s" % glibc_vers[-1]) if glibc_vers else None
+    if glibc_vers and tuple(int(x) for x in glibc_vers[-1]) > (2, 34):
+        raise ValueError(f"ELF requires GLIBC_{glibc_max}, above baseline-compatible 2.34")
     return {
         "elf_sha256": elf_sha,
         "recipe_sha256": hashlib.sha256(recipe_path.read_bytes()).hexdigest(),
         "needed": sorted(needed),
+        "interpreter": interp,
+        "e_flags": e_flags,
+        "glibc_max": glibc_max,
         "rpath": False,
         "page_size": page_size,
         "romfree": portable,

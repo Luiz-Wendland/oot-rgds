@@ -28,7 +28,7 @@ def write_jsonl(path, rows):
 
 def make_session(root, name, build_id="build-aaaa", target=60,
                  record_deltas=(10_000_000, 12_000_000, 14_000_000, 16_000_000),
-                 update_ids=(1, 2, 3, 4, 5), latency=False):
+                 update_ids=(1, 2, 3, 4, 5), latency=False, legacy_telemetry=True):
     d = root / name
     d.mkdir()
     write_json(d / "build-info.json", {
@@ -39,7 +39,7 @@ def make_session(root, name, build_id="build-aaaa", target=60,
     write_json(d / "configuration.json", {
         "schema": 1, "session_id": name, "build_id": build_id,
         "requested_profile": "diagnostic", "effective_profile": "diagnostic",
-        "legacy_telemetry_enabled": True,
+        "legacy_telemetry_enabled": legacy_telemetry,
         "backend": {"requested": "sdl-handheld", "effective": "offscreen", "fallback_reason": None,
                     "renderer": "panfrost"},
         "display": {"desktop": False, "drawable_w": 640, "drawable_h": 960},
@@ -157,7 +157,7 @@ def make_session(root, name, build_id="build-aaaa", target=60,
             "duration_ns": 2_000_000, "update_id": uid, "boundary": 1 if i % 2 == 0 else 0,
             "audio_first": 1,
         })
-    audio_rows.append({
+    audio_window = {
         "schema": 1, "kind": "audio", "event": "window", "domain": "CLOCK_MONOTONIC",
         "mono_ns": mono, "update_id": update_ids[-1], "signal_reset": 0,
         "audio_pumps_total": len(update_ids), "queue_samples": 10, "queue_low_samples": 2,
@@ -171,7 +171,15 @@ def make_session(root, name, build_id="build-aaaa", target=60,
         "signal_queued_frames_delta": 4000, "signal_queued_nonzero_frames_delta": 2000,
         "signal_queued_peak_l": 12000, "signal_queued_peak_r": 9000,
         "signal_unavailable_frames_delta": 0, "signal_oversize_frames_delta": 0,
-    })
+    }
+    if not legacy_telemetry:
+        audio_window.update({"queue_samples": 0, "queue_low_samples": 0,
+                             "queue_empty_samples": 0, "queue_min_frames": 0,
+                             "queue_max_frames": 0})
+        for k in list(audio_window):
+            if k.startswith("signal_") and k != "signal_reset":
+                audio_window[k] = 0
+    audio_rows.append(audio_window)
     write_jsonl(d / "audio.jsonl", audio_rows)
     write_jsonl(d / "gpu.jsonl", [
         {"schema": 1, "kind": "sample", "event": "gpu", "domain": "CLOCK_MONOTONIC",
@@ -231,6 +239,14 @@ def main():
         assert audio["queue_samples"] == 10 and audio["queue_empty_samples"] == 0
         assert abs(audio["signal_nonzero_ratio"] - 0.5) < 1e-9
         assert abs(audio["pump_duration_ms"]["mean"] - 2.0) < 1e-9
+        # Telemetry=0 sessions carry zeros in JSONL; analyzer must expose them
+        # as unavailable/null instead of reporting a silent zero-PCM session.
+        no_t = make_session(root, "session-notel", legacy_telemetry=False)
+        no_t_audio = analyzer.analyze_session(no_t)["audio"]
+        assert no_t_audio["pcm_scan_enabled"] is False
+        assert no_t_audio["queue_samples"] is None and no_t_audio["queue_empty_samples"] is None
+        assert all(v is None for v in no_t_audio["signal_totals"].values())
+        assert "queue_samples" in no_t_audio["unavailable_fields"]
         gpu = res_a["gpu"]
         assert gpu["fields"]["gpu_clock_mhz"]["mean"] == 800.0
         assert gpu["fields"]["gpu_fragment_pct"] is None

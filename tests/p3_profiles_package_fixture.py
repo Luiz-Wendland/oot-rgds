@@ -23,7 +23,16 @@ sys.path.insert(0, str(ROOT / "tools/phase3"))
 from profile_table import ARCHIVE_NAME, RUNTIME_ROOT, PROFILES
 from verify_phase3_zip import verify_zip
 
-PHASE3 = Path("/home/luiz/dev/oot-rgds-phase3")
+def _find_phase3_root():
+    candidates = [Path(os.environ["P3_ROOT"])] if os.environ.get("P3_ROOT") else []
+    candidates.extend([ROOT, *ROOT.parents])
+    for cand in candidates:
+        if (cand / "sdk/toolchain").is_dir() and (cand / "reference/baseline-player").is_dir():
+            return cand
+    return Path("/home/luiz/dev/oot-rgds-phase3")
+
+
+PHASE3 = _find_phase3_root()
 BASELINE_RUNTIME = PHASE3 / "reference/baseline-player/runtime.fixed"
 BASELINE_LINK = PHASE3 / "reference/baseline-player/link-report.json"
 STRIP = PHASE3 / "sdk/toolchain/bin/aarch64-linux-strip"

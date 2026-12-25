@@ -370,35 +370,55 @@ def analyze_session(session_dir):
     for i in range(1, len(pump_starts)):
         if pump_starts[i] >= pump_starts[i - 1]:
             pump_intervals.append((pump_starts[i] - pump_starts[i - 1]) / 1e6)
-    total_samples = sum(r.get("queue_samples", 0) for r in windows if isinstance(r.get("queue_samples"), int))
-    total_low = sum(r.get("queue_low_samples", 0) for r in windows if isinstance(r.get("queue_low_samples"), int))
-    total_empty = sum(r.get("queue_empty_samples", 0) for r in windows if isinstance(r.get("queue_empty_samples"), int))
-    mins = [r.get("queue_min_frames") for r in windows if r.get("queue_samples") and _finite(r.get("queue_min_frames"))]
-    maxs = [r.get("queue_max_frames") for r in windows if r.get("queue_samples") and _finite(r.get("queue_max_frames"))]
-    signal_totals = {}
-    for key in ("signal_generated_frames_delta", "signal_generated_nonzero_frames_delta",
-                "signal_queued_frames_delta", "signal_queued_nonzero_frames_delta",
-                "signal_unavailable_frames_delta", "signal_oversize_frames_delta"):
-        vals = [r.get(key) for r in windows if _finite(r.get(key))]
-        signal_totals[key] = sum(vals) if vals else None
-    peaks = {}
-    for key in ("signal_generated_peak_l", "signal_generated_peak_r",
-                "signal_queued_peak_l", "signal_queued_peak_r"):
-        vals = [r.get(key) for r in windows if _finite(r.get(key))]
-        peaks[key] = max(vals) if vals else None
+    legacy_cfg = config.get("legacy_telemetry_enabled") if isinstance(config, dict) else None
+    telemetry_unavailable = legacy_cfg is False
+    unavailable_audio = []
+    if telemetry_unavailable:
+        total_samples = total_low = total_empty = None
+        mins = maxs = []
+        signal_totals = {key: None for key in (
+            "signal_generated_frames_delta", "signal_generated_nonzero_frames_delta",
+            "signal_queued_frames_delta", "signal_queued_nonzero_frames_delta",
+            "signal_unavailable_frames_delta", "signal_oversize_frames_delta")}
+        peaks = {key: None for key in (
+            "signal_generated_peak_l", "signal_generated_peak_r",
+            "signal_queued_peak_l", "signal_queued_peak_r")}
+        unavailable_audio.extend(["queue_samples", "queue_low_samples", "queue_empty_samples",
+                                  "queue_min_frames", "queue_max_frames",
+                                  "signal_totals", "signal_peaks"])
+    else:
+        total_samples = sum(r.get("queue_samples", 0) for r in windows if isinstance(r.get("queue_samples"), int))
+        total_low = sum(r.get("queue_low_samples", 0) for r in windows if isinstance(r.get("queue_low_samples"), int))
+        total_empty = sum(r.get("queue_empty_samples", 0) for r in windows if isinstance(r.get("queue_empty_samples"), int))
+        mins = [r.get("queue_min_frames") for r in windows if r.get("queue_samples") and _finite(r.get("queue_min_frames"))]
+        maxs = [r.get("queue_max_frames") for r in windows if r.get("queue_samples") and _finite(r.get("queue_max_frames"))]
+        signal_totals = {}
+        for key in ("signal_generated_frames_delta", "signal_generated_nonzero_frames_delta",
+                    "signal_queued_frames_delta", "signal_queued_nonzero_frames_delta",
+                    "signal_unavailable_frames_delta", "signal_oversize_frames_delta"):
+            vals = [r.get(key) for r in windows if _finite(r.get(key))]
+            signal_totals[key] = sum(vals) if vals else None
+        peaks = {}
+        for key in ("signal_generated_peak_l", "signal_generated_peak_r",
+                    "signal_queued_peak_l", "signal_queued_peak_r"):
+            vals = [r.get(key) for r in windows if _finite(r.get(key))]
+            peaks[key] = max(vals) if vals else None
     last_window = windows[-1] if windows else None
     audio_out = {
         "available": bool(audio_rows),
         "pump_count": len(pumps),
         "window_count": len(windows),
+        "pcm_scan_enabled": None if legacy_cfg is None else not telemetry_unavailable,
+        "queue_observation_enabled": None if legacy_cfg is None else not telemetry_unavailable,
+        "unavailable_fields": unavailable_audio,
         "pump_duration_ms": _stats(pump_durations),
         "pump_interval_ms": _stats(pump_intervals),
         "pump_start_gap_ms": _stats(pump_gaps),
         "boundary_pumps": sum(1 for r in pumps if r.get("boundary") == 1),
         "wait_pumps": sum(1 for r in pumps if r.get("boundary") == 0),
-        "queue_samples": total_samples if windows else None,
-        "queue_low_samples": total_low if windows else None,
-        "queue_empty_samples": total_empty if windows else None,
+        "queue_samples": None if telemetry_unavailable else (total_samples if windows else None),
+        "queue_low_samples": None if telemetry_unavailable else (total_low if windows else None),
+        "queue_empty_samples": None if telemetry_unavailable else (total_empty if windows else None),
         "queue_min_frames": min(mins) if mins else None,
         "queue_max_frames": max(maxs) if maxs else None,
         "signal_totals": signal_totals,
