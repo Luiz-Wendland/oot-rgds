@@ -29,6 +29,11 @@ static inline int p3pc_enabled(void){return gRgdsP3PassCensusEnabled!=0;}
 static inline void bind(const struct rgds_gl_dispatch *gl,unsigned unit,GLuint t){
     gl->ActiveTexture(GL_TEXTURE0+unit);gl->BindTexture(GL_TEXTURE_2D,t);
 }
+/* Caller installs GL_TEXTURE0 once per renderer-owned compose scope; no
+ * external GL call may change ActiveTexture between layers in that scope. */
+static inline void bind_active0(const struct rgds_gl_dispatch *gl,GLuint t){
+    gl->BindTexture(GL_TEXTURE_2D,t);
+}
 int rgds_compositor_open_programs(struct RgdsCompositor *c,
     const struct RgdsComposeServices *svc,GLuint *depth_program,
     GLuint (*shader)(GLenum,const char *),GLuint (*link_program)(GLuint,GLuint)){
@@ -157,7 +162,7 @@ static void compose_f(const struct RgdsComposeServices *svc,GLint loc,float valu
     if(loc>=0){svc->gl->Uniform1f(loc,value);svc->stats->compose_uniform_calls++;}
 }
 static void compose_layer(const struct RgdsComposeServices *svc,int h,DobraRect r,GLuint tex,int top_at_v0,GLint flip,int plain){
-    svc->gl->Viewport(r.x,h-r.y-r.h,r.w,r.h);bind(svc->gl,0,tex);
+    svc->gl->Viewport(r.x,h-r.y-r.h,r.w,r.h);bind_active0(svc->gl,tex);
     if(flip>=0)compose_i(svc,flip,top_at_v0);
     else svc->stats->compose_flip_skips++;
     svc->gl->DrawArrays(GL_TRIANGLES,0,3);
@@ -214,6 +219,7 @@ int rgds_compositor_draw(struct RgdsCompositor *c,const struct RgdsComposeServic
     const int upper_plain=plain&&!c->filter_mode&&!c->menu_visible;
     compose_use(svc,upper_plain?c->compose_plain:c->compose);
     svc->gl->BindVertexArray(c->cvao);svc->gl->BindSampler(0,0);
+    svc->gl->ActiveTexture(GL_TEXTURE0);
     if(!upper_plain){
         /* A filtered/dim upper remains the original shader. With a
          * distinct plain program there is no need to reset its state
@@ -264,6 +270,7 @@ int rgds_compositor_upper_to_fbo(struct RgdsCompositor *c,const struct RgdsCompo
     const int upper_plain=plain&&!c->filter_mode&&!c->menu_visible;
     compose_use(svc,upper_plain?c->compose_plain:c->compose);
     svc->gl->BindVertexArray(c->cvao);svc->gl->BindSampler(0,0);
+    svc->gl->ActiveTexture(GL_TEXTURE0);
     if(!upper_plain){
         compose_i(svc,c->compose_dim,c->menu_visible);
         compose_i(svc,c->compose_filter_mode,c->filter_mode);
@@ -289,10 +296,12 @@ int rgds_compositor_lower_to_fbo(struct RgdsCompositor *c,const struct RgdsCompo
     if(plain){
         compose_use(svc,c->compose_plain);svc->gl->BindVertexArray(c->cvao);
         svc->gl->BindSampler(0,0);
+        svc->gl->ActiveTexture(GL_TEXTURE0);
         compose_layer(svc,h,(DobraRect){0,0,w,h},c->bottom,1,c->compose_plain_flip,1);
     }else{
         compose_use(svc,c->compose);svc->gl->BindVertexArray(c->cvao);
         svc->gl->BindSampler(0,0);
+        svc->gl->ActiveTexture(GL_TEXTURE0);
         compose_i(svc,c->compose_dim,0);compose_i(svc,c->compose_filter_mode,0);
         compose_f(svc,c->compose_filter_intensity,0);
         compose_layer(svc,h,(DobraRect){0,0,w,h},c->bottom,1,c->compose_flip,0);
