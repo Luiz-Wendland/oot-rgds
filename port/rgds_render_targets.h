@@ -3,6 +3,34 @@
 #include "gfx_rgds_gles.h"
 #include "rgds_target_types.h"
 
+/* Phase III opt-in pass census hooks. Weak so host fixtures that build this
+ * owner alone remain link-compatible; the global is one load/branch when off.
+ * See port/p3_pass_census.h for schema, counters and D4 model disclaimer. */
+#if defined(__GNUC__)
+#define RGDS_P3_PASS_CENSUS_WEAK __attribute__((weak))
+#else
+#define RGDS_P3_PASS_CENSUS_WEAK
+#endif
+#ifndef RGDS_P3_PASS_CENSUS_GLOBAL_DEFINED
+#define RGDS_P3_PASS_CENSUS_GLOBAL_DEFINED 1
+int gRgdsP3PassCensusEnabled RGDS_P3_PASS_CENSUS_WEAK = 0;
+#endif
+void rgds_p3_pass_census_note_bind(unsigned target,unsigned fbo) RGDS_P3_PASS_CENSUS_WEAK;
+void rgds_p3_pass_census_note_clear(unsigned work_target) RGDS_P3_PASS_CENSUS_WEAK;
+void rgds_p3_pass_census_note_decal_request(void) RGDS_P3_PASS_CENSUS_WEAK;
+void rgds_p3_pass_census_note_decal_enter(int alias,int target_kind,
+    unsigned original_fbo,unsigned bound_fbo,unsigned width,unsigned height) RGDS_P3_PASS_CENSUS_WEAK;
+void rgds_p3_pass_census_note_decal_exit(void) RGDS_P3_PASS_CENSUS_WEAK;
+void rgds_p3_pass_census_note_depth_discard(unsigned width,unsigned height) RGDS_P3_PASS_CENSUS_WEAK;
+void rgds_p3_pass_census_note_read(unsigned bytes) RGDS_P3_PASS_CENSUS_WEAK;
+void rgds_p3_pass_census_note_preview_capture(unsigned bytes) RGDS_P3_PASS_CENSUS_WEAK;
+void rgds_p3_pass_census_note_canonical_opened(unsigned fbo,unsigned depth_fbo) RGDS_P3_PASS_CENSUS_WEAK;
+void rgds_p3_pass_census_note_upper_prepared(unsigned fbo,unsigned width,unsigned height) RGDS_P3_PASS_CENSUS_WEAK;
+void rgds_p3_pass_census_note_preview_opened(unsigned fbo) RGDS_P3_PASS_CENSUS_WEAK;
+void rgds_p3_pass_census_note_scanout_upper_opened(unsigned fbo,unsigned width,unsigned height) RGDS_P3_PASS_CENSUS_WEAK;
+void rgds_p3_pass_census_note_scanout_lower_opened(unsigned fbo,unsigned width,unsigned height) RGDS_P3_PASS_CENSUS_WEAK;
+static inline int rgds_target_p3pc_enabled(void){return gRgdsP3PassCensusEnabled!=0;}
+
 /* Context resources are distinct from record/canonical scheduling.
  * The preview borrows game memory until the renderer completes or
  * aborts the corresponding record. Upper presets never resize in place. */
@@ -65,6 +93,7 @@ static inline void rgds_target_bind(const struct RgdsTargetServices *svc,GLenum 
     svc->gl->BindFramebuffer(target,id);
     svc->stats->work.fbo_binds++;
     if(target==GL_READ_FRAMEBUFFER)svc->stats->work.fbo_read_binds++;
+    if(rgds_target_p3pc_enabled())rgds_p3_pass_census_note_bind((unsigned)target,(unsigned)id);
 }
 static inline void rgds_target_attach(const struct RgdsTargetServices *svc,GLenum target,GLenum attachment,GLenum textarget,GLuint texture,GLint level){
     svc->gl->FramebufferTexture2D(target,attachment,textarget,texture,level);

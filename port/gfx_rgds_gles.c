@@ -11,6 +11,7 @@
 #include "rgds_compositor.h"
 #include "rgds_render_targets.h"
 #include "record_trace_timing.h"
+#include "p3_pass_census.h"
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
@@ -65,6 +66,8 @@ static void forget_pending_canonical(void){
     if(s.canonical_pending){
         s.canonical_pending=0;s.depth_ready=s.depth_cached=0;
         s.stats.canonical_unneeded++;
+        if(rgds_p3_pass_census_enabled())
+            rgds_p3_pass_census_note_lazy(RGDS_P3_LAZY_UNNEEDED);
     }
 }
 static void replay_reset(int retain) {
@@ -243,6 +246,8 @@ static inline void work_read(GLint x,GLint y,GLsizei w,GLsizei h,GLenum format,G
 static void work_clear(enum RgdsWorkTarget target){
     gl.Clear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
     s.stats.work.pass_clears[target]++;
+    if(rgds_p3_pass_census_enabled())
+        rgds_p3_pass_census_note_clear((unsigned)target);
 }
 static inline void bind(unsigned unit,GLuint t){rgds_target_bind_texture(&target_services,unit,t);}
 static void init_tex(GLuint t,int w,int h,const void *data){rgds_target_init_texture(&target_services,t,w,h,data);}
@@ -329,7 +334,7 @@ static struct ShaderProgram *draw_program(struct ShaderProgram *p,int test,int w
  * samplers are independent traits, not proof of fragment invocations. */
 static void note_geometry(const struct ShaderProgram *p,int blending,
                           enum RgdsWorkTarget target,GLsizei count,
-                          int depthtest,int depthmask,const int *scissor){
+                          int depthtest,int depthmask,const int *scissor,int replay){
     uint32_t f=p->flags;
     int reject=!!(f&(SHADER_OPT_TEXTURE_EDGE|RGDS_SHADER_OPT_ALPHA_THRESHOLD|
         RGDS_SHADER_OPT_ALPHA_DITHER|RGDS_SHADER_OPT_COVERAGE32|
@@ -353,6 +358,9 @@ static void note_geometry(const struct ShaderProgram *p,int blending,
     w->material_draws[cls]++;w->material_triangles[cls]+=tris;
     if(natural_depth)w->early_depth_candidate_draws++;
     if(depthmask)w->depth_write_draws++;
+    if(rgds_p3_pass_census_enabled())
+        rgds_p3_pass_census_note_draw((unsigned)target,(unsigned)cls,
+            (unsigned)tris,(unsigned)replay);
     if(f&RGDS_SHADER_OPT_COVERAGE32)w->coverage_draws++;
     if(p->sampler_loc[0]>=0&&p->sampler_loc[1]>=0){
         w->dual_sampler_draws++;
@@ -380,7 +388,7 @@ static void note_geometry(const struct ShaderProgram *p,int blending,
     }
 }
 static void draw_geometry(const struct ShaderProgram *p,int blending,enum RgdsWorkTarget target,GLint first,GLsizei count,
-                          int depthtest,int depthmask,const int *scissor){
+                          int depthtest,int depthmask,const int *scissor,int replay){
     uint32_t flags=p->flags;
     int masked=depth_only_draw(flags,blending);
     /* GL_ZERO,GL_ONE preserves every destination RGBA component in the
@@ -390,7 +398,7 @@ static void draw_geometry(const struct ShaderProgram *p,int blending,enum RgdsWo
      * subsequent ordinary batches cannot inherit it. */
     if(masked)gl.ColorMask(GL_FALSE,GL_FALSE,GL_FALSE,GL_FALSE);
     gl.DrawArrays(GL_TRIANGLES,first,count);
-    note_geometry(p,blending,target,count,depthtest,depthmask,scissor);
+    note_geometry(p,blending,target,count,depthtest,depthmask,scissor,replay);
     if(masked){
         gl.ColorMask(GL_TRUE,GL_TRUE,GL_TRUE,GL_TRUE);
         s.stats.depth_only_draws++;s.stats.depth_only_triangles+=(uint64_t)count/3u;
@@ -506,7 +514,7 @@ static int prep_draw(const struct ShaderProgram **actual) {
 }
 
 static void drawn(size_t n){s.stats.draws++;s.stats.triangles+=n/3;s.frame_draws++;}
-static void draw(float *v,size_t len,size_t tris){if(!tris)return;if(!v||tris>(size_t)INT_MAX/3||tris>SIZE_MAX/39||len!=tris*3*13||len>PTRDIFF_MAX/sizeof(float)){fail("donor vertex stride/count mismatch");return;}const struct ShaderProgram *actual=NULL;if(!prep_draw(&actual)||!actual)return;gl.BindVertexArray(s.vao);gl.BindBuffer(GL_ARRAY_BUFFER,s.stream);gl.BufferData(GL_ARRAY_BUFFER,(GLsizeiptr)(len*sizeof(float)),v,GL_STREAM_DRAW);draw_geometry(actual,s.blend,RGDS_WORK_CANONICAL,0,(GLsizei)(tris*3),s.depthtest,s.depthmask,s.sc_on?s.sc:NULL);s.stats.streamed_bytes+=len*sizeof(float);drawn(tris*3);}
+static void draw(float *v,size_t len,size_t tris){if(!tris)return;if(!v||tris>(size_t)INT_MAX/3||tris>SIZE_MAX/39||len!=tris*3*13||len>PTRDIFF_MAX/sizeof(float)){fail("donor vertex stride/count mismatch");return;}const struct ShaderProgram *actual=NULL;if(!prep_draw(&actual)||!actual)return;gl.BindVertexArray(s.vao);gl.BindBuffer(GL_ARRAY_BUFFER,s.stream);gl.BufferData(GL_ARRAY_BUFFER,(GLsizeiptr)(len*sizeof(float)),v,GL_STREAM_DRAW);draw_geometry(actual,s.blend,RGDS_WORK_CANONICAL,0,(GLsizei)(tris*3),s.depthtest,s.depthmask,s.sc_on?s.sc:NULL,0);s.stats.streamed_bytes+=len*sizeof(float);drawn(tris*3);}
 static void start_impl(int replay,const struct UpperTarget *upper){
     if(!s.ready||s.frame){fail("invalid top frame lifetime");return;}
     end_decal_target();
@@ -526,7 +534,12 @@ static void start_impl(int replay,const struct UpperTarget *upper){
     }
     apply_depth();blend(s.blend);s.frame=1;s.frame_draws=0;
 }
-static void start(void){start_impl(0,NULL);}
+static void start(void){
+    if(!rec.recording&&s.ready&&!s.frame&&!s.error[0]&&rgds_p3_pass_census_enabled())
+        rgds_p3_pass_census_note_pass_begin(RGDS_P3_PASS_IMMEDIATE,0,0,
+            RGDS_P3_TGT_CANONICAL,RGDS_W,RGDS_H,0);
+    start_impl(0,NULL);
+}
 
 /* These entry points run on the context owner. Record failure is explicit:
  * never count a copied image or an incomplete record as a rendered pose. */
@@ -613,6 +626,8 @@ int rgds_gles_record_seal(void){
     s.frame=0;
     if(!check("seal donor replay")){rgds_gles_record_abort();return 0;}
     rgds_record_publish_sealed(&rec,&s.stats);
+    if(rgds_p3_pass_census_enabled())
+        rgds_p3_pass_census_note_record_sealed((unsigned)rec.nb,(unsigned)rec.nv);
     uint64_t seal_end=trace_active?record_trace_now():0;
     if(trace_active)record_trace_clear();
     struct RgdsRecordTraceTiming timing;
@@ -673,7 +688,7 @@ static int submit_replay_batch(const struct ReplayBatch *b,const struct ReplayBa
      * samplers in a diagnostic shader. Geometry and ordering stay fixed. */
     draw_geometry(b->program,b->blend,b->preview?RGDS_WORK_PREVIEW:
                   upper?RGDS_WORK_UPPER:RGDS_WORK_CANONICAL,
-                  (GLint)b->first,(GLsizei)b->count,b->depthtest,b->depthmask,b->sc_on?b->sc:NULL);
+                  (GLint)b->first,(GLsizei)b->count,b->depthtest,b->depthmask,b->sc_on?b->sc:NULL,1);
     return 1;
 }
 static void report_logo_pixels(const uint8_t *before,const uint8_t *model,const uint8_t *final){
@@ -712,16 +727,22 @@ static int elide_replay_batch(const struct ReplayBatch *b,const struct ReplayBat
     if(b->skip_reason==SKIP_EMPTY_SCISSOR){
         s.stats.work.empty_scissor_draws_elided++;
         s.stats.work.empty_scissor_triangles_elided+=b->count/3u;
+        if(rgds_p3_pass_census_enabled())
+            rgds_p3_pass_census_note_elide(1,b->count/3u);
         return 1;
     }
     if(b->skip_reason==SKIP_CONST_ALPHA){
         s.stats.work.const_alpha_draws_elided++;
         s.stats.work.const_alpha_triangles_elided+=b->count/3u;
+        if(rgds_p3_pass_census_enabled())
+            rgds_p3_pass_census_note_elide(2,b->count/3u);
         return 1;
     }
     if(RGDS_P2_ELIDE_NO_EFFECT&&!b->depthmask&&depth_only_draw(b->program->flags,b->blend)){
         s.stats.elided_no_effect_draws++;
         s.stats.elided_no_effect_triangles+=b->count/3u;
+        if(rgds_p3_pass_census_enabled())
+            rgds_p3_pass_census_note_elide(3,b->count/3u);
         return 1;
     }
     return 0;
@@ -737,6 +758,18 @@ static int draw_recorded_impl(unsigned pose,int hidden){
     if(pose==3)s.canonical_force=0;
     const struct UpperTarget *upper=pose==3&&!lazy?NULL:selected;
     enum GpuProbe mode=upper_probe(upper);
+    if(rgds_p3_pass_census_enabled()){
+        rgds_p3_pass_census_note_pose(pose,(unsigned)hidden);
+        unsigned kind=pose==1?RGDS_P3_PASS_POSE_1:
+            pose==2?RGDS_P3_PASS_POSE_2:
+            hidden?RGDS_P3_PASS_HIDDEN_CANONICAL:
+            lazy?RGDS_P3_PASS_POSE_3_UPPER_LAZY:RGDS_P3_PASS_POSE_3_CANONICAL;
+        unsigned role=upper?RGDS_P3_TGT_UPPER:RGDS_P3_TGT_CANONICAL;
+        unsigned w=upper?(unsigned)upper->width:RGDS_W;
+        unsigned h=upper?(unsigned)upper->height:RGDS_H;
+        rgds_p3_pass_census_note_pass_begin(kind,(unsigned)pose,(unsigned)hidden,
+            role,w,h,(unsigned)lazy);
+    }
     start_impl(1,upper);
     s.canonical=(pose==3);
     gl.BindVertexArray(rec.vao);
@@ -759,6 +792,9 @@ static int draw_recorded_impl(unsigned pose,int hidden){
             target=b->preview;prev=NULL;
             if(RGDS_P2_SCOPED_REPLAY)memset(&scope,0,sizeof scope);
             if(target&&!preview_drawn){
+                if(rgds_p3_pass_census_enabled())
+                    rgds_p3_pass_census_note_pass_begin(RGDS_P3_PASS_PREVIEW,
+                        (unsigned)pose,0,RGDS_P3_TGT_PREVIEW,RGDS_W,RGDS_H,0);
                 if(!preview_open()){free(probe);s.frame=0;return 0;}
                 work_bind_fbo(GL_FRAMEBUFFER,targets.preview.fbo);
                 gl.Disable(GL_SCISSOR_TEST);gl.DepthMask(GL_TRUE);
@@ -801,6 +837,10 @@ static int draw_recorded_impl(unsigned pose,int hidden){
          * Replay the same current pose at the presentation resolution. */
         upper=selected;
         mode=upper_probe(upper);
+        if(rgds_p3_pass_census_enabled())
+            rgds_p3_pass_census_note_pass_begin(RGDS_P3_PASS_POSE_3_UPPER_EAGER,
+                (unsigned)pose,0,RGDS_P3_TGT_UPPER,
+                (unsigned)upper->width,(unsigned)upper->height,0);
         work_bind_fbo(GL_FRAMEBUFFER,upper->fbo);
         gl.Disable(GL_SCISSOR_TEST);gl.DepthMask(GL_TRUE);
         work_clear(RGDS_WORK_UPPER);
@@ -829,6 +869,8 @@ static int draw_recorded_impl(unsigned pose,int hidden){
     if(lazy){
         s.canonical_pending=1;s.canonical_dither_epoch=s.dither_epoch;
         s.canonical_dither_disabled=s.dither_disabled;s.stats.canonical_deferred++;
+        if(rgds_p3_pass_census_enabled())
+            rgds_p3_pass_census_note_lazy(RGDS_P3_LAZY_DEFERRED);
     }
     /* Hidden canonicals are still real 320x240 draws, but are not
      * presentation work. Preserve the last available upper texture for
@@ -877,6 +919,9 @@ static int ensure_canonical(void){
     for(unsigned i=0;i<sizeof caps/sizeof caps[0];i++)enabled[i]=gl.IsEnabled(caps[i]);
     unsigned epoch=s.dither_epoch;int disabled=s.dither_disabled;
     s.dither_epoch=s.canonical_dither_epoch;s.dither_disabled=s.canonical_dither_disabled;
+    if(rgds_p3_pass_census_enabled())
+        rgds_p3_pass_census_note_pass_begin(RGDS_P3_PASS_LAZY_CANONICAL,3,0,
+            RGDS_P3_TGT_CANONICAL,RGDS_W,RGDS_H,0);
     work_bind_fbo(GL_FRAMEBUFFER,targets.fbo);gl.BindVertexArray(rec.vao);
     if(RGDS_P2_DEPTH_ONLY)gl.ColorMask(GL_TRUE,GL_TRUE,GL_TRUE,GL_TRUE);
     gl.Disable(GL_SCISSOR_TEST);gl.DepthMask(GL_TRUE);
@@ -912,12 +957,19 @@ static int ensure_canonical(void){
         return fail("deferred canonical replay failed");
     }
     s.stats.canonical_materialized++;
+    if(rgds_p3_pass_census_enabled())
+        rgds_p3_pass_census_note_lazy(RGDS_P3_LAZY_MATERIALIZED);
     return 1;
 }
 
 static void api_init(void){if(!s.ready)fail("platform must create GLES context and call rgds_gles_open first");}
 struct GfxRenderingAPI gfx_rgds_gles_api={z01,unload,load,new_shader,lookup,shader_info,constants,new_texture,select_tile,upload,sampler,depth_test,depth_mask,decal,viewport,scissor,blend,draw,api_init,start};
-int rgds_gles_finish_top(void){end_decal_target();if(!s.frame||!s.frame_draws)return fail("top frame has no draw");s.frame=0;if(!check("top finish"))return 0;s.depth_ready=s.canonical;s.stats.top_frames++;return 1;}
+int rgds_gles_finish_top(void){end_decal_target();if(!s.frame||!s.frame_draws)return fail("top frame has no draw");s.frame=0;if(!check("top finish"))return 0;s.depth_ready=s.canonical;s.stats.top_frames++;
+    if(rgds_p3_pass_census_enabled()){
+        rgds_p3_pass_census_note_pass_end();
+        rgds_p3_pass_census_note_frame_finished();
+    }
+    return 1;}
 int rgds_gles_read_top(int x,int y,uint8_t rgba[4]){if(!s.ready||x<0||x>=RGDS_W||y<0||y>=RGDS_H||!rgba||!ensure_canonical())return 0;return read_rgba_target(targets.fbo,x,y,1,1,rgba,"readback");}
 int rgds_gles_debug_capture_top(uint8_t *rgba,size_t bytes){
     if(!s.ready||s.frame||!s.depth_ready||s.error[0]||!rgba||
@@ -1134,7 +1186,9 @@ int rgds_gles_probe_top(void){
     targets.present_top=targets.top;
     return check("display probe");
 }
-int rgds_gles_open(RgdsGetProc get){if(s.ready||!get)return 0;memset(&s,0,sizeof s);const char *record_trace=getenv("RGDS_INPUT_TRACE");s.record_trace_enabled=record_trace&&strcmp(record_trace,"1")==0;memset(&shaders,0,sizeof shaders);memset(&targets,0,sizeof targets);memset(&compositor,0,sizeof compositor);memset(&textures,0,sizeof textures);rgds_textures_reset_selection(&textures);s.dither_mode=3;
+int rgds_gles_open(RgdsGetProc get){if(s.ready||!get)return 0;memset(&s,0,sizeof s);
+    if(rgds_p3_pass_census_init)rgds_p3_pass_census_init();
+    const char *record_trace=getenv("RGDS_INPUT_TRACE");s.record_trace_enabled=record_trace&&strcmp(record_trace,"1")==0;memset(&shaders,0,sizeof shaders);memset(&targets,0,sizeof targets);memset(&compositor,0,sizeof compositor);memset(&textures,0,sizeof textures);rgds_textures_reset_selection(&textures);s.dither_mode=3;
 #define LOAD(ret,name,args) do{void *p=get("gl" #name);if(!p)return fail("missing GLES function gl%s",#name);_Static_assert(sizeof p==sizeof gl.name,"proc pointer ABI");memcpy(&gl.name,&p,sizeof p);}while(0);
 RGDS_GL_FUNCTIONS(LOAD)
 #undef LOAD
@@ -1212,4 +1266,5 @@ void rgds_gles_close(void){
     s.shader_exact=0;
     s.vs=s.stream=s.vao=0;
     s.current=NULL;s.frame=s.depth_ready=s.depth_cached=s.depth_requested=0;
+    if(rgds_p3_pass_census_shutdown)rgds_p3_pass_census_shutdown();
 }

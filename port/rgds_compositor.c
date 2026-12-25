@@ -4,6 +4,28 @@
 #include <stdlib.h>
 #include <string.h>
 
+/* Phase III opt-in pass census hooks (see port/p3_pass_census.h). Weak so
+ * standalone compositor fixtures remain link-compatible; one global load/
+ * branch when disabled. No GL query, sync or timer is added here. */
+#if defined(__GNUC__)
+#define P3PC_WEAK __attribute__((weak))
+#else
+#define P3PC_WEAK
+#endif
+#ifndef RGDS_P3_PASS_CENSUS_GLOBAL_DEFINED
+#define RGDS_P3_PASS_CENSUS_GLOBAL_DEFINED 1
+int gRgdsP3PassCensusEnabled P3PC_WEAK = 0;
+#endif
+void rgds_p3_pass_census_note_bind(unsigned target,unsigned fbo) P3PC_WEAK;
+void rgds_p3_pass_census_note_compose_begin(unsigned kind,unsigned width,unsigned height) P3PC_WEAK;
+void rgds_p3_pass_census_note_compose_clear(int clear_path,int full_overwrite,
+    unsigned width,unsigned height) P3PC_WEAK;
+void rgds_p3_pass_census_note_compose_layer(int plain,unsigned width,unsigned height) P3PC_WEAK;
+void rgds_p3_pass_census_note_compose_overlay(unsigned width,unsigned height) P3PC_WEAK;
+void rgds_p3_pass_census_note_compose_end(void) P3PC_WEAK;
+void rgds_p3_pass_census_note_bottom_upload(unsigned bytes,unsigned partial,
+    unsigned unchanged) P3PC_WEAK;
+static inline int p3pc_enabled(void){return gRgdsP3PassCensusEnabled!=0;}
 static inline void bind(const struct rgds_gl_dispatch *gl,unsigned unit,GLuint t){
     gl->ActiveTexture(GL_TEXTURE0+unit);gl->BindTexture(GL_TEXTURE_2D,t);
 }
@@ -99,7 +121,9 @@ int rgds_compositor_bottom(struct RgdsCompositor *c,const struct RgdsComposeServ
             c->bottom_shadow+(size_t)first*stride,stride))first++;
         if(first==end){
             if(!svc->check("bottom unchanged"))return 0;
-            svc->stats->bottom_unchanged++;return 1;
+            svc->stats->bottom_unchanged++;
+            if(p3pc_enabled())rgds_p3_pass_census_note_bottom_upload(0,0,1);
+            return 1;
         }
         while(end>first+1&&!memcmp(rgba+(size_t)(end-1)*stride,
             c->bottom_shadow+(size_t)(end-1)*stride,stride))end--;
@@ -114,7 +138,9 @@ int rgds_compositor_bottom(struct RgdsCompositor *c,const struct RgdsComposeServ
         c->bottom_shadow_valid=1;
     }
     svc->stats->bottom_uploads++;svc->stats->bottom_upload_bytes+=bytes;
-    if(first||end!=RGDS_H)svc->stats->bottom_partial_uploads++;
+    unsigned partial=first||end!=RGDS_H;
+    if(partial)svc->stats->bottom_partial_uploads++;
+    if(p3pc_enabled())rgds_p3_pass_census_note_bottom_upload((unsigned)bytes,partial,0);
     return 1;
 }
 /* Dobra coordinates are top-left, GLES viewports bottom-left. The
@@ -137,6 +163,7 @@ static void compose_layer(const struct RgdsComposeServices *svc,int h,DobraRect 
     svc->gl->DrawArrays(GL_TRIANGLES,0,3);
     if(plain)svc->stats->compose_plain_layers++;
     else svc->stats->compose_effect_layers++;
+    if(p3pc_enabled())rgds_p3_pass_census_note_compose_layer(plain,(unsigned)r.w,(unsigned)r.h);
 }
 /* Full-height adjacent rectangles, no bars or uncovered pixels.
  * Drawable dimensions come from SDL_GL_GetDrawableSize in production.
@@ -162,7 +189,10 @@ int rgds_compositor_draw(struct RgdsCompositor *c,const struct RgdsComposeServic
     DobraLayer upper={top,RGDS_W,RGDS_H,0},lower={c->bottom,RGDS_W,RGDS_H,0};
     if(w<4||h<8||!dobra_layout(w,h,w,h/2,&upper,&lower,&l))
         return svc->fail("invalid composition");
-    svc->gl->BindFramebuffer(GL_FRAMEBUFFER,0);svc->stats->work.fbo_binds++;svc->gl->Disable(GL_DEPTH_TEST);svc->gl->Disable(GL_SCISSOR_TEST);
+    if(p3pc_enabled())rgds_p3_pass_census_note_compose_begin(0,(unsigned)w,(unsigned)h);
+    svc->gl->BindFramebuffer(GL_FRAMEBUFFER,0);svc->stats->work.fbo_binds++;
+    if(p3pc_enabled())rgds_p3_pass_census_note_bind((unsigned)GL_FRAMEBUFFER,0);
+    svc->gl->Disable(GL_DEPTH_TEST);svc->gl->Disable(GL_SCISSOR_TEST);
     svc->gl->Disable(GL_BLEND);svc->gl->Disable(GL_POLYGON_OFFSET_FILL);
     /* Clear/invalidate ignores the viewport with scissor disabled.
      * Both layers and the overlay install their own viewports. */
@@ -174,9 +204,11 @@ int rgds_compositor_draw(struct RgdsCompositor *c,const struct RgdsComposeServic
         const GLenum old=GL_COLOR;
         svc->gl->InvalidateFramebuffer(GL_FRAMEBUFFER,1,&old);
         svc->stats->compose_full_overwrites++;
+        if(p3pc_enabled())rgds_p3_pass_census_note_compose_clear(0,1,(unsigned)w,(unsigned)h);
     }else{
         svc->gl->Clear(GL_COLOR_BUFFER_BIT);
         svc->stats->compose_clears++;
+        if(p3pc_enabled())rgds_p3_pass_census_note_compose_clear(1,0,(unsigned)w,(unsigned)h);
     }
     const int plain=RGDS_P2_COMPOSE_PLAIN&&c->compose_plain!=0;
     const int upper_plain=plain&&!c->filter_mode&&!c->menu_visible;
@@ -202,24 +234,32 @@ int rgds_compositor_draw(struct RgdsCompositor *c,const struct RgdsComposeServic
     /* The opaque overlay uses the unfiltered compositor and sets flip=1
      * if it draws. It never changes the program/VAO/sampler or FBO. */
     int overlay=rgds_perf_overlay_compose(svc->gl,h,l.upper.x,l.upper.y,l.upper.w,l.upper.h,flip);
-    if(overlay)svc->stats->compose_uniform_calls++;
+    if(overlay){
+        svc->stats->compose_uniform_calls++;
+        if(p3pc_enabled())
+            rgds_p3_pass_census_note_compose_overlay((unsigned)l.upper.w,(unsigned)l.upper.h);
+    }
     compose_layer(svc,h,l.lower,c->bottom,1,(RGDS_P2_COMPOSE_STATE&&overlay)?-1:flip,plain);
+    if(p3pc_enabled())rgds_p3_pass_census_note_compose_end();
     return 1;
 }
 
-static int scanout_prepare(const struct RgdsComposeServices *svc,GLuint fbo,int w,int h){
+static int scanout_prepare(const struct RgdsComposeServices *svc,GLuint fbo,int w,int h,int kind){
     if(!svc||!svc->gl||!fbo||w<=0||h<=0)return svc->fail("invalid scanout composition");
+    if(p3pc_enabled())rgds_p3_pass_census_note_compose_begin((unsigned)kind,(unsigned)w,(unsigned)h);
     svc->gl->BindFramebuffer(GL_FRAMEBUFFER,fbo);svc->stats->work.fbo_binds++;
+    if(p3pc_enabled())rgds_p3_pass_census_note_bind((unsigned)GL_FRAMEBUFFER,(unsigned)fbo);
     svc->gl->Disable(GL_DEPTH_TEST);svc->gl->Disable(GL_SCISSOR_TEST);
     svc->gl->Disable(GL_BLEND);svc->gl->Disable(GL_POLYGON_OFFSET_FILL);
     const GLenum att=GL_COLOR_ATTACHMENT0;
     svc->gl->InvalidateFramebuffer(GL_FRAMEBUFFER,1,&att);
     svc->stats->compose_full_overwrites++;
+    if(p3pc_enabled())rgds_p3_pass_census_note_compose_clear(0,1,(unsigned)w,(unsigned)h);
     return 1;
 }
 int rgds_compositor_upper_to_fbo(struct RgdsCompositor *c,const struct RgdsComposeServices *svc,
                                  GLuint top,GLuint fbo,int w,int h,int with_overlay){
-    if(!c||!scanout_prepare(svc,fbo,w,h))return 0;
+    if(!c||!scanout_prepare(svc,fbo,w,h,1))return 0;
     const int plain=RGDS_P2_COMPOSE_PLAIN&&c->compose_plain!=0;
     const int upper_plain=plain&&!c->filter_mode&&!c->menu_visible;
     compose_use(svc,upper_plain?c->compose_plain:c->compose);
@@ -234,13 +274,17 @@ int rgds_compositor_upper_to_fbo(struct RgdsCompositor *c,const struct RgdsCompo
     if(with_overlay){
         GLint flip=plain?c->compose_plain_flip:c->compose_flip;
         int overlay=rgds_perf_overlay_compose(svc->gl,h,0,0,w,h,flip);
-        if(overlay)svc->stats->compose_uniform_calls++;
+        if(overlay){
+            svc->stats->compose_uniform_calls++;
+            if(p3pc_enabled())rgds_p3_pass_census_note_compose_overlay((unsigned)w,(unsigned)h);
+        }
     }
+    if(p3pc_enabled())rgds_p3_pass_census_note_compose_end();
     return 1;
 }
 int rgds_compositor_lower_to_fbo(struct RgdsCompositor *c,const struct RgdsComposeServices *svc,
                                  GLuint fbo,int w,int h){
-    if(!c||!scanout_prepare(svc,fbo,w,h))return 0;
+    if(!c||!scanout_prepare(svc,fbo,w,h,2))return 0;
     const int plain=RGDS_P2_COMPOSE_PLAIN&&c->compose_plain!=0;
     if(plain){
         compose_use(svc,c->compose_plain);svc->gl->BindVertexArray(c->cvao);
@@ -253,5 +297,6 @@ int rgds_compositor_lower_to_fbo(struct RgdsCompositor *c,const struct RgdsCompo
         compose_f(svc,c->compose_filter_intensity,0);
         compose_layer(svc,h,(DobraRect){0,0,w,h},c->bottom,1,c->compose_flip,0);
     }
+    if(p3pc_enabled())rgds_p3_pass_census_note_compose_end();
     return 1;
 }

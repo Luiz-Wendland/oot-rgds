@@ -8,6 +8,7 @@
 #include "banana_platform.h"
 #include "banana_audio_signal.h"
 #include "perf_overlay.h"
+#include "p3_pass_census.h"
 #include <stdio.h>
 #include <stdlib.h>
 
@@ -21,6 +22,7 @@ static struct RgdsRenderStats report_render;
 static struct RgdsBatchCensus report_batch_census;
 static struct RgdsPoseHostStats report_pose_host;
 static struct RgdsPanelStats report_panel;
+static struct RgdsP3PassCensus report_pass_census;
 static int telemetry_checked,telemetry_value;
 int rgds_p3_telemetry_enabled(void){
     if(!telemetry_checked){
@@ -156,6 +158,39 @@ static void report_stall(const struct RgdsFrameClock *clock,const char *phase,st
     *s=(struct RgdsStallSpan){0};
 }
 
+/* Optional Phase III pass/target census delta at the existing 100-update
+ * report window. Disabled by default; no new logs when off. Counters are
+ * observed call counts; model_bytes_d4 is a D4 uncompressed model, not a
+ * hardware measurement. */
+static void report_p3_pass_census(uint64_t end_tick){
+    if(!rgds_p3_pass_census_enabled()||!rgds_p3_pass_census_snapshot)return;
+    struct RgdsP3PassCensus cur;
+    if(!rgds_p3_pass_census_snapshot(&cur))return;
+    if(cur.passes_total<report_pass_census.passes_total)
+        memset(&report_pass_census,0,sizeof report_pass_census);
+    const struct RgdsP3PassCensus *p=&report_pass_census;
+#define PD(f) (unsigned long long)(cur.f-p->f)
+    uint64_t model=cur.model_pass_color_attachment_bytes_d4-p->model_pass_color_attachment_bytes_d4+
+        cur.model_pass_depth_attachment_bytes_d4-p->model_pass_depth_attachment_bytes_d4+
+        cur.model_geometry_clear_bytes_d4-p->model_geometry_clear_bytes_d4+
+        cur.model_depth_discard_avoided_bytes_d4-p->model_depth_discard_avoided_bytes_d4+
+        cur.model_compose_layer_write_bytes_d4-p->model_compose_layer_write_bytes_d4+
+        cur.model_compose_clear_bytes_d4-p->model_compose_clear_bytes_d4;
+    fprintf(stderr,"[p3-pass-census] end_tick=%llu schema=1 passes=%llu canonical=%llu upper=%llu upper_eager=%llu upper_lazy=%llu preview=%llu lazy_canonical=%llu hidden_canonical=%llu compose=%llu scanout_upper=%llu scanout_lower=%llu fbo_binds=%llu fbo_transitions=%llu fbo_redundant=%llu decal_entries=%llu decal_exits=%llu depth_discards=%llu compose_clears=%llu compose_full_overwrites=%llu compose_layers=%llu plain_layers=%llu effect_layers=%llu bottom_uploads=%llu bottom_bytes=%llu lazy_deferred=%llu lazy_materialized=%llu draws=%llu triangles=%llu model_bytes_d4=%llu\n",
+        (unsigned long long)end_tick,
+        PD(passes_total),PD(canonical_passes),PD(upper_passes),PD(upper_eager_passes),
+        PD(upper_lazy_passes),PD(preview_passes),PD(lazy_canonical_passes),
+        PD(hidden_canonical_passes),PD(compose_passes),PD(compose_scanout_upper_passes),
+        PD(compose_scanout_lower_passes),PD(fbo_binds),PD(fbo_transitions),
+        PD(fbo_redundant_binds),PD(decal_entries),PD(decal_exits),PD(depth_discards),
+        PD(compose_clears),PD(compose_full_overwrites),PD(compose_layers),
+        PD(compose_plain_layers),PD(compose_effect_layers),PD(bottom_uploads),
+        PD(bottom_upload_bytes),PD(lazy_deferred),PD(lazy_materialized),PD(draws),
+        PD(triangles),(unsigned long long)model);
+#undef PD
+    report_pass_census=cur;
+}
+
 void rgds_runtime_report_update(struct RgdsFrameClock *clock,struct RgdsRuntimeAudio *a,
                                 unsigned audio_tasks,uint32_t underruns,uint32_t drops){
     rgds_perf_overlay_set_audio(underruns,drops);
@@ -188,6 +223,7 @@ void rgds_runtime_report_update(struct RgdsFrameClock *clock,struct RgdsRuntimeA
         struct RgdsFrameTiming t=clock->timing;
         struct RgdsRenderStats rs=rgds_gles_stats();
         report_p2_work(clock,at,nd,ns,&t,&rs);
+        report_p3_pass_census(clock->logic_updates);
         struct RgdsBatchCensus census;
         if(rgds_gles_batch_census(&census)){
             rgds_batch_census_log(stderr,"p6-batch-census",clock->logic_updates,&census,&report_batch_census);

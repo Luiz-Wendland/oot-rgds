@@ -21,6 +21,7 @@ int rgds_targets_open_canonical(struct RgdsRenderTargets *t,const struct RgdsTar
     rgds_target_attach(svc,GL_FRAMEBUFFER,GL_COLOR_ATTACHMENT0,GL_TEXTURE_2D,t->depth_rgba,0);
     if(rgds_target_check_fbo(svc,GL_FRAMEBUFFER)!=GL_FRAMEBUFFER_COMPLETE)return svc->fail("incomplete depth snapshot target");
     rgds_target_bind(svc,GL_FRAMEBUFFER,t->fbo);
+    if(rgds_target_p3pc_enabled())rgds_p3_pass_census_note_canonical_opened(t->fbo,t->depth_fbo);
     return 1;
 }
 static void free_upper_target(const struct RgdsTargetServices *svc,struct UpperTarget *target){
@@ -88,7 +89,9 @@ restore:;
     GLenum restore_error=svc->gl->GetError();
     if(drained&&restore_error==GL_NO_ERROR&&status==GL_FRAMEBUFFER_COMPLETE&&error==GL_NO_ERROR&&
        pending.fbo&&pending.color&&pending.depth){
-        *target=pending;return 1;
+        *target=pending;
+        if(rgds_target_p3pc_enabled())rgds_p3_pass_census_note_upper_prepared(pending.fbo,(unsigned)width,(unsigned)height);
+        return 1;
     }
     free_upper_target(svc,&pending);
     if(!drained||restore_error!=GL_NO_ERROR||svc->gl->GetError()!=GL_NO_ERROR)
@@ -153,6 +156,8 @@ int rgds_targets_open_scanout_upper(struct RgdsRenderTargets *t,const struct Rgd
     }
     t->scanout_depth=depth;
     t->scanout_upper_count=count;
+    if(rgds_target_p3pc_enabled())for(int i=0;i<count;i++)
+        rgds_p3_pass_census_note_scanout_upper_opened(t->scanout_upper[i].fbo,(unsigned)width,(unsigned)height);
     return 1;
 }
 int rgds_targets_open_scanout_lower(struct RgdsRenderTargets *t,const struct RgdsTargetServices *svc,
@@ -181,6 +186,8 @@ int rgds_targets_open_scanout_lower(struct RgdsRenderTargets *t,const struct Rgd
         t->scanout_lower[i]=l;
     }
     t->scanout_lower_count=count;
+    if(rgds_target_p3pc_enabled())for(int i=0;i<count;i++)
+        rgds_p3_pass_census_note_scanout_lower_opened(t->scanout_lower[i].fbo,(unsigned)width,(unsigned)height);
     return 1;
 }
 int rgds_targets_select_scanout_upper(struct RgdsRenderTargets *t,int slot){
@@ -213,6 +220,7 @@ void rgds_targets_end_decal(struct RgdsRenderTargets *t,const struct RgdsTargetS
     rgds_target_bind(svc,GL_FRAMEBUFFER,t->decal_original);
     rgds_target_bind_texture(svc,2,0);svc->gl->BindSampler(2,0);svc->gl->ActiveTexture(GL_TEXTURE0);
     t->decal_active=0;svc->stats->decal_target_exits++;
+    if(rgds_target_p3pc_enabled())rgds_p3_pass_census_note_decal_exit();
 }
 /* Only upper presentation depth dies at the end of an entire pass.
  * Each subsequent upper pass clears depth before drawing. DEC may sample
@@ -225,15 +233,20 @@ void rgds_targets_discard_upper_depth(const struct RgdsRenderTargets *t,const st
         const GLenum dead=GL_DEPTH_ATTACHMENT;
         svc->gl->InvalidateFramebuffer(GL_FRAMEBUFFER,1,&dead);
         svc->stats->upper_depth_discards++;
+        if(rgds_target_p3pc_enabled())
+            rgds_p3_pass_census_note_depth_discard((unsigned)upper->width,(unsigned)upper->height);
     }
 }
 int rgds_targets_select_decal(struct RgdsRenderTargets *t,const struct RgdsTargetServices *svc,uint32_t flags,const struct UpperTarget *upper,int is_preview,GLuint sampler){
     if(!(flags&RGDS_SHADER_OPT_DECAL_COMPARE)){rgds_targets_end_decal(t,svc);return 1;}
+    int p3pc=rgds_target_p3pc_enabled();
+    if(p3pc)rgds_p3_pass_census_note_decal_request();
     GLuint color=is_preview?t->preview.color:upper?upper->color:t->top;
     GLuint depth=is_preview?t->preview.depth:upper?upper->depth:t->depth;
     GLuint original=is_preview?t->preview.fbo:upper?upper->fbo:t->fbo;
     if(t->decal_active&&t->decal_original==original)return 1;
     rgds_targets_end_decal(t,svc);
+    int alias_used=0;GLuint bound=0;
     if(RGDS_P2_DECAL_ALIASES){
         /* UpperTarget pointers always refer to the three fixed slots.
          * Each slot's images are created once and never resized in
@@ -263,6 +276,7 @@ int rgds_targets_select_decal(struct RgdsRenderTargets *t,const struct RgdsTarge
             }
             t->decal_aliases[slot]=alias;svc->stats->decal_alias_creates++;
         }else rgds_target_bind(svc,GL_FRAMEBUFFER,alias);
+        alias_used=1;bound=alias;
     }else{
         if(!t->decal_fbo)svc->gl->GenFramebuffers(1,&t->decal_fbo);
         if(!t->decal_fbo)return svc->fail("decal color-only framebuffer allocation");
@@ -276,12 +290,18 @@ int rgds_targets_select_decal(struct RgdsRenderTargets *t,const struct RgdsTarge
             }
             t->decal_color=color;
         }
+        bound=t->decal_fbo;
     }
     /* Upper D24 storage has no mip chain; use an existing complete
      * nearest/clamp sampler independently of the texture defaults. */
     rgds_target_bind_texture(svc,2,depth);svc->gl->BindSampler(2,sampler);svc->gl->ActiveTexture(GL_TEXTURE0);
     t->decal_original=original;t->decal_active=1;svc->stats->decal_target_entries++;
-    return svc->check("decal color-only target");
+    int ok=svc->check("decal color-only target");
+    if(ok&&p3pc)rgds_p3_pass_census_note_decal_enter(alias_used,
+        is_preview?1:upper?2:0,original,bound,
+        (unsigned)(is_preview?RGDS_W:upper?upper->width:RGDS_W),
+        (unsigned)(is_preview?RGDS_H:upper?upper->height:RGDS_H));
+    return ok;
 }
 
 int rgds_targets_open_preview(struct RgdsRenderTargets *t,const struct RgdsTargetServices *svc){
@@ -295,7 +315,9 @@ int rgds_targets_open_preview(struct RgdsRenderTargets *t,const struct RgdsTarge
     rgds_target_attach(svc,GL_FRAMEBUFFER,GL_COLOR_ATTACHMENT0,GL_TEXTURE_2D,t->preview.color,0);
     rgds_target_attach(svc,GL_FRAMEBUFFER,GL_DEPTH_ATTACHMENT,GL_TEXTURE_2D,t->preview.depth,0);
     if(rgds_target_check_fbo(svc,GL_FRAMEBUFFER)!=GL_FRAMEBUFFER_COMPLETE)return svc->fail("incomplete equipment preview target");
-    return svc->check("equipment preview allocation");
+    if(!svc->check("equipment preview allocation"))return 0;
+    if(rgds_target_p3pc_enabled())rgds_p3_pass_census_note_preview_opened(t->preview.fbo);
+    return 1;
 }
 /* GLES3 permits separate READ and DRAW framebuffer bindings. Save
  * both across capture/readback, including the color-only DEC target.
@@ -313,7 +335,12 @@ int rgds_targets_read_rgba(const struct RgdsTargetServices *svc,GLuint fbo,int x
         rgds_target_bind(svc,GL_DRAW_FRAMEBUFFER,(GLuint)draw_fb);
         rgds_target_bind(svc,GL_READ_FRAMEBUFFER,(GLuint)read_fb);
     }
-    return svc->check(label);
+    int ok=svc->check(label);
+    if(ok&&rgds_target_p3pc_enabled()&&w>0&&h>0){
+        uint64_t bytes=(uint64_t)w*(uint64_t)h*4u;
+        if(bytes<=0xffffffffu)rgds_p3_pass_census_note_read((unsigned)bytes);
+    }
+    return ok;
 }
 int rgds_targets_capture_preview(struct RgdsRenderTargets *t,const struct RgdsTargetServices *svc){
     static uint8_t rgba[PREVIEW_W*PREVIEW_H*4];
@@ -325,6 +352,8 @@ int rgds_targets_capture_preview(struct RgdsRenderTargets *t,const struct RgdsTa
         out[(y*PREVIEW_W+x)^3u]=(uint16_t)(((q[0]>>3)<<11)|((q[1]>>3)<<6)|((q[2]>>3)<<1)|1);
     }
     t->preview.complete=1;svc->stats->preview_readbacks++;
+    if(rgds_target_p3pc_enabled())
+        rgds_p3_pass_census_note_preview_capture(PREVIEW_W*PREVIEW_H*4u);
     return 1;
 }
 
