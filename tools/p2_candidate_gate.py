@@ -19,6 +19,16 @@ def require(ok,message):
 def digest(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
+def check_p6_defaults(vertices,renderer,native_build,launcher):
+    require(re.findall(r"^#define RGDS_P6_VERTEX_PACK (\d+)$",vertices,re.M)==["0"],
+            "P6 vertex pack must remain the reference default")
+    require('getenv("RGDS_P6_BATCH_CENSUS")' in renderer and
+            'rec.census_enabled=census&&strcmp(census,"1")==0;' in renderer,
+            "P6 batch census must remain explicit opt-in")
+    for name in ("RGDS_P6_VERTEX_PACK","RGDS_P6_BATCH_CENSUS"):
+        require(name not in native_build and name not in launcher,
+                "experimental P6 policy injected into production build/launcher: "+name)
+
 def load_manifest():
     data=json.loads(MANIFEST.read_text())
     rows=data["compile_switches"]
@@ -39,7 +49,7 @@ def load_manifest():
     opt=re.search(r"^OPT := (.*)$",build,re.M)
     require(opt and "-O2" in opt[1].split() and not any(x in opt[1] for x in ("-O3","-flto","-ffast-math","-Ofast","-march=native")),"unsafe optimization profile")
     renderer=(ROOT/"port/gfx_rgds_gles.c").read_text()
-    require('getenv("RGDS_P2_EXPERIMENTAL_RETIRED_POOL")' in renderer and 'rec.pool_enabled=pool&&strcmp(pool,"1")==0;' in renderer,"retired pool no longer explicit opt-in")
+    require('getenv("RGDS_P2_EXPERIMENTAL_RETIRED_POOL")' in renderer and 'textures.pool_enabled=pool&&strcmp(pool,"1")==0;' in renderer,"retired pool no longer explicit opt-in")
     loop=(ROOT/"port/banana_game_loop.c").read_text()
     audio=(ROOT/"port/banana_audio.c").read_text()
     settings=(ROOT/"port/rgds_settings.c").read_text()
@@ -47,13 +57,14 @@ def load_manifest():
         "RGDS_P2R_AUDIO_FIRST":("1","0",loop,'audio_first=!audio_env||strcmp(audio_env,"0")!=0;'),
         "RGDS_P2R_BUDGET":("0","1",loop,'budget_admission=budget_env&&strcmp(budget_env,"1")==0;'),
         "RGDS_P2R_PRIME_MS":("32",None,audio,'#define START_FRAMES 1024u'),
-        "RGDS_P2R_COMPOSE_CLEAR":("0","1",renderer,'s.force_compose_clear=clear&&strcmp(clear,"1")==0;'),
-        "RGDS_P2R_KEEP_UPPER_DEPTH":("0","1",renderer,'s.keep_upper_depth=keep&&strcmp(keep,"1")==0;'),
+        "RGDS_P2R_COMPOSE_CLEAR":("0","1",renderer,'compositor.force_compose_clear=clear&&strcmp(clear,"1")==0;'),
+        "RGDS_P2R_KEEP_UPPER_DEPTH":("0","1",renderer,'targets.keep_upper_depth=keep&&strcmp(keep,"1")==0;'),
         "RGDS_P2R_RAW_REGISTERS":("0","1",renderer,'s.raw_registers=raw&&strcmp(raw,"1")==0;'),
     }
     rows=data["runtime_policies"]
     require(len(rows)==len(policies) and {x["name"] for x in rows}==set(policies),"runtime policy inventory drift")
     launcher=(ROOT/"tools/run-oot-banana.sh").read_text()
+    check_p6_defaults((ROOT/"port/rgds_replay_vertices.h").read_text(),renderer,build,launcher)
     for row in rows:
         name=row["name"]
         default,reference,source,expression=policies[name]

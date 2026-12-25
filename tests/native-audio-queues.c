@@ -26,7 +26,11 @@ static void put(OSMesgQueue* q, OSMesg* storage, u32 payload) {
     q->msgCount = q->validCount = 1;
     *storage = (OSMesg)(uintptr_t)payload;
 }
-int main(void) {
+extern int check_audio_receive(int missing);
+int main(int argc, char **argv) {
+    int result=check_audio_receive(argc>1);
+    (void)argv;
+    if(result) return result;
     OSMesg msg;
     OSMesgQueue reset = {0};
     u32 out;

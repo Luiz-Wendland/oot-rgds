@@ -33,7 +33,33 @@ static void surface_fixture(void){
     assert(!rgds_surface_step(&s,&other,32,1,3,0,1,0,far,&out)); /* cut */
     assert(!rgds_surface_step(&s,&other,33,1,3,0,0,0,b,&out)&&!s.valid);
 }
+static void player_fixture(void) {
+    unsigned char cooldown = 255;
+    assert(rgds_fix_putaway_action(1, 2, 0, 1, &cooldown) == 1 && cooldown == 20);
+    for (int i = 19; i >= 0; --i) {
+        assert(rgds_fix_putaway_action(2, 2, 0, 0, &cooldown) == 0 && cooldown == i);
+    }
+    assert(rgds_fix_putaway_action(2, 2, 0, 0, &cooldown) == 2 && !cooldown);
+    cooldown = 255;
+    assert(rgds_fix_putaway_action(2, 2, 0, 1, &cooldown) == 2 && !cooldown);
+    for (int y = -128; y <= 127; ++y) {
+        assert(rgds_fix_aim_stick_y(y, 0) == y);
+        assert(rgds_fix_aim_stick_y(y, 1) == -y);
+    }
+    assert(rgds_fix_fast_climb_speed(2, 1, 0) == 2);
+    assert(rgds_fix_fast_climb_speed(2, 1, 1) == 3);
+    assert(rgds_fix_fast_crawl_speed(-2, 0) == -2);
+    assert(rgds_fix_fast_crawl_speed(-2, 1) == -3);
+    assert(rgds_fix_fast_bottle_speed(1, 60, 1) == 3);
+    assert(rgds_fix_fast_bottle_speed(3, 61, 1) == 1);
+    assert(rgds_fix_fast_bottle_speed(3, 60, 0) == 1);
+    assert(rgds_fix_fast_bottle_speed(2, 60, 0) == 2);
+    assert(rgds_fix_fast_farore_timer(2, 0) == 2);
+    assert(rgds_fix_fast_farore_timer(3, 1) == 3);
+    assert(rgds_fix_fast_farore_timer(rgds_fix_fast_farore_timer(2, 1), 0) == 20);
+}
 int main(void) {
+    player_fixture();
     surface_fixture();
     unsigned short flags[RGDS_OW_BASE_MAPS]={0};
     short ys[RGDS_OW_POSITION_MAPS]={0};
@@ -73,6 +99,32 @@ int main(void) {
     assert(!rgds_fix_nut_reward_allowed(1,1,1,0,2)); /* legitimate stage reward */
     assert(!rgds_fix_nut_reward_allowed(1,1,1,1,3)); /* both upgrades */
     assert(!rgds_fix_nut_reward_allowed(1,0,1,0,2)); /* grant happened, flag not yet set */
+    for(int fast=0;fast<2;fast++)for(int cap=0;cap<=200;cap+=20)
+      for(int rupees=0;rupees<cap;rupees+=7)for(int acc=1;acc<=30;acc++){
+        short a=(short)acc,r=(short)rupees;
+        rgds_fix_rupee_gain_step(fast,&a,&r,cap);
+        int step=fast?5:1,room=cap-rupees;
+        if(step>acc)step=acc;
+        if(step>room)step=room;
+        if(step<1)step=1;
+        assert(a==acc-step&&r==rupees+step&&r<=cap&&a>=0);
+      }
+    for(int fast=0;fast<2;fast++)for(int rupees=1;rupees<=120;rupees+=11)
+      for(int neg=1;neg<=120;neg++){
+        short a=(short)-neg,r=(short)rupees;
+        rgds_fix_rupee_loss_step(fast,&a,&r);
+        int ea=-neg,er=rupees;
+        if(fast&&ea>-50){
+          int step=5;
+          if(step>-ea)step=-ea;
+          if(step>er)step=er;
+          ea+=step;er-=step;
+        } else if(ea<=-50){
+          ea+=10;er-=10;
+          if(er<0)er=0;
+        } else {ea++;er--;}
+        assert(a==ea&&r==er&&r>=0);
+      }
     char dir[]="/tmp/rgds-fixes-XXXXXX",path[512];
     assert(mkdtemp(dir)); snprintf(path,sizeof path,"%s/options.txt",dir);
     assert(rgds_settings_load(path));

@@ -97,7 +97,7 @@ int main(int argc,char **argv){
     subprocess.run([cc,"-std=c11","-O2","-Wall","-Wextra","-Werror","-fno-pie","-no-pie",
         "-Wl,-Ttext-segment=0x20000000","-Wl,-T,"+str(p/"link.ld"),
         "-Wl,--defsym=__rgds_external_boot=gRgdsExternalBootTrust","-I"+str(ROOT/"port"),
-        str(p/"test.c"),str(ROOT/"port/native_external_load.c"),str(ROOT/"port/native_external_boot.c"),
+        str(p/"test.c"),str(ROOT/"port/native_external_load.c"),str(ROOT/"port/native_external_boot.c"),str(ROOT/"port/native_external_auth.c"),str(ROOT/"port/native_external_file.c"),
         "-o",str(p/"unsealed")],check=True)
     (p/"trust").write_bytes(BOOT_TRUST.pack(page|ROMFREE_FLAG,identity,sha(manifest)))
     subprocess.run(["objcopy","--update-section",".rgds_boot_trust="+str(p/"trust"),str(p/"unsealed"),str(p/"player")],check=True)

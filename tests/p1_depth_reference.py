@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verify the real patched donor depth conversion against the pinned Miyoo math.
+"""Verify the native RG DS depth conversion against the pinned Miyoo math.
 
 No ROM, assets, GPU driver assumptions or game execution. Only the CPU
 conversion and exact coordinate/read contract are tested here.
@@ -10,7 +10,7 @@ import sys
 import tempfile
 
 donor = Path(sys.argv[1]).resolve()
-source = donor / "port/src/zbuffer_port.c"
+source = Path(__file__).resolve().parents[1] / "port/native_depth.c"
 assert source.is_file()
 fixture = r'''
 #include <assert.h>
@@ -19,7 +19,7 @@ fixture = r'''
 
 #define PORT_RGDS_NATIVE 1
 /* Include the production TU, so even its static encoder is under test. */
-#include "zbuffer_port.c"
+#include "native_depth.c"
 
 static uint32_t pixels[320*240];
 static int requests, gets, width=320,height=240,valid=1;

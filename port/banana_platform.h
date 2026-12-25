@@ -27,6 +27,7 @@ int rgds_platform_on_resume(void);
  * record's mandatory canonical draw if present_now is false. */
 int rgds_platform_restore_after_resume(int present_now);
 int rgds_platform_open(int desktop);
+int rgds_platform_install_shutdown(void);
 int rgds_platform_probe_frame(void);
 void rgds_platform_close(void);
 int rgds_platform_should_quit(void);
@@ -34,12 +35,11 @@ int rgds_platform_failed(void);
 uint64_t rgds_platform_swap_requests(void);
 int rgds_platform_draw_pose(unsigned pose);
 int rgds_platform_draw_hidden_canonical(void);
-/* Host wall intervals within successful draw callbacks. Not GPU timer
- * results; the outer frame-clock draw span includes these intervals. */
-struct RgdsPoseHostStats {
-    uint64_t composed,hidden,geometry_ns,finish_ns,compose_ns,timed,clock_invalid;
-};
+#include "platform_display_types.h"
 struct RgdsPoseHostStats rgds_platform_pose_host_stats(void);
+struct RgdsDisplayGeometry rgds_platform_display_geometry(void);
+/* Actual display backend metadata for diagnostics (never a hardware claim). */
+void rgds_platform_display_info(const char **backend,const char **reason,int *ww,int *wh);
 int rgds_platform_present_pose(void);
 /* Private debug capture of actual pre-swap composed framebuffer; caller frees. */
 uint8_t *rgds_platform_debug_capture_stack(int *w,int *h);
@@ -65,7 +65,7 @@ struct RgdsAudioQueueWindow {
     uint64_t samples,low_samples,empty_samples;
     unsigned min_frames,max_frames;
 };
-void rgds_audio_observe_queue(void);
+int rgds_audio_observe_queue(void);
 struct RgdsAudioQueueWindow rgds_audio_take_queue_window(void);
 struct RgdsAudioStats rgds_audio_stats(void);
 void rgds_audio_set_paused(int paused);

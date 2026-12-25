@@ -62,14 +62,24 @@ if [[ -f "$log" ]] && (( $(wc -c < "$log" 2>/dev/null || echo 0) > 262144 )); th
 fi
 exec >> "$log" 2>&1
 
+# Opt-in runtime input diagnostics. The marker is deliberately local to the
+# game tree, empty, regular, and not a symlink; inherited environment remains
+# intact unless this explicit marker enables tracing.
+input_trace=0
+[[ "${RGDS_INPUT_TRACE:-}" == 1 ]] && input_trace=1
+input_trace_marker="$root/.rgds-input-trace"
+if [[ -f "$input_trace_marker" && ! -L "$input_trace_marker" && ! -s "$input_trace_marker" ]]; then
+    export RGDS_INPUT_TRACE=1
+    input_trace=1
+fi
+printf '[launcher] input_trace=%s\n' "$input_trace"
+
 if [[ ! -x "$root/game.elf" || ! -f "$root/recipe.json" ]]; then
     printf '[launcher] Missing runtime or recipe in %s\n' "$root" >&2
     exit 2
 fi
 
-# The Mario launcher restores the lower panel after run-port's policy
-# darkens it, BEFORE the UI opens and again after SDL teardown.
-# Same firmware helper and call sequence; never guess sysfs paths.
+# Release run-port's single-panel policy once, before the preparation UI.
 log_backlights() {
     local p power brightness
     for p in /sys/class/backlight/*; do
@@ -91,17 +101,48 @@ restore_lower_panel() {
         . "$helper" || exit 1
         declare -F one_panel_dark >/dev/null && declare -F one_panel_restore >/dev/null || exit 1
         dark_rc=0
-        one_panel_dark top || dark_rc=$?
+        one_panel_dark top '' || dark_rc=$?
         one_panel_restore || exit 1
         exit "$dark_rc"
     ); then
         printf '[launcher] %s optional one-panel helper failed; continuing\n' "$1"
     fi
 }
+panel_marker_valid() {
+    python3 -I -S -B - "$1" <<'PY'
+import re, sys
+try:
+    data=open(sys.argv[1],"rb").read(256)
+except FileNotFoundError:
+    sys.exit(0)  # A concurrent native release is equivalent to no marker.
+except OSError:
+    sys.exit(1)  # Match the native parser: other read/open failures are invalid.
+if len(data)>255 or b"\0" in data or not data.endswith(b"\n"):
+    sys.exit(1)
+lines=data[:-1].split(b"\n")
+if len(lines) not in (1,2):
+    sys.exit(1)
+prefix=b"/sys/class/backlight/"
+name=lines[0][len(prefix):] if lines[0].startswith(prefix) else b""
+if not name or name in (b".",b"..") or re.fullmatch(rb"[A-Za-z0-9._-]+",name) is None:
+    sys.exit(1)
+if len(lines)==2 and (not lines[1] or len(lines[1])>62 or
+        re.fullmatch(rb"[A-Za-z0-9._-]+",lines[1]) is None):
+    sys.exit(1)
+PY
+}
 printf '[launcher] launch start mode=%s\n' "${root##*/}"
 if [[ -r /etc/banana/board && "${SDL_VIDEODRIVER:-}" != dummy ]]; then
     log_backlights before-prepare
-    restore_lower_panel before-prepare
+    if [[ -e /run/banana/panel-off ]]; then
+        restore_lower_panel before-prepare
+        # A valid marker can still be released by the native platform after
+        # SDL opens both displays. Only malformed input is unrecoverable.
+        if [[ -e /run/banana/panel-off ]] && ! panel_marker_valid /run/banana/panel-off; then
+            printf '[launcher] invalid BananaOS panel-off marker; refusing launch\n' >&2
+            exit 2
+        fi
+    fi
     log_backlights preparation-display
 fi
 env -u PYTHONPATH python3 -sB "$root/prep/prep_ui.py" \
@@ -114,7 +155,6 @@ env -u PYTHONPATH python3 -sB "$root/prep/prep_ui.py" \
     --quiet-if-valid
 
 if [[ -r /etc/banana/board && "${SDL_VIDEODRIVER:-}" != dummy ]]; then
-    restore_lower_panel after-prepare
     log_backlights after-prepare
 fi
 
@@ -127,6 +167,11 @@ restore_gpu(){
     fi
 }
 trap restore_gpu EXIT
+# Bash defers these traps until the foreground child has finished flushing.
+interrupted=0
+trap 'interrupted=143' TERM
+trap 'interrupted=130' INT
+trap 'interrupted=129' HUP
 if [[ -w "$gpu/governor" ]] && grep -qw simple_ondemand "$gpu/available_governors" &&
    current=$(cat "$gpu/governor") && [[ "$current" != simple_ondemand ]]; then
     if printf '%s\n' simple_ondemand > "$gpu/governor"; then
@@ -137,7 +182,15 @@ printf '[launcher] GPU governor=%s\n' "$(cat "$gpu/governor" 2>/dev/null || echo
 
 status=0
 printf '[launcher] preparation complete; starting game\n'
-"$root/game.elf" "$@" --rom "$rom" --data-dir "$data" || status=$?
-env -u PYTHONPATH python3 -sB "$root/prep/prep_storage.py" --sync-saves "$data" >/dev/null 2>&1 || true
+if (( !interrupted )); then
+    "$root/game.elf" "$@" --rom "$rom" --data-dir "$data" || status=$?
+fi
+if ! env -u PYTHONPATH python3 -sB "$root/prep/prep_storage.py" --sync-saves "$data" >/dev/null 2>&1; then
+    printf '[launcher] save backup sync failed; verify storage before the next launch\n' >&2
+    if (( status == 0 && !interrupted )); then status=1; fi
+else
+    printf '[launcher] save backup sync complete\n'
+fi
+if (( status == 0 )); then status=$interrupted; fi
 printf '\n[launcher] exit=%s\n' "$status"
 exit "$status"

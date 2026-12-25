@@ -4,6 +4,7 @@ import argparse
 import ast
 import hashlib
 import json
+import os
 from pathlib import Path
 import re
 import struct
@@ -92,6 +93,20 @@ def check_package_tree(pkg_dir):
     return prep_closure()
 
 
+def check_runtime_permissions(pkg_dir):
+    """Require the two files invoked directly by Ports to be executable.
+
+    Use the effective access check used by the runtime preflight rather than
+    inspecting Unix mode bits: filesystems such as exFAT may synthesize access
+    permissions from mount options.
+    """
+    pkg_dir = Path(pkg_dir)
+    for name in (LAUNCHER, ROOT_DIR + "/game.elf"):
+        path = pkg_dir / name
+        if not os.access(path, os.X_OK):
+            raise ValueError(f"package file is not executable: {name}")
+
+
 def check_zip_members(archive):
     files, dirs, sources = expected_members()
     seen_files, seen_dirs = set(), set()
@@ -128,12 +143,16 @@ def audit_zip(path):
         with zipfile.ZipFile(path) as zf:
             check_zip_members(zf)
             zf.extractall(tmp)
-        return audit_dir(Path(tmp))
+        # ZipInfo mode bits are not restored by zipfile.extractall(). ZIP
+        # permissions are checked from the archive metadata by its CI gates.
+        return audit_dir(Path(tmp), check_permissions=False)
 
 
-def audit_dir(pkg_dir):
+def audit_dir(pkg_dir, *, check_permissions=True):
     pkg_dir = Path(pkg_dir)
     prep_mods = check_package_tree(pkg_dir)
+    if check_permissions:
+        check_runtime_permissions(pkg_dir)
 
     launcher = pkg_dir / LAUNCHER
     if not launcher.is_file():

@@ -21,6 +21,11 @@ void Port_GetHudInfo(PortHudInfo *out){*out=hud;}
 const unsigned char *Port_GetItemIcon(int id){return id==7||id==0x44?item:NULL;}
 static void update(void){gPortPlaySerial++;gPortHudSerial++;gPortMinimap.serial++;}
 static void tap(struct RgdsTouch *t,int x,int y){assert(rgds_touch_bottom(t,RGDS_TOUCH_DOWN,1,x,y));assert(rgds_touch_bottom(t,RGDS_TOUCH_UP,1,x,y));}
+static void drag_before_poll(struct RgdsTouch *t,int x0,int y0,int x1,int y1){
+    assert(rgds_touch_bottom(t,RGDS_TOUCH_DOWN,1,x0,y0));
+    assert(rgds_touch_bottom(t,RGDS_TOUCH_MOVE,1,x1,y1));
+    assert(rgds_touch_bottom(t,RGDS_TOUCH_UP,1,x1,y1));
+}
 static uint8_t *at(int x,int y){return panel.rgba+(y*320+x)*4;}
 static int grain(int x,int y){uint32_t h=(uint32_t)x*374761393u+(uint32_t)y*668265263u;h=(h^(h>>13))*1274126177u;return (int)((h>>24)&15u)-8;}
 static int parchment_red(int x,int y){int e=x-66;if(253-x<e)e=253-x;if(y-34<e)e=y-34;if(203-y<e)e=203-y;return 206-(e<10?(10-e)*7:0)+grain(x>>1,y>>1)*2;}
@@ -64,6 +69,7 @@ int main(void){
     PortRgds_HudSessionBegin();rgds_panel_init(&panel);
     assert(panel.active&&!panel.touch_allowed&&panel.hud.health==48);
     tap(&t,100,222);assert(rgds_panel_poll(&panel,&t,0)==0&&gPortTouchPage==-1);
+    assert(panel.tap_feedback_ticks==0); /* rejected while HUD touch is unsafe */
     assert(rgds_panel_draw(&panel)); /* visible before first Play_Draw */
     unsigned initial_redraws=panel.hud_redraws;
     update();assert(rgds_panel_poll(&panel,&t,0)==0);assert(panel.active&&panel.map_live);assert(rgds_panel_draw(&panel));assert(at(278,20)[0]==255&&at(278,20)[1]==32);assert(at(22,200)[1]==190);assert(!rgds_panel_draw(&panel));
@@ -84,15 +90,32 @@ int main(void){
     update();tap(&t,26,210);assert(rgds_panel_poll(&panel,&t,0)==0&&gPortTouchOcarina==3);assert(rgds_panel_poll(&panel,&t,0)==0&&gPortTouchOcarina==2);
     update();tap(&t,280,210);assert(rgds_panel_poll(&panel,&t,0)==0&&gPortTouchBoots==3);
     update();tap(&t,135,222);assert(rgds_panel_poll(&panel,&t,0)==0&&panel.page==PANEL_PAGE_ITEMS);
+    assert(panel.tap_feedback_ticks==2&&panel.tap_feedback_x==135&&panel.tap_feedback_y==222);
+    assert(rgds_panel_draw(&panel));
+    assert(rgds_panel_poll(&panel,&t,0)==0&&panel.tap_feedback_ticks==1);
+    assert(rgds_panel_draw(&panel));
+    assert(rgds_panel_poll(&panel,&t,0)==0&&panel.tap_feedback_ticks==0);
+    assert(rgds_panel_draw(&panel)); /* clear the last pulse frame */
+    assert(!rgds_panel_draw(&panel)); /* settled pulse produces no repeat upload */
     update();tap(&t,182,222);assert(rgds_panel_poll(&panel,&t,0)==0&&panel.page==PANEL_PAGE_GEAR);
     update();tap(&t,230,222);assert(rgds_panel_poll(&panel,&t,0)==0&&panel.page==PANEL_PAGE_QUEST);
     update();tap(&t,88,222);assert(rgds_panel_poll(&panel,&t,0)==0&&panel.page==PANEL_PAGE_MAP);
+    int feedback_before_block=panel.tap_feedback_ticks;
     update();tap(&t,88,222);assert(rgds_panel_poll(&panel,&t,0x1000)==0x1000&&panel.page==PANEL_PAGE_MAP); /* physical button blocks tab switch */
+    assert(panel.tap_feedback_ticks<=feedback_before_block); /* rejected action gets no new acknowledgement */
     update();assert(rgds_panel_poll(&panel,&t,0)==0);
+    assert(rgds_panel_draw(&panel));
+    unsigned stable_redraws=panel.hud_redraws;
     unsigned map_builds=panel.map_base_builds;assert(map_builds==1);
     update();gPortMinimap.playerX=12;rgds_panel_poll(&panel,&t,0);assert(rgds_panel_draw(&panel));
-    assert(panel.map_base_builds==map_builds&&panel.hud_redraws==initial_redraws+2);
+    assert(panel.map_base_builds==map_builds&&panel.hud_redraws==stable_redraws);
     assert(at(140,100)[0]==40&&at(140,100)[1]==102&&at(140,100)[2]==172);
+    uint8_t minimap_center[4];memcpy(minimap_center,at(140,100),sizeof minimap_center);
+    tap(&t,140,100);assert(rgds_panel_poll(&panel,&t,0)==0&&panel.tap_feedback_ticks==2);
+    assert(rgds_panel_draw(&panel)&&!memcmp(minimap_center,at(140,100),sizeof minimap_center));
+    update();rgds_panel_poll(&panel,&t,0);assert(rgds_panel_draw(&panel));
+    update();rgds_panel_poll(&panel,&t,0);assert(rgds_panel_draw(&panel));
+    assert(!rgds_panel_draw(&panel)); /* map-touch pulse settles without idle redraws */
     /* Source address is unchanged; DMA overwrites all texels. */
     memset(map,0,sizeof map);update();rgds_panel_poll(&panel,&t,0);assert(rgds_panel_draw(&panel));
     assert(panel.map_base_builds==++map_builds&&at(140,100)[0]==parchment_red(140,100));
@@ -135,6 +158,9 @@ int main(void){
     assert(panel.floor_count==2&&panel.floor_view==-1);
     assert(rgds_panel_draw(&panel));assert(at(73,103)[0]==150+grain(73,103)*10/8);
     assert(panel.map_base_builds==map_builds+1); /* changed floor inset */
+    int feedback_before=panel.tap_feedback_ticks;
+    drag_before_poll(&t,82,109,170,180);assert(rgds_panel_poll(&panel,&t,0)==0);
+    assert(panel.floor_view==-1&&gPortFloorReq==-1&&panel.tap_feedback_ticks<=feedback_before);
     tap(&t,82,109);assert(rgds_panel_poll(&panel,&t,0x4000)==0x4000);
     assert(panel.floor_view==3&&gPortFloorReq==3);
     assert(rgds_panel_draw(&panel));assert(at(130,90)[0]==parchment_red(130,90)); /* wait for new export */
@@ -148,6 +174,8 @@ int main(void){
     update();rgds_panel_poll(&panel,&t,0);assert(rgds_panel_draw(&panel));
     assert(at(225,90)[0]==110&&at(225,90)[1]==210&&at(225,90)[2]==255);
     assert(panel.floor_snapshot.tex==panel.floor_source&&panel.floor_ready);
+    update();rgds_panel_poll(&panel,&t,0);assert(rgds_panel_draw(&panel));
+    assert(!rgds_panel_draw(&panel));
     compositions=panel.map_compositions;
     for(int i=0;i<20;i++){
         update();gPortFloorMap.serial++;rgds_panel_poll(&panel,&t,0);
@@ -248,8 +276,12 @@ int main(void){
     update();tap(&t,235,44);rgds_panel_poll(&panel,&t,0);
     assert(panel.map_zoom==1&&panel.map_zoom_dirty==1);
     assert(rgds_panel_draw(&panel));
+    drag_before_poll(&t,135,222,182,222);rgds_panel_poll(&panel,&t,0);
+    assert(panel.page==PANEL_PAGE_MAP);
     /* Items page: select child-allowed Bomb (slot 2) and assign to C-Down (index 1). */
     update();tap(&t,135,222);rgds_panel_poll(&panel,&t,0);assert(panel.page==PANEL_PAGE_ITEMS&&rgds_panel_draw(&panel));
+    drag_before_poll(&t,71+2*30+14,40+14,280,80);rgds_panel_poll(&panel,&t,0);
+    assert(panel.selected_item_slot==-1&&gPortTouchAssignC==-1);
     update();tap(&t,71+2*30+14,40+14);rgds_panel_poll(&panel,&t,0);assert(panel.selected_item_slot==2);
     update();tap(&t,280,80);rgds_panel_poll(&panel,&t,0);
     assert(gPortTouchAssignC==1&&gPortTouchAssignSlot==2&&panel.selected_item_slot==-1);
@@ -259,6 +291,8 @@ int main(void){
     assert(panel.selected_item_slot==-1&&panel.page_notice==1);
     /* Gear page: equip owned Kokiri Shield (type 1, val 1), reject Adult Hover Boots (type 3, val 3) as child. */
     update();tap(&t,182,222);rgds_panel_poll(&panel,&t,0);assert(panel.page==PANEL_PAGE_GEAR&&rgds_panel_draw(&panel));
+    drag_before_poll(&t,128+10,40+38+10,280,80);rgds_panel_poll(&panel,&t,0);
+    assert(gPortTouchEquip==-1);
     update();tap(&t,128+2*40+10,40+3*38+10);rgds_panel_poll(&panel,&t,0);
     assert(gPortTouchEquip==-1&&panel.page_notice==1);
     update();tap(&t,128+0*40+10,40+1*38+10);rgds_panel_poll(&panel,&t,0);
@@ -281,6 +315,28 @@ int main(void){
     /* Age change clears selection and rejects any touch on that tick. */
     tap(&t,135,222);hud.linkAge=0;update();rgds_panel_poll(&panel,&t,0);
     assert(panel.page==PANEL_PAGE_QUEST&&!panel.touch_lockout);
+    assert(rgds_panel_draw(&panel));
+    /* Autosave UI feedback is emitted only after the durable commit result.
+     * Its timer changes every logic tick, but visible state redraws once on
+     * appearance and once on expiry, not continuously while it is shown. */
+    assert(!rgds_panel_draw(&panel));
+    rgds_panel_autosave_result(0);
+    assert(!rgds_panel_draw(&panel));
+    rgds_panel_autosave_result(1);
+    assert(rgds_panel_draw(&panel)&&at(6,162)[0]==22);
+    unsigned save_notice_redraws=panel.hud_redraws;
+    for(int i=0;i<39;i++){
+        update();assert(rgds_panel_poll(&panel,&t,0)==0);
+        assert(!rgds_panel_draw(&panel));
+    }
+    assert(panel.hud_redraws==save_notice_redraws);
+    update();assert(rgds_panel_poll(&panel,&t,0)==0);
+    assert(rgds_panel_draw(&panel)); /* expiry clears the one-shot badge */
+    assert(!rgds_panel_draw(&panel));
+    /* Starting another save session cannot inherit an old notification. */
+    PortRgds_HudSessionEnd();PortRgds_HudSessionBegin();rgds_panel_init(&panel);
+    update();rgds_panel_poll(&panel,&t,0);assert(rgds_panel_draw(&panel));
+    assert(!rgds_panel_draw(&panel));
     puts("PASS: Phase 2 interactive Items/Gear/Quest/Map zoom, full bottom HUD, and touch safety");
     return 0;
 }

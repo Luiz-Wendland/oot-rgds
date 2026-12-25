@@ -1,0 +1,1 @@
+{"asset_sections":1006,"elf_sha256":"23e3520b401223d3fe5763f132f8661c7a3de22c1ebf32c8f5d8ef7551c8f553","needed":["ld-linux-aarch64.so.1","libSDL2-2.0.so.0","libc.so.6","libm.so.6"],"overlay_provenance":true,"overlay_spans":173,"page_size":4096,"prep_modules":26,"recipe_format":2,"recipe_ranges":1179}

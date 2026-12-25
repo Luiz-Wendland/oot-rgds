@@ -1,0 +1,106 @@
+# SDK rootfs provenance and completeness checks (2026-12-25T16:21:20Z)
+## sdk/rootfs tree
+d 755 2026-10-17 23:20 /home/luiz/dev/oot-rgds-phase3/sdk/rootfs/usr/lib -> 
+d 755 2026-10-28 11:15 /home/luiz/dev/oot-rgds-phase3/sdk/rootfs -> 
+d 755 2026-10-28 11:15 /home/luiz/dev/oot-rgds-phase3/sdk/rootfs/usr -> 
+f 755 2026-10-28 11:15 /home/luiz/dev/oot-rgds-phase3/sdk/rootfs/usr/lib/libasound.so.2.0.0 -> 
+f 755 2026-10-28 11:15 /home/luiz/dev/oot-rgds-phase3/sdk/rootfs/usr/lib/libdrm.so.2.131.0 -> 
+f 755 2026-10-28 11:15 /home/luiz/dev/oot-rgds-phase3/sdk/rootfs/usr/lib/libEGL.so.1.0.0 -> 
+f 755 2026-10-28 11:15 /home/luiz/dev/oot-rgds-phase3/sdk/rootfs/usr/lib/libgbm.so.1.0.0 -> 
+f 755 2026-10-28 11:15 /home/luiz/dev/oot-rgds-phase3/sdk/rootfs/usr/lib/libGLESv2.so.2.0.0 -> 
+f 755 2026-10-28 11:15 /home/luiz/dev/oot-rgds-phase3/sdk/rootfs/usr/lib/libSDL2-2.0.so.0.3200.10 -> 
+f 755 2026-10-28 11:15 /home/luiz/dev/oot-rgds-phase3/sdk/rootfs/usr/lib/libudev.so.1 -> 
+l 777 2026-10-13 03:25 /home/luiz/dev/oot-rgds-phase3/sdk/rootfs/usr/lib/libasound.so.2 -> libasound.so.2.0.0
+l 777 2026-10-13 03:25 /home/luiz/dev/oot-rgds-phase3/sdk/rootfs/usr/lib/libasound.so -> libasound.so.2.0.0
+l 777 2026-10-13 03:26 /home/luiz/dev/oot-rgds-phase3/sdk/rootfs/usr/lib/libdrm.so.2 -> libdrm.so.2.131.0
+l 777 2026-10-13 03:26 /home/luiz/dev/oot-rgds-phase3/sdk/rootfs/usr/lib/libdrm.so -> libdrm.so.2
+l 777 2026-10-13 07:38 /home/luiz/dev/oot-rgds-phase3/sdk/rootfs/usr/lib/libEGL.so.1 -> libEGL.so.1.0.0
+l 777 2026-10-13 07:38 /home/luiz/dev/oot-rgds-phase3/sdk/rootfs/usr/lib/libEGL.so -> libEGL.so.1
+l 777 2026-10-13 07:38 /home/luiz/dev/oot-rgds-phase3/sdk/rootfs/usr/lib/libgbm.so.1 -> libgbm.so.1.0.0
+l 777 2026-10-13 07:38 /home/luiz/dev/oot-rgds-phase3/sdk/rootfs/usr/lib/libgbm.so -> libgbm.so.1
+l 777 2026-10-13 07:38 /home/luiz/dev/oot-rgds-phase3/sdk/rootfs/usr/lib/libGLESv2.so.2 -> libGLESv2.so.2.0.0
+l 777 2026-10-13 07:38 /home/luiz/dev/oot-rgds-phase3/sdk/rootfs/usr/lib/libGLESv2.so -> libGLESv2.so.2
+l 777 2026-10-13 07:47 /home/luiz/dev/oot-rgds-phase3/sdk/rootfs/usr/lib/libudev.so -> libudev.so.1
+l 777 2026-10-28 11:14 /home/luiz/dev/oot-rgds-phase3/sdk/rootfs/usr/lib/libSDL2-2.0.so.0 -> libSDL2-2.0.so.0.3200.10
+l 777 2026-10-28 11:14 /home/luiz/dev/oot-rgds-phase3/sdk/rootfs/usr/lib/libSDL2.so -> libSDL2-2.0.so.0.3200.10
+## metadata files requested
+/home/luiz/dev/oot-rgds-phase3/sdk/rootfs/etc/banana/version: ABSENT
+/home/luiz/dev/oot-rgds-phase3/sdk/rootfs/etc/banana/board: ABSENT
+/home/luiz/dev/oot-rgds-phase3/sdk/rootfs/etc/banana/stage: ABSENT
+## hashes of rootfs libs
+2165497ab9f0cc563017c325d7295198de8b81ebff1ee8487c3498c932a350f5  /home/luiz/dev/oot-rgds-phase3/sdk/rootfs/usr/lib/libasound.so
+2165497ab9f0cc563017c325d7295198de8b81ebff1ee8487c3498c932a350f5  /home/luiz/dev/oot-rgds-phase3/sdk/rootfs/usr/lib/libasound.so.2
+2165497ab9f0cc563017c325d7295198de8b81ebff1ee8487c3498c932a350f5  /home/luiz/dev/oot-rgds-phase3/sdk/rootfs/usr/lib/libasound.so.2.0.0
+250776bb26f8419251fbeb1c22ef7b1385b8735631bbf78237732acdaeb59653  /home/luiz/dev/oot-rgds-phase3/sdk/rootfs/usr/lib/libGLESv2.so
+250776bb26f8419251fbeb1c22ef7b1385b8735631bbf78237732acdaeb59653  /home/luiz/dev/oot-rgds-phase3/sdk/rootfs/usr/lib/libGLESv2.so.2
+250776bb26f8419251fbeb1c22ef7b1385b8735631bbf78237732acdaeb59653  /home/luiz/dev/oot-rgds-phase3/sdk/rootfs/usr/lib/libGLESv2.so.2.0.0
+4f9a61c15bde2b776227e94e44eecc468ed6aaa547df7b7e9a35c8f06ab3c805  /home/luiz/dev/oot-rgds-phase3/sdk/rootfs/usr/lib/libEGL.so
+4f9a61c15bde2b776227e94e44eecc468ed6aaa547df7b7e9a35c8f06ab3c805  /home/luiz/dev/oot-rgds-phase3/sdk/rootfs/usr/lib/libEGL.so.1
+4f9a61c15bde2b776227e94e44eecc468ed6aaa547df7b7e9a35c8f06ab3c805  /home/luiz/dev/oot-rgds-phase3/sdk/rootfs/usr/lib/libEGL.so.1.0.0
+7cd16e65cac92177871122d2f201de100a3f966daa919f13d6c63704e8e552fd  /home/luiz/dev/oot-rgds-phase3/sdk/rootfs/usr/lib/libgbm.so
+7cd16e65cac92177871122d2f201de100a3f966daa919f13d6c63704e8e552fd  /home/luiz/dev/oot-rgds-phase3/sdk/rootfs/usr/lib/libgbm.so.1
+7cd16e65cac92177871122d2f201de100a3f966daa919f13d6c63704e8e552fd  /home/luiz/dev/oot-rgds-phase3/sdk/rootfs/usr/lib/libgbm.so.1.0.0
+881c3e872ea0dbfe009a822ee581b6cccc2376fbe092d4894193724db61190f3  /home/luiz/dev/oot-rgds-phase3/sdk/rootfs/usr/lib/libudev.so
+881c3e872ea0dbfe009a822ee581b6cccc2376fbe092d4894193724db61190f3  /home/luiz/dev/oot-rgds-phase3/sdk/rootfs/usr/lib/libudev.so.1
+9f03421561f120eaa464c32fc44f82006571907e931bd4ce881d63d9b121f334  /home/luiz/dev/oot-rgds-phase3/sdk/rootfs/usr/lib/libSDL2-2.0.so.0
+9f03421561f120eaa464c32fc44f82006571907e931bd4ce881d63d9b121f334  /home/luiz/dev/oot-rgds-phase3/sdk/rootfs/usr/lib/libSDL2-2.0.so.0.3200.10
+9f03421561f120eaa464c32fc44f82006571907e931bd4ce881d63d9b121f334  /home/luiz/dev/oot-rgds-phase3/sdk/rootfs/usr/lib/libSDL2.so
+fb28dee3f9a6f64998ef890f24f94c7d486a95c01353f84865a250803d48a15c  /home/luiz/dev/oot-rgds-phase3/sdk/rootfs/usr/lib/libdrm.so
+fb28dee3f9a6f64998ef890f24f94c7d486a95c01353f84865a250803d48a15c  /home/luiz/dev/oot-rgds-phase3/sdk/rootfs/usr/lib/libdrm.so.2
+fb28dee3f9a6f64998ef890f24f94c7d486a95c01353f84865a250803d48a15c  /home/luiz/dev/oot-rgds-phase3/sdk/rootfs/usr/lib/libdrm.so.2.131.0
+## selected strings / version hints
+SDL_BANANA_PANELS
+SDL_BANANA_PANELS: can't show a buffer (no DRM master?)
+SDL_BANANA_PANELS: /dev/dri/card0: %s
+SDL_BANANA_PANELS: no scanout buffers
+SDL_BANANA_PANELS: two panels not found
+SDL_BANANA_READBACK
+SDL_BANANA_TOP
+SDL_BANANA_TRACE
+SDL-release-2.32.10-0-g5d2495703
+libgallium-25.0.7.so
+libgallium-25.0.7.so
+## comparison with banana-native-ports v0.5.0 extracted runtime
+9f03421561f120eaa464c32fc44f82006571907e931bd4ce881d63d9b121f334  /home/luiz/dev/banana-native-ports/build/sdl-sdk/runtime/usr/lib/libSDL2-2.0.so.0.3200.10
+banana-native-ports upstream VERSION: 0.5.0
+PROVENANCE line: 5:| Imagem e contrato da VM | BananaLinux v0.5.0, `0187b0fdab75ec81a63ab5715de1e66f4de67534` | Imagem oficial, parâmetros QEMU, escolha do kernel e provisionamento Dropbear |
+## toolchain README summary
+aarch64--glibc--stable-2025.08-1
+
+This is a toolchain provided by the https://toolchains.bootlin.com/
+service. This toolchain was built using Buildroot.
+
+The complete source code for all components of the toolchain can be
+found at http://toolchains.bootlin.com/downloads/releases/sources/.
+
+The complete license text of all components of the toolchain can be
+found at http://toolchains.bootlin.com/downloads/releases/licenses/.
+
+This toolchain is based on:
+
+    gcc                  version     14.3.0
+    binutils             version     2.43.1
+    gdb                  version       15.2
+    glibc                version 2.41-70-g1502c248d58cb99a203731707987a4342926e830
+
+For those who would like to reproduce the toolchain, you can just
+follow these steps:
+
+    git clone https://github.com/bootlin/buildroot-toolchains.git buildroot
+    cd buildroot
+    git checkout toolchains.bootlin.com-2025.08.1
+
+    curl http://toolchains.bootlin.com/downloads/releases/toolchains/aarch64/build_fragments/aarch64--glibc--stable-2025.08-1.defconfig > .config
+    make olddefconfig
+    make
+    make sdk
+## libc version from toolchain sysroot
+GNU C Library (Buildroot) stable release version 2.41.
+GLIBC_2.32
+GLIBC_2.33
+GLIBC_2.34
+GLIBC_2.35
+GLIBC_2.36
+GLIBC_2.38
+GLIBC_2.39
+GLIBC_2.41

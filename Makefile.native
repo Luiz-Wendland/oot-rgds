@@ -17,6 +17,7 @@ LINK_TABLE := $(BUILD)/generated/rgds_external_table.o
 LINK_ABI := -no-pie -Wl,-Ttext-segment=0x20000000,-z,max-page-size=65536,--no-undefined
 PYTHON ?= python3
 ARCH := -march=armv8-a
+TUNE ?= -mtune=cortex-a55
 OPT := -O2 -g -fno-strict-aliasing -funsigned-char -fno-pie
 GCC_INC := $(shell $(CC) $(ARCH) -print-file-name=include)
 GEN_INC := -Ibuild/$(VERSION) -I. -Iextracted/$(VERSION)
@@ -42,27 +43,39 @@ GAME_DEFS := $(PLAN_DEFS) -DPORT_RGDS_NATIVE -DCOMPILER_GCC -DNON_MATCHING -DAVO
 AUDIO_REFERENCE := build/$(VERSION)/oot-$(VERSION).elf
 AUDIO_CONSTANTS := $(BUILD)/generated/rgds_audio_constants.h
 AUDIO_SAMPLE_OFFSETS := $(BUILD)/generated/rgds_sample_offsets.ld
-AUDIO_TABLE_OBJS := $(addprefix $(BUILD)/src/audio/tables/,samplebank_table.o sequence_table.o soundfont_table.o)
-GAME_INC := -I$(BUILD)/generated -nostdinc -isystem $(GCC_INC) $(PLAN_INC) -Iport/include -Iport/src \
+AUDIO_TABLE_MODULES := native_samplebank_table native_sequence_table native_soundfont_table
+AUDIO_TABLE_OBJS := $(addprefix $(BUILD)/native/,$(addsuffix .o,$(AUDIO_TABLE_MODULES)))
+NATIVE_ABI := -I$(NATIVE_ROOT)/port/abi -include $(NATIVE_ROOT)/port/native_platform_abi.h
+GAME_INC := $(NATIVE_ABI) -I$(NATIVE_ROOT)/port/abi/freestanding -I$(BUILD)/generated -nostdinc -isystem $(GCC_INC) $(PLAN_INC) -Iport/include -Iport/src \
  -Iport/src/gfx -Iport/src/gfx/PR -Iinclude -Iinclude/libc -Iinclude/audio -Isrc -I$(NATIVE_ROOT)/port $(GEN_INC)
-GAME_FLAGS := $(ARCH) $(OPT) -std=gnu90 -fno-builtin -fno-toplevel-reorder \
+GAME_FLAGS := $(ARCH) $(TUNE) $(OPT) -std=gnu90 -fno-builtin -fno-toplevel-reorder \
  -Werror=implicit-function-declaration -Wno-multichar $(GAME_DEFS) $(GAME_INC)
-HOST_FLAGS := $(ARCH) $(OPT) -std=gnu11 $(PLAN_INC) $(PLAN_DEFS) -DPORT_RGDS_NATIVE -D_LANGUAGE_C \
- -DF3DEX_GBI_2 -Iport/src/gfx -Iport/include -Iinclude \
+PHASE3_LIBDRM_INC ?= $(abspath $(NATIVE_ROOT)/../sdk/libdrm)
+HOST_FLAGS := $(NATIVE_ABI) $(ARCH) $(TUNE) $(OPT) -std=gnu11 $(PLAN_INC) $(PLAN_DEFS) -DPORT_RGDS_NATIVE -D_LANGUAGE_C \
+ -DF3DEX_GBI_2 -DRGDS_P3_KMS=1 -I$(PHASE3_LIBDRM_INC) -I$(PHASE3_LIBDRM_INC)/include/drm -Iport/src/gfx -Iport/include -Iinclude \
  -I$(NATIVE_ROOT)/port $(GEN_INC) $(SDL_CFLAGS)
 # Private opt-in; clean build required when changing this flag.
 ifeq ($(RGDS_PRIVATE_AUTOSAVE),1)
 GAME_FLAGS += -DRGDS_PRIVATE_AUTOSAVE
 HOST_FLAGS += -DRGDS_PRIVATE_AUTOSAVE
 endif
+# Phase III integration hooks (empty by default; set on command line/integrator).
+# Example: RGDS_NATIVE_EXTRA_MODULES="p3_kms_display p3_kms_lower" make ...
+RGDS_NATIVE_EXTRA_MODULES ?=
+RGDS_NATIVE_EXTRA_HOST_FLAGS ?=
+RGDS_NATIVE_EXTRA_GAME_FLAGS ?=
+HOST_FLAGS += $(RGDS_NATIVE_EXTRA_HOST_FLAGS)
+GAME_FLAGS += $(RGDS_NATIVE_EXTRA_GAME_FLAGS)
 # The original donor source census, minus the old fixed-address PC RDRAM shim.
 GAME_EXCLUDE := \
+  src/audio/tables/samplebank_table.c src/audio/tables/sequence_table.c src/audio/tables/soundfont_table.c \
+  src/code/code_n64dd_800AD410.c src/buffers/audio_heap.c \
   src/boot/build.c \
   src/code/fault_gc_drawer.c src/code/z_moji.c \
   src/boot/z_std_dma.c src/libu64/runtime.c src/libc64/malloc.c \
   src/code/z_kaleido_manager.c src/code/sched.c src/libu64/loadfragment2_n64.c \
   src/boot/assert.c src/libc64/sleep.c src/code/sys_cfb.c src/boot/driverominit.c \
-  src/code/z_nulltask.c \
+  src/code/z_nulltask.c src/code/z_kanfont.c \
   %_gc.c %_ique.c %_gc_%.c %_ique_%.c %_mq.c
 # Game + engine + utility libraries. Port shims REPLACE src/libultra/os|io (so those
 # are NOT compiled); src/libultra/gu (pure math) IS. src/libu64, src/libc64, src/buffers
@@ -70,30 +83,34 @@ GAME_EXCLUDE := \
 GAME_DECOMP := $(filter-out $(GAME_EXCLUDE), \
     $(shell find src/code src/audio src/overlays src/boot src/libu64 src/libc64 src/buffers \
                  -name '*.c' ! -name '*.inc.c')) \
-    $(wildcard src/libultra/gu/*.c)
+    $(filter-out src/libultra/gu/mtxutil.c,$(wildcard src/libultra/gu/*.c))
 
 # PORT shims + generated tables compile in the GAME world.
+GAME_LOCAL := native_slot_io native_graph native_os native_panel_state native_font native_gameplay native_matrix native_retail_dd native_audio_heap native_scheduler native_system_arena native_syscfb $(AUDIO_TABLE_MODULES) native_dma native_cutscene native_soundfont native_play_hud native_play_load native_dialogue native_message_load native_kaleido native_kaleido_preview_adapter native_save_session native_camera native_camera_normal1 native_camera_unique1 native_camera_drift native_camera_surface_bind native_room native_scene native_audio native_water_spawn native_map_upper_bind
+GAME_LOCAL_SRCS := $(addprefix native/,$(addsuffix .c,$(GAME_LOCAL)))
 PORT_GAME_SRCS := \
-  port/src/ultra_shims.c port/src/ultra_shims2.c port/src/ultra_shims3.c \
-  port/src/dma_shim.c port/src/sched_shim.c port/src/arena_shim.c \
+  port/src/ultra_shims2.c port/src/ultra_shims3.c \
+  $(GAME_LOCAL_SRCS) \
   port/src/boot_globals.c port/src/sleep_shim.c \
-  port/src/syscfb_shim.c port/src/runtime_shim.c port/src/loadfragment_shim.c \
+  port/src/runtime_shim.c port/src/loadfragment_shim.c \
   port/src/kaleido_shim.c port/src/audio_microcode.c port/src/misc_freestanding.c \
-  port/src/port_link_stubs.c port/src/kanread_port.c \
+  port/src/kanread_port.c \
   $(filter-out port/src_gen/gameplay_keep_blob.c,$(wildcard port/src_gen/*.c))
 ifneq ($(strip $(PLAN)),)
 PORT_GAME_SRCS := $(filter-out port/src_gen/vrom_map.c,$(PORT_GAME_SRCS))
 endif
 
 
-DONOR_HOST_SRCS := port/src/gfx/gfx_pc.c port/src/jpeg_port.c \
- port/src/zbuffer_port.c port/src/overlay_statics.c
-NATIVE_MODULES := gfx_rgds_gles rgds_panel banana_platform banana_audio dobra_frame \
- frame_clock banana_game_loop banana_main native_lowmem font64 font64_cache native_printf native_diag \
- native_external_boot native_external_load rgds_settings rgds_settings_panel perf_overlay rgds_autosave rgds_savestate
+DONOR_HOST_SRCS := port/src/gfx/gfx_pc.c \
+ port/src/overlay_statics.c
+NATIVE_MODULES := native_room_jpeg native_depth gfx_rgds_gles rgds_shader_source rgds_texture_resources rgds_replay_record rgds_replay_state rgds_compositor rgds_render_targets rgds_panel banana_platform platform_identity platform_controller platform_evdev platform_lifecycle platform_display platform_settings platform_ui banana_audio dobra_frame \
+ frame_clock banana_game_loop runtime_capture runtime_audio runtime_telemetry banana_main native_cartridge native_sram native_lowmem native_arena font64 font64_cache native_printf native_diag \
+ p3_profile p3_diag p3_present p3_kms p3_pass_census \
+ native_external_boot native_external_auth native_external_file native_external_load rgds_settings rgds_settings_store rgds_settings_panel perf_overlay rgds_autosave rgds_savestate
 ifneq ($(strip $(PLAN)),)
-NATIVE_MODULES += native_vrom native_messages
+NATIVE_MODULES += native_vrom native_vrom_lookup native_texture_order native_messages
 endif
+NATIVE_MODULES += $(RGDS_NATIVE_EXTRA_MODULES)
 ASSET_BUILDDIR := build/$(VERSION)
 ASSET_EXTRACTED := extracted/$(VERSION)
 include port/asset_srcs.mk
@@ -151,7 +168,7 @@ ifeq ($(RGDS_ROMFREE),1)
 else
 	@test -d extracted/$(VERSION) && test -d build/$(VERSION) || { echo 'Run donor asset generation first'; exit 2; }
 endif
-	@grep -q 'PortRgds_RunUpdate' src/code/graph.c
+	@grep -q 'PortRgds_RunUpdate' "$(NATIVE_ROOT)/port/native_graph.c"
 	@grep -q 'gfx_rgds_record_frame' port/src/gfx/gfx_pc.c
 # Order-only prerequisite prevents starting compilation before validation.
 $(OBJS): | native-preflight
@@ -199,6 +216,59 @@ $(GROUP_RSP): $(ASSET_OBJS) $(PLAN)/plan.json $(NATIVE_ROOT)/tools/native_asset_
 	$(PYTHON) "$(NATIVE_ROOT)/tools/native_asset_pack.py" regroup --donor "$(CURDIR)" --manifest "$(BUILD)/asset-manifest.txt" --cc "$(CC)" --object-root "$(BUILD)" --out "$(BUILD)/grouped" --plan "$(PLAN)/plan.json"
 endif
 $(GAME_OBJS): CC_FLAGS := $(GAME_FLAGS)
+# Local to these game objects; prerequisites must never inherit the selector.
+DONOR_PATH_SRCS := src/code/z_map_exp.c src/code/z_map_mark.c src/code/z_player_lib.c src/code/z_vr_box_draw.c src/code/main.c src/code/graph.c port/src/ultra_shims2.c src/audio/game/general.c src/audio/internal/os.c \
+  src/audio/internal/playback.c src/audio/internal/seqplayer.c src/code/game.c \
+  src/code/sys_matrix.c src/code/z_effect_soft_sprite.c src/code/z_kaleido_setup.c \
+  src/code/z_skin_matrix.c src/code/z_view.c src/libultra/gu/cosf.c \
+  src/libultra/gu/sinf.c
+$(addprefix $(BUILD)/,$(DONOR_PATH_SRCS:.c=.o)): private CC_FLAGS += -include $(NATIVE_ROOT)/port/native_donor_paths.h
+# Source-specific service bindings shared by the production link, standalone
+# ABI probes and the independent ROM-free census.
+BIND_src/code/z_vr_box_draw.c := -include $(NATIVE_ROOT)/port/native_sky.h
+BIND_src/overlays/gamestates/ovl_title/z_title.c := -include $(NATIVE_ROOT)/port/native_title.h
+BIND_src/code/z_skelanime.c := -include $(NATIVE_ROOT)/port/native_animation_dma.h
+BIND_src/overlays/actors/ovl_En_Kakasi2/z_en_kakasi2.c := -DRGDS_SCARECROW -include $(NATIVE_ROOT)/port/native_motion.h
+BIND_src/overlays/actors/ovl_Obj_Oshihiki/z_obj_oshihiki.c := -DRGDS_PUSH_SPEED -include $(NATIVE_ROOT)/port/native_motion.h
+BIND_src/overlays/actors/ovl_En_Ge3/z_en_ge3.c := -include $(NATIVE_ROOT)/port/native_gerudo.h
+BIND_src/code/z_en_item00.c := -include $(NATIVE_ROOT)/port/native_dampe.h
+BIND_src/overlays/actors/ovl_En_G_Switch/z_en_g_switch.c := -include $(NATIVE_ROOT)/port/native_silver_bind.h
+BIND_src/overlays/actors/ovl_En_Tk/z_en_tk.c := -DRGDS_DAMPE_DROP -include $(NATIVE_ROOT)/port/native_dampe.h
+BIND_src/code/z_scene.c := -include $(NATIVE_ROOT)/port/native_scene_bind.h
+BIND_src/code/z_room.c := -include $(NATIVE_ROOT)/port/native_room_bind.h
+BIND_src/code/z_sram.c := -include $(NATIVE_ROOT)/port/native_slot_io.h
+BIND_src/code/z_map_exp.c := -include $(NATIVE_ROOT)/port/native_map_upper_bind.h
+# RC2 camera binding: preinclude native_camera_bind.h into the pristine donor
+# z_camera.c (delta has no camera hooks) so its memset/init/view/update entry
+# points route through the port/ camera-terra owners; the four camera-terra
+# modules provide the strong definitions selected at link time.
+BIND_src/code/z_camera.c := -include $(NATIVE_ROOT)/port/native_camera_bind.h
+BIND_src/code/main.c := -DRuntime_Init=rgds_runtime_init
+BIND_src/code/graph.c := -DGraph_ThreadEntry=Graph_DonorThreadEntry
+BIND_src/code/z_lifemeter.c := -DSfx_PlaySfxCentered=rgds_health_sound
+BIND_src/overlays/actors/ovl_En_Du/z_en_du.c := -DAnimation_ChangeByInfo=rgds_dance_animation
+BIND_src/overlays/actors/ovl_Obj_Switch/z_obj_switch.c := -DActor_SetFocus=rgds_switch_focus
+BIND_src/overlays/actors/ovl_En_Kz/z_en_kz.c := -DActor_MoveXZGravity=rgds_king_move
+BIND_src/overlays/actors/ovl_En_Zo/z_en_zo.c := -DRGDS_ZORA_HINT -include $(NATIVE_ROOT)/port/native_actor_flags.h
+BIND_src/overlays/actors/ovl_En_Dnt_Demo/z_en_dnt_demo.c := -DRGDS_FOREST_STAGE -include $(NATIVE_ROOT)/port/native_actor_flags.h
+BIND_src/audio/internal/seqplayer.c := -DAudio_SequencePlayerProcessSound=rgds_audio_mix_player
+BIND_src/audio/internal/playback.c := -DAudio_AdsrUpdate=rgds_audio_envelope
+BIND_src/audio/internal/thread.c := -include $(NATIVE_ROOT)/port/native_audio_thread.h
+BIND_src/overlays/actors/ovl_En_Encount1/z_en_encount1.c := -DRGDS_WATER_SPAWN_BIND -include $(NATIVE_ROOT)/port/native_water_spawn.h
+BIND_src/code/z_message.c := -include $(NATIVE_ROOT)/port/native_message_bind.h
+BIND_src/code/z_play.c := -include $(NATIVE_ROOT)/port/native_play_bind.h
+BIND_src/overlays/misc/ovl_kaleido_scope/z_kaleido_scope.c := -include $(NATIVE_ROOT)/port/native_kaleido.h -include $(NATIVE_ROOT)/port/native_kaleido_preview_bind.h
+BOUND_SRCS := $(sort $(foreach src,$(GAME_DECOMP),$(if $(BIND_$(src)),$(src))))
+$(foreach src,$(BOUND_SRCS),$(eval $(BUILD)/$(src:.c=.o): private CC_FLAGS += $(BIND_$(src))))
+.PHONY: native-service-bindings
+native-service-bindings:
+	@$(foreach src,$(BOUND_SRCS),printf '%s\t%s\n' '$(src)' '$(BIND_$(src))';)
+.PHONY: native-donor-paths
+native-donor-paths:
+	@printf '%s\n' $(DONOR_PATH_SRCS)
+ifneq ($(RGDS_ROMFREE),1)
+$(GAME_OBJS): $(NATIVE_ROOT)/tools/native_romfree_payload.py
+endif
 $(GAME_OBJS) $(ASSET_OBJS): LOWER_GFX := 1
 $(HOST_OBJS): CC_FLAGS := $(HOST_FLAGS)
 $(ASSET_OBJS): CC_FLAGS := $(GAME_FLAGS) -fno-zero-initialized-in-bss -Dconst=
@@ -208,15 +278,24 @@ $(BUILD)/%.o: %.c
 	@set -e; input="$<"; quote=; \
 	  if [ "$(RGDS_ROMFREE)" = 1 ] && [ -f "$(PLAN)/sources/$<" ]; then \
 	    input="$(PLAN)/sources/$<"; quote="-iquote$(CURDIR)/$(dir $<)"; \
+	  elif [ "$(RGDS_ROMFREE)" != 1 ] && echo "$<" | grep -Eq '^src/(code|overlays)/' && grep -q 'assets/.*\.inc\.c"' "$<"; then \
+	    input="$@.inline.c"; quote="-iquote$(CURDIR)/$(dir $<)"; \
+	    trap 'rm -f "$@.inline.c"' EXIT; \
+	    $(PYTHON) "$(NATIVE_ROOT)/tools/native_romfree_payload.py" private-sections "$<" > "$$input"; \
 	  fi; \
 	  if [ "$(LOWER_GFX)" = 1 ]; then \
-	  trap 'rm -f "$@.raw.i" "$@.fixed.i"' EXIT; \
+	  trap 'rm -f "$@.raw.i" "$@.fixed.i" "$@.inline.c"' EXIT; \
 	  $(CC) $(CC_FLAGS) $$quote -DPORT_RGDS_STATIC_FIXUPS -E -P -MMD -MP -MF "$(@:.o=.d)" -MT "$@" "$$input" -o "$@.raw.i"; \
+	  if [ "$$input" = "$@.inline.c" ]; then sed -i 's|$@.inline.c|$<|g' "$(@:.o=.d)"; fi; \
 	  $(PYTHON) "$(NATIVE_ROOT)/tools/native_gfx_fixups.py" lower "$@.raw.i" "$@.fixed.i"; \
 	  $(CC) $(CC_FLAGS) -x cpp-output -c -o "$@" "$@.fixed.i"; \
 	else $(CC) $(CC_FLAGS) $$quote -MMD -MP -c -o "$@" "$$input"; fi
 	@case "$@" in $(BUILD)/src/overlays/*/ovl_*/*) ovl=$$(basename $$(dirname $@)); \
 	  $(OBJCOPY) --rename-section .data=ovld_$$ovl --rename-section .bss=ovlb_$$ovl $@ ;; esac
+# The request and PI ABI must use the game's freestanding LP64 headers.
+$(addprefix $(BUILD)/,$(GAME_LOCAL_SRCS:.c=.o)): $(BUILD)/native/%.o: $(NATIVE_ROOT)/port/%.c
+	@mkdir -p $(dir $@)
+	$(CC) $(GAME_FLAGS) -MMD -MP -c -o $@ "$(NATIVE_ROOT)/port/$*.c"
 $(BUILD)/native/%.o: $(NATIVE_ROOT)/port/%.c
 	@mkdir -p $(dir $@)
 	$(CC) $(HOST_FLAGS) -MMD -MP -c -o $@ $<

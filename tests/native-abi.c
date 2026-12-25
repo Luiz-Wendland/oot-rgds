@@ -44,6 +44,12 @@ int main(int argc,char **argv){
     Gfx dyn;
     (void)argv;
     Acmd audio;
+    Acmd packets[8], *cursor = packets;
+    static const u32 words[] = {
+        0x01020000, 0x17010000, 0x14030120, 0x15040240,
+        0x0501abcd, 0x0f000000, 0x0b001234, 0x07020030
+    };
+    unsigned i;
     if(argc>1){
         if(argv[1][0]=='a'){ aLoadBuffer(&audio,(void*)0x100000000ULL,0,16);return 0; }
         gSPVertex(&dyn,(void*)0x100000000ULL,3,0);return 0;
@@ -54,6 +60,17 @@ int main(int argc,char **argv){
     if(audio.words.w1!=(uintptr_t)tex)return 9;
     aADPCMdec(&audio,0,tex);
     if(audio.words.w1!=(uintptr_t)tex)return 10;
+    aADPCMdec(cursor++,2,tex);
+    aS8Dec(cursor++,1,tex);
+    aLoadBuffer(cursor++,tex,0x120,48);
+    aSaveBuffer(cursor++,0x240,tex,64);
+    aResample(cursor++,1,0xabcd,tex);
+    aSetLoop(cursor++,tex);
+    aLoadADPCM(cursor++,0x1234,tex);
+    aFilter(cursor++,2,48,tex);
+    if(cursor!=packets+8)return 20;
+    for(i=0;i<8;i++)
+        if(packets[i].words.w0!=words[i]||packets[i].words.w1!=(uintptr_t)tex)return 21+i;
     if(K0_TO_PHYS((uintptr_t)0x100000000ULL)!=(uintptr_t)0x100000000ULL)return 11;
     gSPVertex(&dyn,vtx,3,0);
     if(dl[0].words.w1!=(uintptr_t)vtx||dl[0].words.w0!=dyn.words.w0||dyn.words.w1!=dl[0].words.w1)return 1;

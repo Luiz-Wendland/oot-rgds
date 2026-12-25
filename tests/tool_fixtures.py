@@ -212,6 +212,7 @@ with tempfile.TemporaryDirectory() as td:
     print('PASS: room for ROM-provenance ranges only; invalid or unmatched data fail closed')
     from native_build_stamp import render, write_if_changed
     native=root/'native-source';native.mkdir()
+    base=native/'native-base.diff';base.write_text('base\n')
     (native/'Makefile.native').write_text('all:\\n')
     (native/'port').mkdir();unit=native/'port/unit.c';unit.write_text('int x;')
     donor=root/'donor-source';donor.mkdir()
@@ -220,7 +221,31 @@ with tempfile.TemporaryDirectory() as td:
     subprocess.run(['git','-C',str(donor),'add','unit.c'],check=True)
     subprocess.run(['git','-C',str(donor),'-c','user.name=Fixture','-c','user.email=fixture@example.invalid','commit','-qm','fixture'],check=True)
     plan=root/'plan.json';plan.write_text('{}')
+    import native_workspace as workspace
+    from unittest.mock import patch
+    head=workspace.git(donor,'rev-parse','HEAD',capture=True)
+    pristine=workspace.git(donor,'write-tree',capture=True)
+    (native/'donor.lock').write_text('commit='+head+'\n')
+    with patch.object(workspace,'ROOT',native), patch.object(workspace,'BASE_TREE',pristine):
+        try: workspace.materialize(donor)
+        except ValueError as exc: assert 'unexpected delta' in str(exc)
+        else: raise AssertionError('stale delta accepted')
+        base.unlink()
+        assert workspace.materialize(donor)==pristine
+        assert workspace.manifest(donor,pristine)['base_sha256'] is None
+        with patch('native_build_stamp.BASE_TREE',pristine):
+            clean_stamp=render(native,donor,plan)
+        try: render(native,donor,plan)
+        except ValueError as exc: assert 'requires its delta' in str(exc)
+        else: raise AssertionError('missing required delta accepted')
+        base.write_text('base\n')
     first=render(native,donor,plan)
+    assert first != clean_stamp
+    (native/'patches').mkdir()
+    (native/'patches/0001-history.patch').write_text('unused\n')
+    assert first==render(native,donor,plan)
+    base.write_text('changed\n');assert first!=render(native,donor,plan)
+    base.write_text('base\n')
     assert first==render(native,donor,plan) and str(root) not in first
     dest=root/'stamp.c';write_if_changed(dest,first)
     before=dest.stat().st_mtime_ns;write_if_changed(dest,first)

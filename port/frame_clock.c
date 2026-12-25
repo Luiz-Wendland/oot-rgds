@@ -174,8 +174,8 @@ int rgds_frame_clock_step_runtime(struct RgdsFrameClock *c,const struct RgdsFram
          * when the scheduled intermediate really was presented. If it
          * was missed/rejected, present the required canonical instead.
          * No repeated frame, no second canonical render, no extra queue.
-         * Reference policy remains unchanged. */
-        if(pose==3&&hide_canonical&&runtime&&runtime->budget_admission&&!presented_intermediate){
+         * This safety fallback applies with admission either off or on. */
+        if(pose==3&&hide_canonical&&!presented_intermediate){
             hide_canonical=0;c->visible_canonical_fallbacks++;
         }
         before=now;

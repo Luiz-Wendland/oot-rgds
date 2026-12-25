@@ -4,7 +4,8 @@ on:
     branches: ['feat/p1-graphics-fidelity', 'feat/romfree-build']
     paths:
       - 'port/**'
-      - 'patches/**'
+      - 'native-base.diff'
+      - 'tools/native_workspace.py'
       - 'contracts/**'
       - 'tests/**'
       - 'tools/test-donor-renderer.sh'
@@ -29,15 +30,13 @@ jobs:
           persist-credentials: false
       - name: Install desktop GLES fixture dependencies
         run: sudo apt-get update && sudo apt-get install -y build-essential pkg-config python3-pil libsdl2-dev libegl1-mesa-dev libgles2-mesa-dev libgl1-mesa-dri
-      - name: Apply exact donor patch stack
+      - name: Verify native source tree
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           test "$(git -C donor rev-parse HEAD)" = 2e5f586466b95fd64eb82914a1fc5e83e3de3f94
-          for p in "$PWD"/patches/[0-9][0-9][0-9][0-9]-*.patch; do
-            git -C donor apply --check "$p"
-            git -C donor apply "$p"
-          done
+          python3 tools/native_workspace.py prepare
+          python3 tools/native_workspace.py verify
       - name: Run actual GBI interpreter and GLES pixel regressions
         run: bash tools/test-donor-renderer.sh donor
       - name: Retain generated visual regression evidence

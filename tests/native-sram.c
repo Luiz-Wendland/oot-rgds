@@ -1,4 +1,5 @@
 #include "sram.h"
+#include "../port/native_save_session.h"
 #include "file_select_state.h"
 #include "scene.h"
 #include "play_state.h"
@@ -98,6 +99,14 @@ int main(int argc,char**argv){
         if(!slot_ok(1,1)||!slot_ok(4,1))return 10;
         fileSelect.selectedFileIndex=2;Sram_EraseSave(&fileSelect,&ctx);
         if(!slot_ok(2,0)||!slot_ok(5,0))return 11;
+        /* A later file-select operation may write the whole cache back.
+         * Both erased records must already match the PI-backed image. */
+        for(unsigned slot=2;slot<=5;slot+=3){
+            u16 off=gSramSlotOffsets[slot];
+            SsSram_ReadWrite(SRAM_DEVICE_ADDR+off,&serialized,sizeof serialized,OS_READ);
+            for(unsigned j=0;j<sizeof serialized;j++)
+                if(buffer[off+j]!=((u8*)&serialized)[j])return 17;
+        }
         PortSram_FlushNow();
     }else if(argv[1][0]=='v'){
         /* New process: the real verifier must preserve the created name,

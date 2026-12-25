@@ -21,7 +21,15 @@ code = r'''
 #include <stdio.h>
 #include <string.h>
 #define PORT_RGDS_NATIVE 1
-#define G_FOG 0x10000u
+#define F3DEX_GBI_2
+#define _LANGUAGE_C
+#include "native_platform_abi.h"
+#include "ultra64/gbi.h"
+#include "rgds_clip.h"
+static struct {uint32_t other_mode_h,other_mode_l;} rdp;
+static int sRecSrcN=3;
+static uint16_t sRecTriSrc[3]={0,1,2};
+static float sNativeSrcClip[3][2][4];
 #define PROF_SET(x) ((void)0)
 #define SUBDIV_FLAT_RANGE (2.5f / 255.0f)
 typedef struct {float x,y,z,w,uv[2][2],c[4],s;} PVtx;
@@ -45,9 +53,9 @@ static void gfx_subdiv_outline(const PVtx* a,const PVtx* b,const PVtx* c,bool zf
     const PVtx* t[]={a,b,c};gfx_pack_tri(t,zf);
 }
 '''
-for signature in ("static float native_fog_factor(", "static bool pvtx_before(",
+for signature in ("static bool pvtx_before(",
                   "static void pvtx_lerp_clip(", "static void pvtx_clamp_near(",
-                  "static uint8_t native_clip_outcode(",
+                  "static bool native_replay_flat_cloud_clip(",
                   "static void gfx_emit_tri_one(const PVtx* a, const PVtx* b, const PVtx* c, bool zf) {"):
     code += function(signature) + "\n"
 code += r'''
@@ -64,6 +72,24 @@ static void emit(PVtx a,PVtx b,PVtx c){
     count=0;gfx_emit_tri_one(&a,&b,&c,false);assert(count%3==0);
 }
 int main(void){
+    PVtx cloud[]={vertex(0,0,0,1,1),vertex(1,0,0,1,1),vertex(0,1,0,1,1)};
+    const PVtx* tri[]={cloud,cloud+1,cloud+2};
+    rsp.geometry_mode=G_ZBUFFER;
+    rdp.other_mode_h=G_CYC_1CYCLE|G_TP_PERSP;
+    rdp.other_mode_l=G_RM_ZB_CLD_SURF|G_RM_ZB_CLD_SURF2;
+    for(int i=0;i<3;i++)for(int j=0;j<2;j++)sNativeSrcClip[i][j][3]=1;
+    assert(native_replay_flat_cloud_clip(tri,1));
+    sNativeSrcClip[2][1][2]=NAN;
+    assert(!native_replay_flat_cloud_clip(tri,1));
+    sNativeSrcClip[2][1][2]=0;
+    sRecTriSrc[1]=UINT16_MAX;
+    assert(!native_replay_flat_cloud_clip(tri,1));
+    sRecTriSrc[1]=1;
+    cloud[1].c[3]=0;
+    assert(!native_replay_flat_cloud_clip(tri,1));
+    cloud[1].c[3]=1;
+    cloud[2].y=0;
+    assert(!native_replay_flat_cloud_clip(tri,1));
     for(int m=-300;m<=300;m+=37)
       for(int o=-300;o<=500;o+=31)
         for(int i=-20;i<=20;i++)
@@ -123,6 +149,8 @@ with tempfile.TemporaryDirectory(prefix="rgds-p1-fog-") as tmp:
     p=Path(tmp)
     (p/"fixture.c").write_text(code)
     subprocess.run(["cc","-std=c11","-O2","-Wall","-Wextra","-Werror",
+                    "-I"+str(Path(__file__).resolve().parents[1]/"port"),
+                    "-idirafter",str(Path(sys.argv[1])/"include"),
                     "-fsanitize=undefined","-fno-sanitize-recover=undefined",
                     str(p/"fixture.c"),"-lm","-o",str(p/"fixture")],check=True)
     subprocess.run([str(p/"fixture")],check=True)

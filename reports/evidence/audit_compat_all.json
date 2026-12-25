@@ -1,0 +1,2624 @@
+{
+  "errors": [],
+  "sdk": {
+    "contents": [
+      "SDL2",
+      "libdrm",
+      "rootfs",
+      "toolchain"
+    ],
+    "exists": true,
+    "exports": {
+      "rootfs_sdl_export_count": 839,
+      "sysroot_libc_family_export_count": 4079
+    },
+    "glibc": {
+      "available": {
+        "max_glibc": "GLIBC_2.41",
+        "path": "/home/luiz/dev/oot-rgds-phase3/sdk/toolchain/aarch64-buildroot-linux-gnu/sysroot/lib/libc.so.6",
+        "release": "2.41",
+        "source": "toolchain-sysroot"
+      },
+      "rootfs_libc": null,
+      "sysroot_libc": {
+        "defined_glibc_count": 22,
+        "defined_glibc_max": "GLIBC_2.41",
+        "path": "/home/luiz/dev/oot-rgds-phase3/sdk/toolchain/aarch64-buildroot-linux-gnu/sysroot/lib/libc.so.6",
+        "release_string": "2.41"
+      }
+    },
+    "objdump_path": "/home/luiz/dev/oot-rgds-phase3/sdk/toolchain/bin/aarch64-buildroot-linux-gnu-objdump",
+    "path": "/home/luiz/dev/oot-rgds-phase3/sdk",
+    "rootfs": {
+      "complete_subset_for_runtime": false,
+      "libs": [
+        {
+          "aarch64": true,
+          "bytes": 363928,
+          "exports_count": 47,
+          "file": "usr/lib/libEGL.so.1.0.0",
+          "is_symlink": true,
+          "machine": "AArch64",
+          "mesa_implied": "25.0.7",
+          "name": "libEGL.so",
+          "needed": [
+            "libgallium-25.0.7.so",
+            "libgbm.so.1",
+            "libdrm.so.2",
+            "libm.so.6",
+            "libc.so.6"
+          ],
+          "rpath": null,
+          "runpath": null,
+          "sha256": "4f9a61c15bde2b776227e94e44eecc468ed6aaa547df7b7e9a35c8f06ab3c805",
+          "soname": "libEGL.so.1",
+          "type": "DYN"
+        },
+        {
+          "aarch64": true,
+          "bytes": 363928,
+          "exports_count": 47,
+          "file": "usr/lib/libEGL.so.1.0.0",
+          "is_symlink": true,
+          "machine": "AArch64",
+          "mesa_implied": "25.0.7",
+          "name": "libEGL.so.1",
+          "needed": [
+            "libgallium-25.0.7.so",
+            "libgbm.so.1",
+            "libdrm.so.2",
+            "libm.so.6",
+            "libc.so.6"
+          ],
+          "rpath": null,
+          "runpath": null,
+          "sha256": "4f9a61c15bde2b776227e94e44eecc468ed6aaa547df7b7e9a35c8f06ab3c805",
+          "soname": "libEGL.so.1",
+          "type": "DYN"
+        },
+        {
+          "aarch64": true,
+          "bytes": 363928,
+          "exports_count": 47,
+          "file": "usr/lib/libEGL.so.1.0.0",
+          "is_symlink": false,
+          "machine": "AArch64",
+          "mesa_implied": "25.0.7",
+          "name": "libEGL.so.1.0.0",
+          "needed": [
+            "libgallium-25.0.7.so",
+            "libgbm.so.1",
+            "libdrm.so.2",
+            "libm.so.6",
+            "libc.so.6"
+          ],
+          "rpath": null,
+          "runpath": null,
+          "sha256": "4f9a61c15bde2b776227e94e44eecc468ed6aaa547df7b7e9a35c8f06ab3c805",
+          "soname": "libEGL.so.1",
+          "type": "DYN"
+        },
+        {
+          "aarch64": true,
+          "bytes": 50840,
+          "exports_count": 358,
+          "file": "usr/lib/libGLESv2.so.2.0.0",
+          "is_symlink": true,
+          "machine": "AArch64",
+          "mesa_implied": "25.0.7",
+          "name": "libGLESv2.so",
+          "needed": [
+            "libgallium-25.0.7.so"
+          ],
+          "rpath": null,
+          "runpath": null,
+          "sha256": "250776bb26f8419251fbeb1c22ef7b1385b8735631bbf78237732acdaeb59653",
+          "soname": "libGLESv2.so.2",
+          "type": "DYN"
+        },
+        {
+          "aarch64": true,
+          "bytes": 50840,
+          "exports_count": 358,
+          "file": "usr/lib/libGLESv2.so.2.0.0",
+          "is_symlink": true,
+          "machine": "AArch64",
+          "mesa_implied": "25.0.7",
+          "name": "libGLESv2.so.2",
+          "needed": [
+            "libgallium-25.0.7.so"
+          ],
+          "rpath": null,
+          "runpath": null,
+          "sha256": "250776bb26f8419251fbeb1c22ef7b1385b8735631bbf78237732acdaeb59653",
+          "soname": "libGLESv2.so.2",
+          "type": "DYN"
+        },
+        {
+          "aarch64": true,
+          "bytes": 50840,
+          "exports_count": 358,
+          "file": "usr/lib/libGLESv2.so.2.0.0",
+          "is_symlink": false,
+          "machine": "AArch64",
+          "mesa_implied": "25.0.7",
+          "name": "libGLESv2.so.2.0.0",
+          "needed": [
+            "libgallium-25.0.7.so"
+          ],
+          "rpath": null,
+          "runpath": null,
+          "sha256": "250776bb26f8419251fbeb1c22ef7b1385b8735631bbf78237732acdaeb59653",
+          "soname": "libGLESv2.so.2",
+          "type": "DYN"
+        },
+        {
+          "aarch64": true,
+          "banana_strings": [
+            "SDL_BANANA_PANELS",
+            "SDL_BANANA_READBACK",
+            "SDL_BANANA_TOP",
+            "SDL_BANANA_TRACE"
+          ],
+          "bytes": 1323528,
+          "exports_count": 839,
+          "file": "usr/lib/libSDL2-2.0.so.0.3200.10",
+          "is_symlink": true,
+          "machine": "AArch64",
+          "name": "libSDL2-2.0.so.0",
+          "needed": [
+            "libm.so.6",
+            "libc.so.6"
+          ],
+          "rpath": null,
+          "runpath": null,
+          "sdl_release": "2.32.10-0-g5d2495703",
+          "sha256": "9f03421561f120eaa464c32fc44f82006571907e931bd4ce881d63d9b121f334",
+          "soname": "libSDL2-2.0.so.0",
+          "type": "DYN"
+        },
+        {
+          "aarch64": true,
+          "banana_strings": [
+            "SDL_BANANA_PANELS",
+            "SDL_BANANA_READBACK",
+            "SDL_BANANA_TOP",
+            "SDL_BANANA_TRACE"
+          ],
+          "bytes": 1323528,
+          "exports_count": 839,
+          "file": "usr/lib/libSDL2-2.0.so.0.3200.10",
+          "is_symlink": false,
+          "machine": "AArch64",
+          "name": "libSDL2-2.0.so.0.3200.10",
+          "needed": [
+            "libm.so.6",
+            "libc.so.6"
+          ],
+          "rpath": null,
+          "runpath": null,
+          "sdl_release": "2.32.10-0-g5d2495703",
+          "sha256": "9f03421561f120eaa464c32fc44f82006571907e931bd4ce881d63d9b121f334",
+          "soname": "libSDL2-2.0.so.0",
+          "type": "DYN"
+        },
+        {
+          "aarch64": true,
+          "banana_strings": [
+            "SDL_BANANA_PANELS",
+            "SDL_BANANA_READBACK",
+            "SDL_BANANA_TOP",
+            "SDL_BANANA_TRACE"
+          ],
+          "bytes": 1323528,
+          "exports_count": 839,
+          "file": "usr/lib/libSDL2-2.0.so.0.3200.10",
+          "is_symlink": true,
+          "machine": "AArch64",
+          "name": "libSDL2.so",
+          "needed": [
+            "libm.so.6",
+            "libc.so.6"
+          ],
+          "rpath": null,
+          "runpath": null,
+          "sdl_release": "2.32.10-0-g5d2495703",
+          "sha256": "9f03421561f120eaa464c32fc44f82006571907e931bd4ce881d63d9b121f334",
+          "soname": "libSDL2-2.0.so.0",
+          "type": "DYN"
+        },
+        {
+          "aarch64": true,
+          "bytes": 1127152,
+          "exports_count": 1776,
+          "file": "usr/lib/libasound.so.2.0.0",
+          "is_symlink": true,
+          "machine": "AArch64",
+          "name": "libasound.so",
+          "needed": [
+            "libm.so.6",
+            "libc.so.6"
+          ],
+          "rpath": null,
+          "runpath": null,
+          "sha256": "2165497ab9f0cc563017c325d7295198de8b81ebff1ee8487c3498c932a350f5",
+          "soname": "libasound.so.2",
+          "type": "DYN"
+        },
+        {
+          "aarch64": true,
+          "bytes": 1127152,
+          "exports_count": 1776,
+          "file": "usr/lib/libasound.so.2.0.0",
+          "is_symlink": true,
+          "machine": "AArch64",
+          "name": "libasound.so.2",
+          "needed": [
+            "libm.so.6",
+            "libc.so.6"
+          ],
+          "rpath": null,
+          "runpath": null,
+          "sha256": "2165497ab9f0cc563017c325d7295198de8b81ebff1ee8487c3498c932a350f5",
+          "soname": "libasound.so.2",
+          "type": "DYN"
+        },
+        {
+          "aarch64": true,
+          "bytes": 1127152,
+          "exports_count": 1776,
+          "file": "usr/lib/libasound.so.2.0.0",
+          "is_symlink": false,
+          "machine": "AArch64",
+          "name": "libasound.so.2.0.0",
+          "needed": [
+            "libm.so.6",
+            "libc.so.6"
+          ],
+          "rpath": null,
+          "runpath": null,
+          "sha256": "2165497ab9f0cc563017c325d7295198de8b81ebff1ee8487c3498c932a350f5",
+          "soname": "libasound.so.2",
+          "type": "DYN"
+        },
+        {
+          "aarch64": true,
+          "bytes": 88744,
+          "exports_count": 212,
+          "file": "usr/lib/libdrm.so.2.131.0",
+          "is_symlink": true,
+          "machine": "AArch64",
+          "name": "libdrm.so",
+          "needed": [
+            "libc.so.6"
+          ],
+          "rpath": null,
+          "runpath": null,
+          "sha256": "fb28dee3f9a6f64998ef890f24f94c7d486a95c01353f84865a250803d48a15c",
+          "soname": "libdrm.so.2",
+          "type": "DYN"
+        },
+        {
+          "aarch64": true,
+          "bytes": 88744,
+          "exports_count": 212,
+          "file": "usr/lib/libdrm.so.2.131.0",
+          "is_symlink": true,
+          "machine": "AArch64",
+          "name": "libdrm.so.2",
+          "needed": [
+            "libc.so.6"
+          ],
+          "rpath": null,
+          "runpath": null,
+          "sha256": "fb28dee3f9a6f64998ef890f24f94c7d486a95c01353f84865a250803d48a15c",
+          "soname": "libdrm.so.2",
+          "type": "DYN"
+        },
+        {
+          "aarch64": true,
+          "bytes": 88744,
+          "exports_count": 212,
+          "file": "usr/lib/libdrm.so.2.131.0",
+          "is_symlink": false,
+          "machine": "AArch64",
+          "name": "libdrm.so.2.131.0",
+          "needed": [
+            "libc.so.6"
+          ],
+          "rpath": null,
+          "runpath": null,
+          "sha256": "fb28dee3f9a6f64998ef890f24f94c7d486a95c01353f84865a250803d48a15c",
+          "soname": "libdrm.so.2",
+          "type": "DYN"
+        },
+        {
+          "aarch64": true,
+          "bytes": 14288,
+          "exports_count": 38,
+          "file": "usr/lib/libgbm.so.1.0.0",
+          "is_symlink": true,
+          "machine": "AArch64",
+          "name": "libgbm.so",
+          "needed": [
+            "libdrm.so.2",
+            "libm.so.6",
+            "libc.so.6"
+          ],
+          "rpath": null,
+          "runpath": null,
+          "sha256": "7cd16e65cac92177871122d2f201de100a3f966daa919f13d6c63704e8e552fd",
+          "soname": "libgbm.so.1",
+          "type": "DYN"
+        },
+        {
+          "aarch64": true,
+          "bytes": 14288,
+          "exports_count": 38,
+          "file": "usr/lib/libgbm.so.1.0.0",
+          "is_symlink": true,
+          "machine": "AArch64",
+          "name": "libgbm.so.1",
+          "needed": [
+            "libdrm.so.2",
+            "libm.so.6",
+            "libc.so.6"
+          ],
+          "rpath": null,
+          "runpath": null,
+          "sha256": "7cd16e65cac92177871122d2f201de100a3f966daa919f13d6c63704e8e552fd",
+          "soname": "libgbm.so.1",
+          "type": "DYN"
+        },
+        {
+          "aarch64": true,
+          "bytes": 14288,
+          "exports_count": 38,
+          "file": "usr/lib/libgbm.so.1.0.0",
+          "is_symlink": false,
+          "machine": "AArch64",
+          "name": "libgbm.so.1.0.0",
+          "needed": [
+            "libdrm.so.2",
+            "libm.so.6",
+            "libc.so.6"
+          ],
+          "rpath": null,
+          "runpath": null,
+          "sha256": "7cd16e65cac92177871122d2f201de100a3f966daa919f13d6c63704e8e552fd",
+          "soname": "libgbm.so.1",
+          "type": "DYN"
+        },
+        {
+          "aarch64": true,
+          "bytes": 30896,
+          "exports_count": 80,
+          "file": "usr/lib/libudev.so.1",
+          "is_symlink": true,
+          "machine": "AArch64",
+          "name": "libudev.so",
+          "needed": [
+            "libc.so.6"
+          ],
+          "rpath": null,
+          "runpath": null,
+          "sha256": "881c3e872ea0dbfe009a822ee581b6cccc2376fbe092d4894193724db61190f3",
+          "soname": "libudev.so.1",
+          "type": "DYN"
+        },
+        {
+          "aarch64": true,
+          "bytes": 30896,
+          "exports_count": 80,
+          "file": "usr/lib/libudev.so.1",
+          "is_symlink": false,
+          "machine": "AArch64",
+          "name": "libudev.so.1",
+          "needed": [
+            "libc.so.6"
+          ],
+          "rpath": null,
+          "runpath": null,
+          "sha256": "881c3e872ea0dbfe009a822ee581b6cccc2376fbe092d4894193724db61190f3",
+          "soname": "libudev.so.1",
+          "type": "DYN"
+        }
+      ],
+      "metadata": {
+        "board": null,
+        "stage": null,
+        "version": null
+      },
+      "missing_expected_sonames": [
+        "libc.so.6",
+        "libm.so.6",
+        "ld-linux-aarch64.so.1",
+        "libgallium-25.0.7.so"
+      ],
+      "needed_resolution": {
+        "missing": [
+          "libgallium-25.0.7.so"
+        ],
+        "missing_edges": [
+          {
+            "library": "libEGL.so",
+            "needed": "libgallium-25.0.7.so"
+          },
+          {
+            "library": "libEGL.so.1",
+            "needed": "libgallium-25.0.7.so"
+          },
+          {
+            "library": "libEGL.so.1.0.0",
+            "needed": "libgallium-25.0.7.so"
+          },
+          {
+            "library": "libGLESv2.so",
+            "needed": "libgallium-25.0.7.so"
+          },
+          {
+            "library": "libGLESv2.so.2",
+            "needed": "libgallium-25.0.7.so"
+          },
+          {
+            "library": "libGLESv2.so.2.0.0",
+            "needed": "libgallium-25.0.7.so"
+          }
+        ],
+        "resolved_in_rootfs": [
+          "libdrm.so.2",
+          "libgbm.so.1"
+        ],
+        "resolved_via_sysroot": [
+          "libc.so.6",
+          "libm.so.6"
+        ]
+      },
+      "path": "/home/luiz/dev/oot-rgds-phase3/sdk/rootfs",
+      "present": true,
+      "sysroot_libdirs": [
+        "/home/luiz/dev/oot-rgds-phase3/sdk/toolchain/aarch64-buildroot-linux-gnu/sysroot/lib",
+        "/home/luiz/dev/oot-rgds-phase3/sdk/toolchain/aarch64-buildroot-linux-gnu/sysroot/usr/lib"
+      ]
+    },
+    "toolchain": {
+      "gcc_path": "/home/luiz/dev/oot-rgds-phase3/sdk/toolchain/bin/aarch64-buildroot-linux-gnu-gcc",
+      "gcc_version": "aarch64-buildroot-linux-gnu-gcc.br_real (Buildroot 2021.11-18033-g83947c7bb6) 14.3.0",
+      "present": true,
+      "readme": "aarch64--glibc--stable-2025.08-1\n\nThis is a toolchain provided by the https://toolchains.bootlin.com/\nservice. This toolchain was built using Buildroot.\n\nThe complete source code for all components of the toolchain can be\nfound at http://toolchains.bootlin.com/downloads/releases/sources/.\n\nThe complete license text of all components of the toolchain can be\nfound at http://toolchains.bootlin.com/downloads/releases/licenses/.\n\nThis toolchain is based on:\n\n    gcc                  version     14.3.0\n    binutils             version     2.43.1\n    gdb                  version       15.2\n    glibc                version 2.41-70-g1502c248d58cb99a203731707987a4342926e830\n\nFor those who would like to reproduce the toolchain, you can just\nfollow these steps:\n\n    git clone https://github.com/bootlin/buildroot-toolchains.git buildroot\n    cd buildroot\n    git checkout toolchains.bootlin.com-2025.08.1\n\n    curl http://toolchains.bootlin.com/downloads/releases/toolchains/aarch64/build_fragments/aarch64--glibc--stable-2025.08-1.defconfig > .config\n    make olddefconfig\n    make\n    make sdk\n",
+      "summary_packages": {
+        "PACKAGE": {
+          "license": "LICENSE",
+          "version": "VERSION"
+        },
+        "autoconf": {
+          "license": "GPL-3.0+ with exceptions",
+          "version": "2.72"
+        },
+        "autoconf-archive": {
+          "license": "GPL-3.0+ with exception",
+          "version": "2023.02.20"
+        },
+        "automake": {
+          "license": "GPL-2.0+",
+          "version": "1.16.5"
+        },
+        "binutils": {
+          "license": "GPL-3.0+, libiberty LGPL-2.1+",
+          "version": "2.43.1"
+        },
+        "bison": {
+          "license": "GPL-3.0+",
+          "version": "3.8.2"
+        },
+        "buildroot": {
+          "license": "GPL-2.0+",
+          "version": "2021.11-18033-g83947c7bb6"
+        },
+        "expat": {
+          "license": "MIT",
+          "version": "2.7.1"
+        },
+        "gawk": {
+          "license": "GPL-3.0+",
+          "version": "5.3.1"
+        },
+        "gcc-final": {
+          "license": "GPL-2.0, GPL-3.0, LGPL-2.1, LGPL-3.0",
+          "version": "14.3.0"
+        },
+        "gcc-initial": {
+          "license": "GPL-2.0, GPL-3.0, LGPL-2.1, LGPL-3.0",
+          "version": "14.3.0"
+        },
+        "gdb": {
+          "license": "GPL-2.0+, LGPL-2.0+, GPL-3.0+, LGPL-3.0+",
+          "version": "15.2"
+        },
+        "glibc": {
+          "license": "GPL-2.0+ (programs), LGPL-2.1+, BSD-3-Clause, MIT (library)",
+          "version": "2.41-70-g1502c248d58cb99a203731707987a4342926e830"
+        },
+        "gmp": {
+          "license": "LGPL-3.0+ or GPL-2.0+",
+          "version": "6.3.0"
+        },
+        "libffi": {
+          "license": "MIT",
+          "version": "3.4.8"
+        },
+        "libtool": {
+          "license": "GPL-2.0+ (libtool), LGPL-2.1+ (libltdl)",
+          "version": "2.4.6"
+        },
+        "libzlib": {
+          "license": "Zlib",
+          "version": "1.3.1"
+        },
+        "linux-headers": {
+          "license": "GPL-2.0",
+          "version": "5.4.296"
+        },
+        "m4": {
+          "license": "GPL-3.0+",
+          "version": "1.4.20"
+        },
+        "mpc": {
+          "license": "LGPL-3.0+",
+          "version": "1.3.1"
+        },
+        "mpfr": {
+          "license": "LGPL-3.0+",
+          "version": "4.1.1"
+        },
+        "ncurses": {
+          "license": "MIT with advertising clause",
+          "version": "6.5-20250720"
+        },
+        "patchelf": {
+          "license": "GPL-3.0+",
+          "version": "0.13"
+        },
+        "pkgconf": {
+          "license": "pkgconf license",
+          "version": "2.3.0"
+        },
+        "python3": {
+          "license": "Python-2.0, others",
+          "version": "3.13.5"
+        },
+        "tar": {
+          "license": "GPL-3.0+",
+          "version": "1.35"
+        }
+      },
+      "sysroot_libc_candidates": [
+        "/home/luiz/dev/oot-rgds-phase3/sdk/toolchain/aarch64-buildroot-linux-gnu/sysroot/lib/libc.so.6"
+      ],
+      "target": "aarch64-buildroot-linux-gnu"
+    },
+    "versions": {
+      "libdrm_source": "2.4.131",
+      "sdl_headers": {
+        "major": 2,
+        "minor": 32,
+        "patchlevel": 10
+      }
+    }
+  },
+  "status": "warn",
+  "targets": [
+    {
+      "archive": {
+        "actual_members_sample": [
+          "Ocarina of Time.sh",
+          "oot-rgds-plus/INSTALL.md",
+          "oot-rgds-plus/THIRD_PARTY_NOTICES.md",
+          "oot-rgds-plus/game.elf",
+          "oot-rgds-plus/prep/check_rom.py",
+          "oot-rgds-plus/prep/elfmini.py",
+          "oot-rgds-plus/prep/native_asset_pack.py",
+          "oot-rgds-plus/prep/native_audio_constants.py",
+          "oot-rgds-plus/prep/native_bundle_format.py",
+          "oot-rgds-plus/prep/native_external_layout.py",
+          "oot-rgds-plus/prep/native_external_reserve.py",
+          "oot-rgds-plus/prep/native_gfx_fixups.py",
+          "oot-rgds-plus/prep/native_link_audit.py",
+          "oot-rgds-plus/prep/native_local_output.py",
+          "oot-rgds-plus/prep/native_overlay_restore.py",
+          "oot-rgds-plus/prep/native_rom_audio.py",
+          "oot-rgds-plus/prep/native_rom_inline.py",
+          "oot-rgds-plus/prep/native_rom_inventory.py",
+          "oot-rgds-plus/prep/native_rom_non_vrom.py",
+          "oot-rgds-plus/prep/native_rom_recipe.py",
+          "oot-rgds-plus/prep/native_romfree_auth.py",
+          "oot-rgds-plus/prep/native_romfree_headers.py",
+          "oot-rgds-plus/prep/native_romfree_layout.py",
+          "oot-rgds-plus/prep/native_romfree_payload.py",
+          "oot-rgds-plus/prep/prep_font.py",
+          "oot-rgds-plus/prep/prep_storage.py",
+          "oot-rgds-plus/prep/prep_ui.py",
+          "oot-rgds-plus/prep/prep_view.py",
+          "oot-rgds-plus/prep/prepare_native.py",
+          "oot-rgds-plus/prep/prepare_rom.py",
+          "oot-rgds-plus/recipe.json"
+        ],
+        "bytes": 16873512,
+        "dir_count": 2,
+        "expected_members": 31,
+        "file_count": 31,
+        "kind": "zip",
+        "members": 33,
+        "paths_with_spaces": [
+          "Ocarina of Time.sh"
+        ],
+        "prep_modules": 26,
+        "recipe_sha256": "3c740ddd585f7db070d21d0965ab345b1ddf53be183901731df797d6931512db",
+        "sha256": "acfa94e5b127b30c662283dc22bd1b5c85e16a3274bd190d30a33991ddb918e4"
+      },
+      "checks": [
+        {
+          "detail": "all CRCs valid",
+          "name": "zip_crc",
+          "status": "pass"
+        },
+        {
+          "detail": "",
+          "name": "zip_exact_closure",
+          "status": "pass"
+        },
+        {
+          "detail": "paths=['Ocarina of Time.sh']",
+          "name": "paths_with_spaces_expected",
+          "status": "pass"
+        },
+        {
+          "detail": "ELF64 little-endian AArch64; 1651 sections",
+          "name": "elf_parse",
+          "status": "pass"
+        },
+        {
+          "detail": "class=2 data=1 machine=183",
+          "name": "elf64_aarch64",
+          "status": "pass"
+        },
+        {
+          "detail": "type=EXEC",
+          "name": "elf_type_exec_or_dyn",
+          "status": "pass"
+        },
+        {
+          "detail": "0x20004000",
+          "name": "entry_point_in_window",
+          "status": "pass"
+        },
+        {
+          "detail": "interp='/lib/ld-linux-aarch64.so.1'",
+          "name": "interpreter",
+          "status": "pass"
+        },
+        {
+          "detail": "PT_DYNAMIC/.dynamic present",
+          "name": "dynamic_section",
+          "status": "pass"
+        },
+        {
+          "detail": "needed=['ld-linux-aarch64.so.1', 'libSDL2-2.0.so.0', 'libc.so.6', 'libm.so.6']; extra=[]",
+          "name": "needed_allowlist",
+          "status": "pass"
+        },
+        {
+          "detail": "neededs=['ld-linux-aarch64.so.1', 'libSDL2-2.0.so.0', 'libc.so.6', 'libm.so.6']",
+          "name": "needed_no_vulkan_or_device_libs",
+          "status": "pass"
+        },
+        {
+          "detail": "needed=['ld-linux-aarch64.so.1', 'libSDL2-2.0.so.0', 'libc.so.6', 'libm.so.6']",
+          "name": "needed_required_set",
+          "status": "pass"
+        },
+        {
+          "detail": "rpath=None runpath=None",
+          "name": "no_rpath_runpath",
+          "status": "pass"
+        },
+        {
+          "detail": "DT_TEXTREL absent",
+          "name": "no_textrel",
+          "status": "pass"
+        },
+        {
+          "detail": "bind_now=True gnu_relro=True",
+          "name": "bind_now_relro",
+          "status": "pass"
+        },
+        {
+          "detail": "AArch64 base ABI, e_flags=0; no higher-ISA attributes required",
+          "name": "cortex_a55_base_abi",
+          "status": "pass"
+        },
+        {
+          "detail": "GCC: (Buildroot 2021.11-18033-g83947c7bb6) 14.3.0",
+          "name": "compiler_bootlin_gcc14_3",
+          "status": "pass"
+        },
+        {
+          "detail": "total=0 alloc=0 debug=0; sections={}",
+          "name": "no_host_paths",
+          "status": "pass"
+        },
+        {
+          "detail": "debug_sections=[]",
+          "name": "no_debug_sections",
+          "status": "pass"
+        },
+        {
+          "detail": "libvulkan/vkCreate hits=0",
+          "name": "no_vulkan_references",
+          "status": "pass"
+        },
+        {
+          "detail": "sealed trust present",
+          "name": "boot_trust_sealed",
+          "status": "pass"
+        },
+        {
+          "detail": "size=4104 expected=4104",
+          "name": "overlay_restore_table_valid",
+          "status": "pass"
+        },
+        {
+          "detail": "restore table populated",
+          "name": "overlay_table_sealed",
+          "status": "pass"
+        },
+        {
+          "detail": "required max=GLIBC_2.34 <= available GLIBC_2.41 (toolchain-sysroot, release 2.41)",
+          "name": "glibc_requirements_satisfied",
+          "status": "pass"
+        },
+        {
+          "detail": "readelf needed=['libSDL2-2.0.so.0', 'libm.so.6', 'libc.so.6', 'ld-linux-aarch64.so.1'] interp='/lib/ld-linux-aarch64.so.1'",
+          "name": "readelf_crosscheck",
+          "status": "pass"
+        },
+        {
+          "detail": "/home/luiz/dev/oot-rgds-phase3/sdk/toolchain/bin/aarch64-buildroot-linux-gnu-objdump GNU objdump (GNU Binutils) 2.43.1: /tmp/rgds-compat-audit-2nax6btv/oot-rgds-plus/game.elf:     file format elf64-littleaarch64\narchitecture: aarch64, flags 0x00000112:\nEXEC_P, HAS_SYMS, D_PAGED\ns",
+          "name": "objdump_recognizes_aarch64",
+          "status": "pass"
+        },
+        {
+          "detail": "imports=50 rootfs_exports=839 missing=[]",
+          "name": "sdl_symbols_exported_by_rootfs_libSDL2",
+          "status": "pass"
+        },
+        {
+          "detail": "strong_undefined=149 missing=[]",
+          "name": "strong_symbols_resolve_in_sdk",
+          "status": "pass"
+        },
+        {
+          "detail": "weak_missing(optional)=['_ITM_deregisterTMCloneTable', '_ITM_registerTMCloneTable', '__gmon_start__']",
+          "name": "weak_symbols_optional",
+          "status": "pass"
+        },
+        {
+          "detail": "keys=['format', 'ranges', 'reference_contract_sha256', 'runtime_sha256', 'unresolved']",
+          "name": "recipe_envelope",
+          "status": "pass"
+        },
+        {
+          "detail": "format=2",
+          "name": "recipe_format_v2",
+          "status": "pass"
+        },
+        {
+          "detail": "unresolved=[]",
+          "name": "recipe_unresolved_empty",
+          "status": "pass"
+        },
+        {
+          "detail": "recipe=23e3520b401223d3fe5763f132f8661c7a3de22c1ebf32c8f5d8ef7551c8f553 elf=23e3520b401223d3fe5763f132f8661c7a3de22c1ebf32c8f5d8ef7551c8f553",
+          "name": "recipe_runtime_sha256_matches_elf",
+          "status": "pass"
+        },
+        {
+          "detail": "found=1006",
+          "name": "payload_section_count_1006",
+          "status": "pass"
+        },
+        {
+          "detail": "non-NOBITS=[] (count=0)",
+          "name": "payload_sections_nobits",
+          "status": "pass"
+        },
+        {
+          "detail": "section present",
+          "name": "boot_trust_present",
+          "status": "pass"
+        },
+        {
+          "detail": "type=1 flags=2 size=68",
+          "name": "boot_trust_section_shape",
+          "status": "pass"
+        },
+        {
+          "detail": "page_field=0x80001000",
+          "name": "boot_trust_romfree_flag",
+          "status": "pass"
+        },
+        {
+          "detail": "page_size=4096",
+          "name": "boot_trust_page_size",
+          "status": "pass"
+        },
+        {
+          "detail": "expected=82bf4e108d71def1f69c42ac0169fbf061094d673c691b6e33947d6484ae1617 manifest=82bf4e108d71def1f69c42ac0169fbf061094d673c691b6e33947d6484ae1617",
+          "name": "boot_trust_manifest_digest",
+          "status": "pass"
+        },
+        {
+          "detail": "identity=6d3b6c7066cd7062ad163c65be2b36be2a4d788e078d5c91230852b059b64d22 code=6d3b6c7066cd7062ad163c65be2b36be2a4d788e078d5c91230852b059b64d22",
+          "name": "boot_trust_code_identity",
+          "status": "pass"
+        },
+        {
+          "detail": "1006 NOBITS payload reservations, 1006 distinct page windows",
+          "name": "payload_reservations_layout",
+          "status": "pass"
+        },
+        {
+          "detail": "size=4104 count=173",
+          "name": "overlay_table_shape",
+          "status": "pass"
+        },
+        {
+          "detail": "173 zero-filled restore spans in writable overlay data",
+          "name": "overlay_restore_spans",
+          "status": "pass"
+        },
+        {
+          "detail": "recipe=1179 expected=1179",
+          "name": "recipe_ranges_closure",
+          "status": "pass"
+        },
+        {
+          "detail": "elf=da2f5227199091014cc4ca36081d228db047ad2d23c13c09286d9f2620d81473 computed=da2f5227199091014cc4ca36081d228db047ad2d23c13c09286d9f2620d81473",
+          "name": "overlay_identity_digest",
+          "status": "pass"
+        },
+        {
+          "detail": "elf=82bf4e108d71def1f69c42ac0169fbf061094d673c691b6e33947d6484ae1617 manifest=82bf4e108d71def1f69c42ac0169fbf061094d673c691b6e33947d6484ae1617",
+          "name": "overlay_recipe_digest",
+          "status": "pass"
+        },
+        {
+          "detail": "count=1006 table_rows=1006 sections=1006",
+          "name": "loader_table_closure",
+          "status": "pass"
+        },
+        {
+          "detail": "recipe=95ee1f7a518d27f6bc7ecd4ffd1e7f34fca54b06539470d78f973462de853c7d contract=95ee1f7a518d27f6bc7ecd4ffd1e7f34fca54b06539470d78f973462de853c7d",
+          "name": "reference_contract_sha256",
+          "status": "pass"
+        },
+        {
+          "detail": "public_release_approved is false (internal review only; G6/LIC-04 open)",
+          "name": "provenance_release_flag",
+          "status": "pass"
+        },
+        {
+          "detail": "THIRD_PARTY_NOTICES.md bytes=15828",
+          "name": "notices_included",
+          "status": "pass"
+        },
+        {
+          "detail": "core notice sections present",
+          "name": "notices_have_license_sections",
+          "status": "pass"
+        },
+        {
+          "detail": "uses quoted dirname of $0",
+          "name": "launcher_handles_path_with_spaces",
+          "status": "pass"
+        },
+        {
+          "detail": "package has THIRD_PARTY_NOTICES.md but no LICENSE file; current LICENSE is not a broad grant (G6)",
+          "name": "license_file_included",
+          "status": "warn"
+        },
+        {
+          "detail": "suspicious_extensions=[] rom_magic=[]",
+          "name": "no_rom_or_retail_payload_members",
+          "status": "pass"
+        },
+        {
+          "detail": "names=[] creds=[]",
+          "name": "no_saves_cache_or_credentials",
+          "status": "pass"
+        },
+        {
+          "detail": "images=[]",
+          "name": "no_art_or_captures_in_package",
+          "status": "pass"
+        }
+      ],
+      "closure": {
+        "actual_dirs": [
+          "oot-rgds-plus",
+          "oot-rgds-plus/prep"
+        ],
+        "actual_files": [
+          "Ocarina of Time.sh",
+          "oot-rgds-plus/INSTALL.md",
+          "oot-rgds-plus/THIRD_PARTY_NOTICES.md",
+          "oot-rgds-plus/game.elf",
+          "oot-rgds-plus/prep/check_rom.py",
+          "oot-rgds-plus/prep/elfmini.py",
+          "oot-rgds-plus/prep/native_asset_pack.py",
+          "oot-rgds-plus/prep/native_audio_constants.py",
+          "oot-rgds-plus/prep/native_bundle_format.py",
+          "oot-rgds-plus/prep/native_external_layout.py",
+          "oot-rgds-plus/prep/native_external_reserve.py",
+          "oot-rgds-plus/prep/native_gfx_fixups.py",
+          "oot-rgds-plus/prep/native_link_audit.py",
+          "oot-rgds-plus/prep/native_local_output.py",
+          "oot-rgds-plus/prep/native_overlay_restore.py",
+          "oot-rgds-plus/prep/native_rom_audio.py",
+          "oot-rgds-plus/prep/native_rom_inline.py",
+          "oot-rgds-plus/prep/native_rom_inventory.py",
+          "oot-rgds-plus/prep/native_rom_non_vrom.py",
+          "oot-rgds-plus/prep/native_rom_recipe.py",
+          "oot-rgds-plus/prep/native_romfree_auth.py",
+          "oot-rgds-plus/prep/native_romfree_headers.py",
+          "oot-rgds-plus/prep/native_romfree_layout.py",
+          "oot-rgds-plus/prep/native_romfree_payload.py",
+          "oot-rgds-plus/prep/prep_font.py",
+          "oot-rgds-plus/prep/prep_storage.py",
+          "oot-rgds-plus/prep/prep_ui.py",
+          "oot-rgds-plus/prep/prep_view.py",
+          "oot-rgds-plus/prep/prepare_native.py",
+          "oot-rgds-plus/prep/prepare_rom.py",
+          "oot-rgds-plus/recipe.json"
+        ],
+        "expected_dirs": [
+          "oot-rgds-plus",
+          "oot-rgds-plus/prep"
+        ],
+        "expected_files": [
+          "Ocarina of Time.sh",
+          "oot-rgds-plus/INSTALL.md",
+          "oot-rgds-plus/THIRD_PARTY_NOTICES.md",
+          "oot-rgds-plus/game.elf",
+          "oot-rgds-plus/prep/check_rom.py",
+          "oot-rgds-plus/prep/elfmini.py",
+          "oot-rgds-plus/prep/native_asset_pack.py",
+          "oot-rgds-plus/prep/native_audio_constants.py",
+          "oot-rgds-plus/prep/native_bundle_format.py",
+          "oot-rgds-plus/prep/native_external_layout.py",
+          "oot-rgds-plus/prep/native_external_reserve.py",
+          "oot-rgds-plus/prep/native_gfx_fixups.py",
+          "oot-rgds-plus/prep/native_link_audit.py",
+          "oot-rgds-plus/prep/native_local_output.py",
+          "oot-rgds-plus/prep/native_overlay_restore.py",
+          "oot-rgds-plus/prep/native_rom_audio.py",
+          "oot-rgds-plus/prep/native_rom_inline.py",
+          "oot-rgds-plus/prep/native_rom_inventory.py",
+          "oot-rgds-plus/prep/native_rom_non_vrom.py",
+          "oot-rgds-plus/prep/native_rom_recipe.py",
+          "oot-rgds-plus/prep/native_romfree_auth.py",
+          "oot-rgds-plus/prep/native_romfree_headers.py",
+          "oot-rgds-plus/prep/native_romfree_layout.py",
+          "oot-rgds-plus/prep/native_romfree_payload.py",
+          "oot-rgds-plus/prep/prep_font.py",
+          "oot-rgds-plus/prep/prep_storage.py",
+          "oot-rgds-plus/prep/prep_ui.py",
+          "oot-rgds-plus/prep/prep_view.py",
+          "oot-rgds-plus/prep/prepare_native.py",
+          "oot-rgds-plus/prep/prepare_rom.py",
+          "oot-rgds-plus/recipe.json"
+        ],
+        "missing": [],
+        "prep_modules": 26,
+        "unexpected": []
+      },
+      "elf": {
+        "arch": {
+          "basis": "base AArch64 ELF (no SVE/BTI/PAC property notes); baseline built with -march=armv8-a; Cortex-A55 is ARMv8.2-A",
+          "cortex_a55_compatible": true,
+          "elf_class": 2,
+          "elf_endian": 1,
+          "flags": "0x0",
+          "machine": "AArch64"
+        },
+        "bytes": 10999200,
+        "checks": [
+          {
+            "detail": "ELF64 little-endian AArch64; 1651 sections",
+            "name": "elf_parse",
+            "status": "pass"
+          },
+          {
+            "detail": "class=2 data=1 machine=183",
+            "name": "elf64_aarch64",
+            "status": "pass"
+          },
+          {
+            "detail": "type=EXEC",
+            "name": "elf_type_exec_or_dyn",
+            "status": "pass"
+          },
+          {
+            "detail": "0x20004000",
+            "name": "entry_point_in_window",
+            "status": "pass"
+          },
+          {
+            "detail": "interp='/lib/ld-linux-aarch64.so.1'",
+            "name": "interpreter",
+            "status": "pass"
+          },
+          {
+            "detail": "PT_DYNAMIC/.dynamic present",
+            "name": "dynamic_section",
+            "status": "pass"
+          },
+          {
+            "detail": "needed=['ld-linux-aarch64.so.1', 'libSDL2-2.0.so.0', 'libc.so.6', 'libm.so.6']; extra=[]",
+            "name": "needed_allowlist",
+            "status": "pass"
+          },
+          {
+            "detail": "neededs=['ld-linux-aarch64.so.1', 'libSDL2-2.0.so.0', 'libc.so.6', 'libm.so.6']",
+            "name": "needed_no_vulkan_or_device_libs",
+            "status": "pass"
+          },
+          {
+            "detail": "needed=['ld-linux-aarch64.so.1', 'libSDL2-2.0.so.0', 'libc.so.6', 'libm.so.6']",
+            "name": "needed_required_set",
+            "status": "pass"
+          },
+          {
+            "detail": "rpath=None runpath=None",
+            "name": "no_rpath_runpath",
+            "status": "pass"
+          },
+          {
+            "detail": "DT_TEXTREL absent",
+            "name": "no_textrel",
+            "status": "pass"
+          },
+          {
+            "detail": "bind_now=True gnu_relro=True",
+            "name": "bind_now_relro",
+            "status": "pass"
+          },
+          {
+            "detail": "AArch64 base ABI, e_flags=0; no higher-ISA attributes required",
+            "name": "cortex_a55_base_abi",
+            "status": "pass"
+          },
+          {
+            "detail": "GCC: (Buildroot 2021.11-18033-g83947c7bb6) 14.3.0",
+            "name": "compiler_bootlin_gcc14_3",
+            "status": "pass"
+          },
+          {
+            "detail": "total=0 alloc=0 debug=0; sections={}",
+            "name": "no_host_paths",
+            "status": "pass"
+          },
+          {
+            "detail": "debug_sections=[]",
+            "name": "no_debug_sections",
+            "status": "pass"
+          },
+          {
+            "detail": "libvulkan/vkCreate hits=0",
+            "name": "no_vulkan_references",
+            "status": "pass"
+          },
+          {
+            "detail": "sealed trust present",
+            "name": "boot_trust_sealed",
+            "status": "pass"
+          },
+          {
+            "detail": "size=4104 expected=4104",
+            "name": "overlay_restore_table_valid",
+            "status": "pass"
+          },
+          {
+            "detail": "restore table populated",
+            "name": "overlay_table_sealed",
+            "status": "pass"
+          },
+          {
+            "detail": "required max=GLIBC_2.34 <= available GLIBC_2.41 (toolchain-sysroot, release 2.41)",
+            "name": "glibc_requirements_satisfied",
+            "status": "pass"
+          },
+          {
+            "detail": "readelf needed=['libSDL2-2.0.so.0', 'libm.so.6', 'libc.so.6', 'ld-linux-aarch64.so.1'] interp='/lib/ld-linux-aarch64.so.1'",
+            "name": "readelf_crosscheck",
+            "status": "pass"
+          },
+          {
+            "detail": "/home/luiz/dev/oot-rgds-phase3/sdk/toolchain/bin/aarch64-buildroot-linux-gnu-objdump GNU objdump (GNU Binutils) 2.43.1: /tmp/rgds-compat-audit-2nax6btv/oot-rgds-plus/game.elf:     file format elf64-littleaarch64\narchitecture: aarch64, flags 0x00000112:\nEXEC_P, HAS_SYMS, D_PAGED\ns",
+            "name": "objdump_recognizes_aarch64",
+            "status": "pass"
+          }
+        ],
+        "elf": {
+          "bind_now": true,
+          "class": "ELF64",
+          "comment": [
+            "GCC: (Buildroot 2021.11-18033-g83947c7bb6) 14.3.0"
+          ],
+          "debug_sections": [],
+          "endian": "little",
+          "entry": "0x20004000",
+          "flags": "0x0",
+          "gcc143_comment": true,
+          "gnu_relro": true,
+          "gnu_stack": "0x6",
+          "has_dynamic": true,
+          "interpreter": "/lib/ld-linux-aarch64.so.1",
+          "load_segments": 2,
+          "machine": "AArch64",
+          "needed": [
+            "ld-linux-aarch64.so.1",
+            "libSDL2-2.0.so.0",
+            "libc.so.6",
+            "libm.so.6"
+          ],
+          "rpath": null,
+          "runpath": null,
+          "sections": 1651,
+          "soname": null,
+          "textrel": false,
+          "type": "EXEC"
+        },
+        "errors": [],
+        "glibc": {
+          "checked_against": {
+            "max_glibc": "GLIBC_2.41",
+            "path": "/home/luiz/dev/oot-rgds-phase3/sdk/toolchain/aarch64-buildroot-linux-gnu/sysroot/lib/libc.so.6",
+            "release": "2.41",
+            "source": "toolchain-sysroot"
+          },
+          "glibc_versions": [
+            "GLIBC_2.17",
+            "GLIBC_2.27",
+            "GLIBC_2.33",
+            "GLIBC_2.34"
+          ],
+          "max_glibc": "GLIBC_2.34",
+          "ok": true,
+          "required": {
+            "GLIBC_2.17": [
+              "ld-linux-aarch64.so.1",
+              "libc.so.6",
+              "libm.so.6"
+            ],
+            "GLIBC_2.27": [
+              "libc.so.6"
+            ],
+            "GLIBC_2.33": [
+              "libc.so.6"
+            ],
+            "GLIBC_2.34": [
+              "libc.so.6"
+            ]
+          }
+        },
+        "host_paths": {
+          "allocated_total": 0,
+          "by_section": {},
+          "debug_total": 0,
+          "samples": [],
+          "total": 0
+        },
+        "kind": "elf",
+        "overlay_table": {
+          "present": true,
+          "size": 4104,
+          "zero": false
+        },
+        "path": "/tmp/rgds-compat-audit-2nax6btv/oot-rgds-plus/game.elf",
+        "role": "distributable",
+        "sha256": "23e3520b401223d3fe5763f132f8661c7a3de22c1ebf32c8f5d8ef7551c8f553",
+        "status": "pass",
+        "symbols": {
+          "defined_exports": 6,
+          "dynsym_count": 159,
+          "sdk_checked": true,
+          "sdl_imports": 50,
+          "sdl_missing_in_rootfs_libSDL2": [],
+          "strong_missing_in_sdk": [],
+          "strong_undefined": 149,
+          "undefined_total": 152,
+          "weak_missing_in_sdk": [
+            "_ITM_deregisterTMCloneTable",
+            "_ITM_registerTMCloneTable",
+            "__gmon_start__"
+          ],
+          "weak_undefined": 3
+        },
+        "tools": {
+          "file": {
+            "output": "ELF 64-bit LSB executable, ARM aarch64, version 1 (SYSV), dynamically linked, interpreter /lib/ld-linux-aarch64.so.1, for GNU/Linux 3.7.0, not stripped",
+            "path": "/usr/bin/file",
+            "rc": 0,
+            "version": "file-5.48"
+          },
+          "nm": {
+            "defined_dynamic_lines": 6,
+            "path": "/usr/bin/nm",
+            "rc": 0,
+            "version": "GNU nm (GNU Binutils) 2.47"
+          },
+          "objdump": {
+            "aarch64_recognized": true,
+            "output": "/tmp/rgds-compat-audit-2nax6btv/oot-rgds-plus/game.elf:     file format elf64-littleaarch64\narchitecture: aarch64, flags 0x00000112:\nEXEC_P, HAS_SYMS, D_PAGED\nstart address 0x0000000020004000",
+            "path": "/home/luiz/dev/oot-rgds-phase3/sdk/toolchain/bin/aarch64-buildroot-linux-gnu-objdump",
+            "rc": 0,
+            "version": "GNU objdump (GNU Binutils) 2.43.1"
+          },
+          "readelf": {
+            "glibc_versions": [
+              "GLIBC_2.17",
+              "GLIBC_2.27",
+              "GLIBC_2.33",
+              "GLIBC_2.34"
+            ],
+            "interp": "/lib/ld-linux-aarch64.so.1",
+            "machine": "AArch64",
+            "needed": [
+              "libSDL2-2.0.so.0",
+              "libm.so.6",
+              "libc.so.6",
+              "ld-linux-aarch64.so.1"
+            ],
+            "path": "/usr/bin/readelf",
+            "rc": {
+              "dynamic": 0,
+              "header": 0,
+              "segments": 0,
+              "versions": 0
+            },
+            "type": "EXEC",
+            "version": "GNU readelf (GNU Binutils) 2.47"
+          }
+        },
+        "trust": {
+          "flags": 2,
+          "identity": "6d3b6c7066cd7062ad163c65be2b36be2a4d788e078d5c91230852b059b64d22",
+          "manifest_sha256": "82bf4e108d71def1f69c42ac0169fbf061094d673c691b6e33947d6484ae1617",
+          "page_field": "0x80001000",
+          "page_size": 4096,
+          "present": true,
+          "romfree_flag": true,
+          "sealed": true,
+          "size": 68,
+          "type": 1
+        },
+        "warnings": []
+      },
+      "errors": [],
+      "kind": "package_zip",
+      "license_included": false,
+      "path": "/home/luiz/dev/oot-rgds-phase3/dist/oot-rgds-plus-phase3-reference.zip",
+      "recipe": {
+        "audit_digest": "da2f5227199091014cc4ca36081d228db047ad2d23c13c09286d9f2620d81473",
+        "checks": [
+          {
+            "detail": "keys=['format', 'ranges', 'reference_contract_sha256', 'runtime_sha256', 'unresolved']",
+            "name": "recipe_envelope",
+            "status": "pass"
+          },
+          {
+            "detail": "format=2",
+            "name": "recipe_format_v2",
+            "status": "pass"
+          },
+          {
+            "detail": "unresolved=[]",
+            "name": "recipe_unresolved_empty",
+            "status": "pass"
+          },
+          {
+            "detail": "recipe=23e3520b401223d3fe5763f132f8661c7a3de22c1ebf32c8f5d8ef7551c8f553 elf=23e3520b401223d3fe5763f132f8661c7a3de22c1ebf32c8f5d8ef7551c8f553",
+            "name": "recipe_runtime_sha256_matches_elf",
+            "status": "pass"
+          },
+          {
+            "detail": "found=1006",
+            "name": "payload_section_count_1006",
+            "status": "pass"
+          },
+          {
+            "detail": "non-NOBITS=[] (count=0)",
+            "name": "payload_sections_nobits",
+            "status": "pass"
+          },
+          {
+            "detail": "section present",
+            "name": "boot_trust_present",
+            "status": "pass"
+          },
+          {
+            "detail": "type=1 flags=2 size=68",
+            "name": "boot_trust_section_shape",
+            "status": "pass"
+          },
+          {
+            "detail": "page_field=0x80001000",
+            "name": "boot_trust_romfree_flag",
+            "status": "pass"
+          },
+          {
+            "detail": "page_size=4096",
+            "name": "boot_trust_page_size",
+            "status": "pass"
+          },
+          {
+            "detail": "expected=82bf4e108d71def1f69c42ac0169fbf061094d673c691b6e33947d6484ae1617 manifest=82bf4e108d71def1f69c42ac0169fbf061094d673c691b6e33947d6484ae1617",
+            "name": "boot_trust_manifest_digest",
+            "status": "pass"
+          },
+          {
+            "detail": "identity=6d3b6c7066cd7062ad163c65be2b36be2a4d788e078d5c91230852b059b64d22 code=6d3b6c7066cd7062ad163c65be2b36be2a4d788e078d5c91230852b059b64d22",
+            "name": "boot_trust_code_identity",
+            "status": "pass"
+          },
+          {
+            "detail": "1006 NOBITS payload reservations, 1006 distinct page windows",
+            "name": "payload_reservations_layout",
+            "status": "pass"
+          },
+          {
+            "detail": "size=4104 count=173",
+            "name": "overlay_table_shape",
+            "status": "pass"
+          },
+          {
+            "detail": "173 zero-filled restore spans in writable overlay data",
+            "name": "overlay_restore_spans",
+            "status": "pass"
+          },
+          {
+            "detail": "recipe=1179 expected=1179",
+            "name": "recipe_ranges_closure",
+            "status": "pass"
+          },
+          {
+            "detail": "elf=da2f5227199091014cc4ca36081d228db047ad2d23c13c09286d9f2620d81473 computed=da2f5227199091014cc4ca36081d228db047ad2d23c13c09286d9f2620d81473",
+            "name": "overlay_identity_digest",
+            "status": "pass"
+          },
+          {
+            "detail": "elf=82bf4e108d71def1f69c42ac0169fbf061094d673c691b6e33947d6484ae1617 manifest=82bf4e108d71def1f69c42ac0169fbf061094d673c691b6e33947d6484ae1617",
+            "name": "overlay_recipe_digest",
+            "status": "pass"
+          },
+          {
+            "detail": "count=1006 table_rows=1006 sections=1006",
+            "name": "loader_table_closure",
+            "status": "pass"
+          },
+          {
+            "detail": "recipe=95ee1f7a518d27f6bc7ecd4ffd1e7f34fca54b06539470d78f973462de853c7d contract=95ee1f7a518d27f6bc7ecd4ffd1e7f34fca54b06539470d78f973462de853c7d",
+            "name": "reference_contract_sha256",
+            "status": "pass"
+          },
+          {
+            "detail": "public_release_approved is false (internal review only; G6/LIC-04 open)",
+            "name": "provenance_release_flag",
+            "status": "pass"
+          }
+        ],
+        "format": 2,
+        "overlay_spans": 173,
+        "present": true,
+        "provenance_public_release_approved": false,
+        "ranges": 1179,
+        "recipe_digest": "82bf4e108d71def1f69c42ac0169fbf061094d673c691b6e33947d6484ae1617",
+        "recipe_ranges": 1179,
+        "reference_contract_sha256": "95ee1f7a518d27f6bc7ecd4ffd1e7f34fca54b06539470d78f973462de853c7d",
+        "runtime_sha256": "23e3520b401223d3fe5763f132f8661c7a3de22c1ebf32c8f5d8ef7551c8f553",
+        "trust": {
+          "identity": "6d3b6c7066cd7062ad163c65be2b36be2a4d788e078d5c91230852b059b64d22",
+          "manifest_sha256": "82bf4e108d71def1f69c42ac0169fbf061094d673c691b6e33947d6484ae1617",
+          "page_size": 4096,
+          "romfree_flag": true
+        },
+        "unresolved": []
+      },
+      "role": "distributable",
+      "safety": {
+        "art_or_capture_members": [],
+        "credential_hits": [],
+        "rom_magic_hits": [],
+        "suspicious_extensions": [],
+        "suspicious_names": []
+      },
+      "status": "warn",
+      "warnings": [
+        "package has THIRD_PARTY_NOTICES.md but no LICENSE file; current LICENSE is not a broad grant (G6)"
+      ]
+    },
+    {
+      "checks": [
+        {
+          "detail": "ELF64 little-endian AArch64; 1659 sections",
+          "name": "elf_parse",
+          "status": "pass"
+        },
+        {
+          "detail": "class=2 data=1 machine=183",
+          "name": "elf64_aarch64",
+          "status": "pass"
+        },
+        {
+          "detail": "type=EXEC",
+          "name": "elf_type_exec_or_dyn",
+          "status": "pass"
+        },
+        {
+          "detail": "0x20004000",
+          "name": "entry_point_in_window",
+          "status": "pass"
+        },
+        {
+          "detail": "interp='/lib/ld-linux-aarch64.so.1'",
+          "name": "interpreter",
+          "status": "pass"
+        },
+        {
+          "detail": "PT_DYNAMIC/.dynamic present",
+          "name": "dynamic_section",
+          "status": "pass"
+        },
+        {
+          "detail": "needed=['ld-linux-aarch64.so.1', 'libSDL2-2.0.so.0', 'libc.so.6', 'libm.so.6']; extra=[]",
+          "name": "needed_allowlist",
+          "status": "pass"
+        },
+        {
+          "detail": "neededs=['ld-linux-aarch64.so.1', 'libSDL2-2.0.so.0', 'libc.so.6', 'libm.so.6']",
+          "name": "needed_no_vulkan_or_device_libs",
+          "status": "pass"
+        },
+        {
+          "detail": "needed=['ld-linux-aarch64.so.1', 'libSDL2-2.0.so.0', 'libc.so.6', 'libm.so.6']",
+          "name": "needed_required_set",
+          "status": "pass"
+        },
+        {
+          "detail": "rpath=None runpath=None",
+          "name": "no_rpath_runpath",
+          "status": "pass"
+        },
+        {
+          "detail": "DT_TEXTREL absent",
+          "name": "no_textrel",
+          "status": "pass"
+        },
+        {
+          "detail": "bind_now=True gnu_relro=True",
+          "name": "bind_now_relro",
+          "status": "pass"
+        },
+        {
+          "detail": "AArch64 base ABI, e_flags=0; no higher-ISA attributes required",
+          "name": "cortex_a55_base_abi",
+          "status": "pass"
+        },
+        {
+          "detail": "GCC: (Buildroot 2021.11-18033-g83947c7bb6) 14.3.0",
+          "name": "compiler_bootlin_gcc14_3",
+          "status": "pass"
+        },
+        {
+          "detail": "host paths only in debug/non-alloc sections (97)",
+          "name": "no_allocated_host_paths",
+          "status": "pass"
+        },
+        {
+          "detail": "debug/non-alloc host paths present (97); internal artifact only",
+          "name": "no_host_paths_internal_reference",
+          "status": "warn"
+        },
+        {
+          "detail": "debug sections present (8); not for distribution",
+          "name": "no_debug_sections_internal",
+          "status": "warn"
+        },
+        {
+          "detail": "libvulkan/vkCreate hits=0",
+          "name": "no_vulkan_references",
+          "status": "pass"
+        },
+        {
+          "detail": "unsealed runtime (expected for internal full-link reference)",
+          "name": "boot_trust_internal_unsealed",
+          "status": "warn"
+        },
+        {
+          "detail": "required max=GLIBC_2.34 <= available GLIBC_2.41 (toolchain-sysroot, release 2.41)",
+          "name": "glibc_requirements_satisfied",
+          "status": "pass"
+        },
+        {
+          "detail": "readelf needed=['libSDL2-2.0.so.0', 'libm.so.6', 'libc.so.6', 'ld-linux-aarch64.so.1'] interp='/lib/ld-linux-aarch64.so.1'",
+          "name": "readelf_crosscheck",
+          "status": "pass"
+        },
+        {
+          "detail": "/home/luiz/dev/oot-rgds-phase3/sdk/toolchain/bin/aarch64-buildroot-linux-gnu-objdump GNU objdump (GNU Binutils) 2.43.1: /home/luiz/dev/oot-rgds-phase3/reference/baseline-player/runtime.fixed:     file format elf64-littleaarch64\narchitecture: aarch64, flags 0x00000112:\nEXEC_P, HAS",
+          "name": "objdump_recognizes_aarch64",
+          "status": "pass"
+        },
+        {
+          "detail": "imports=50 rootfs_exports=839 missing=[]",
+          "name": "sdl_symbols_exported_by_rootfs_libSDL2",
+          "status": "pass"
+        },
+        {
+          "detail": "strong_undefined=149 missing=[]",
+          "name": "strong_symbols_resolve_in_sdk",
+          "status": "pass"
+        },
+        {
+          "detail": "weak_missing(optional)=['_ITM_deregisterTMCloneTable', '_ITM_registerTMCloneTable', '__gmon_start__']",
+          "name": "weak_symbols_optional",
+          "status": "pass"
+        },
+        {
+          "detail": "required max=GLIBC_2.34 <= available GLIBC_2.41 (toolchain-sysroot)",
+          "name": "glibc_requirements_satisfied",
+          "status": "pass"
+        }
+      ],
+      "elf": {
+        "arch": {
+          "basis": "base AArch64 ELF (no SVE/BTI/PAC property notes); baseline built with -march=armv8-a; Cortex-A55 is ARMv8.2-A",
+          "cortex_a55_compatible": true,
+          "elf_class": 2,
+          "elf_endian": 1,
+          "flags": "0x0",
+          "machine": "AArch64"
+        },
+        "bytes": 58349312,
+        "checks": [
+          {
+            "detail": "ELF64 little-endian AArch64; 1659 sections",
+            "name": "elf_parse",
+            "status": "pass"
+          },
+          {
+            "detail": "class=2 data=1 machine=183",
+            "name": "elf64_aarch64",
+            "status": "pass"
+          },
+          {
+            "detail": "type=EXEC",
+            "name": "elf_type_exec_or_dyn",
+            "status": "pass"
+          },
+          {
+            "detail": "0x20004000",
+            "name": "entry_point_in_window",
+            "status": "pass"
+          },
+          {
+            "detail": "interp='/lib/ld-linux-aarch64.so.1'",
+            "name": "interpreter",
+            "status": "pass"
+          },
+          {
+            "detail": "PT_DYNAMIC/.dynamic present",
+            "name": "dynamic_section",
+            "status": "pass"
+          },
+          {
+            "detail": "needed=['ld-linux-aarch64.so.1', 'libSDL2-2.0.so.0', 'libc.so.6', 'libm.so.6']; extra=[]",
+            "name": "needed_allowlist",
+            "status": "pass"
+          },
+          {
+            "detail": "neededs=['ld-linux-aarch64.so.1', 'libSDL2-2.0.so.0', 'libc.so.6', 'libm.so.6']",
+            "name": "needed_no_vulkan_or_device_libs",
+            "status": "pass"
+          },
+          {
+            "detail": "needed=['ld-linux-aarch64.so.1', 'libSDL2-2.0.so.0', 'libc.so.6', 'libm.so.6']",
+            "name": "needed_required_set",
+            "status": "pass"
+          },
+          {
+            "detail": "rpath=None runpath=None",
+            "name": "no_rpath_runpath",
+            "status": "pass"
+          },
+          {
+            "detail": "DT_TEXTREL absent",
+            "name": "no_textrel",
+            "status": "pass"
+          },
+          {
+            "detail": "bind_now=True gnu_relro=True",
+            "name": "bind_now_relro",
+            "status": "pass"
+          },
+          {
+            "detail": "AArch64 base ABI, e_flags=0; no higher-ISA attributes required",
+            "name": "cortex_a55_base_abi",
+            "status": "pass"
+          },
+          {
+            "detail": "GCC: (Buildroot 2021.11-18033-g83947c7bb6) 14.3.0",
+            "name": "compiler_bootlin_gcc14_3",
+            "status": "pass"
+          },
+          {
+            "detail": "host paths only in debug/non-alloc sections (97)",
+            "name": "no_allocated_host_paths",
+            "status": "pass"
+          },
+          {
+            "detail": "debug/non-alloc host paths present (97); internal artifact only",
+            "name": "no_host_paths_internal_reference",
+            "status": "warn"
+          },
+          {
+            "detail": "debug sections present (8); not for distribution",
+            "name": "no_debug_sections_internal",
+            "status": "warn"
+          },
+          {
+            "detail": "libvulkan/vkCreate hits=0",
+            "name": "no_vulkan_references",
+            "status": "pass"
+          },
+          {
+            "detail": "unsealed runtime (expected for internal full-link reference)",
+            "name": "boot_trust_internal_unsealed",
+            "status": "warn"
+          },
+          {
+            "detail": "required max=GLIBC_2.34 <= available GLIBC_2.41 (toolchain-sysroot, release 2.41)",
+            "name": "glibc_requirements_satisfied",
+            "status": "pass"
+          },
+          {
+            "detail": "readelf needed=['libSDL2-2.0.so.0', 'libm.so.6', 'libc.so.6', 'ld-linux-aarch64.so.1'] interp='/lib/ld-linux-aarch64.so.1'",
+            "name": "readelf_crosscheck",
+            "status": "pass"
+          },
+          {
+            "detail": "/home/luiz/dev/oot-rgds-phase3/sdk/toolchain/bin/aarch64-buildroot-linux-gnu-objdump GNU objdump (GNU Binutils) 2.43.1: /home/luiz/dev/oot-rgds-phase3/reference/baseline-player/runtime.fixed:     file format elf64-littleaarch64\narchitecture: aarch64, flags 0x00000112:\nEXEC_P, HAS",
+            "name": "objdump_recognizes_aarch64",
+            "status": "pass"
+          }
+        ],
+        "elf": {
+          "bind_now": true,
+          "class": "ELF64",
+          "comment": [
+            "GCC: (Buildroot 2021.11-18033-g83947c7bb6) 14.3.0"
+          ],
+          "debug_sections": [
+            ".debug_aranges",
+            ".debug_info",
+            ".debug_abbrev",
+            ".debug_line",
+            ".debug_str",
+            ".debug_line_str",
+            ".debug_loclists",
+            ".debug_rnglists"
+          ],
+          "endian": "little",
+          "entry": "0x20004000",
+          "flags": "0x0",
+          "gcc143_comment": true,
+          "gnu_relro": true,
+          "gnu_stack": "0x6",
+          "has_dynamic": true,
+          "interpreter": "/lib/ld-linux-aarch64.so.1",
+          "load_segments": 2,
+          "machine": "AArch64",
+          "needed": [
+            "ld-linux-aarch64.so.1",
+            "libSDL2-2.0.so.0",
+            "libc.so.6",
+            "libm.so.6"
+          ],
+          "rpath": null,
+          "runpath": null,
+          "sections": 1659,
+          "soname": null,
+          "textrel": false,
+          "type": "EXEC"
+        },
+        "errors": [],
+        "glibc": {
+          "checked_against": "toolchain-sysroot",
+          "glibc_versions": [
+            "GLIBC_2.17",
+            "GLIBC_2.27",
+            "GLIBC_2.33",
+            "GLIBC_2.34"
+          ],
+          "max_glibc": "GLIBC_2.34",
+          "ok": true,
+          "required": {
+            "GLIBC_2.17": [
+              "ld-linux-aarch64.so.1",
+              "libc.so.6",
+              "libm.so.6"
+            ],
+            "GLIBC_2.27": [
+              "libc.so.6"
+            ],
+            "GLIBC_2.33": [
+              "libc.so.6"
+            ],
+            "GLIBC_2.34": [
+              "libc.so.6"
+            ]
+          }
+        },
+        "host_paths": {
+          "allocated_total": 0,
+          "by_section": {
+            ".debug_line_str": {
+              "alloc": false,
+              "count": 97
+            }
+          },
+          "debug_total": 97,
+          "samples": [
+            {
+              "alloc": false,
+              "offset": 49031111,
+              "section": ".debug_line_str",
+              "text": "/home/luiz/dev/oot-rgds-phase3/repo/donor"
+            },
+            {
+              "alloc": false,
+              "offset": 49031153,
+              "section": ".debug_line_str",
+              "text": "/home/luiz/dev/oot-rgds-phase3/repo/port/native_audio.c"
+            },
+            {
+              "alloc": false,
+              "offset": 49031209,
+              "section": ".debug_line_str",
+              "text": "/home/luiz/dev/oot-rgds-phase3/repo/port"
+            },
+            {
+              "alloc": false,
+              "offset": 49031279,
+              "section": ".debug_line_str",
+              "text": "/home/luiz/dev/oot-rgds-phase3/sdk/toolchain/lib/gcc/aarch64-buildroot-linux-gnu/14.3.0/include"
+            },
+            {
+              "alloc": false,
+              "offset": 49031472,
+              "section": ".debug_line_str",
+              "text": "/home/luiz/dev/oot-rgds-phase3/repo/port/native_audio_heap.c"
+            },
+            {
+              "alloc": false,
+              "offset": 49031533,
+              "section": ".debug_line_str",
+              "text": "/home/luiz/dev/oot-rgds-phase3/repo/port/abi"
+            },
+            {
+              "alloc": false,
+              "offset": 49031588,
+              "section": ".debug_line_str",
+              "text": "/home/luiz/dev/oot-rgds-phase3/repo/port/native_camera.c"
+            },
+            {
+              "alloc": false,
+              "offset": 49032058,
+              "section": ".debug_line_str",
+              "text": "/home/luiz/dev/oot-rgds-phase3/repo/port/native_camera_drift.c"
+            }
+          ],
+          "total": 97
+        },
+        "kind": "elf",
+        "overlay_table": {
+          "present": true,
+          "size": 4104,
+          "zero": true
+        },
+        "path": "/home/luiz/dev/oot-rgds-phase3/reference/baseline-player/runtime.fixed",
+        "role": "internal",
+        "sha256": "0ffc4f6021761e6e0416bb0c3491e2484e2154c2d74f07f4412dc2462fee8c1b",
+        "status": "warn",
+        "symbols": {
+          "defined_exports": 6,
+          "dynsym_count": 159,
+          "sdk_checked": true,
+          "sdl_imports": 50,
+          "sdl_missing_in_rootfs_libSDL2": [],
+          "strong_missing_in_sdk": [],
+          "strong_undefined": 149,
+          "undefined_total": 152,
+          "weak_missing_in_sdk": [
+            "_ITM_deregisterTMCloneTable",
+            "_ITM_registerTMCloneTable",
+            "__gmon_start__"
+          ],
+          "weak_undefined": 3
+        },
+        "tools": {
+          "file": {
+            "output": "ELF 64-bit LSB executable, ARM aarch64, version 1 (SYSV), dynamically linked, interpreter /lib/ld-linux-aarch64.so.1, for GNU/Linux 3.7.0, with debug_info, not stripped",
+            "path": "/usr/bin/file",
+            "rc": 0,
+            "version": "file-5.48"
+          },
+          "nm": {
+            "defined_dynamic_lines": 6,
+            "path": "/usr/bin/nm",
+            "rc": 0,
+            "version": "GNU nm (GNU Binutils) 2.47"
+          },
+          "objdump": {
+            "aarch64_recognized": true,
+            "output": "/home/luiz/dev/oot-rgds-phase3/reference/baseline-player/runtime.fixed:     file format elf64-littleaarch64\narchitecture: aarch64, flags 0x00000112:\nEXEC_P, HAS_SYMS, D_PAGED\nstart address 0x0000000020004000",
+            "path": "/home/luiz/dev/oot-rgds-phase3/sdk/toolchain/bin/aarch64-buildroot-linux-gnu-objdump",
+            "rc": 0,
+            "version": "GNU objdump (GNU Binutils) 2.43.1"
+          },
+          "readelf": {
+            "glibc_versions": [
+              "GLIBC_2.17",
+              "GLIBC_2.27",
+              "GLIBC_2.33",
+              "GLIBC_2.34"
+            ],
+            "interp": "/lib/ld-linux-aarch64.so.1",
+            "machine": "AArch64",
+            "needed": [
+              "libSDL2-2.0.so.0",
+              "libm.so.6",
+              "libc.so.6",
+              "ld-linux-aarch64.so.1"
+            ],
+            "path": "/usr/bin/readelf",
+            "rc": {
+              "dynamic": 0,
+              "header": 0,
+              "segments": 0,
+              "versions": 0
+            },
+            "type": "EXEC",
+            "version": "GNU readelf (GNU Binutils) 2.47"
+          }
+        },
+        "trust": {
+          "flags": 2,
+          "identity": "0000000000000000000000000000000000000000000000000000000000000000",
+          "manifest_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+          "page_field": "0x0",
+          "page_size": 0,
+          "present": true,
+          "romfree_flag": false,
+          "sealed": false,
+          "size": 68,
+          "type": 1
+        },
+        "warnings": [
+          "debug/non-alloc host paths present (97); internal artifact only",
+          "debug sections present (8); not for distribution",
+          "unsealed runtime (expected for internal full-link reference)"
+        ]
+      },
+      "errors": [],
+      "kind": "elf",
+      "path": "/home/luiz/dev/oot-rgds-phase3/reference/baseline-player/runtime.fixed",
+      "role": "internal",
+      "status": "warn",
+      "warnings": [
+        "debug/non-alloc host paths present (97); internal artifact only",
+        "debug sections present (8); not for distribution",
+        "unsealed runtime (expected for internal full-link reference)"
+      ]
+    },
+    {
+      "archive": {
+        "bytes": 6910677,
+        "kind": "source_tar",
+        "members": 588,
+        "sha256": "7e24f6f56fbb2d41ff3f2532939d8240ac05dedc8244fec6c4b3b09bb9fd74ef"
+      },
+      "checks": [
+        {
+          "detail": "dangerous_extensions=[] rom_hits=[]",
+          "name": "tar_no_rom_saves_directories",
+          "status": "pass"
+        },
+        {
+          "detail": "images/logs present for G6/privacy review: images=13, evidence/logs=6",
+          "name": "tar_images_and_logs_are_review_items",
+          "status": "pass"
+        },
+        {
+          "detail": "hits=[]",
+          "name": "tar_no_credentials",
+          "status": "pass"
+        },
+        {
+          "detail": "source snapshot contains 567 files including art/captures/private logs; not a public release artifact",
+          "name": "tar_source_snapshot_only",
+          "status": "warn"
+        }
+      ],
+      "errors": [],
+      "kind": "source_tar",
+      "path": "/home/luiz/dev/oot-rgds-phase3/reference/oot-rgds-baseline-187bb92.tar.gz",
+      "role": "internal",
+      "safety": {
+        "credential_hits": [],
+        "review_warnings": [
+          "LICENSE present (186 B, not a broad redistribution grant; LIC-01)",
+          "art/capture present: branding/icon.webp",
+          "art/capture present: branding/readme/controls.svg",
+          "art/capture present: branding/readme/device.svg",
+          "art/capture present: branding/readme/download.svg",
+          "art/capture present: branding/readme/install.svg",
+          "art/capture present: branding/readme/license.svg",
+          "art/capture present: branding/readme/platform.svg",
+          "art/capture present: branding/readme/screens.svg",
+          "art/capture present: docs/screenshots/first-launch.png",
+          "art/capture present: docs/screenshots/gameplay.png",
+          "art/capture present: docs/screenshots/map.png",
+          "art/capture present: docs/screenshots/presets.png",
+          "art/capture present: docs/screenshots/title.png",
+          "historical private evidence/log present: evidence/host-tests.txt",
+          "historical private evidence/log present: evidence/oot-p2-7db4f8c-prep-hotfix-049977d-rgds-plus.log",
+          "historical private evidence/log present: evidence/oot-p2-9c4ae40-gpu-probe-rgds-plus-logs.zip",
+          "historical private evidence/log present: evidence/oot-p21.1-rgds-plus-logs.zip",
+          "historical private evidence/log present: evidence/oot-p213-rgds-plus-perfil-logs.zip",
+          "historical private evidence/log present: evidence/oot-p2r-af161d3-rgds-plus-evidence.zip",
+          "private-run-derived contract provenance present (public_release_approved=false): contracts/romfree-declarations.provenance.json",
+          "private-run-derived contract provenance present (public_release_approved=false): contracts/romfree-layout.provenance.json",
+          "private-run-derived contract provenance present (public_release_approved=false): contracts/romfree-payload.provenance.json",
+          "private-run-derived contract provenance present (public_release_approved=false): contracts/romfree-recipe.provenance.json",
+          "private-run-derived contract provenance present (public_release_approved=false): contracts/romfree-tables.provenance.json"
+        ],
+        "rom_magic_hits": [],
+        "suspicious_extensions": [
+          "branding/icon.webp",
+          "branding/readme/controls.svg",
+          "branding/readme/device.svg",
+          "branding/readme/download.svg",
+          "branding/readme/install.svg",
+          "branding/readme/license.svg",
+          "branding/readme/platform.svg",
+          "branding/readme/screens.svg",
+          "contracts/romfree-declarations.json.gz",
+          "contracts/romfree-layout.json.gz",
+          "contracts/romfree-payload.json.gz",
+          "contracts/romfree-recipe.json.gz",
+          "docs/screenshots/first-launch.png",
+          "docs/screenshots/gameplay.png",
+          "docs/screenshots/map.png",
+          "docs/screenshots/presets.png",
+          "docs/screenshots/title.png",
+          "evidence/oot-p2-7db4f8c-prep-hotfix-049977d-rgds-plus.log",
+          "evidence/oot-p2-9c4ae40-gpu-probe-rgds-plus-logs.zip",
+          "evidence/oot-p21.1-rgds-plus-logs.zip"
+        ],
+        "suspicious_names": [
+          "evidence/oot-p2-9c4ae40-gpu-probe-rgds-plus-logs.zip",
+          "evidence/oot-p21.1-rgds-plus-logs.zip",
+          "evidence/oot-p213-rgds-plus-perfil-logs.zip",
+          "port/font64_cache.c",
+          "port/font64_cache.h",
+          "port/rgds_savestate.c",
+          "port/rgds_savestate.h",
+          "tests/font64-cache.c",
+          "tests/phase5_saves_fixture.c"
+        ]
+      },
+      "status": "warn",
+      "warnings": [
+        "source snapshot contains 567 files including art/captures/private logs; not a public release artifact"
+      ]
+    },
+    {
+      "checks": [
+        {
+          "detail": "metadata={'version': None, 'board': None, 'stage': None}",
+          "name": "rootfs_has_versions",
+          "status": "warn"
+        },
+        {
+          "detail": "soname=libEGL.so.1 needed=['libgallium-25.0.7.so', 'libgbm.so.1', 'libdrm.so.2', 'libm.so.6', 'libc.so.6']",
+          "name": "dso_aarch64:libEGL.so",
+          "status": "pass"
+        },
+        {
+          "detail": "soname=libEGL.so.1 needed=['libgallium-25.0.7.so', 'libgbm.so.1', 'libdrm.so.2', 'libm.so.6', 'libc.so.6']",
+          "name": "dso_aarch64:libEGL.so.1",
+          "status": "pass"
+        },
+        {
+          "detail": "soname=libEGL.so.1 needed=['libgallium-25.0.7.so', 'libgbm.so.1', 'libdrm.so.2', 'libm.so.6', 'libc.so.6']",
+          "name": "dso_aarch64:libEGL.so.1.0.0",
+          "status": "pass"
+        },
+        {
+          "detail": "soname=libGLESv2.so.2 needed=['libgallium-25.0.7.so']",
+          "name": "dso_aarch64:libGLESv2.so",
+          "status": "pass"
+        },
+        {
+          "detail": "soname=libGLESv2.so.2 needed=['libgallium-25.0.7.so']",
+          "name": "dso_aarch64:libGLESv2.so.2",
+          "status": "pass"
+        },
+        {
+          "detail": "soname=libGLESv2.so.2 needed=['libgallium-25.0.7.so']",
+          "name": "dso_aarch64:libGLESv2.so.2.0.0",
+          "status": "pass"
+        },
+        {
+          "detail": "soname=libSDL2-2.0.so.0 needed=['libm.so.6', 'libc.so.6']",
+          "name": "dso_aarch64:libSDL2-2.0.so.0",
+          "status": "pass"
+        },
+        {
+          "detail": "soname=libSDL2-2.0.so.0 needed=['libm.so.6', 'libc.so.6']",
+          "name": "dso_aarch64:libSDL2-2.0.so.0.3200.10",
+          "status": "pass"
+        },
+        {
+          "detail": "soname=libSDL2-2.0.so.0 needed=['libm.so.6', 'libc.so.6']",
+          "name": "dso_aarch64:libSDL2.so",
+          "status": "pass"
+        },
+        {
+          "detail": "soname=libasound.so.2 needed=['libm.so.6', 'libc.so.6']",
+          "name": "dso_aarch64:libasound.so",
+          "status": "pass"
+        },
+        {
+          "detail": "soname=libasound.so.2 needed=['libm.so.6', 'libc.so.6']",
+          "name": "dso_aarch64:libasound.so.2",
+          "status": "pass"
+        },
+        {
+          "detail": "soname=libasound.so.2 needed=['libm.so.6', 'libc.so.6']",
+          "name": "dso_aarch64:libasound.so.2.0.0",
+          "status": "pass"
+        },
+        {
+          "detail": "soname=libdrm.so.2 needed=['libc.so.6']",
+          "name": "dso_aarch64:libdrm.so",
+          "status": "pass"
+        },
+        {
+          "detail": "soname=libdrm.so.2 needed=['libc.so.6']",
+          "name": "dso_aarch64:libdrm.so.2",
+          "status": "pass"
+        },
+        {
+          "detail": "soname=libdrm.so.2 needed=['libc.so.6']",
+          "name": "dso_aarch64:libdrm.so.2.131.0",
+          "status": "pass"
+        },
+        {
+          "detail": "soname=libgbm.so.1 needed=['libdrm.so.2', 'libm.so.6', 'libc.so.6']",
+          "name": "dso_aarch64:libgbm.so",
+          "status": "pass"
+        },
+        {
+          "detail": "soname=libgbm.so.1 needed=['libdrm.so.2', 'libm.so.6', 'libc.so.6']",
+          "name": "dso_aarch64:libgbm.so.1",
+          "status": "pass"
+        },
+        {
+          "detail": "soname=libgbm.so.1 needed=['libdrm.so.2', 'libm.so.6', 'libc.so.6']",
+          "name": "dso_aarch64:libgbm.so.1.0.0",
+          "status": "pass"
+        },
+        {
+          "detail": "soname=libudev.so.1 needed=['libc.so.6']",
+          "name": "dso_aarch64:libudev.so",
+          "status": "pass"
+        },
+        {
+          "detail": "soname=libudev.so.1 needed=['libc.so.6']",
+          "name": "dso_aarch64:libudev.so.1",
+          "status": "pass"
+        },
+        {
+          "detail": "missing=['libc.so.6', 'libm.so.6', 'ld-linux-aarch64.so.1', 'libgallium-25.0.7.so'] needed_missing=['libgallium-25.0.7.so']",
+          "name": "rootfs_subset_complete",
+          "status": "warn"
+        }
+      ],
+      "errors": [],
+      "kind": "rootfs_dir",
+      "path": "/home/luiz/dev/oot-rgds-phase3/sdk/rootfs",
+      "role": "internal",
+      "rootfs": {
+        "complete_subset_for_runtime": false,
+        "libs": [
+          {
+            "aarch64": true,
+            "bytes": 363928,
+            "exports_count": 47,
+            "file": "usr/lib/libEGL.so.1.0.0",
+            "is_symlink": true,
+            "machine": "AArch64",
+            "mesa_implied": "25.0.7",
+            "name": "libEGL.so",
+            "needed": [
+              "libgallium-25.0.7.so",
+              "libgbm.so.1",
+              "libdrm.so.2",
+              "libm.so.6",
+              "libc.so.6"
+            ],
+            "rpath": null,
+            "runpath": null,
+            "sha256": "4f9a61c15bde2b776227e94e44eecc468ed6aaa547df7b7e9a35c8f06ab3c805",
+            "soname": "libEGL.so.1",
+            "type": "DYN"
+          },
+          {
+            "aarch64": true,
+            "bytes": 363928,
+            "exports_count": 47,
+            "file": "usr/lib/libEGL.so.1.0.0",
+            "is_symlink": true,
+            "machine": "AArch64",
+            "mesa_implied": "25.0.7",
+            "name": "libEGL.so.1",
+            "needed": [
+              "libgallium-25.0.7.so",
+              "libgbm.so.1",
+              "libdrm.so.2",
+              "libm.so.6",
+              "libc.so.6"
+            ],
+            "rpath": null,
+            "runpath": null,
+            "sha256": "4f9a61c15bde2b776227e94e44eecc468ed6aaa547df7b7e9a35c8f06ab3c805",
+            "soname": "libEGL.so.1",
+            "type": "DYN"
+          },
+          {
+            "aarch64": true,
+            "bytes": 363928,
+            "exports_count": 47,
+            "file": "usr/lib/libEGL.so.1.0.0",
+            "is_symlink": false,
+            "machine": "AArch64",
+            "mesa_implied": "25.0.7",
+            "name": "libEGL.so.1.0.0",
+            "needed": [
+              "libgallium-25.0.7.so",
+              "libgbm.so.1",
+              "libdrm.so.2",
+              "libm.so.6",
+              "libc.so.6"
+            ],
+            "rpath": null,
+            "runpath": null,
+            "sha256": "4f9a61c15bde2b776227e94e44eecc468ed6aaa547df7b7e9a35c8f06ab3c805",
+            "soname": "libEGL.so.1",
+            "type": "DYN"
+          },
+          {
+            "aarch64": true,
+            "bytes": 50840,
+            "exports_count": 358,
+            "file": "usr/lib/libGLESv2.so.2.0.0",
+            "is_symlink": true,
+            "machine": "AArch64",
+            "mesa_implied": "25.0.7",
+            "name": "libGLESv2.so",
+            "needed": [
+              "libgallium-25.0.7.so"
+            ],
+            "rpath": null,
+            "runpath": null,
+            "sha256": "250776bb26f8419251fbeb1c22ef7b1385b8735631bbf78237732acdaeb59653",
+            "soname": "libGLESv2.so.2",
+            "type": "DYN"
+          },
+          {
+            "aarch64": true,
+            "bytes": 50840,
+            "exports_count": 358,
+            "file": "usr/lib/libGLESv2.so.2.0.0",
+            "is_symlink": true,
+            "machine": "AArch64",
+            "mesa_implied": "25.0.7",
+            "name": "libGLESv2.so.2",
+            "needed": [
+              "libgallium-25.0.7.so"
+            ],
+            "rpath": null,
+            "runpath": null,
+            "sha256": "250776bb26f8419251fbeb1c22ef7b1385b8735631bbf78237732acdaeb59653",
+            "soname": "libGLESv2.so.2",
+            "type": "DYN"
+          },
+          {
+            "aarch64": true,
+            "bytes": 50840,
+            "exports_count": 358,
+            "file": "usr/lib/libGLESv2.so.2.0.0",
+            "is_symlink": false,
+            "machine": "AArch64",
+            "mesa_implied": "25.0.7",
+            "name": "libGLESv2.so.2.0.0",
+            "needed": [
+              "libgallium-25.0.7.so"
+            ],
+            "rpath": null,
+            "runpath": null,
+            "sha256": "250776bb26f8419251fbeb1c22ef7b1385b8735631bbf78237732acdaeb59653",
+            "soname": "libGLESv2.so.2",
+            "type": "DYN"
+          },
+          {
+            "aarch64": true,
+            "banana_strings": [
+              "SDL_BANANA_PANELS",
+              "SDL_BANANA_READBACK",
+              "SDL_BANANA_TOP",
+              "SDL_BANANA_TRACE"
+            ],
+            "bytes": 1323528,
+            "exports_count": 839,
+            "file": "usr/lib/libSDL2-2.0.so.0.3200.10",
+            "is_symlink": true,
+            "machine": "AArch64",
+            "name": "libSDL2-2.0.so.0",
+            "needed": [
+              "libm.so.6",
+              "libc.so.6"
+            ],
+            "rpath": null,
+            "runpath": null,
+            "sdl_release": "2.32.10-0-g5d2495703",
+            "sha256": "9f03421561f120eaa464c32fc44f82006571907e931bd4ce881d63d9b121f334",
+            "soname": "libSDL2-2.0.so.0",
+            "type": "DYN"
+          },
+          {
+            "aarch64": true,
+            "banana_strings": [
+              "SDL_BANANA_PANELS",
+              "SDL_BANANA_READBACK",
+              "SDL_BANANA_TOP",
+              "SDL_BANANA_TRACE"
+            ],
+            "bytes": 1323528,
+            "exports_count": 839,
+            "file": "usr/lib/libSDL2-2.0.so.0.3200.10",
+            "is_symlink": false,
+            "machine": "AArch64",
+            "name": "libSDL2-2.0.so.0.3200.10",
+            "needed": [
+              "libm.so.6",
+              "libc.so.6"
+            ],
+            "rpath": null,
+            "runpath": null,
+            "sdl_release": "2.32.10-0-g5d2495703",
+            "sha256": "9f03421561f120eaa464c32fc44f82006571907e931bd4ce881d63d9b121f334",
+            "soname": "libSDL2-2.0.so.0",
+            "type": "DYN"
+          },
+          {
+            "aarch64": true,
+            "banana_strings": [
+              "SDL_BANANA_PANELS",
+              "SDL_BANANA_READBACK",
+              "SDL_BANANA_TOP",
+              "SDL_BANANA_TRACE"
+            ],
+            "bytes": 1323528,
+            "exports_count": 839,
+            "file": "usr/lib/libSDL2-2.0.so.0.3200.10",
+            "is_symlink": true,
+            "machine": "AArch64",
+            "name": "libSDL2.so",
+            "needed": [
+              "libm.so.6",
+              "libc.so.6"
+            ],
+            "rpath": null,
+            "runpath": null,
+            "sdl_release": "2.32.10-0-g5d2495703",
+            "sha256": "9f03421561f120eaa464c32fc44f82006571907e931bd4ce881d63d9b121f334",
+            "soname": "libSDL2-2.0.so.0",
+            "type": "DYN"
+          },
+          {
+            "aarch64": true,
+            "bytes": 1127152,
+            "exports_count": 1776,
+            "file": "usr/lib/libasound.so.2.0.0",
+            "is_symlink": true,
+            "machine": "AArch64",
+            "name": "libasound.so",
+            "needed": [
+              "libm.so.6",
+              "libc.so.6"
+            ],
+            "rpath": null,
+            "runpath": null,
+            "sha256": "2165497ab9f0cc563017c325d7295198de8b81ebff1ee8487c3498c932a350f5",
+            "soname": "libasound.so.2",
+            "type": "DYN"
+          },
+          {
+            "aarch64": true,
+            "bytes": 1127152,
+            "exports_count": 1776,
+            "file": "usr/lib/libasound.so.2.0.0",
+            "is_symlink": true,
+            "machine": "AArch64",
+            "name": "libasound.so.2",
+            "needed": [
+              "libm.so.6",
+              "libc.so.6"
+            ],
+            "rpath": null,
+            "runpath": null,
+            "sha256": "2165497ab9f0cc563017c325d7295198de8b81ebff1ee8487c3498c932a350f5",
+            "soname": "libasound.so.2",
+            "type": "DYN"
+          },
+          {
+            "aarch64": true,
+            "bytes": 1127152,
+            "exports_count": 1776,
+            "file": "usr/lib/libasound.so.2.0.0",
+            "is_symlink": false,
+            "machine": "AArch64",
+            "name": "libasound.so.2.0.0",
+            "needed": [
+              "libm.so.6",
+              "libc.so.6"
+            ],
+            "rpath": null,
+            "runpath": null,
+            "sha256": "2165497ab9f0cc563017c325d7295198de8b81ebff1ee8487c3498c932a350f5",
+            "soname": "libasound.so.2",
+            "type": "DYN"
+          },
+          {
+            "aarch64": true,
+            "bytes": 88744,
+            "exports_count": 212,
+            "file": "usr/lib/libdrm.so.2.131.0",
+            "is_symlink": true,
+            "machine": "AArch64",
+            "name": "libdrm.so",
+            "needed": [
+              "libc.so.6"
+            ],
+            "rpath": null,
+            "runpath": null,
+            "sha256": "fb28dee3f9a6f64998ef890f24f94c7d486a95c01353f84865a250803d48a15c",
+            "soname": "libdrm.so.2",
+            "type": "DYN"
+          },
+          {
+            "aarch64": true,
+            "bytes": 88744,
+            "exports_count": 212,
+            "file": "usr/lib/libdrm.so.2.131.0",
+            "is_symlink": true,
+            "machine": "AArch64",
+            "name": "libdrm.so.2",
+            "needed": [
+              "libc.so.6"
+            ],
+            "rpath": null,
+            "runpath": null,
+            "sha256": "fb28dee3f9a6f64998ef890f24f94c7d486a95c01353f84865a250803d48a15c",
+            "soname": "libdrm.so.2",
+            "type": "DYN"
+          },
+          {
+            "aarch64": true,
+            "bytes": 88744,
+            "exports_count": 212,
+            "file": "usr/lib/libdrm.so.2.131.0",
+            "is_symlink": false,
+            "machine": "AArch64",
+            "name": "libdrm.so.2.131.0",
+            "needed": [
+              "libc.so.6"
+            ],
+            "rpath": null,
+            "runpath": null,
+            "sha256": "fb28dee3f9a6f64998ef890f24f94c7d486a95c01353f84865a250803d48a15c",
+            "soname": "libdrm.so.2",
+            "type": "DYN"
+          },
+          {
+            "aarch64": true,
+            "bytes": 14288,
+            "exports_count": 38,
+            "file": "usr/lib/libgbm.so.1.0.0",
+            "is_symlink": true,
+            "machine": "AArch64",
+            "name": "libgbm.so",
+            "needed": [
+              "libdrm.so.2",
+              "libm.so.6",
+              "libc.so.6"
+            ],
+            "rpath": null,
+            "runpath": null,
+            "sha256": "7cd16e65cac92177871122d2f201de100a3f966daa919f13d6c63704e8e552fd",
+            "soname": "libgbm.so.1",
+            "type": "DYN"
+          },
+          {
+            "aarch64": true,
+            "bytes": 14288,
+            "exports_count": 38,
+            "file": "usr/lib/libgbm.so.1.0.0",
+            "is_symlink": true,
+            "machine": "AArch64",
+            "name": "libgbm.so.1",
+            "needed": [
+              "libdrm.so.2",
+              "libm.so.6",
+              "libc.so.6"
+            ],
+            "rpath": null,
+            "runpath": null,
+            "sha256": "7cd16e65cac92177871122d2f201de100a3f966daa919f13d6c63704e8e552fd",
+            "soname": "libgbm.so.1",
+            "type": "DYN"
+          },
+          {
+            "aarch64": true,
+            "bytes": 14288,
+            "exports_count": 38,
+            "file": "usr/lib/libgbm.so.1.0.0",
+            "is_symlink": false,
+            "machine": "AArch64",
+            "name": "libgbm.so.1.0.0",
+            "needed": [
+              "libdrm.so.2",
+              "libm.so.6",
+              "libc.so.6"
+            ],
+            "rpath": null,
+            "runpath": null,
+            "sha256": "7cd16e65cac92177871122d2f201de100a3f966daa919f13d6c63704e8e552fd",
+            "soname": "libgbm.so.1",
+            "type": "DYN"
+          },
+          {
+            "aarch64": true,
+            "bytes": 30896,
+            "exports_count": 80,
+            "file": "usr/lib/libudev.so.1",
+            "is_symlink": true,
+            "machine": "AArch64",
+            "name": "libudev.so",
+            "needed": [
+              "libc.so.6"
+            ],
+            "rpath": null,
+            "runpath": null,
+            "sha256": "881c3e872ea0dbfe009a822ee581b6cccc2376fbe092d4894193724db61190f3",
+            "soname": "libudev.so.1",
+            "type": "DYN"
+          },
+          {
+            "aarch64": true,
+            "bytes": 30896,
+            "exports_count": 80,
+            "file": "usr/lib/libudev.so.1",
+            "is_symlink": false,
+            "machine": "AArch64",
+            "name": "libudev.so.1",
+            "needed": [
+              "libc.so.6"
+            ],
+            "rpath": null,
+            "runpath": null,
+            "sha256": "881c3e872ea0dbfe009a822ee581b6cccc2376fbe092d4894193724db61190f3",
+            "soname": "libudev.so.1",
+            "type": "DYN"
+          }
+        ],
+        "metadata": {
+          "board": null,
+          "stage": null,
+          "version": null
+        },
+        "missing_expected_sonames": [
+          "libc.so.6",
+          "libm.so.6",
+          "ld-linux-aarch64.so.1",
+          "libgallium-25.0.7.so"
+        ],
+        "needed_resolution": {
+          "missing": [
+            "libgallium-25.0.7.so"
+          ],
+          "missing_edges": [
+            {
+              "library": "libEGL.so",
+              "needed": "libgallium-25.0.7.so"
+            },
+            {
+              "library": "libEGL.so.1",
+              "needed": "libgallium-25.0.7.so"
+            },
+            {
+              "library": "libEGL.so.1.0.0",
+              "needed": "libgallium-25.0.7.so"
+            },
+            {
+              "library": "libGLESv2.so",
+              "needed": "libgallium-25.0.7.so"
+            },
+            {
+              "library": "libGLESv2.so.2",
+              "needed": "libgallium-25.0.7.so"
+            },
+            {
+              "library": "libGLESv2.so.2.0.0",
+              "needed": "libgallium-25.0.7.so"
+            }
+          ],
+          "resolved_in_rootfs": [
+            "libdrm.so.2",
+            "libgbm.so.1"
+          ],
+          "resolved_via_sysroot": [
+            "libc.so.6",
+            "libm.so.6"
+          ]
+        },
+        "path": "/home/luiz/dev/oot-rgds-phase3/sdk/rootfs",
+        "present": true,
+        "sysroot_libdirs": [
+          "/home/luiz/dev/oot-rgds-phase3/sdk/toolchain/aarch64-buildroot-linux-gnu/sysroot/lib",
+          "/home/luiz/dev/oot-rgds-phase3/sdk/toolchain/aarch64-buildroot-linux-gnu/sysroot/usr/lib"
+        ]
+      },
+      "status": "warn",
+      "warnings": [
+        "metadata={'version': None, 'board': None, 'stage': None}",
+        "missing=['libc.so.6', 'libm.so.6', 'ld-linux-aarch64.so.1', 'libgallium-25.0.7.so'] needed_missing=['libgallium-25.0.7.so']"
+      ]
+    }
+  ],
+  "tool": "tools/phase3/audit_compat.py",
+  "version": 1,
+  "warnings": [
+    "/home/luiz/dev/oot-rgds-phase3/dist/oot-rgds-plus-phase3-reference.zip: package has THIRD_PARTY_NOTICES.md but no LICENSE file; current LICENSE is not a broad grant (G6)",
+    "/home/luiz/dev/oot-rgds-phase3/reference/baseline-player/runtime.fixed: debug/non-alloc host paths present (97); internal artifact only",
+    "/home/luiz/dev/oot-rgds-phase3/reference/baseline-player/runtime.fixed: debug sections present (8); not for distribution",
+    "/home/luiz/dev/oot-rgds-phase3/reference/baseline-player/runtime.fixed: unsealed runtime (expected for internal full-link reference)",
+    "/home/luiz/dev/oot-rgds-phase3/reference/oot-rgds-baseline-187bb92.tar.gz: source snapshot contains 567 files including art/captures/private logs; not a public release artifact",
+    "/home/luiz/dev/oot-rgds-phase3/sdk/rootfs: metadata={'version': None, 'board': None, 'stage': None}",
+    "/home/luiz/dev/oot-rgds-phase3/sdk/rootfs: missing=['libc.so.6', 'libm.so.6', 'ld-linux-aarch64.so.1', 'libgallium-25.0.7.so'] needed_missing=['libgallium-25.0.7.so']"
+  ]
+}

@@ -1,0 +1,22 @@
+diff --git a/src/overlays/actors/ovl_En_Encount1/z_en_encount1.c b/src/overlays/actors/ovl_En_Encount1/z_en_encount1.c
+index d43571b7d6077679d9bd38feee76d5aa01a4e328..8fd60bc8640aa8599222854a24648af632abd6b8 100644
+--- a/src/overlays/actors/ovl_En_Encount1/z_en_encount1.c
++++ b/src/overlays/actors/ovl_En_Encount1/z_en_encount1.c
+@@ -1,2 +1,5 @@
+ #include "z_en_encount1.h"
++#ifdef PORT_RGDS_NATIVE
++#include "rgds_fix_rules.h"
++#endif
+ #include "overlays/actors/ovl_En_Tite/z_en_tite.h"
+@@ -283,4 +286,11 @@ void EnEncount1_SpawnStalchildOrWolfos(EnEncount1* this, PlayState* play) {
+                 }
++#ifdef PORT_RGDS_NATIVE
++                extern int PortRgds_FixWaterSpawnsEnabled(void);
++                if ((player->actor.depthInWater != BGCHECK_Y_MIN) &&
++                    rgds_fix_floor_under_water(floorY, player->actor.world.pos.y, player->actor.depthInWater,
++                                               PortRgds_FixWaterSpawnsEnabled())) {
++#else
+                 if ((player->actor.depthInWater != BGCHECK_Y_MIN) &&
+                     (floorY < (player->actor.world.pos.y - player->actor.depthInWater))) {
++#endif
+                     break;

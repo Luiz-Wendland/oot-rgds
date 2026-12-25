@@ -67,6 +67,7 @@ typedef ptrdiff_t GLsizeiptr;
 #define GL_ONE_MINUS_SRC_ALPHA 0x0303
 #define GL_UNPACK_ALIGNMENT 0x0CF5
 #define GL_NO_ERROR 0
+#define GL_CONTEXT_LOST 0x0507
 #define GL_FRAMEBUFFER_BINDING 0x8CA6
 #define GL_VIEWPORT 0x0BA2
 #define GL_SCISSOR_BOX 0x0C10
@@ -93,6 +94,9 @@ X(GLenum,GetError,(void)) \
 X(void,GetIntegerv,(GLenum,GLint*)) \
 X(void,GetFloatv,(GLenum,GLfloat*)) \
 X(GLboolean,IsEnabled,(GLenum)) \
+X(GLboolean,IsTexture,(GLuint)) \
+X(GLboolean,IsFramebuffer,(GLuint)) \
+X(GLboolean,IsProgram,(GLuint)) \
 X(GLuint,CreateShader,(GLenum)) \
 X(void,ShaderSource,(GLuint,GLsizei,const char*const*,const GLint*)) \
 X(void,CompileShader,(GLuint)) \

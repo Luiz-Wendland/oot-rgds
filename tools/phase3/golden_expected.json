@@ -1,0 +1,54 @@
+{
+  "expected_gaps": {
+    "FID-03_decal_d24_slope": {
+      "hash": null,
+      "note": "DEC compared by D24 + decal_slope approximation; no full RDP DZ/coverage oracle in offline fixtures (documented expected gap).",
+      "vector": null
+    },
+    "FID-06_gles_blend_rounding": {
+      "hash": "f0da10135b25928f79dddf5ae2f8eee4dbe3830a6f5058661242ea2e151d1d26",
+      "note": "GLES blend rounds instead of RDP truncation (documented baseline FID-06); witness hash captures current approximation, not RDP parity.",
+      "vector": "gl_gap_blend_rounding"
+    },
+    "FID-06_memory_alpha_prim_dz_rgb555_postblend": {
+      "hash": null,
+      "note": "memory-alpha/VISCVG/DZ and RGB555 post-blend remain outside the implemented subset and are documented expected gaps.",
+      "vector": null
+    },
+    "FID-07_coverage32_single_sample": {
+      "hash": null,
+      "note": "coverage32 single-sample approximation and deterministic Bayer alpha dither are documented gaps versus real N64 subpixel coverage.",
+      "vector": null
+    }
+  },
+  "generated_by": "tools/phase3/golden_hashes.py --print (manual review; never auto-updated by tests)",
+  "gl": {
+    "gaps": {
+      "gl_gap_blend_rounding": "f0da10135b25928f79dddf5ae2f8eee4dbe3830a6f5058661242ea2e151d1d26"
+    },
+    "renderer": "llvmpipe (LLVM 23.1.7, 256 bits)",
+    "vectors": {
+      "gl_alpha_depth": "20034889b1053dfc7ea910eb58f603f972f96acd9459701da9db15b9a556e59e",
+      "gl_clip_negative": "15143db1f200c4c88f04a2a432e7a98ca4080d7d9f58f6179abec2a4c67f7293",
+      "gl_culling": "0d118c237217bf249648fa3efefbd4be0c5effe568e578fb9505f86624cc8c4d",
+      "gl_fog": "9121ed0297c5bbe770b5161288cfaf378c0bec04e058fdd0b83f91573b4ab6eb",
+      "gl_texture_wrap": "023880ba71573031ecc1268e333afe24761285106edc6ca33bbed200c890e65b"
+    },
+    "version": "OpenGL ES 3.2 Mesa 26.3.3-arch3.1"
+  },
+  "schema": 1,
+  "vectors": {
+    "alpha_proof": "c0fe62bfe4cbf4cf9fbc35ea96fc061751c14b71fd1695157f4a8a49f316ec19",
+    "clip_pose": "d50fd1868d50736e4c336acf6c783c5098b8b6f68c834e11ffbd4da4c24f5517",
+    "compositor": "f7ac20a5f4af8d697361811557c282434a7cef8b3f900b88b9df556d557d0490",
+    "material_key": "aab391bc845b30586c56c7bb1bcc185dbb84540f37ac833451220d2b810e8d90",
+    "material_plan": "f85d42cc9342aca427a8ca93e864482fd22f3405b254775b34a615585fe4ed76",
+    "render_targets": "53d3a27d6d75560a082a32db59fb4c685a89c560ec271b77ce536efa68d9c324",
+    "replay_record": "f2cbb44ba934861d57d54d504e6daf4ef005676d692c9f928a7f2572db76d846",
+    "replay_state": "fafde031a927d6b77321a3980b846b01e3d4fe173c85be920087dac624652e5c",
+    "settings_profiles_clock": "1f828ae0f897dc2d6b0e4565dca3ac41815c0be78782c198422a5a015805089f",
+    "shader_sources": "04ed58237d4f4b20c654782d9738c66d40db23751ca24723a83eb2fa9dc18731",
+    "texture_key": "d60b8b8eebeaed279eb559f8c580be8ffebd69d2d8239afe9b081d695e12d568",
+    "texture_resources": "c50ea0cfd2d7540678bc3690e29b3a9d758353b485e67ebd570738695d8511e9"
+  }
+}

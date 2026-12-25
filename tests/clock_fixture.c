@@ -270,6 +270,29 @@ int main(void){test_integrated_audio_clock();struct RgdsFrameClock c;struct Fake
     assert(c.logic_updates==100&&c.canonical_draws==100&&c.interpolated_draws==200&&c.dropped_intermediates==0);
     assert(c.timing.overrun_updates==0&&c.swap_lead_ns==400000);
     puts("PASS: measured 0.4ms swap cost no longer accumulates phase drift in deterministic timing fixture");
+    /* A 4.5 ms synthetic swap exceeds the documented 4 ms lead cap.
+     * Keep the cap, complete every canonical, and then return to nominal
+     * swaps. Do not require a particular overrun/elapsed-time outcome:
+     * this guards bounded scheduling and recovery, not the bad delay. */
+    struct Integrated bounded={.now=1000,.due=1000,.draw_cost=1000000,.swap_cost=4500000};
+    const struct RgdsFrameOps bounded_ops={integrated_now,integrated_wait,integrated_logic,
+        integrated_draw,integrated_present,NULL,integrated_discard,integrated_hidden};
+    const struct RgdsFrameRuntimeOps bounded_runtime={.service_audio=integrated_service,
+        .budget_admission=1,.presentation_blocked=integrated_owner,.prepare_canonical=integrated_prepare};
+    rgds_frame_clock_init(&bounded.c,bounded.now);rgds_frame_clock_configure(&bounded.c,60);
+    for(int i=0;i<30;i++){
+        assert(rgds_frame_clock_step_runtime(&bounded.c,&bounded_ops,&bounded_runtime,&bounded));
+        integrated_check(&bounded);
+    }
+    assert(bounded.c.swap_lead_ns==4000000&&bounded.c.canonical_draws==30);
+    bounded.swap_cost=400000;
+    for(int i=0;i<70;i++){
+        assert(rgds_frame_clock_step_runtime(&bounded.c,&bounded_ops,&bounded_runtime,&bounded));
+        integrated_check(&bounded);
+    }
+    assert(bounded.ticks==100&&bounded.c.canonical_draws==100&&bounded.presents==300);
+    assert(bounded.pumps>0&&bounded.peak_gap<35000000);
+    puts("PASS: 4 ms lead cap under 4.5 ms swaps, canonical/audio accounting, no catch-up, and nominal-swap recovery");
     /* Capture policy is independent of overload: even a 40ms recording
      * still suppresses both intermediate poses for correctness. */
     struct Fake capture={.now=1000,.record_cost=40000000,.draw_cost=1000000,.capture=1};
@@ -296,6 +319,24 @@ int main(void){test_integrated_audio_clock();struct RgdsFrameClock c;struct Fake
         }
     }
     puts("PASS: evenly spaced 20/30/60 Hz deadlines, no repeated poses, canonical depth render retained in 30 Hz mode");
+    /* Resolution is deliberately not a clock input: exercise the two
+     * requested display/rate pairs across a live transition and verify
+     * that only presentation history/cadence is re-anchored. */
+    struct Fake display_transition={.now=1000,.record_cost=1000000,.draw_cost=1000000};
+    rgds_frame_clock_init(&c,display_transition.now);
+    rgds_frame_clock_configure(&c,60); /* 480x360 */
+    for(int i=0;i<10;i++)assert(rgds_frame_clock_step(&c,&o,&display_transition));
+    assert(display_transition.updates==10&&display_transition.presents==30);
+    uint64_t transition_epoch=c.presentation_epoch;
+    rgds_frame_clock_resolution_changed(&c);
+    rgds_frame_clock_configure(&c,30); /* 640x480 */
+    assert(c.presentation_epoch==transition_epoch+2&&c.half_cadence==0);
+    assert(!c.interval_count&&!c.swap_interval_count&&!c.swap_lead_valid);
+    unsigned transition_swaps=display_transition.presents;
+    for(int i=0;i<10;i++)assert(rgds_frame_clock_step(&c,&o,&display_transition));
+    assert(display_transition.updates==20&&display_transition.presents-transition_swaps==15);
+    assert(c.canonical_draws==20&&c.logic_updates==20);
+    puts("PASS: synthetic 480x360/60 to 640x480/30 transition resets presentation history without changing 20 Hz logic");
     struct Fake paused={.now=1000,.record_cost=1000000,.draw_cost=1000000};
     rgds_frame_clock_init(&c,paused.now);
     rgds_frame_clock_configure(&c,30);
@@ -307,29 +348,28 @@ int main(void){test_integrated_audio_clock();struct RgdsFrameClock c;struct Fake
     assert(paused.deadlines[1]==2083334334u&&paused.discards==2);
     puts("PASS: closing settings re-anchors cadence without counting the pause as an overrun");
 
-    /* Recover the overdue-pose/reanchor cases from RGDS64 fi-clock.c
-     * (645d365b8898b5e25acfa252553f576fd39b0ef1), using our native
-     * scheduler instead of the old adapter API. A 30 Hz hidden canonical
-     * draw still serves depth. Capture must force the canonical swap and
-     * reset half cadence; neither event may trigger catch-up logic. */
+    /* A missed 30 Hz intermediate promotes the canonical. Capture must
+     * still force its visible swap and reset half cadence; neither event
+     * may trigger catch-up logic. */
     struct Fake mixed={.now=1000,.record_cost=40000000,.draw_cost=1000000};
     rgds_frame_clock_init(&c,mixed.now);
     rgds_frame_clock_configure(&c,30);
     assert(rgds_frame_clock_step(&c,&o,&mixed));
-    assert(mixed.updates==1&&mixed.presents==0&&mixed.discards==1);
-    assert(c.hidden_canonical==1&&c.canonical_draws==1&&c.late_intermediates==1);
+    assert(mixed.updates==1&&mixed.presents==1&&mixed.discards==0);
+    assert(c.hidden_canonical==0&&c.visible_canonical_fallbacks==1&&
+           c.canonical_draws==1&&c.late_intermediates==1);
     mixed.capture=1;mixed.record_cost=1000000;
     assert(rgds_frame_clock_step(&c,&o,&mixed));
-    assert(mixed.updates==2&&mixed.presents==1&&mixed.discards==1);
+    assert(mixed.updates==2&&mixed.presents==2&&mixed.discards==0);
     assert(c.suppressed_intermediates==1&&c.dropped_intermediates==2);
-    assert(c.half_cadence==0&&mixed.deadlines[0]==100001000u);
+    assert(c.half_cadence==0&&mixed.deadlines[1]==100001000u);
     mixed.capture=0;
     assert(rgds_frame_clock_step(&c,&o,&mixed));
     assert(rgds_frame_clock_step(&c,&o,&mixed));
-    assert(mixed.updates==4&&mixed.presents==4&&mixed.discards==2);
-    /* The two late/suppressed ticks produce no intermediate draws. */
-    assert(c.canonical_draws==4&&c.interpolated_draws==2&&c.hidden_canonical==2);
-    assert(mixed.deadlines[1]==133334334u&&mixed.deadlines[2]==166667667u&&mixed.deadlines[3]==200001000u);
+    assert(mixed.updates==4&&mixed.presents==5&&mixed.discards==1);
+    assert(c.canonical_draws==4&&c.interpolated_draws==2&&c.hidden_canonical==1);
+    assert(mixed.deadlines[0]==50001000u&&mixed.deadlines[2]==133334334u&&
+           mixed.deadlines[3]==166667667u&&mixed.deadlines[4]==200001000u);
     assert(c.dropped_intermediates==c.suppressed_intermediates+c.late_intermediates+c.rejected_intermediates);
     puts("PASS: 30 Hz missed intermediate and canonical-only capture preserve depth, cadence and 20 Hz logic");
     struct Fake optimized={.now=1000,.record_cost=1000000,.draw_cost=1000000};
@@ -404,22 +444,36 @@ int main(void){test_integrated_audio_clock();struct RgdsFrameClock c;struct Fake
     rgds_frame_clock_resolution_changed(&c);
     assert(!c.swap_cost_valid&&!c.draw_cost_valid&&!c.hidden_cost_valid);
     puts("PASS: exact sustainable cadence, audio service at first safe boundary, bounded optional admission and recovery after 240 ms synthetic swap stall");
-    for(int reject=0;reject<2;reject++){
-        struct Fake starved={.now=1000,.record_cost=reject?1000000:40000000,
-                             .draw_cost=1000000,.reject=reject};
-        rgds_frame_clock_init(&c,starved.now);rgds_frame_clock_configure(&c,30);
-        assert(rgds_frame_clock_step_runtime(&c,&opt,&budget,&starved));
-        assert(c.canonical_draws==1&&c.swap_requests==1&&c.hidden_canonical==0);
-        assert(c.visible_canonical_fallbacks==1&&starved.poses[3]==1&&!starved.hidden&&!starved.discards);
-        assert(c.dropped_intermediates==1);
-        if(reject)assert(c.rejected_intermediates==1);else assert(c.late_intermediates==1);
-        starved.record_cost=1000000;starved.reject=0;
-        assert(rgds_frame_clock_step_runtime(&c,&opt,&budget,&starved));
-        assert(rgds_frame_clock_step_runtime(&c,&opt,&budget,&starved));
-        assert(c.canonical_draws==3&&c.swap_requests==4&&c.hidden_canonical==1);
-        assert(c.visible_canonical_fallbacks==1);
+    const unsigned starved_rates[]={20,30,60};
+    for(unsigned ri=0;ri<sizeof starved_rates/sizeof starved_rates[0];ri++){
+        for(int budget_enabled=0;budget_enabled<2;budget_enabled++){
+            for(int reject=0;reject<2;reject++){
+                struct Fake starved={.now=1000,.record_cost=reject?1000000:40000000,
+                                     .draw_cost=1000000,.reject=reject};
+                struct RgdsFrameRuntimeOps policy={.budget_admission=budget_enabled};
+                unsigned rate=starved_rates[ri];
+                rgds_frame_clock_init(&c,starved.now);rgds_frame_clock_configure(&c,rate);
+                assert(rgds_frame_clock_step_runtime(&c,&opt,&policy,&starved));
+                assert(c.canonical_draws==1&&starved.poses[3]==1&&c.hidden_canonical==0);
+                assert(!starved.hidden&&!starved.discards);
+                assert(c.visible_canonical_fallbacks==(rate==30));
+                assert(c.swap_requests==(rate==60&&reject?2u:1u));
+                assert(c.dropped_intermediates==(rate==60&&!reject?2u:rate==20?0u:1u));
+                assert(c.dropped_intermediates==c.suppressed_intermediates+c.late_intermediates+
+                       c.rejected_intermediates+c.budget_intermediates);
+                if(reject)assert(c.rejected_intermediates==(rate==20?0u:1u));
+                else assert(c.late_intermediates==(rate==60?2u:rate==30?1u:0u));
+                if(rate==30){
+                    starved.record_cost=1000000;starved.reject=0;
+                    assert(rgds_frame_clock_step_runtime(&c,&opt,&policy,&starved));
+                    assert(rgds_frame_clock_step_runtime(&c,&opt,&policy,&starved));
+                    assert(c.canonical_draws==3&&c.swap_requests==4&&c.hidden_canonical==1);
+                    assert(c.visible_canonical_fallbacks==1);
+                }
+            }
+        }
     }
-    puts("PASS: 30 Hz missed or rejected intermediate promotes exactly one complete canonical, nominal cadence recovers");
+    puts("PASS: 20/30/60 Hz delayed or rejected intermediates, 30 Hz canonical fallback with budget off/on, and nominal recovery");
 
     /* Expiration is a whole-slot miss, not merely missing the
      * requested completion deadline by a few microseconds. Test
@@ -463,6 +517,87 @@ int main(void){test_integrated_audio_clock();struct RgdsFrameClock c;struct Fake
     assert(!rgds_frame_clock_step_runtime(&c,&opt,&budget,&stop));
     assert(stop.discards==1&&!stop.presents);
     puts("PASS: whole-slot expiration before/after wait, canonical promotion, exact draw/swap partition, small misses retained and recovery");
+    /* Contrast pre-swap expiration with a host swap callback that already
+     * started on the 30 Hz tick that normally hides its canonical. The
+     * submitted intermediate cannot expire; it completes late, canonical
+     * draw/discard side effects still occur hidden, and the next update is
+     * anchored at completion without catch-up bursts. Admission off/on
+     * share the stall tick; with admission on the learned stall rejects
+     * the following optional pose, while off keeps the optional schedule. */
+    for(int budget_enabled=0;budget_enabled<2;budget_enabled++){
+        struct Fake stalled={.now=1000,.record_cost=1000000,.draw_cost=1000000,
+                             .swap_cost=240000000};
+        struct RgdsFrameRuntimeOps stall_policy={.budget_admission=budget_enabled};
+        rgds_frame_clock_init(&c,stalled.now);rgds_frame_clock_configure(&c,30);
+        assert(rgds_frame_clock_step_runtime(&c,&opt,&stall_policy,&stalled));
+        assert(stalled.updates==1&&c.logic_updates==1);
+        assert(stalled.poses[2]==1&&stalled.poses[3]==1&&stalled.hidden==1);
+        assert(stalled.presents==1&&c.swap_requests==1&&stalled.discards==1);
+        assert(c.canonical_draws==1&&c.interpolated_draws==1&&c.hidden_canonical==1);
+        assert(!c.visible_canonical_fallbacks&&!c.dropped_intermediates);
+        assert(!c.expired_drawn_before_wait&&!c.expired_drawn_after_wait);
+        assert(c.timing.swap_deadline_misses==1&&c.timing.swap_late_ns>0);
+        assert(c.swap_lead_ns==4000000);
+        if(budget_enabled){
+            assert(c.draw_cost_valid&&c.swap_cost_valid&&c.hidden_cost_valid);
+            assert(c.visible_draw_cost_ns==stalled.draw_cost&&
+                   c.visible_swap_cost_ns==stalled.swap_cost&&
+                   c.hidden_draw_cost_ns==stalled.draw_cost/2);
+        }else{
+            assert(!c.draw_cost_valid&&!c.swap_cost_valid&&!c.hidden_cost_valid);
+        }
+        uint64_t anchored=stalled.now;
+        assert(stalled.deadlines[0]<anchored);
+        assert(c.next_update_ns==anchored&&c.timing.overrun_updates==1);
+        assert(c.timing.overrun_ns>0);
+        /* The next update waits for this anchor without replaying missed
+         * logic. Off runs the visible pose1 intermediate and canonical.
+         * On, the learned 240ms swap cost rejects pose1; canonical still
+         * completes visibly with no fallback counter change. */
+        stalled.swap_cost=400000;
+        assert(rgds_frame_clock_step_runtime(&c,&opt,&stall_policy,&stalled));
+        assert(stalled.updates==2&&c.logic_updates==2);
+        assert(stalled.poses[2]==1&&stalled.poses[3]==2);
+        assert(stalled.hidden==1&&stalled.discards==1);
+        assert(c.canonical_draws==2&&c.hidden_canonical==1);
+        assert(!c.visible_canonical_fallbacks);
+        assert(c.timing.overrun_updates==1);
+        assert(c.next_update_ns==anchored+50000000u);
+        if(budget_enabled){
+            assert(stalled.poses[1]==0&&stalled.presents==2&&c.swap_requests==2);
+            assert(c.interpolated_draws==1&&c.budget_intermediates==1);
+            assert(c.dropped_intermediates==1);
+        }else{
+            assert(stalled.poses[1]==1&&stalled.presents==3&&c.swap_requests==3);
+            assert(c.interpolated_draws==2&&!c.budget_intermediates);
+            assert(!c.dropped_intermediates);
+        }
+        assert(stalled.deadlines[stalled.presents-1]>anchored);
+        assert(stalled.deadlines[stalled.presents-1]<c.next_update_ns);
+        /* One more 30 Hz cycle: off presents the optional pose then hides
+         * canonical; on repeats the budget skip and promotes canonical. */
+        uint64_t next_base=c.next_update_ns;
+        assert(rgds_frame_clock_step_runtime(&c,&opt,&stall_policy,&stalled));
+        assert(stalled.updates==3&&c.logic_updates==3);
+        assert(c.canonical_draws==3&&c.timing.overrun_updates==1);
+        assert(c.next_update_ns==next_base+50000000u);
+        if(budget_enabled){
+            assert(stalled.poses[2]==1&&stalled.poses[3]==3&&stalled.hidden==1);
+            assert(stalled.discards==1&&c.interpolated_draws==1);
+            assert(stalled.presents==3&&c.swap_requests==3);
+            assert(c.hidden_canonical==1&&c.visible_canonical_fallbacks==1);
+            assert(c.budget_intermediates==2&&c.dropped_intermediates==2);
+        }else{
+            assert(stalled.poses[2]==2&&stalled.poses[3]==3&&stalled.hidden==2);
+            assert(stalled.discards==2&&c.interpolated_draws==3);
+            assert(stalled.presents==4&&c.swap_requests==4);
+            assert(c.hidden_canonical==2&&!c.visible_canonical_fallbacks);
+            assert(!c.budget_intermediates&&!c.dropped_intermediates);
+        }
+        assert(c.dropped_intermediates==c.suppressed_intermediates+c.late_intermediates+
+               c.rejected_intermediates+c.budget_intermediates);
+    }
+    puts("PASS: entered 30 Hz host swap stall keeps hidden canonical side effects, anchors next logic and distinguishes admission off/on");
     struct RgdsFrameRuntimeOps owners={.budget_admission=1,.presentation_blocked=pending_owner,
                                       .prepare_canonical=prepare_owner};
     /* Owner arrives after logic, during draw, or during wait. Canonical

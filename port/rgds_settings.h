@@ -45,13 +45,22 @@ enum RgdsCategory {
     RGDS_CAT_FIX_GAMEPLAY, RGDS_CAT_FIX_VISUAL, RGDS_CAT_FIX_CAMERA,
     RGDS_CAT_COUNT
 };
-enum RgdsPreset { RGDS_PRESET_ORIGINAL, RGDS_PRESET_RECOMMENDED, RGDS_PRESET_CUSTOM, RGDS_PRESET_COUNT };
+enum RgdsPreset {
+    RGDS_PRESET_ORIGINAL, RGDS_PRESET_RECOMMENDED, RGDS_PRESET_CUSTOM,
+    RGDS_PRESET_PERFORMANCE, RGDS_PRESET_QUALITY, RGDS_PRESET_COUNT
+};
 enum { RGDS_IMAGE_FIELDS=4 };
 /* UI actions are not persisted option IDs. */
 enum RgdsMenuRowAction {
     RGDS_ROW_ORIGINAL=RGDS_OPTION_COUNT, RGDS_ROW_RECOMMENDED, RGDS_ROW_CUSTOM,
     RGDS_ROW_MAPPING, RGDS_ROW_RESTORE_CONTROLS, RGDS_ROW_EXTRAS,
-    RGDS_ROW_FIX_GAMEPLAY, RGDS_ROW_FIX_VISUAL, RGDS_ROW_FIX_CAMERA
+    RGDS_ROW_FIX_GAMEPLAY, RGDS_ROW_FIX_VISUAL, RGDS_ROW_FIX_CAMERA,
+    RGDS_ROW_PERFORMANCE, RGDS_ROW_QUALITY
+};
+enum RgdsSettingsFeedback {
+    RGDS_SETTINGS_FEEDBACK_NONE, RGDS_SETTINGS_FEEDBACK_REJECTED,
+    RGDS_SETTINGS_FEEDBACK_SAVE_FAILED, RGDS_SETTINGS_FEEDBACK_SAVED,
+    RGDS_SETTINGS_FEEDBACK_SYNC_PENDING
 };
 /* Low-word compatibility for existing callers. Never shift by >=64.
  * The actual capability set is indexed independently of integer width. */
@@ -80,6 +89,10 @@ int rgds_settings_get(enum RgdsOption option);
 int rgds_settings_set(enum RgdsOption option,int value);
 int rgds_settings_size(int preset,int *w,int *h);
 unsigned rgds_settings_fps(int preset);
+/* Platform supplies its probed model-specific render-size mask (bit N =
+ * size index N). Omit the call to retain the all-modes host/test default. */
+void rgds_settings_set_resolution_mask(uint32_t mask);
+int rgds_settings_resolution_available(int preset);
 /* Legacy low-word replacement/query; upper entries are cleared on replacement.
  * New code uses the full set and per-option availability. */
 void rgds_settings_capabilities(uint64_t caps);
@@ -117,6 +130,7 @@ typedef void (*RgdsSettingsCommitOption)(int value);
 int rgds_settings_register(enum RgdsOption option,RgdsSettingsValidateOption validate,RgdsSettingsCommitOption commit);
 int rgds_settings_validate_candidate(const struct RgdsSettings *candidate,void *ctx);
 void PortRgds_SettingsTrace(const char *,unsigned,unsigned,unsigned,unsigned);
+void PortRgds_InputTrace(const char *,unsigned,unsigned);
 void rgds_settings_menu_open(struct RgdsSettingsMenu *m);
 int rgds_settings_menu_rows(const struct RgdsSettingsMenu *m,struct RgdsSettingsRow *rows,int capacity);
 /* Touch scroll and numeric slider gestures use the same geometry as taps. */
@@ -177,4 +191,29 @@ int PortRgds_FixVineFallEnabled(void);
 int PortRgds_FixSurfaceHopEnabled(void);
 int PortRgds_FixGravediggingTourEnabled(void);
 int PortRgds_FixVanishingPathsEnabled(void);
+/* Phase 3 NATIVE 1024 -- 60 FPS fresh-install default and effective query.
+ * A fresh options file selects 1024x768 at 60 Hz (three interpolated poses
+ * per 20 Hz logic update) when a Phase 3 launcher exports RGDS_P3_PROFILE
+ * (or RGDS_P3_NATIVE_DEFAULT=1). Existing options files still win. */
+#define RGDS_P3_NATIVE_WIDTH 1024
+#define RGDS_P3_NATIVE_HEIGHT 768
+#define RGDS_P3_NATIVE_TARGET_HZ 60
+#define RGDS_P3_NATIVE_LOGIC_HZ 20
+#define RGDS_P3_NATIVE_INTERPOLATION_POSES 3
+#define RGDS_P3_NATIVE_TWO_PANELS 1
+struct RgdsSettingsEffective {
+    int resolution_preset;
+    int resolution_width, resolution_height;
+    unsigned target_hz, logic_hz;
+    int interpolation_poses, two_panels;
+    int audio_first, budget_admission, effects_exact;
+    int dynamic_resolution, frameskip, auto_reduction;
+    int native_default;
+    const char *profile_requested;
+    const char *profile_effective;
+};
+void rgds_settings_effective(struct RgdsSettingsEffective *out);
+void rgds_settings_log_effective(void);
+int rgds_settings_native_default_active(void);
+const char *rgds_settings_effective_profile_name(void);
 #endif

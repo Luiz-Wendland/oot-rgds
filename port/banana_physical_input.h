@@ -15,8 +15,16 @@ static inline int rgds_board_from_token(const char *s){
 }
 static inline int rgds_board_from_model(const char *s){
     if(!s)return RGDS_BOARD_UNKNOWN;
-    if(!strcmp(s,"Anbernic RG DS Plus"))return RGDS_BOARD_PLUS;
-    if(!strcmp(s,"Anbernic RG DS"))return RGDS_BOARD_ORIGINAL;
+    /* Accept firmware case and revision suffixes, retaining the vendor guard. */
+    char model[128];
+    size_t n=strlen(s);
+    if(n>=sizeof model)return RGDS_BOARD_UNKNOWN;
+    for(size_t i=0;i<=n;i++)
+        model[i]=(s[i]>='A'&&s[i]<='Z')?(char)(s[i]+('a'-'A')):s[i];
+    if(!strncmp(model,"anbernic rg ds plus",19)&&(model[19]==0||model[19]==' '))
+        return RGDS_BOARD_PLUS;
+    if(!strcmp(model,"anbernic rg ds")||!strncmp(model,"anbernic rg ds rev",18))
+        return RGDS_BOARD_ORIGINAL;
     return RGDS_BOARD_UNKNOWN;
 }
 static inline int rgds_board_from_cmdline(const char *s){
@@ -78,15 +86,19 @@ static inline int rgds_physical_touch_source(const char *sysfs_path){
     return RGDS_TOUCH_SOURCE_UNKNOWN;
 }
 
-/* Capture physical A/B/Start/C-button DOWN events between 20 Hz pad samples.
+/* Capture remappable physical button DOWN events between 20 Hz pad samples.
  * Only the selected controller contributes. A completed short tap is represented
  * as one held sample; held buttons remain held, never auto-repeat. Including B
- * and C-buttons prevents ocarina note loss on fast taps between 20 Hz ticks. */
+ * and C-buttons prevents ocarina note loss on fast taps between 20 Hz ticks.
+ * Z/L/R cover the other remappable N64 actions. */
 #define RGDS_PHYSICAL_A 0x8000u
 #define RGDS_PHYSICAL_B 0x4000u
+#define RGDS_PHYSICAL_Z 0x2000u
 #define RGDS_PHYSICAL_START 0x1000u
 #define RGDS_PHYSICAL_CBUTTONS 0x000Fu
-#define RGDS_PHYSICAL_LATCH_MASK (RGDS_PHYSICAL_A|RGDS_PHYSICAL_B|RGDS_PHYSICAL_START|RGDS_PHYSICAL_CBUTTONS)
+#define RGDS_PHYSICAL_L 0x0020u
+#define RGDS_PHYSICAL_R 0x0010u
+#define RGDS_PHYSICAL_LATCH_MASK (RGDS_PHYSICAL_A|RGDS_PHYSICAL_B|RGDS_PHYSICAL_Z|RGDS_PHYSICAL_START|RGDS_PHYSICAL_CBUTTONS|RGDS_PHYSICAL_L|RGDS_PHYSICAL_R)
 struct RgdsPhysicalLatch { int32_t instance; uint16_t pending; int active; };
 static inline void rgds_physical_latch_reset(struct RgdsPhysicalLatch *s){
     s->pending=0;

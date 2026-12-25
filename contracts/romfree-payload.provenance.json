@@ -5,10 +5,15 @@
   "units": 36,
   "marked": 175,
   "generated_overlay_objects": 173,
-  "source_run": 47471372634,
-  "source_artifact": 15911293287,
-  "source_sha256": "7212e94f969220769631f5b737e84a565f7a5d74e37ac4c8097d118e8e86923d",
-  "gzip_sha256": "8f3cd90f421701f050bb3e8b9c07d79309016073673341a1c9163eab6e0cbc9f",
   "raw_bytes": 92612,
-  "source_job": 145520474036
+  "original_export": {
+    "source_run": 47471372634,
+    "source_artifact": 15911293287,
+    "source_job": 145520474036,
+    "source_sha256": "7212e94f969220769631f5b737e84a565f7a5d74e37ac4c8097d118e8e86923d",
+    "gzip_sha256": "8f3cd90f421701f050bb3e8b9c07d79309016073673341a1c9163eab6e0cbc9f"
+  },
+  "migration": "Only source_sha256 fields changed: use pinned donor C before section annotations. Storage records unchanged.",
+  "source_sha256": "090d66c4abddcdb31b654e61b6beb60a56aaa265cb7fc39726c033eb58d15fec",
+  "gzip_sha256": "4a4d5f97b6d65810079f1f0e157a98eaa4eac61c95a50ab1cb76953de756dd3c"
 }

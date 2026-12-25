@@ -9,7 +9,8 @@ tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 inc="$("$cc" -print-file-name=include)"
 flags=(-std=gnu11 -O2 -fno-pie -fno-toplevel-reorder -fno-builtin -funsigned-char
-    -nostdinc -isystem "$inc" -I"$donor/port/include" -I"$donor/port/src/gfx"
+    -nostdinc -isystem "$inc" -include "$repo/port/native_platform_abi.h"
+    -I"$repo/port/abi" -I"$repo/port/abi/freestanding" -I"$donor/port/include" -I"$donor/port/src/gfx"
     -I"$donor/include" -I"$donor/include/libc" -I"$donor/include/audio" -I"$donor/src"
     -DPORT_RGDS_NATIVE -DPORT_RGDS_STATIC_FIXUPS -D_LANGUAGE_C -DF3DEX_GBI_2
     -DCOMPILER_GCC -DNON_MATCHING -DAVOID_UB -DPLATFORM_N64=1 -DPLATFORM_GC=0
@@ -44,16 +45,20 @@ echo 'PASS: actual donor ARM64 Gfx relocations, SceneCmd overlays, S2DEX, Acmd a
 
 # Compile the actual freestanding SystemArena and SysCfb shims and link to
 # the hosted low-address allocator, not just a stand-alone allocator test.
-"$cc" "${flags[@]}" -I"$repo/port" -c "$donor/port/src/arena_shim.c" -o "$tmp/arena.o"
-"$cc" "${flags[@]}" -I"$repo/port" -c "$donor/port/src/syscfb_shim.c" -o "$tmp/syscfb.o"
-"$cc" -std=c11 -Wall -Wextra -Werror -static -O2 -DPORT_RGDS_REPACKED_ASSETS "$repo/tests/native-arena-shims.c" "$repo/port/native_lowmem.c" "$tmp/arena.o" "$tmp/syscfb.o" -o "$tmp/shims"
+"$cc" "${flags[@]}" -I"$repo/port" -c "$repo/port/native_system_arena.c" -o "$tmp/arena.o"
+"$cc" "${flags[@]}" -I"$repo/port" -c "$repo/port/native_syscfb.c" -o "$tmp/syscfb.o"
+"$cc" -std=c11 -Wall -Wextra -Werror -static -O2 -DPORT_RGDS_REPACKED_ASSETS "$repo/tests/native-arena-shims.c" "$repo/port/native_lowmem.c" "$repo/port/native_arena.c" "$tmp/arena.o" "$tmp/syscfb.o" -o "$tmp/shims"
 "$qemu" "$tmp/shims"
 
 # Reproduce the second-pass generated segment-header include precedence in
 # the real native Main translation unit, without ROM or extracted assets.
+source "$repo/tools/native-donor-options.sh"
+source "$repo/tools/test-native-dampe.sh"
+python3 "$repo/tests/donor_miyoo_fixes_fixture.py" "$donor"
+donor_options src/code/main.c
 mkdir -p "$tmp/plan/generated"
 cp "$donor/port/include/3ds_segment_consts.h" "$tmp/plan/generated/3ds_segment_consts.h"
-"$cc" -I"$tmp/plan/generated" "${flags[@]}" -std=gnu90 \
+"$cc" -I"$tmp/plan/generated" "${flags[@]}" "${extra[@]}" -std=gnu90 \
     -DPORT_RGDS_REPACKED_ASSETS -DNDEBUG -DMML_VERSION=MML_VERSION_OOT \
     -Werror=implicit-function-declaration -Wno-multichar \
     -I"$donor/port/src" -I"$donor/port/src/gfx/PR" -I"$repo/port" \
@@ -62,23 +67,34 @@ python3 "$repo/tools/native_gfx_fixups.py" lower "$tmp/main.i" "$tmp/main.fixed.
 "$cc" -std=gnu90 -O2 -fno-builtin -fno-pie -fno-toplevel-reorder \
     -Werror=implicit-function-declaration -x cpp-output -c "$tmp/main.fixed.i" -o "$tmp/main.o"
 echo 'PASS: actual native Main compiles with segment-constant macros'
+"$cc" "${flags[@]}" -I"$repo/port" -static -no-pie \
+    "$repo/port/native_os.c" "$repo/port/native_panel_state.c" "$repo/tests/native-runtime.c" -o "$tmp/runtime-test"
+"$qemu" "$tmp/runtime-test"
+for mode in normal autosave; do
+    opts=()
+    if [[ "$mode" == autosave ]]; then opts=(-DRGDS_PRIVATE_AUTOSAVE); fi
+    "$cc" "${flags[@]}" "${opts[@]}" -I"$repo/port" -static -no-pie \
+        "$repo/port/native_graph.c" "$repo/tests/native-graph.c" -o "$tmp/graph-$mode"
+    "$qemu" "$tmp/graph-$mode"
+done
+echo 'PASS: cooperative OS, audio acknowledgement, HUD, icon DMA and normal/error state transitions'
 python3 "$repo/tools/audit_segment_externs.py" "$donor" --header "$tmp/plan/generated/3ds_segment_consts.h"
 
 # Check native formatting via the actual donor wrappers, not a mock sprintf.
 for unit in sprintf aprintf; do
     "$cc" "${flags[@]}" -c "$donor/src/libc64/$unit.c" -o "$tmp/$unit.o"
 done
-"$cc" "${flags[@]}" -c "$donor/port/src/port_link_stubs.c" -o "$tmp/link-stubs.o"
+"$cc" "${flags[@]}" -c "$repo/port/native_retail_dd.c" -o "$tmp/retail-dd.o"
 "$cc" -std=gnu11 -O2 -fno-builtin -I"$donor/include" -c "$repo/port/native_printf.c" -o "$tmp/native-printf.o"
 "$cc" -std=gnu11 -O2 -fno-builtin -static -I"$donor/include" \
     "$repo/tests/native-printf.c" "$tmp/sprintf.o" "$tmp/aprintf.o" \
-    "$tmp/link-stubs.o" "$tmp/native-printf.o" -o "$tmp/printf-test"
+    "$tmp/retail-dd.o" "$tmp/native-printf.o" -o "$tmp/printf-test"
 "$qemu" "$tmp/printf-test"
 echo 'PASS: actual donor sprintf/vsprintf/PrintUtils callback formatting on AArch64'
 
 # Exercise indexed provenance with actual production implementation on AArch64.
 "$cc" -std=c11 -O2 -Wall -Wextra -Werror -static -I"$repo/port" -I"$donor/port/include" \
-    "$repo/tests/native-texture-ranges.c" "$repo/port/native_vrom.c" -o "$tmp/texture-ranges"
+    "$repo/tests/native-texture-ranges.c" "$repo/port/native_texture_order.c" -o "$tmp/texture-ranges"
 "$qemu" "$tmp/texture-ranges"
 
 # Actual DMA shim plus actual VROM map lookup, using non-game synthetic bytes.
@@ -89,11 +105,16 @@ import sys
 Path(sys.argv[1]).write_bytes(bytes(range(128)))
 PY
 "$cc" "${flags[@]}" -DPORT_RGDS_REPACKED_ASSETS -ffunction-sections -fdata-sections \
-    -c "$donor/port/src/dma_shim.c" -o "$tmp/native-dma.o"
+    -I"$repo/port" -c "$repo/port/native_dma.c" -o "$tmp/native-dma.o"
+"$cc" -std=c11 -O2 -Wall -Wextra -Werror -fno-pie -ffunction-sections \
+    -c "$repo/port/native_cartridge.c" -o "$tmp/native-cartridge.o"
+"$cc" -std=c11 -O2 -Wall -Wextra -Werror -fno-pie -ffunction-sections -fdata-sections \
+    -c "$repo/port/native_sram.c" -o "$tmp/native-storage.o"
+dma_objects=("$tmp/native-dma.o" "$tmp/native-cartridge.o" "$tmp/native-storage.o")
 "$cc" "${flags[@]}" -ffunction-sections -fdata-sections \
     -c "$repo/tests/native-dma.c" -o "$tmp/native-dma-test.o"
 "$cc" -std=c11 -O2 -static -no-pie -Wl,--gc-sections \
-    "$tmp/native-dma-test.o" "$tmp/native-dma.o" "$repo/port/native_vrom.c" -I"$donor/port/include" "$donor/port/src_gen/u32_asset_ranges.c" -o "$tmp/native-dma-test"
+    "$tmp/native-dma-test.o" "${dma_objects[@]}" "$repo/port/native_vrom.c" "$repo/port/native_vrom_lookup.c" "$repo/port/native_texture_order.c" -I"$donor/port/include" "$donor/port/src_gen/u32_asset_ranges.c" -o "$tmp/native-dma-test"
 "$qemu" "$tmp/native-dma-test" "$tmp/synthetic-cart.bin"
 : >"$tmp/empty-cart.bin"
 truncate -s 268435457 "$tmp/oversized-cart.bin"
@@ -112,17 +133,34 @@ echo 'PASS: actual donor raw cartridge vs repacked VROM DMA, LP64 request layout
 python3 - "$donor/src/code/z_demo.c" "$tmp/normalizer.c" <<'PY'
 import sys
 from pathlib import Path
-s=Path(sys.argv[1]).read_text()
+lines=Path(sys.argv[1]).read_text().splitlines(keepends=True)
 marker='/* --- PORT: cutscene packed-field byte-order normalization'
-a=s.rfind('#if',0,s.index(marker))
-b=s.index('void Cutscene_ProcessScript(',a)
-Path(sys.argv[2]).write_text('#include "cutscene.h"\n#include "memory_utils.h"\n'+s[a:b])
+starts=[i for i,line in enumerate(lines) if line.startswith(marker)]
+if len(starts)!=1 or starts[0]==0:
+    raise SystemExit('expected one guarded cutscene normalizer')
+a=starts[0]-1
+if lines[a].strip()!='#if defined(__3DS__) || defined(PORT_RGDS_NATIVE)':
+    raise SystemExit('unexpected cutscene normalizer guard')
+# End at the normalizer's own closing guard, not at ProcessScript:
+# later donor patches insert unrelated gameplay helpers before that function.
+ends=[i for i in range(a+2,len(lines)) if lines[i].startswith('/* --- END PORT ')]
+if not ends or ends[0]+1>=len(lines) or lines[ends[0]+1].strip()!='#endif':
+    raise SystemExit('missing cutscene normalizer closing guard')
+b=ends[0]+2
+Path(sys.argv[2]).write_text('#include "cutscene.h"\n#include "memory_utils.h"\n'+''.join(lines[a:b]))
 PY
-"$cc" "${flags[@]}" -c "$tmp/normalizer.c" -o "$tmp/normalizer.o"
-"$cc" "${flags[@]}" -c "$donor/src/code/code_n64dd_800AD410.c" -o "$tmp/retail-dd.o"
+"$cc" "${flags[@]}" -Werror=implicit-function-declaration -c "$tmp/normalizer.c" -o "$tmp/normalizer.o"
 "$cc" "${flags[@]}" -c "$repo/tests/native-cutscene.c" -o "$tmp/cutscene-test.o"
 "$cc" -static -no-pie -Wl,-Ttext-segment=0x20000000 "$tmp/cutscene-test.o" "$tmp/normalizer.o" "$tmp/retail-dd.o" -o "$tmp/cutscene-test"
 "$qemu" "$tmp/cutscene-test"
+"$cc" "${flags[@]}" -I"$repo/port" -static -no-pie \
+    "$repo/port/native_cutscene.c" "$repo/tests/native-skip.c" -o "$tmp/skip-test"
+"$qemu" "$tmp/skip-test"
+echo 'PASS: START skip guard, ocarina, destination and normal stop'
+"$cc" "${flags[@]}" -I"$repo/port" -static -no-pie \
+    "$repo/port/native_play_hud.c" "$repo/tests/native-play-hud.c" -o "$tmp/play-hud-test"
+"$qemu" "$tmp/play-hud-test"
+echo 'PASS: lower panel touch guards, C-button exchange, equipment, target and session state'
 echo 'PASS: actual donor cutscene normalization, reload invalidation and retail 64DD hardware state'
 
 "$cc" -std=c11 -Wall -Wextra -Werror -static -I"$repo/port" \
@@ -139,12 +177,18 @@ echo 'PASS: AArch64 crash record and signal exit status including SIGTRAP'
 
 # Reproduce the first logo destructor's SRAM initialization on AArch64.
 # Link real z_sram, SsSram, PI dispatch and donor file-backed SRAM.
-for src in src/code/z_sram.c src/code/z_ss_sram.c port/src/ultra_shims.c port/src/ultra_shims2.c port/src/ultra_shims3.c; do
-    "$cc" "${flags[@]}" -DPORT_RGDS_REPACKED_ASSETS -DNDEBUG -ffunction-sections -fdata-sections \
-        -c "$donor/$src" -o "$tmp/$(basename "$src" .c)-sram.o"
+for src in src/code/z_sram.c src/code/z_ss_sram.c port/src/ultra_shims2.c port/src/ultra_shims3.c; do
+    donor_options "$src"
+    "$cc" "${flags[@]}" "${extra[@]}" -DPORT_RGDS_REPACKED_ASSETS -DNDEBUG -ffunction-sections -fdata-sections \
+        -I"$repo/port" -c "$donor/$src" -o "$tmp/$(basename "$src" .c)-sram.o"
 done
+"$cc" "${flags[@]}" -I"$repo/port" -ffunction-sections -fdata-sections -c "$repo/port/native_slot_io.c" -o "$tmp/slot-sram.o"
+"$cc" "${flags[@]}" -I"$repo/port" -ffunction-sections -fdata-sections -c "$repo/port/native_os.c" -o "$tmp/os-sram.o"
+"$cc" "${flags[@]}" -I"$repo/port" -ffunction-sections -fdata-sections -c "$repo/port/native_save_session.c" -o "$tmp/session-sram.o"
+"$cc" "${flags[@]}" -I"$repo/port" -static -no-pie "$repo/tests/native-save-session.c" "$tmp/session-sram.o" -o "$tmp/session-test"
+"$qemu" "$tmp/session-test"
 "$cc" "${flags[@]}" -ffunction-sections -fdata-sections -c "$repo/tests/native-sram.c" -o "$tmp/sram-test.o"
-"$cc" -static -no-pie -Wl,--gc-sections "$tmp/sram-test.o" "$tmp/"*-sram.o "$tmp/native-dma.o" "$repo/port/rgds_autosave.c" "$repo/port/native_vrom.c" -I"$donor/port/include" "$donor/port/src_gen/u32_asset_ranges.c" -o "$tmp/sram-test"
+"$cc" -static -no-pie -Wl,--gc-sections "$tmp/sram-test.o" "$tmp/"*-sram.o "${dma_objects[@]}" "$repo/port/rgds_autosave.c" "$repo/port/native_vrom.c" "$repo/port/native_vrom_lookup.c" "$repo/port/native_texture_order.c" -I"$donor/port/include" "$donor/port/src_gen/u32_asset_ranges.c" -o "$tmp/sram-test"
 mkdir "$tmp/private-sram"
 (cd "$tmp/private-sram"; "$qemu" "$tmp/sram-test" write; test "$(wc -c <oot-native.sram)" = 32768; "$qemu" "$tmp/sram-test" read)
 echo 'PASS: actual retail logo SRAM initialization, header/offset DMA and persistence on AArch64'
@@ -154,15 +198,22 @@ echo 'PASS: real AArch64 save creation, slot padding, copy, backup repair, erase
 
 # Real donor libultra math, including the title projection and Epona's
 # independent skin matrix packer. GC removes unrelated engine routines.
-for src in src/libultra/gu/cosf.c src/libultra/gu/sinf.c src/libultra/gu/perspective.c src/libultra/gu/mtxutil.c src/code/z_skin_matrix.c port/src/misc_freestanding.c; do
-    "$cc" "${flags[@]}" -DNDEBUG -fno-strict-aliasing -ffunction-sections -fdata-sections \
+for src in src/libultra/gu/cosf.c src/libultra/gu/sinf.c src/libultra/gu/perspective.c src/code/z_skin_matrix.c port/src/misc_freestanding.c; do
+    donor_options "$src"
+    "$cc" "${flags[@]}" "${extra[@]}" -DNDEBUG -fno-strict-aliasing -ffunction-sections -fdata-sections \
         -c "$donor/$src" -o "$tmp/$(basename "$src" .c)-math.o"
 done
+"$cc" "${flags[@]}" -fno-strict-aliasing -ffunction-sections -fdata-sections \
+    -c "$repo/port/native_matrix.c" -o "$tmp/native-matrix-math.o"
 "$cc" "${flags[@]}" -fno-strict-aliasing -ffunction-sections -fdata-sections \
     -c "$repo/tests/native-math.c" -o "$tmp/math-test.o"
 "$cc" -static -no-pie -Wl,--gc-sections "$tmp/math-test.o" "$tmp/"*-math.o -o "$tmp/math-test"
 "$qemu" "$tmp/math-test"
 echo 'PASS: native donor libultra trig, perspective and signed skin matrix packing'
+"$cc" "${flags[@]}" -static -no-pie "$repo/port/native_scheduler.c" \
+    "$repo/tests/native-scheduler.c" -o "$tmp/scheduler-test"
+"$qemu" "$tmp/scheduler-test"
+echo 'PASS: LP64 graphics/audio task identity, swap flags and FIFO acknowledgements'
 
 
 # The actual retail Font_LoadOrderedFont path that failed after the logo.
@@ -171,6 +222,43 @@ echo 'PASS: native donor libultra trig, perspective and signed skin matrix packi
 mkdir -p "$tmp/message-headers/assets/text"
 printf '%s\n' 'DEFINE_MESSAGE_FFFC(0xFFFC,0,0,0,0,0,0)' > "$tmp/message-headers/assets/text/message_data.h"
 printf '%s\n' 'DEFINE_MESSAGE(0x0500,0,0,0)' > "$tmp/message-headers/assets/text/message_data_staff.h"
+"$cc" "${flags[@]}" -I"$repo/port" -I"$tmp/message-headers" -static -no-pie \
+    "$repo/port/native_dialogue.c" "$repo/tests/native-dialogue.c" -o "$tmp/dialogue-test"
+"$qemu" "$tmp/dialogue-test"
+echo 'PASS: NTSC fallback, missing staff message, owl choices and narrow/wide reveal guards'
+
+# Combiner key decoding and usage policy.
+"$cc" "${flags[@]}" -I"$repo/port" -static -no-pie \
+    "$repo/tests/native-cc-key.c" -o "$tmp/cc-key-test"
+"$qemu" "$tmp/cc-key-test"
+echo 'PASS: combiner 1/2-cycle mux key, alpha liveness and shader usage'
+
+# Texture cache identity and upload-shape policy.
+"$cc" "${flags[@]}" -I"$repo/port" -static -no-pie \
+    "$repo/tests/native-texture-key.c" -o "$tmp/texture-key-test"
+"$qemu" "$tmp/texture-key-test"
+echo 'PASS: texture cache mirror/spans, stride invalidation, palette key and upload compaction'
+
+# Audio loader policy: PI admission, slot reuse, table validation and faults.
+# Only link the loader here. The separate audio suite links the envelope
+# reader with effects.c and verifies both production call sites.
+"$cc" "${flags[@]}" -I"$repo/port" -static -no-pie -ffunction-sections -Wl,--gc-sections \
+    "$repo/port/native_audio.c" "$repo/tests/native-audio.c" -o "$tmp/audio-test"
+"$qemu" "$tmp/audio-test"
+for bad in short-index long-index dma-bad dma-overflow dma-rejected sync-missing \
+           async-full table-header table-rebase table-alias table-overflow alloc-zero; do
+    status=0
+    "$qemu" "$tmp/audio-test" "$bad" || status=$?
+    case "$bad" in
+        table-*|alloc-zero) expected=8 ;;
+        *) expected=9 ;;
+    esac
+    if [[ $status != "$expected" ]]; then
+        echo "audio $bad: expected $expected, got $status" >&2
+        exit 1
+    fi
+done
+echo 'PASS: audio PI admission, slot reuse, synchronous DMA faults and table rebase checks'
 python3 - "$tmp/messages.json" "$repo" <<'PY'
 import json,sys
 from pathlib import Path
@@ -190,15 +278,15 @@ Path(sys.argv[1]).write_text(json.dumps(plan))
 PY
 python3 "$repo/tools/native_message_spans.py" --plan "$tmp/messages.json" --out "$tmp/rgds_message_spans.h"
 "$cc" "${flags[@]}" -I"$tmp/message-headers" -I"$repo/port" -ffunction-sections -fdata-sections \
-    -c "$donor/src/code/z_kanfont.c" -o "$tmp/font.o"
+    -c "$repo/port/native_font.c" -o "$tmp/font.o"
 "$cc" "${flags[@]}" -ffunction-sections -fdata-sections \
     -c "$donor/port/src/kanread_port.c" -o "$tmp/kanread.o"
 "$cc" "${flags[@]}" -I"$repo/port" -ffunction-sections -fdata-sections \
     -c "$repo/tests/native-font.c" -o "$tmp/font-test.o"
 "$cc" -std=c11 -Wall -Wextra -Werror -O2 -static -no-pie -Wl,--gc-sections \
     -I"$tmp" -I"$repo/port" -I"$donor/port/include" \
-    "$tmp/font-test.o" "$tmp/font.o" "$tmp/kanread.o" "$tmp/native-dma.o" \
-    "$repo/port/native_messages.c" "$repo/port/native_vrom.c" "$donor/port/src_gen/u32_asset_ranges.c" \
+    "$tmp/font-test.o" "$tmp/font.o" "$tmp/kanread.o" "${dma_objects[@]}" \
+    "$repo/port/native_messages.c" "$repo/port/native_vrom.c" "$repo/port/native_vrom_lookup.c" "$repo/port/native_texture_order.c" "$donor/port/src_gen/u32_asset_ranges.c" \
     "$repo/tests/native-messages.S" -o "$tmp/font-test"
 "$qemu" "$tmp/font-test" "$tmp/synthetic-cart.bin"
 echo 'PASS: real NTSC ordered font initialization, actual kanji DMA, bounded JPN/NES/staff messages on AArch64'
@@ -206,11 +294,14 @@ echo 'PASS: real NTSC ordered font initialization, actual kanji DMA, bounded JPN
 
 # Execute actual native object-list handlers with NDEBUG. No original assets.
 "$cc" "${flags[@]}" -DNDEBUG -I"$repo/port" -ffunction-sections -fdata-sections \
+    -c "$repo/port/native_scene.c" -o "$tmp/scene-native.o"
+donor_options src/code/z_scene.c
+"$cc" "${flags[@]}" "${extra[@]}" -DNDEBUG -I"$repo/port" -ffunction-sections -fdata-sections \
     -c "$donor/src/code/z_scene.c" -o "$tmp/scene-object.o"
 "$cc" "${flags[@]}" -I"$repo/port" -ffunction-sections -fdata-sections \
     -c "$repo/tests/native-scene-objects.c" -o "$tmp/scene-object-test.o"
 "$cc" -static -no-pie -Wl,--gc-sections,-Ttext-segment=0x20000000 \
-    "$tmp/scene-object-test.o" "$tmp/scene-object.o" -o "$tmp/scene-object-test"
+    "$tmp/scene-object-test.o" "$tmp/scene-object.o" "$tmp/scene-native.o" -o "$tmp/scene-object-test"
 "$qemu" "$tmp/scene-object-test"
 for bad in capacity invalid span; do
     status=0
@@ -221,7 +312,9 @@ echo 'PASS: actual native object list shrink/empty/reuse, aligned slots and NDEB
 
 
 # Actual first-room reservation, ping-pong requests and queue completion.
-"$cc" "${flags[@]}" -DNDEBUG -I"$repo/port" \
+"$cc" "${flags[@]}" -ffunction-sections -DNDEBUG -I"$repo/port" -c "$repo/port/native_room.c" -o "$tmp/native-room-request.o"
+donor_options "src/code/z_room.c"
+"$cc" "${flags[@]}" "${extra[@]}" -DNDEBUG -I"$repo/port" \
     -E -P "$donor/src/code/z_room.c" -o "$tmp/native-room.i"
 python3 "$repo/tools/native_gfx_fixups.py" lower "$tmp/native-room.i" "$tmp/native-room.fixed.i"
 "$cc" -std=gnu11 -O2 -fno-pie -fno-toplevel-reorder -fno-builtin -ffunction-sections -fdata-sections \
@@ -229,8 +322,9 @@ python3 "$repo/tools/native_gfx_fixups.py" lower "$tmp/native-room.i" "$tmp/nati
 "$cc" "${flags[@]}" -I"$repo/port" -ffunction-sections -fdata-sections \
     -c "$repo/tests/native-room-transition.c" -o "$tmp/native-room-test.o"
 "$cc" -static -no-pie -Wl,--gc-sections,-Ttext-segment=0x20000000 \
-    "$tmp/native-room-test.o" "$tmp/native-room.o" -o "$tmp/native-room-test"
+    "$tmp/native-room-test.o" "$tmp/native-room.o" "$tmp/native-room-request.o" -o "$tmp/native-room-test"
 "$qemu" "$tmp/native-room-test"
+"$qemu" "$tmp/native-room-test" dma-rejected
 for bad in index overlap; do
     status=0
     "$qemu" "$tmp/native-room-test" "$bad" || status=$?
@@ -240,20 +334,24 @@ echo 'PASS: actual native room bank alignment, alternating page DMA and completi
 
 
 # Native dispatcher uses real LP64 SceneCmd and the real segment resolver.
-"$cc" "${flags[@]}" -DNDEBUG -I"$repo/port" -static -no-pie -Wl,-Ttext-segment=0x20000000 \
+"$cc" "${flags[@]}" -DNDEBUG -DPORT_RGDS_REPACKED_ASSETS -I"$repo/port" -static -no-pie -Wl,-Ttext-segment=0x20000000 \
     "$repo/tests/native-scene-commands.c" -o "$tmp/native-scene-commands"
 "$qemu" "$tmp/native-scene-commands"
-for bad in table cycle layer pointer; do
+for bad in table cycle layer pointer room negative missing vrom unknown; do
     status=0
     "$qemu" "$tmp/native-scene-commands" "$bad" || status=$?
-    test "$status" -ge 128
+    if [[ $status != 7 ]]; then
+        echo "scene $bad: expected SceneFault (7), got $status" >&2
+        exit 1
+    fi
 done
 echo 'PASS: native scene dispatcher, direct/segmented alternates, adult-night fallback, immutable commands and bounds/cycle rejection'
 
 
 # The physical b133a59 crash was a 0x86-byte stale VROM read during player
 # initialization. Execute the original Link-animation task, not a copy stub.
-"$cc" "${flags[@]}" -DNDEBUG -I"$repo/port" -E -P "$donor/src/code/z_skelanime.c" -o "$tmp/linkanim.i"
+donor_options src/code/z_skelanime.c
+"$cc" "${flags[@]}" "${extra[@]}" -DNDEBUG -I"$repo/port" -E -P "$donor/src/code/z_skelanime.c" -o "$tmp/linkanim.i"
 python3 "$repo/tools/native_gfx_fixups.py" lower "$tmp/linkanim.i" "$tmp/linkanim.fixed.i"
 "$cc" -std=gnu11 -O2 -fno-pie -fno-toplevel-reorder -fno-builtin -ffunction-sections -fdata-sections \
     -x cpp-output -c "$tmp/linkanim.fixed.i" -o "$tmp/linkanim.o"
@@ -261,9 +359,13 @@ python3 "$repo/tools/native_gfx_fixups.py" lower "$tmp/linkanim.i" "$tmp/linkani
 "$cc" -static -no-pie -Wl,--gc-sections,-Ttext-segment=0x20000000 \
     "$tmp/linkanim-test.o" "$tmp/linkanim.o" -o "$tmp/linkanim-test"
 "$qemu" "$tmp/linkanim-test"
-for bad in pointer end frame; do
+for bad in pointer end frame odd limbs; do
     status=0
     "$qemu" "$tmp/linkanim-test" "$bad" || status=$?
     test "$status" -ge 128
 done
 echo 'PASS: real native Link animation 0x86-byte frames copied from relocated pointers and completion consumed'
+
+# Water spawn binding on AArch64/QEMU: run the full differential, provenance,
+# weak/strong ELF binding, and negative-control suite with this toolchain.
+AARCH64_CC="$cc" QEMU_AARCH64="$qemu" bash "$repo/tools/test-water-terra.sh" "$donor"

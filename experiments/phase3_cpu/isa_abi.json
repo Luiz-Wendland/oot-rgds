@@ -1,0 +1,792 @@
+{
+  "donor_commit": "2e5f586466b95fd64eb82914a1fc5e83e3de3f94",
+  "has_arm_attributes_section": false,
+  "macros": {
+    "base_o2": {
+      "__ARM_ARCH": "8",
+      "__ARM_ARCH_8A": "1",
+      "__ARM_ARCH_ISA_A64": "1",
+      "__ARM_ARCH_PROFILE": "65",
+      "__ARM_FEATURE_CLZ": "1",
+      "__ARM_FEATURE_FMA": "1",
+      "__ARM_FEATURE_IDIV": "1",
+      "__ARM_FEATURE_NUMERIC_MAXMIN": "1",
+      "__ARM_FEATURE_UNALIGNED": "1",
+      "__ARM_FP": "14",
+      "__ARM_FP16_ARGS": "1",
+      "__ARM_FP16_FORMAT_IEEE": "1",
+      "__ARM_NEON": "1",
+      "__ARM_NEON_SVE_BRIDGE": "1"
+    },
+    "base_o3": {
+      "__ARM_ARCH": "8",
+      "__ARM_ARCH_8A": "1",
+      "__ARM_ARCH_ISA_A64": "1",
+      "__ARM_ARCH_PROFILE": "65",
+      "__ARM_FEATURE_CLZ": "1",
+      "__ARM_FEATURE_FMA": "1",
+      "__ARM_FEATURE_IDIV": "1",
+      "__ARM_FEATURE_NUMERIC_MAXMIN": "1",
+      "__ARM_FEATURE_UNALIGNED": "1",
+      "__ARM_FP": "14",
+      "__ARM_FP16_ARGS": "1",
+      "__ARM_FP16_FORMAT_IEEE": "1",
+      "__ARM_NEON": "1",
+      "__ARM_NEON_SVE_BRIDGE": "1"
+    },
+    "base_os": {
+      "__ARM_ARCH": "8",
+      "__ARM_ARCH_8A": "1",
+      "__ARM_ARCH_ISA_A64": "1",
+      "__ARM_ARCH_PROFILE": "65",
+      "__ARM_FEATURE_CLZ": "1",
+      "__ARM_FEATURE_FMA": "1",
+      "__ARM_FEATURE_IDIV": "1",
+      "__ARM_FEATURE_NUMERIC_MAXMIN": "1",
+      "__ARM_FEATURE_UNALIGNED": "1",
+      "__ARM_FP": "14",
+      "__ARM_FP16_ARGS": "1",
+      "__ARM_FP16_FORMAT_IEEE": "1",
+      "__ARM_NEON": "1",
+      "__ARM_NEON_SVE_BRIDGE": "1"
+    },
+    "mcpu_a55_o2": {
+      "__ARM_ARCH": "8",
+      "__ARM_ARCH_8A": "1",
+      "__ARM_ARCH_ISA_A64": "1",
+      "__ARM_ARCH_PROFILE": "65",
+      "__ARM_FEATURE_ATOMICS": "1",
+      "__ARM_FEATURE_CLZ": "1",
+      "__ARM_FEATURE_CRC32": "1",
+      "__ARM_FEATURE_DOTPROD": "1",
+      "__ARM_FEATURE_FMA": "1",
+      "__ARM_FEATURE_FP16_SCALAR_ARITHMETIC": "1",
+      "__ARM_FEATURE_FP16_VECTOR_ARITHMETIC": "1",
+      "__ARM_FEATURE_IDIV": "1",
+      "__ARM_FEATURE_NUMERIC_MAXMIN": "1",
+      "__ARM_FEATURE_QRDMX": "1",
+      "__ARM_FEATURE_RCPC": "1",
+      "__ARM_FEATURE_UNALIGNED": "1",
+      "__ARM_FP": "14",
+      "__ARM_FP16_ARGS": "1",
+      "__ARM_FP16_FORMAT_IEEE": "1",
+      "__ARM_NEON": "1",
+      "__ARM_NEON_SVE_BRIDGE": "1"
+    },
+    "mtune_a55_o2": {
+      "__ARM_ARCH": "8",
+      "__ARM_ARCH_8A": "1",
+      "__ARM_ARCH_ISA_A64": "1",
+      "__ARM_ARCH_PROFILE": "65",
+      "__ARM_FEATURE_CLZ": "1",
+      "__ARM_FEATURE_FMA": "1",
+      "__ARM_FEATURE_IDIV": "1",
+      "__ARM_FEATURE_NUMERIC_MAXMIN": "1",
+      "__ARM_FEATURE_UNALIGNED": "1",
+      "__ARM_FP": "14",
+      "__ARM_FP16_ARGS": "1",
+      "__ARM_FP16_FORMAT_IEEE": "1",
+      "__ARM_NEON": "1",
+      "__ARM_NEON_SVE_BRIDGE": "1"
+    },
+    "mtune_a55_o2_min": {
+      "__ARM_ARCH": "8",
+      "__ARM_ARCH_8A": "1",
+      "__ARM_ARCH_ISA_A64": "1",
+      "__ARM_ARCH_PROFILE": "65",
+      "__ARM_FEATURE_CLZ": "1",
+      "__ARM_FEATURE_FMA": "1",
+      "__ARM_FEATURE_IDIV": "1",
+      "__ARM_FEATURE_NUMERIC_MAXMIN": "1",
+      "__ARM_FEATURE_UNALIGNED": "1",
+      "__ARM_FP": "14",
+      "__ARM_FP16_ARGS": "1",
+      "__ARM_FP16_FORMAT_IEEE": "1",
+      "__ARM_NEON": "1",
+      "__ARM_NEON_SVE_BRIDGE": "1"
+    },
+    "mtune_a55_o2_sections": {
+      "__ARM_ARCH": "8",
+      "__ARM_ARCH_8A": "1",
+      "__ARM_ARCH_ISA_A64": "1",
+      "__ARM_ARCH_PROFILE": "65",
+      "__ARM_FEATURE_CLZ": "1",
+      "__ARM_FEATURE_FMA": "1",
+      "__ARM_FEATURE_IDIV": "1",
+      "__ARM_FEATURE_NUMERIC_MAXMIN": "1",
+      "__ARM_FEATURE_UNALIGNED": "1",
+      "__ARM_FP": "14",
+      "__ARM_FP16_ARGS": "1",
+      "__ARM_FP16_FORMAT_IEEE": "1",
+      "__ARM_NEON": "1",
+      "__ARM_NEON_SVE_BRIDGE": "1"
+    },
+    "mtune_a55_o3": {
+      "__ARM_ARCH": "8",
+      "__ARM_ARCH_8A": "1",
+      "__ARM_ARCH_ISA_A64": "1",
+      "__ARM_ARCH_PROFILE": "65",
+      "__ARM_FEATURE_CLZ": "1",
+      "__ARM_FEATURE_FMA": "1",
+      "__ARM_FEATURE_IDIV": "1",
+      "__ARM_FEATURE_NUMERIC_MAXMIN": "1",
+      "__ARM_FEATURE_UNALIGNED": "1",
+      "__ARM_FP": "14",
+      "__ARM_FP16_ARGS": "1",
+      "__ARM_FP16_FORMAT_IEEE": "1",
+      "__ARM_NEON": "1",
+      "__ARM_NEON_SVE_BRIDGE": "1"
+    },
+    "mtune_a55_os": {
+      "__ARM_ARCH": "8",
+      "__ARM_ARCH_8A": "1",
+      "__ARM_ARCH_ISA_A64": "1",
+      "__ARM_ARCH_PROFILE": "65",
+      "__ARM_FEATURE_CLZ": "1",
+      "__ARM_FEATURE_FMA": "1",
+      "__ARM_FEATURE_IDIV": "1",
+      "__ARM_FEATURE_NUMERIC_MAXMIN": "1",
+      "__ARM_FEATURE_UNALIGNED": "1",
+      "__ARM_FP": "14",
+      "__ARM_FP16_ARGS": "1",
+      "__ARM_FP16_FORMAT_IEEE": "1",
+      "__ARM_NEON": "1",
+      "__ARM_NEON_SVE_BRIDGE": "1"
+    }
+  },
+  "modules": {
+    "base_o2": {
+      "donor_gfx_pc": {
+        "arm_attributes_nonempty": false,
+        "class": "ELF64",
+        "flags": "0x0",
+        "has_arm_attributes_section": false,
+        "machine": "AArch64",
+        "type": "REL (Relocatable file)"
+      },
+      "gfx_rgds_gles": {
+        "arm_attributes_nonempty": false,
+        "class": "ELF64",
+        "flags": "0x0",
+        "has_arm_attributes_section": false,
+        "machine": "AArch64",
+        "type": "REL (Relocatable file)"
+      }
+    },
+    "base_o3": {
+      "donor_gfx_pc": {
+        "arm_attributes_nonempty": false,
+        "class": "ELF64",
+        "flags": "0x0",
+        "has_arm_attributes_section": false,
+        "machine": "AArch64",
+        "type": "REL (Relocatable file)"
+      },
+      "gfx_rgds_gles": {
+        "arm_attributes_nonempty": false,
+        "class": "ELF64",
+        "flags": "0x0",
+        "has_arm_attributes_section": false,
+        "machine": "AArch64",
+        "type": "REL (Relocatable file)"
+      }
+    },
+    "mcpu_a55_o2": {
+      "donor_gfx_pc": {
+        "arm_attributes_nonempty": false,
+        "class": "ELF64",
+        "flags": "0x0",
+        "has_arm_attributes_section": false,
+        "machine": "AArch64",
+        "type": "REL (Relocatable file)"
+      },
+      "gfx_rgds_gles": {
+        "arm_attributes_nonempty": false,
+        "class": "ELF64",
+        "flags": "0x0",
+        "has_arm_attributes_section": false,
+        "machine": "AArch64",
+        "type": "REL (Relocatable file)"
+      }
+    },
+    "mtune_a55_o2": {
+      "donor_gfx_pc": {
+        "arm_attributes_nonempty": false,
+        "class": "ELF64",
+        "flags": "0x0",
+        "has_arm_attributes_section": false,
+        "machine": "AArch64",
+        "type": "REL (Relocatable file)"
+      },
+      "gfx_rgds_gles": {
+        "arm_attributes_nonempty": false,
+        "class": "ELF64",
+        "flags": "0x0",
+        "has_arm_attributes_section": false,
+        "machine": "AArch64",
+        "type": "REL (Relocatable file)"
+      }
+    },
+    "mtune_a55_os": {
+      "donor_gfx_pc": {
+        "arm_attributes_nonempty": false,
+        "class": "ELF64",
+        "flags": "0x0",
+        "has_arm_attributes_section": false,
+        "machine": "AArch64",
+        "type": "REL (Relocatable file)"
+      },
+      "gfx_rgds_gles": {
+        "arm_attributes_nonempty": false,
+        "class": "ELF64",
+        "flags": "0x0",
+        "has_arm_attributes_section": false,
+        "machine": "AArch64",
+        "type": "REL (Relocatable file)"
+      }
+    }
+  },
+  "new_mnemonics_vs_base": {
+    "base_o3": {
+      "banana_audio": [
+        "abs",
+        "addp",
+        "cmeq",
+        "ld2",
+        "uaddw",
+        "umaddl",
+        "umax",
+        "umaxv",
+        "zip1",
+        "zip2"
+      ],
+      "donor_audio_microcode": [
+        "b.ge",
+        "bfi",
+        "bfxil",
+        "ccmn",
+        "csinc",
+        "ld4",
+        "ldpsw",
+        "ldurb",
+        "neg",
+        "shll",
+        "shll2",
+        "smlal",
+        "smlal2",
+        "ssubl",
+        "ssubl2",
+        "sxtl2",
+        "umaddl",
+        "uzp2",
+        "xtn",
+        "xtn2",
+        "zip2"
+      ],
+      "donor_gfx_pc": [
+        "fmls",
+        "fnmul",
+        "ld2",
+        "ld4",
+        "rev32",
+        "shll",
+        "shll2",
+        "shrn",
+        "shrn2",
+        "st1",
+        "st2",
+        "st4",
+        "sturb",
+        "tbl",
+        "umull2",
+        "usra",
+        "uxtl",
+        "uxtl2",
+        "uzp2",
+        "zip2"
+      ],
+      "rgds_panel": [
+        "ands",
+        "bif",
+        "bsl",
+        "cmge",
+        "cmlt",
+        "csinc",
+        "ld1",
+        "mla",
+        "msub",
+        "shl",
+        "smax",
+        "smin",
+        "smull2",
+        "sshr",
+        "ssra",
+        "st1",
+        "st4",
+        "umov",
+        "ushr",
+        "uzp1",
+        "uzp2",
+        "xtn"
+      ]
+    },
+    "base_os": {
+      "banana_audio": [
+        "tbz"
+      ],
+      "banana_game_loop": [
+        "eor",
+        "tbnz",
+        "udiv"
+      ],
+      "donor_audio_microcode": [
+        "ldurb",
+        "sdiv",
+        "smaddl",
+        "umaddl"
+      ],
+      "donor_gfx_pc": [
+        "sturb"
+      ],
+      "gfx_rgds_gles": [
+        "fneg",
+        "udiv"
+      ],
+      "native_audio": [
+        "b.lt",
+        "eor",
+        "fcsel"
+      ],
+      "rgds_panel": [
+        "csinc",
+        "msub"
+      ],
+      "rgds_replay_record": [
+        "udiv",
+        "umaddl"
+      ],
+      "rgds_replay_state": [
+        "adrp",
+        "bics",
+        "sdiv",
+        "ushr"
+      ]
+    },
+    "mcpu_a55_o2": {
+      "donor_gfx_pc": [
+        "sshll"
+      ],
+      "native_audio": [
+        "ands",
+        "lsl"
+      ],
+      "rgds_panel": [
+        "ands",
+        "msub"
+      ],
+      "rgds_replay_record": [
+        "ands",
+        "neg"
+      ],
+      "rgds_replay_state": [
+        "neg",
+        "sbfx"
+      ]
+    },
+    "mtune_a55_o2": {
+      "donor_gfx_pc": [
+        "sshll"
+      ],
+      "native_audio": [
+        "ands",
+        "lsl"
+      ],
+      "rgds_panel": [
+        "ands",
+        "msub"
+      ],
+      "rgds_replay_record": [
+        "ands",
+        "neg"
+      ],
+      "rgds_replay_state": [
+        "neg",
+        "sbfx"
+      ]
+    },
+    "mtune_a55_o2_min": {
+      "donor_gfx_pc": [
+        "sshll"
+      ],
+      "native_audio": [
+        "ands",
+        "lsl"
+      ],
+      "rgds_panel": [
+        "ands",
+        "msub"
+      ],
+      "rgds_replay_record": [
+        "ands",
+        "neg"
+      ],
+      "rgds_replay_state": [
+        "neg",
+        "sbfx"
+      ]
+    },
+    "mtune_a55_o2_sections": {
+      "donor_gfx_pc": [
+        "sshll"
+      ],
+      "native_audio": [
+        "ands",
+        "lsl"
+      ],
+      "rgds_panel": [
+        "ands",
+        "msub"
+      ],
+      "rgds_replay_record": [
+        "ands",
+        "neg"
+      ],
+      "rgds_replay_state": [
+        "neg",
+        "sbfx"
+      ]
+    },
+    "mtune_a55_o3": {
+      "banana_audio": [
+        "abs",
+        "addp",
+        "cmeq",
+        "ld2",
+        "uaddw",
+        "uaddw2",
+        "umaddl",
+        "umax",
+        "umaxv",
+        "zip1",
+        "zip2"
+      ],
+      "donor_audio_microcode": [
+        "addv",
+        "b.ge",
+        "bif",
+        "ccmn",
+        "csinc",
+        "ld4",
+        "ldpsw",
+        "ldurb",
+        "rev64",
+        "shll",
+        "shll2",
+        "smlal",
+        "smlal2",
+        "ssubl",
+        "ssubl2",
+        "sxtl2",
+        "sxtw",
+        "umaddl",
+        "uzp2",
+        "xtn",
+        "xtn2",
+        "zip2"
+      ],
+      "donor_gfx_pc": [
+        "fmls",
+        "fnmul",
+        "ld2",
+        "ld4",
+        "shll",
+        "shll2",
+        "shrn",
+        "shrn2",
+        "st2",
+        "st4",
+        "sturb",
+        "tbl",
+        "umull2",
+        "usra",
+        "uxtl",
+        "uxtl2",
+        "uzp2",
+        "zip2"
+      ],
+      "native_audio": [
+        "ands",
+        "lsl"
+      ],
+      "rgds_panel": [
+        "ands",
+        "bif",
+        "bsl",
+        "cmge",
+        "cmlt",
+        "csinc",
+        "ld1",
+        "mla",
+        "msub",
+        "shl",
+        "smax",
+        "smin",
+        "smull2",
+        "sshr",
+        "ssra",
+        "st1",
+        "st4",
+        "umov",
+        "ushr",
+        "uzp1",
+        "uzp2"
+      ],
+      "rgds_replay_record": [
+        "ands",
+        "neg"
+      ],
+      "rgds_replay_state": [
+        "neg",
+        "sbfx"
+      ]
+    },
+    "mtune_a55_os": {
+      "banana_audio": [
+        "tbz"
+      ],
+      "banana_game_loop": [
+        "eor",
+        "tbnz",
+        "udiv"
+      ],
+      "donor_audio_microcode": [
+        "ldurb",
+        "sdiv",
+        "smaddl",
+        "umaddl"
+      ],
+      "donor_gfx_pc": [
+        "sturb"
+      ],
+      "gfx_rgds_gles": [
+        "fneg",
+        "udiv"
+      ],
+      "native_audio": [
+        "b.lt",
+        "eor",
+        "fcsel"
+      ],
+      "rgds_panel": [
+        "csinc",
+        "msub"
+      ],
+      "rgds_replay_record": [
+        "udiv",
+        "umaddl"
+      ],
+      "rgds_replay_state": [
+        "adrp",
+        "bics",
+        "sdiv",
+        "ushr"
+      ]
+    }
+  },
+  "readelf_attributes_nonempty": false,
+  "root_commit": "187bb92e49466f5586a6da11594ab156d599702b",
+  "toolchain": {
+    "binutils_objdump": "GNU objdump (GNU Binutils) 2.43.1",
+    "binutils_size": "GNU size (GNU Binutils) 2.43.1",
+    "gcc": "aarch64-buildroot-linux-gnu-gcc.br_real (Buildroot 2021.11-18033-g83947c7bb6) 14.3.0",
+    "ld": "GNU ld (GNU Binutils) 2.43.1",
+    "python": "3.14.10"
+  },
+  "undefined_symbols_changed_vs_base": {
+    "base_os": {
+      "banana_audio": {
+        "added": [
+          "fputs",
+          "memcpy",
+          "strcmp"
+        ],
+        "removed": [
+          "fwrite"
+        ]
+      },
+      "banana_game_loop": {
+        "added": [
+          "fputs",
+          "strcmp"
+        ],
+        "removed": [
+          "fwrite"
+        ]
+      },
+      "donor_gfx_pc": {
+        "added": [
+          "atoi",
+          "fputs",
+          "sqrtf",
+          "strcmp"
+        ],
+        "removed": [
+          "fwrite",
+          "strtol"
+        ]
+      },
+      "gfx_rgds_gles": {
+        "added": [
+          "fputs",
+          "memcmp"
+        ],
+        "removed": [
+          "fwrite"
+        ]
+      },
+      "rgds_replay_record": {
+        "added": [
+          "memcpy"
+        ],
+        "removed": []
+      },
+      "rgds_replay_state": {
+        "added": [
+          "memcmp"
+        ],
+        "removed": []
+      }
+    },
+    "mtune_a55_os": {
+      "banana_audio": {
+        "added": [
+          "fputs",
+          "memcpy",
+          "strcmp"
+        ],
+        "removed": [
+          "fwrite"
+        ]
+      },
+      "banana_game_loop": {
+        "added": [
+          "fputs",
+          "strcmp"
+        ],
+        "removed": [
+          "fwrite"
+        ]
+      },
+      "donor_gfx_pc": {
+        "added": [
+          "atoi",
+          "fputs",
+          "sqrtf",
+          "strcmp"
+        ],
+        "removed": [
+          "fwrite",
+          "strtol"
+        ]
+      },
+      "gfx_rgds_gles": {
+        "added": [
+          "fputs",
+          "memcmp"
+        ],
+        "removed": [
+          "fwrite"
+        ]
+      },
+      "rgds_replay_record": {
+        "added": [
+          "memcpy"
+        ],
+        "removed": []
+      },
+      "rgds_replay_state": {
+        "added": [
+          "memcmp"
+        ],
+        "removed": []
+      }
+    }
+  },
+  "variants": {
+    "base_o2": {
+      "arch": [
+        "-march=armv8-a"
+      ],
+      "extra": [],
+      "opt": "-O2"
+    },
+    "base_o3": {
+      "arch": [
+        "-march=armv8-a"
+      ],
+      "extra": [],
+      "opt": "-O3"
+    },
+    "base_os": {
+      "arch": [
+        "-march=armv8-a"
+      ],
+      "extra": [],
+      "opt": "-Os"
+    },
+    "mcpu_a55_o2": {
+      "arch": [
+        "-mcpu=cortex-a55"
+      ],
+      "extra": [],
+      "opt": "-O2"
+    },
+    "mtune_a55_o2": {
+      "arch": [
+        "-march=armv8-a",
+        "-mtune=cortex-a55"
+      ],
+      "extra": [],
+      "opt": "-O2"
+    },
+    "mtune_a55_o2_min": {
+      "arch": [
+        "-march=armv8-a",
+        "-mtune=cortex-a55"
+      ],
+      "extra": [
+        "-fno-asynchronous-unwind-tables",
+        "-fno-unwind-tables",
+        "-fno-ident"
+      ],
+      "opt": "-O2"
+    },
+    "mtune_a55_o2_sections": {
+      "arch": [
+        "-march=armv8-a",
+        "-mtune=cortex-a55"
+      ],
+      "extra": [
+        "-ffunction-sections",
+        "-fdata-sections"
+      ],
+      "opt": "-O2"
+    },
+    "mtune_a55_o3": {
+      "arch": [
+        "-march=armv8-a",
+        "-mtune=cortex-a55"
+      ],
+      "extra": [],
+      "opt": "-O3"
+    },
+    "mtune_a55_os": {
+      "arch": [
+        "-march=armv8-a",
+        "-mtune=cortex-a55"
+      ],
+      "extra": [],
+      "opt": "-Os"
+    }
+  }
+}

@@ -1,4 +1,4 @@
-/* Real donor Font_LoadOrderedFont + actual native message and DMA shims.
+/* Native Font_LoadOrderedFont + actual native message and DMA shims.
  * Only the synthetic glyph data and game-owned link symbols are fixtures. */
 #include "font.h"
 #include "dma.h"

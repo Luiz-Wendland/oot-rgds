@@ -10,7 +10,7 @@ import tempfile
 import zipfile
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"tools"))
 from audit_package import expected_members,ROOT_DIR,LAUNCHER
-from p2_candidate_gate import archive_identity,verify_receipts,load_manifest,digest
+from p2_candidate_gate import archive_identity,verify_receipts,load_manifest,digest,check_p6_defaults
 
 def reject(fn):
     try:fn()
@@ -18,6 +18,16 @@ def reject(fn):
     raise AssertionError("invalid candidate accepted")
 
 data=load_manifest()
+root=Path(__file__).resolve().parents[1]
+vertices=(root/"port/rgds_replay_vertices.h").read_text()
+renderer=(root/"port/gfx_rgds_gles.c").read_text()
+native=(root/"Makefile.native").read_text()
+launcher=(root/"tools/run-oot-banana.sh").read_text()
+check_p6_defaults(vertices,renderer,native,launcher)
+reject(lambda:check_p6_defaults(vertices.replace("#define RGDS_P6_VERTEX_PACK 0","#define RGDS_P6_VERTEX_PACK 1"),renderer,native,launcher))
+reject(lambda:check_p6_defaults(vertices,renderer.replace('rec.census_enabled=census&&strcmp(census,"1")==0;','rec.census_enabled=1;'),native,launcher))
+reject(lambda:check_p6_defaults(vertices,renderer,native+"\nHOST_FLAGS += -DRGDS_P6_VERTEX_PACK=1\n",launcher))
+reject(lambda:check_p6_defaults(vertices,renderer,native,launcher+"\nexport RGDS_P6_BATCH_CENSUS=1\n"))
 files,_,sources=expected_members()
 elf=b"synthetic runtime, not a player"
 sha=hashlib.sha256(elf).hexdigest()

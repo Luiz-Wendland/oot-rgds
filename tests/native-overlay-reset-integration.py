@@ -79,6 +79,15 @@ def main():
                  runtime / "tools/native_overlay_restore.py"):
         if not path.is_file():
             raise SystemExit(f"runtime source tree is incomplete: {path}")
+    boot_modules = []
+    if '#include "native_external_auth.h"' in (runtime / "port/native_external_boot.c").read_text():
+        for name in ("native_external_auth.c", "native_external_auth.h",
+                     "native_external_file.c", "native_external_file.h"):
+            path = runtime / "port" / name
+            if not path.is_file():
+                raise SystemExit(f"modular runtime source tree is incomplete: {path}")
+            if path.suffix == ".c":
+                boot_modules.append(str(path))
     if not (donor_source.parent.parent / "src_gen/overlay_statics_table.inc").is_file():
         raise SystemExit("overlay_statics.c's ../src_gen include is missing")
     if donor_table_path != (donor_source.parent.parent / "src_gen/overlay_statics_table.inc").resolve():
@@ -308,7 +317,7 @@ int main(void) {
             "-Wl,--defsym=__rgds_external_boot=gRgdsExternalBootTrust",
             f"-I{port}", f"-I{temp}", str(temp / "integration.c"),
             str(port / "native_external_load.c"),
-            str(port / "native_external_boot.c"), str(donor_source),
+            str(port / "native_external_boot.c"), *boot_modules, str(donor_source),
             "-o", str(unsealed),
         ]
         run(compile_command, cwd=temp, timeout=args.timeout)

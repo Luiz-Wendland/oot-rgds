@@ -24,7 +24,9 @@ def code(text):
     return re.sub(r"/\*[\s\S]*?\*/|//[^\n]*", "", text)
 zo = read("src/overlays/actors/ovl_En_Zo/z_en_zo.c")
 water = read("src/overlays/actors/ovl_En_Encount1/z_en_encount1.c")
+water_bind = (root / "port/native_water_spawn.c").read_text()
 map_src = read("src/code/z_map_exp.c")
+map_bind = (root / "port/native_map_upper_bind.c").read_text()
 player = read("src/overlays/actors/ovl_player_actor/z_player.c")
 pause = read("src/overlays/misc/ovl_kaleido_scope/z_kaleido_scope.c")
 ge = read("src/overlays/actors/ovl_En_Ge3/z_en_ge3.c")
@@ -32,18 +34,23 @@ map_data = read("src/code/z_map_data.c")
 assert "sOwEntranceFlag[20]" in map_data
 assert "sOwEntranceIconPosX[24]" in map_data
 assert "sOwEntranceIconPosY[24]" in map_data
-assert code(map_src).count("if (Map_RgdsEntranceVisible(mapIndex))") == 2
-assert "gMapData->owEntranceIconPosY[sEntranceIconMapIndex] << 2" not in code(map_src)
-assert "(gMapData->owEntranceIconPosY[sEntranceIconMapIndex] + 8) * 4" in code(map_src)
-for src in (water, map_src, player):
+# z_en_encount1.c and z_map_exp.c are pristine: hooks live in port/ binders.
+assert "PORT_RGDS_NATIVE" not in code(water)
+assert "Map_RgdsEntranceVisible" not in code(map_src)
+assert "rgds_fix_rules.h" not in code(map_src)
+assert code(map_bind).count("if (Map_RgdsEntranceVisible(mapIndex))") == 2
+assert "gMapData->owEntranceIconPosY[sEntranceIconMapIndex] << 2" not in code(map_bind)
+assert "(gMapData->owEntranceIconPosY[sEntranceIconMapIndex] + 8) * 4" in code(map_bind)
+for src in (map_bind, player):
     assert '#include "rgds_fix_rules.h"' in code(src)
-zora_fragment = one_between(zo,
-    "#ifdef PORT_RGDS_NATIVE\n            extern int PortRgds_FixZoraHintEnabled",
-    "            if (GET_EVENTCHKINF(EVENTCHKINF_30))")
-water_fragment = one_between(water,
-    "#ifdef PORT_RGDS_NATIVE\n                extern int PortRgds_FixWaterSpawnsEnabled",
+flags = (root / "port/native_actor_flags.h").read_text()
+gameplay = (root / "port/native_gameplay.c").read_text()
+assert code(zo).count("GET_EVENTCHKINF(EVENTCHKINF_GAVE_LETTER_TO_KING_ZORA)") == 1
+zora_fragment = one_between(flags,"static inline int rgds_zora_event(","#undef GET_EVENTCHKINF")
+water_fragment = one_between(water_bind,
+    "                if ((player->actor.depthInWater != BGCHECK_Y_MIN)",
     "                spawnPos.y = floorY;")
-map_fragment = one_between(map_src, "static int Map_RgdsEntranceVisible(", "\n#endif")
+map_fragment = one_between(map_bind, "static int Map_RgdsEntranceVisible(", "\nstatic s32 Minimap_ExportToBottomRgds(")
 idle_fragment = one_between(player,
     "#ifdef PORT_RGDS_NATIVE\n                    extern int PortRgds_FixTwoHandedIdleEnabled",
     "                        //! @bug It is possible")
@@ -53,6 +60,7 @@ lr_fragment = one_between(pause,
 ge_fragment = one_between(ge,
     "s32 EnGe3_OverrideLimbDraw(PlayState* play, s32 limbIndex, Gfx** dList, Vec3f* pos, Vec3s* rot, void* thisx) {\n",
     "\nvoid EnGe3_PostLimbDraw")
+ge_fragment += one_between((root / "port/native_gerudo.h").read_text(),"static s32 rgds_gerudo_limb(","static inline void rgds_draw_gerudo(")
 # The copied fragments are private temporary compiler input, not checked-in assets.
 src = r'''
 #include <assert.h>
@@ -72,9 +80,11 @@ int PortRgds_FixEntranceIconsEnabled(void){return enabled;}
 int PortRgds_FixTwoHandedIdleEnabled(void){return enabled;}
 int PortRgds_FixPauseLREnabled(void){return enabled;}
 int PortRgds_FixGerudoClothesEnabled(void){return enabled;}
-static int zora(void) {
+#define EVENTCHKINF_MASK(k) (1u << (k))
 ''' + zora_fragment + r'''
-    return 0x400F;
+static int zora(void) {
+    assert(rgds_zora_event(EVENTCHKINF_31)==(int)(event_bits&2));
+    return rgds_zora_event(EVENTCHKINF_GAVE_LETTER_TO_KING_ZORA) ? 0x4010 : 0x400F;
 }
 #define BGCHECK_Y_MIN (-32000.0f)
 typedef struct { int rightHandType, currentShield, melee;
@@ -166,12 +176,12 @@ int main(void) {
     draw_lr(1); assert(left_color==color(12,34,56,78)&&right_color==color(180,210,255,220));
     draw_lr(2); assert(right_color==color(12,34,56,78)&&left_color==color(180,210,255,220));
     EnGe3 actor={{2}}; Vec3s rot={0}; Gfx* dl=(Gfx*)1;
-    enabled=0; env_color=0xDEADBEEF; EnGe3_OverrideLimbDraw(0,GERUDO_RED_LIMB_HEAD,&dl,0,&rot,&actor);
+    enabled=0; env_color=0xDEADBEEF; rgds_gerudo_limb(0,GERUDO_RED_LIMB_HEAD,&dl,0,&rot,&actor);
     assert(rot.x==2&&env_color==0xDEADBEEF);
-    enabled=1; EnGe3_OverrideLimbDraw(0,GERUDO_RED_LIMB_HEAD,&dl,0,&rot,&actor);
+    enabled=1; rgds_gerudo_limb(0,GERUDO_RED_LIMB_HEAD,&dl,0,&rot,&actor);
     assert(rot.x==4&&env_color==color(80,60,10,255));
-    EnGe3_OverrideLimbDraw(0,6,&dl,0,&rot,&actor); assert(env_color==color(140,0,0,255));
-    EnGe3_OverrideLimbDraw(0,GERUDO_RED_LIMB_VEIL,&dl,0,&rot,&actor); assert(dl==0);
+    rgds_gerudo_limb(0,6,&dl,0,&rot,&actor); assert(env_color==color(140,0,0,255));
+    rgds_gerudo_limb(0,GERUDO_RED_LIMB_VEIL,&dl,0,&rot,&actor); assert(dl==0);
     puts("PASS: all six actual donor fix fragments, synthetic state, no assets");
     return 0;
 }
@@ -192,21 +202,15 @@ stage = read("src/overlays/actors/ovl_En_Dnt_Demo/z_en_dnt_demo.c")
 floor = read("src/overlays/actors/ovl_Obj_Switch/z_obj_switch.c")
 darunia = read("src/overlays/actors/ovl_En_Du/z_en_du.c")
 player_lib = read("src/code/z_player_lib.c")
-assert code(darunia).count("EnDu_RgdsChangeDance(this,") == 3
-assert "ITEMGETINF_FOREST_STAGE_NUT_UPGRADE" in stage
-assert 'extern int PortRgds_FixDekuNutUpgradeEnabled(void);' in stage
+assert code(darunia).count("Animation_ChangeByInfo(") == 8
+assert code(floor).count("Actor_SetFocus(") == 1
+assert code(stage).count("GET_ITEMGETINF(ITEMGETINF_FOREST_STAGE_NUT_UPGRADE)") == 1
 saw_fragment = one_between(parameter,
     "#ifdef PORT_RGDS_NATIVE\n        extern int PortRgds_FixDekuNutUpgradeEnabled",
     "\n        temp = INV_CONTENT(item);")
-stage_fragment = one_between(stage,
-    "#ifdef PORT_RGDS_NATIVE\n                    if ((Player_GetMask(play) != PLAYER_MASK_SKULL)",
-    "                        SFX_PLAY_CENTERED(NA_SE_SY_TRE_BOX_APPEAR);")
-floor_fragment = one_between(floor,
-    "    if (type == OBJSWITCH_TYPE_FLOOR || type == OBJSWITCH_TYPE_FLOOR_RUSTY) {\n        this->dyna.actor.world.pos.y = this->dyna.actor.home.pos.y + 1.0f;",
-    "\n    Actor_SetFocus(&this->dyna.actor, sFocusHeights[type]);")
-dance_fragment = one_between(darunia,
-    "static void EnDu_RgdsChangeDance(",
-    "\nvoid EnDu_SetupAction(")
+stage_fragment = one_between(flags, "static inline int rgds_stage_claimed(","#undef GET_ITEMGETINF")
+floor_fragment = one_between(gameplay, "void rgds_switch_focus(","void rgds_dance_animation(")
+dance_fragment = one_between(gameplay, "void rgds_dance_animation(","extern void EnKz_Mweep")
 eye_fragment = one_between(player_lib,
     "#ifdef PORT_RGDS_NATIVE\n    extern int PortRgds_FixSleepingEyesEnabled",
     "\n#ifndef AVOID_UB")
@@ -233,32 +237,31 @@ int PortRgds_FixSleepingEyesEnabled(void){return enabled;}
 static void receive_trade(int item) {
 ''' + saw_fragment + r'''
 }
-static int judge(void) {
 ''' + stage_fragment + r'''
-        return 1;
-    }
-    return 0;
+static int judge(void) {
+    assert(rgds_stage_claimed(1)==stage_flag);
+    return !rgds_stage_claimed(ITEMGETINF_FOREST_STAGE_NUT_UPGRADE) && mask != PLAYER_MASK_SKULL;
 }
-#define OBJSWITCH_TYPE_FLOOR 0
-#define OBJSWITCH_TYPE_FLOOR_RUSTY 1
-typedef struct { struct { struct {
-    int params;
-    struct { struct {float y;} pos; } home, world;
-} actor; } dyna; } ObjSwitch;
-static float switch_y(int type,int params) {
-    ObjSwitch actor={0}, *this=&actor;
-    actor.dyna.actor.params=params;
-    actor.dyna.actor.home.pos.y=10.0f;
-    actor.dyna.actor.world.pos.y=20.0f;
+typedef float f32;
+typedef struct { int params; struct {struct {float y;} pos;} home, world; } Actor;
+static float focus;
+static void Actor_SetFocus(Actor *a,float offset){focus=a->world.pos.y+offset;}
 ''' + floor_fragment + r'''
-    return actor.dyna.actor.world.pos.y;
+static float switch_y(int type,int params) {
+    Actor actor={0};
+    actor.params=(params&~15)|type;
+    actor.home.pos.y=10.0f;
+    actor.world.pos.y=type<2?11.0f:20.0f;
+    rgds_switch_focus(&actor,2.0f);
+    assert(focus==actor.world.pos.y+2.0f);
+    return actor.world.pos.y;
 }
 typedef int s32;
 enum { ENDU_ANIM_7=7,ENDU_ANIM_8,ENDU_ANIM_9,ENDU_ANIM_10,
        ENDU_ANIM_11,ENDU_ANIM_12,ENDU_ANIM_13,ENDU_ANIM_14 };
 typedef struct {float playSpeed; int anim, morph, mode;} AnimationInfo;
 typedef struct {AnimationInfo selected;} EnDu;
-#define skelAnime selected
+typedef AnimationInfo SkelAnime;
 static AnimationInfo sAnimationInfo[15];
 static void Animation_ChangeByInfo(AnimationInfo* dst, AnimationInfo* table,int i){*dst=table[i];}
 ''' + dance_fragment + r'''
@@ -283,13 +286,13 @@ int main(void) {
                 (enabled? ((!merchant||owns)&&level<3&&level==owns+merchant):!stage_flag);
             int old=stage_flag; assert(judge()==expected); assert(stage_flag==old);
         }
-    enabled=0; assert(switch_y(0,0x1200)==11.0f); assert(switch_y(1,0x3A00)==11.0f);
-    enabled=1; assert(switch_y(0,0x1200)==10.0f); assert(switch_y(1,0x3A00)==10.0f);
-    assert(switch_y(0,0x1300)==11.0f); assert(switch_y(2,0x1200)==20.0f);
+    enabled=0; assert(switch_y(0,0x1200)==11.0f); assert(switch_y(0,0x3A00)==11.0f);
+    enabled=1; assert(switch_y(0,0x1200)==10.0f); assert(switch_y(0,0x3A00)==10.0f);
+    assert(switch_y(1,0x3A00)==11.0f); assert(switch_y(0,0x1300)==11.0f); assert(switch_y(2,0x1200)==20.0f);
     EnDu du={0};
     for(int i=0;i<15;i++)sAnimationInfo[i]=(AnimationInfo){1.0f,i,17+i,3};
-    for(enabled=0;enabled<2;enabled++)for(int i=7;i<15;i++){
-        EnDu_RgdsChangeDance(&du,i);
+    for(enabled=0;enabled<2;enabled++)for(int i=0;i<15;i++){
+        rgds_dance_animation(&du.selected,sAnimationInfo,i);
         float expected=!enabled?1.0f:(i==7||i==9||i==13)?0.78f:(i==8||i==10)?0.77f:1.0f;
         assert(du.selected.playSpeed==expected);
         assert(du.selected.anim==i&&du.selected.morph==17+i&&du.selected.mode==3);
@@ -304,7 +307,7 @@ int main(void) {
     cue.id=30; assert(draw_eyes(&play,&main_player,4)==4);
     cue.id=28; play.csCtx.state=CS_STATE_IDLE; assert(draw_eyes(&play,&main_player,4)==4);
     play.csCtx.state=1; play.csCtx.playerCue=NULL; assert(draw_eyes(&play,&main_player,4)==4);
-    puts("PASS: four actual donor progression/animation fix fragments");
+    puts("PASS: native progression and animation services with donor trade and eye rules");
     return 0;
 }
 '''
@@ -317,29 +320,39 @@ with tempfile.TemporaryDirectory(prefix="rgds-donor-progress-") as tmp:
     subprocess.run([str(path / "fixture")], check=True)
 
 
-# 0104: actual donor camera/ledge/vine fragments.
+# 0104: camera hooks removed from the donor delta; verify pristine donor z_camera.c,
+# keep the real z_player.c vine fix test, and exercise the real port/ camera modules.
 camera = read("src/code/z_camera.c")
 player = read("src/overlays/actors/ovl_player_actor/z_player.c")
-trig = one_between(camera, "static Vec3f Camera_RgdsGeoToVec3f(",
-                   "\n#else\n#define Camera_RgdsGeoToVec3f")
-assert code(camera).count("Camera_RgdsGeoToVec3f(") == 5
-drift_start = "#ifdef PORT_RGDS_NATIVE\n    extern int PortRgds_FixCameraDriftEnabled(void);"
-drift_parts = camera.split(drift_start)
-assert len(drift_parts) == 3
-drift = drift_start + drift_parts[1].split("\n}", 1)[0]
-assert drift == drift_start + drift_parts[2].split("\n}", 1)[0]
-swing = one_between(camera,
-    "#ifdef PORT_RGDS_NATIVE\n        extern int PortRgds_FixCameraSwingEnabled",
-    "\n        if (rwData->swing.unk_18 != 0)")
-ledge = one_between(camera,
-    "#ifdef PORT_RGDS_NATIVE\n    extern int PortRgds_FixLedgeSwingEnabled",
-    "\n    *eyeNext = Camera_AddVecGeoToVec3f(at, &sp8C);")
+native_camera = (root / "port/native_camera.c").read_text()
+native_drift = (root / "port/native_camera_drift.c").read_text()
+native_bind = (root / "port/native_camera_surface_bind.c").read_text()
+
+# z_camera.c is pristine: no PORT_RGDS_NATIVE hooks remain in the donor delta.
+assert "PORT_RGDS_NATIVE" not in code(camera)
+assert "Camera_RgdsGeoToVec3f(" not in code(camera)
+assert "rgds_camera_reset" not in code(camera)
+assert "rgds_camera_before_update" not in code(camera)
+assert "Camera_RgdsSurfaceView" not in code(camera)
+
+# The vine hook survives in z_player.c (untouched by the camera delta removal).
 vine = one_between(player,
     "#ifdef PORT_RGDS_NATIVE\n        {\n            extern int PortRgds_FixVineFallEnabled",
     "\n        sShapeYawToTouchedWall = ABS(yawDiff);")
+
+# Verify the real port/ modules carry the expected entry points.
+trig = one_between(native_camera, "Vec3f Camera_RgdsGeoToVec3f(",
+                   "\nvoid rgds_camera_reset(")
+assert "0x3FFF" in trig and "0xFFFCu" in trig
+surface_wrap = one_between(native_bind, "Vec3s Camera_Update(Camera* camera) {", "\n}")
+assert "CameraTerra_DonorUpdate(camera)" in surface_wrap
+assert "rgds_camera_before_update(camera)" in surface_wrap
+
+# 0104a: real z_player.c vine fragment + real native_camera.c Camera_RgdsGeoToVec3f.
 src = r'''
 #include <assert.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <stdint.h>
 #include <stdbool.h>
 #include <math.h>
@@ -351,43 +364,11 @@ typedef int32_t s32;
 typedef float f32;
 typedef struct {float x,y,z;} Vec3f;
 typedef struct {float r; s16 pitch,yaw;} VecGeo;
-static int drift_on,swing_on,ledge_on,vine_on;
+static int drift_on,vine_on;
 int PortRgds_FixCameraDriftEnabled(void){return drift_on;}
-int PortRgds_FixCameraSwingEnabled(void){return swing_on;}
-int PortRgds_FixLedgeSwingEnabled(void){return ledge_on;}
 int PortRgds_FixVineFallEnabled(void){return vine_on;}
 static Vec3f OLib_VecGeoToVec3f(VecGeo* g){return (Vec3f){g->r,123.0f,456.0f};}
 ''' + trig + r'''
-typedef struct {float swingUpdateRate; int unk_18;} Swing;
-typedef struct {float dist,rUpdateRateInv,yawUpdateRateInv;} Camera;
-typedef struct {int startSwingTimer,swingYawTarget,yawTarget; Swing swing;} RW;
-typedef struct {float distMin,unk_0C;} RO;
-static Camera* sPortCamHold;
-static int helper_calls, collision_calls, collided;
-static void func_80046E20(Camera* c,VecGeo* g,float min,float rate,float* x,Swing* s){
-    (void)c;(void)g;(void)min;(void)x;helper_calls++;s->swingUpdateRate=rate;
-}
-static int Camera_BGCheck(Camera* c,Vec3f* a,Vec3f* b){
-    (void)c;(void)a;collision_calls++;b->x=5.0f;return collided;
-}
-static void normal(Camera* camera,RW* rwData,RO* roData,Vec3f* at,Vec3f* eye,Vec3f* eyeNext){
-    VecGeo eyeAdjustment={0},atEyeNextGeo={.yaw=77}; float sp98=1.0f; Vec3f sp88;
-''' + swing + r'''
-}
-static float Camera_LERPCeilF(float target,float cur,float step,float min){
-    float diff=target-cur;return fabsf(diff)>=min?cur+diff*step:target;
-}
-static float distance(Camera* camera,float distTarget){
-''' + drift + r'''
-}
-static int Camera_LERPFloorS(int target,int cur,float step,int min){
-    int diff=target-cur;return abs(diff)>=min?cur+(int)(diff*step+0.5f):cur;
-}
-static int ledge_yaw(RW* rwData,int initial){
-    VecGeo sp8C={0},eyeNextAtOffset={.yaw=initial};
-''' + ledge + r'''
-    return sp8C.yaw;
-}
 #define WALL_FLAG_3 8u
 typedef struct {struct {s16 x,y,z;} normal; unsigned flags;} CollisionPoly;
 typedef struct {int colCtx;} PlayState;
@@ -426,20 +407,6 @@ int main(void){
     }
     geo.yaw=0x4000;geo.pitch=0;v=Camera_RgdsGeoToVec3f(&geo);
     assert(v.x>9.999f&&fabsf(v.z)<0.001f);
-    Camera cam={10.0f,2.0f,0}; drift_on=0; assert(distance(&cam,10.1f)==10.1f);
-    drift_on=1;assert(fabsf(distance(&cam,10.1f)-10.05f)<0.0001f);
-    RW rw={0}; RO ro={2.0f,3.0f}; Vec3f at={0},eye={0},next={9,0,0};
-    swing_on=0; collided=0; normal(&cam,&rw,&ro,&at,&eye,&next);
-    assert(helper_calls==0&&collision_calls==1&&eye.x==9.0f);
-    swing_on=1;rw.swing.unk_18=1;normal(&cam,&rw,&ro,&at,&eye,&next);
-    assert(helper_calls==1&&rw.swing.unk_18==0&&cam.yawUpdateRateInv==6.0f);
-    rw.startSwingTimer=2;rw.swing.unk_18=1;normal(&cam,&rw,&ro,&at,&eye,&next);
-    assert(helper_calls==2&&rw.swing.unk_18==1);
-    sPortCamHold=&cam;rw.startSwingTimer=0;collided=1;
-    normal(&cam,&rw,&ro,&at,&eye,&next);
-    assert(helper_calls==2&&eye.x==5.0f);
-    rw.yawTarget=1000;ledge_on=0;assert(ledge_yaw(&rw,0)==0);
-    ledge_on=1;assert(ledge_yaw(&rw,0)==500);
     Player link={0};PlayState play={0};link.actor.world.pos.y=10.0f;
     link.actor.wallPoly=&old_wall;link.actor.wallBgId=2;
     vine_on=0;sTouchedWallFlags=WALL_FLAG_3;assert(recheck(&play,&link,20)==20&&ray_calls==0);
@@ -450,24 +417,287 @@ int main(void){
     ray_mode=1;assert(recheck(&play,&link,20)!=(s16)20&&ray_calls==3);
     assert(link.actor.wallPoly==&new_wall&&link.actor.wallBgId==9&&link.actor.wallYaw==1234);
     assert(sTouchedWallFlags==0);
-    puts("PASS: four actual donor camera/vine fix fragments");
+    puts("PASS: camera geo and actual z_player.c vine fix fragment");
     return 0;
 }
 '''
-with tempfile.TemporaryDirectory(prefix="rgds-donor-camera-") as tmp:
+with tempfile.TemporaryDirectory(prefix="rgds-donor-vine-") as tmp:
     path = pathlib.Path(tmp)
-    (path / "fixture.c").write_text("#include <stdlib.h>\n" + src)
+    (path / "fixture.c").write_text(src)
     subprocess.run(["cc", "-std=c11", "-O2", "-Wall", "-Wextra", "-Werror",
                     str(path / "fixture.c"), "-lm", "-o", str(path / "fixture")], check=True)
     subprocess.run([str(path / "fixture")], check=True)
+
+# 0104b: compile the real port/ camera modules (drift, normal1, unique1,
+# surface_bind, native_camera) against actual donor headers and verify
+# behavioral equivalence for trig, LERP/ClampDist, swing, C-stick hold+wall,
+# crit-health shake, ledge swing, init reset, and nested update save/restore.
+port_cam_harness = r'''
+#include <string.h>
+#include "camera.h"
+#include "olib.h"
+#include "play_state.h"
+#include "player.h"
+#include "save.h"
+#include "camera-table-types.h"
+
+extern int puts(const char*);
+extern int printf(const char*, ...);
+#define CHECK(cond) do { if (!(cond)) { printf("CHECK FAILED line %d: %s\n", __LINE__, #cond); return 1; } } while (0)
+
+extern Vec3f CameraTerra_GeoToVec3f(VecGeo* geo);
+extern f32 Camera_LERPClampDist(Camera* camera, f32 dist, f32 min, f32 max);
+extern f32 Camera_ClampDist(Camera* camera, f32 dist, f32 min, f32 max, s16 timer);
+extern s32 Camera_Normal1(Camera* camera);
+extern s32 Camera_Unique1(Camera* camera);
+extern void* CameraTerra_InitMemset(void* dst, int value, size_t size);
+extern Vec3s Camera_Update(Camera* camera);
+extern void CameraTerra_LookAt(View* view, Vec3f* eye, Vec3f* at, Vec3f* up);
+
+SaveContext gSaveContext;
+static CameraModeValue sValues[10] = {
+    { 10, 0 }, { 120, 0 }, { 200, 0 }, { 10, 0 }, { 3, 0 },
+    { 20, 0 }, { 50, 0 }, { 60, 0 }, { 50, 0 }, { 0, 0 }
+};
+static CameraMode sModes[1] = { { 0, 10, sValues } };
+CameraSetting sCameraSettings[CAM_SET_MAX];
+s32 sCameraInterfaceField, sUpdateCameraDirection;
+s8 gPortCamX, gPortCamY;
+
+static int sDriftOn, sRightOn, sSwingOn, sShakeOn, sLedgeOn, sSurfaceOn;
+static int sSwingCalls, sBgCalls, sCollided, sRngCalls, sLastFloorThresh, sWallCalls, sViewCalls, sBlocked;
+static int sNestedSub;
+static Camera sMainCam, sSubCam;
+static PlayState sPlay;
+static f32 sLastViewX;
+
+int PortRgds_FixCameraDriftEnabled(void) { return sDriftOn; }
+int PortRgds_RightCameraEnabled(void) { return sRightOn; }
+int PortRgds_FixCameraSwingEnabled(void) { return sSwingOn; }
+s32 PortRgds_CritHealthShakeEnabled(void) { return sShakeOn; }
+int PortRgds_FixLedgeSwingEnabled(void) { return sLedgeOn; }
+int PortRgds_FixSurfaceHopEnabled(void) { return sSurfaceOn; }
+
+Vec3f OLib_VecGeoToVec3f(VecGeo* g) { Vec3f v = { g->r, 123.0f, 456.0f }; return v; }
+f32 Player_GetHeight(Player* p) { (void)p; return 68.0f; }
+f32 Math_SinS(s16 a) { return (f32)a / 32768.0f; }
+f32 Rand_ZeroOne(void) { ++sRngCalls; return 0.5f; }
+f32 Camera_LERPCeilF(f32 target, f32 cur, f32 step, f32 min) {
+    f32 diff = target - cur;
+    return fabsf(diff) >= min ? cur + diff * step : target;
+}
+s16 Camera_LERPCeilS(s16 target, s16 cur, f32 step, s16 min) {
+    s16 diff = target - cur;
+    return (diff < 0 ? -diff : diff) >= min ? cur + (s16)(diff * step) : cur;
+}
+s16 Camera_LERPFloorS(s16 target, s16 cur, f32 step, s16 min) {
+    s16 diff = target - cur;
+    sLastFloorThresh = min;
+    return (diff < 0 ? -diff : diff) >= min ? cur + (s16)(diff * step + 0.5f) : cur;
+}
+VecGeo OLib_Vec3fDiffToVecGeo(Vec3f* a, Vec3f* b) {
+    VecGeo g; g.r = b->z - a->z; g.yaw = (s16)(b->x - a->x); g.pitch = (s16)(b->y - a->y); return g;
+}
+Vec3f Camera_AddVecGeoToVec3f(Vec3f* a, VecGeo* g) {
+    Vec3f r; r.x = a->x + g->yaw; r.y = a->y + g->pitch; r.z = a->z + g->r; return r;
+}
+s32 Camera_BGCheck(Camera* c, Vec3f* a, Vec3f* b) {
+    (void)c; (void)a; ++sBgCalls;
+    if (sCollided) b->x = 5.0f;
+    return sCollided;
+}
+s16 Camera_GetPitchAdjFromFloorHeightDiffs(Camera* c, s16 y, s16 z) { (void)c; (void)y; (void)z; return 0; }
+f32 Camera_ClampLERPScale(Camera* c, f32 x) { (void)c; return x; }
+s32 Camera_CalcAtDefault(Camera* c, VecGeo* g, f32 y, s16 f) { (void)c; (void)g; (void)y; (void)f; return 1; }
+s32 func_800458D4(Camera* c, VecGeo* g, f32 x, f32* y, s16 f) { (void)c; (void)g; (void)x; (void)y; (void)f; return 1; }
+s32 func_80045B08(Camera* c, VecGeo* g, f32 x, s16 f) { (void)c; (void)g; (void)x; (void)f; return 1; }
+s16 Camera_CalcDefaultPitch(Camera* c, s16 a, s16 b, s16 d) { (void)c; (void)a; return b + d; }
+s16 Camera_CalcDefaultYaw(Camera* c, s16 a, s16 b, f32 x, f32 d) { (void)c; (void)a; (void)x; (void)d; return b; }
+void func_80046E20(Camera* c, VecGeo* g, f32 d, f32 x, f32* s, SwingAnimation* a) {
+    (void)c; (void)g; (void)d; (void)x; (void)s;
+    ++sSwingCalls; a->swingUpdateRate = x;
+}
+PosRot Actor_GetFocus(Actor* actor) { PosRot p; (void)actor; memset(&p, 0, sizeof(p)); return p; }
+s32 BgCheck_CameraLineTest1(CollisionContext* c, Vec3f* a, Vec3f* b, Vec3f* hit,
+                            CollisionPoly** poly, s32 w, s32 f, s32 ce, s32 fa, s32* bg) {
+    (void)c; (void)a; (void)b; (void)hit; (void)poly;
+    (void)w; (void)f; (void)ce; (void)fa; (void)bg;
+    ++sWallCalls; return sBlocked;
+}
+void View_LookAt(View* v, Vec3f* eye, Vec3f* at, Vec3f* up) {
+    (void)v; (void)at; (void)up;
+    ++sViewCalls; sLastViewX = eye->x;
+}
+Vec3s CameraTerra_DonorUpdate(Camera* c) {
+    Vec3f eye = c->eye, at = c->at, up = { 0.0f, 1.0f, 0.0f };
+    if (sNestedSub && c == &sMainCam) {
+        sNestedSub = 0;
+        Camera_Update(&sSubCam);
+    }
+    CameraTerra_LookAt(&c->play->view, &eye, &at, &up);
+    return c->inputDir;
+}
+
+int main(void) {
+    int i;
+    Player player;
+    Camera cam;
+    VecGeo geo = { 10.0f, 0, 0 };
+    Vec3f v;
+    for (i = 0; i < CAM_SET_MAX; ++i) sCameraSettings[i].cameraModes = sModes;
+    memset(&player, 0, sizeof(player));
+    memset(&sPlay, 0, sizeof(sPlay));
+
+    /* 1. CameraTerra_GeoToVec3f */
+    sDriftOn = 0; v = CameraTerra_GeoToVec3f(&geo); CHECK(v.y == 123.0f);
+    sDriftOn = 1; geo.yaw = 0x4000; geo.pitch = 0;
+    v = CameraTerra_GeoToVec3f(&geo);
+    CHECK(v.x > 9.999f && fabsf(v.z) < 0.001f);
+
+    /* 2. Camera_LERPClampDist and Camera_ClampDist */
+    memset(&cam, 0, sizeof(cam)); cam.dist = 10.0f; cam.rUpdateRateInv = 2.0f;
+    sDriftOn = 0;
+    CHECK(Camera_LERPClampDist(&cam, 10.1f, 5.0f, 20.0f) == 10.1f);
+    cam.dist = 10.0f; cam.rUpdateRateInv = 2.0f;
+    sDriftOn = 1;
+    CHECK(fabsf(Camera_LERPClampDist(&cam, 10.1f, 5.0f, 20.0f) - (10.0f + 0.1f / 1.5f)) < 0.001f);
+    cam.dist = 10.0f; cam.rUpdateRateInv = 2.0f;
+    sDriftOn = 0;
+    CHECK(Camera_ClampDist(&cam, 10.1f, 5.0f, 20.0f, 0) == 10.1f);
+    cam.dist = 10.0f; cam.rUpdateRateInv = 2.0f;
+    sDriftOn = 1;
+    CHECK(fabsf(Camera_ClampDist(&cam, 10.1f, 5.0f, 20.0f, 0) - (10.0f + 0.1f / 1.5f)) < 0.001f);
+
+    /* 3. Camera_Normal1: swing fix, C-stick hold + wall collision, crit shake */
+    memset(&cam, 0, sizeof(cam));
+    cam.play = &sPlay; cam.player = &player; cam.status = CAM_STAT_ACTIVE;
+    cam.eye.z = cam.eyeNext.z = 150.0f;
+    cam.yawUpdateRateInv = cam.pitchUpdateRateInv = 20.0f;
+    cam.speedRatio = 0.4f; cam.animState = 1;
+    cam.paramData.norm1.rwData.startSwingTimer = 0;
+    cam.paramData.norm1.rwData.swing.unk_18 = 1;
+    gSaveContext.save.info.playerData.health = 48;
+    sSwingOn = 0; sRightOn = 0; sCollided = 0; sSwingCalls = sBgCalls = 0;
+    Camera_Normal1(&cam);
+    CHECK(sSwingCalls == 0 && sBgCalls == 1 && cam.paramData.norm1.rwData.swing.unk_18 == 0);
+
+    cam.animState = 1;
+    cam.paramData.norm1.rwData.startSwingTimer = 0;
+    cam.paramData.norm1.rwData.swing.unk_18 = 1;
+    sSwingOn = 1; sSwingCalls = sBgCalls = 0;
+    Camera_Normal1(&cam);
+    CHECK(sSwingCalls == 1 && cam.paramData.norm1.rwData.swing.unk_18 == 0 && cam.yawUpdateRateInv == 6.0f);
+
+    cam.animState = 1;
+    cam.paramData.norm1.rwData.startSwingTimer = 2;
+    cam.paramData.norm1.rwData.swing.unk_18 = 1;
+    sSwingCalls = 0;
+    Camera_Normal1(&cam);
+    CHECK(sSwingCalls == 1 && cam.paramData.norm1.rwData.swing.unk_18 == 1);
+
+    /* C-stick hold + wall collision snaps eye to hit point (5.0f) */
+    sRightOn = 1; sSwingOn = 1; sCollided = 1; sSwingCalls = sBgCalls = 0;
+    cam.paramData.norm1.rwData.startSwingTimer = 0;
+    gPortCamX = 10; gPortCamY = 0; cam.xzSpeed = 0.0f;
+    Camera_Normal1(&cam);
+    CHECK(sSwingCalls == 0 && sBgCalls == 1 && cam.eye.x == 5.0f);
+    gPortCamX = 0;
+
+    /* Crit-health shake toggle */
+    gSaveContext.save.info.playerData.health = 16;
+    sPlay.state.frames = 256; sRightOn = 0; sCollided = 0;
+    sShakeOn = 0; sRngCalls = 0; Camera_Normal1(&cam); CHECK(sRngCalls == 0);
+    sShakeOn = 1; sRngCalls = 0; Camera_Normal1(&cam); CHECK(sRngCalls == 1);
+
+    /* 4. Camera_Unique1: ledge swing fix */
+    memset(&cam, 0, sizeof(cam));
+    cam.play = &sPlay; cam.player = &player; cam.animState = 1;
+    cam.eye.z = cam.eyeNext.z = 150.0f; cam.eyeNext.x = 500.0f;
+    cam.pitchUpdateRateInv = 20.0f;
+    cam.paramData.uniq1.rwData.yawTarget = 2500;
+    sLedgeOn = 0; Camera_Unique1(&cam);
+    CHECK(sLastFloorThresh == 0x2710);
+    cam.eye.z = cam.eyeNext.z = 150.0f; cam.eyeNext.x = 500.0f;
+    cam.paramData.uniq1.rwData.yawTarget = 2500;
+    sLedgeOn = 1; Camera_Unique1(&cam);
+    CHECK(sLastFloorThresh == 0xA);
+
+    /* 5. Surface bind: CameraTerra_InitMemset + Camera_Update + nested subcam + LookAt */
+    memset(&sMainCam, 0, sizeof(sMainCam));
+    memset(&sSubCam, 0, sizeof(sSubCam));
+    sMainCam.play = sSubCam.play = &sPlay;
+    sMainCam.player = sSubCam.player = &player;
+    sMainCam.camId = CAM_ID_MAIN; sSubCam.camId = 1;
+    sMainCam.status = sSubCam.status = CAM_STAT_ACTIVE;
+    sMainCam.eye.z = sSubCam.eye.z = 100.0f;
+    sPlay.activeCamId = CAM_ID_MAIN;
+    sPlay.transitionMode = TRANS_MODE_OFF;
+    sPlay.csCtx.state = CS_STATE_IDLE;
+    gSaveContext.gameMode = GAMEMODE_NORMAL;
+    sSurfaceOn = 1; sBlocked = 0; sWallCalls = sViewCalls = 0;
+    sMainCam.stateFlags = CAM_STATE_PLAYER_DIVING; sPlay.gameplayFrames = 1;
+    Camera_Update(&sMainCam);
+    CHECK(sViewCalls == 1 && sWallCalls == 0 && sLastViewX == 0.0f);
+    sMainCam.stateFlags = 0; sMainCam.eye.x = sMainCam.at.x = 12.0f;
+    sSubCam.eye.x = sSubCam.at.x = 999.0f;
+    sPlay.gameplayFrames = 2; sNestedSub = 1;
+    Camera_Update(&sMainCam);
+    CHECK(sViewCalls == 3 && sWallCalls == 2 && sLastViewX == 2.0f);
+    CameraTerra_InitMemset(&sMainCam, 0, sizeof(sMainCam));
+    sMainCam.play = &sPlay; sMainCam.player = &player;
+    sMainCam.camId = CAM_ID_MAIN; sMainCam.status = CAM_STAT_ACTIVE;
+    sMainCam.eye.x = sMainCam.at.x = 30.0f; sMainCam.eye.z = 100.0f;
+    sPlay.gameplayFrames = 3; sWallCalls = 0;
+    Camera_Update(&sMainCam);
+    CHECK(sWallCalls == 0 && sLastViewX == 30.0f);
+
+    puts("PASS: real port/ camera modules (drift, normal1, unique1, surface_bind, native_camera)");
+    return 0;
+}
+'''
+with tempfile.TemporaryDirectory(prefix="rgds-port-camera-") as tmp:
+    path = pathlib.Path(tmp)
+    (path / "harness.c").write_text(port_cam_harness)
+    cam_flags = [
+        "-O2", "-std=gnu90", "-fno-builtin", "-fno-strict-aliasing", "-funsigned-char",
+        "-fno-pie", "-Wno-multichar", "-Werror=implicit-function-declaration",
+        "-DPORT_RGDS_NATIVE", "-DCOMPILER_GCC", "-DNON_MATCHING", "-DAVOID_UB",
+        "-DPLATFORM_N64=1", "-DPLATFORM_GC=0", "-DPLATFORM_IQUE=0",
+        "-DOOT_VERSION=NTSC_1_0", "-DOOT_REVISION=0", "-DOOT_REGION=REGION_US",
+        "-DLIBULTRA_VERSION=LIBULTRA_VERSION_I", "-DLIBULTRA_PATCH=1",
+        "-DDEBUG_FEATURES=0", "-DNDEBUG", "-DF3DEX_GBI_2", "-D_LANGUAGE_C",
+        "-DMML_VERSION=MML_VERSION_OOT", "-D_MIPS_SZINT=32", "-D_MIPS_SZLONG=64", "-D_MIPS_SZPTR=64",
+        f"-I{root}/port/abi", "-include", f"{root}/port/native_platform_abi.h",
+        f"-I{root}/port/abi/freestanding", f"-I{donor}/port/include", f"-I{donor}/port/src",
+        f"-I{donor}/port/src/gfx", f"-I{donor}/port/src/gfx/PR",
+        f"-I{donor}/include", f"-I{donor}/include/libc", f"-I{donor}/include/audio",
+        f"-I{donor}/src", f"-I{root}/port", f"-I{donor}",
+    ]
+    objs = []
+    for unit in ("native_camera", "native_camera_drift", "native_camera_normal1",
+                 "native_camera_unique1", "native_camera_surface_bind"):
+        obj = path / f"{unit}.o"
+        subprocess.run(["cc", *cam_flags, "-c", str(root / "port" / f"{unit}.c"), "-o", str(obj)], check=True)
+        objs.append(str(obj))
+    hobj = path / "harness.o"
+    subprocess.run(["cc", *cam_flags, "-c", str(path / "harness.c"), "-o", str(hobj)], check=True)
+    exe = path / "port-camera-fixture"
+    subprocess.run(["cc", "-no-pie", str(hobj), *objs, "-lm", "-o", str(exe)], check=True)
+    subprocess.run([str(exe)], check=True)
+
 
 
 # 0105: compile the actual presentation integration with isolated synthetic
 # camera and collision state. The shared helper is the same production header.
 camera = read("src/code/z_camera.c")
-surface = one_between(camera, "static void Camera_RgdsSurfaceView(",
-                      "\n#endif\n\nVec3s Camera_Update")
-assert code(camera).count("Camera_RgdsSurfaceView(camera, &viewEye, &viewAt);") == 1
+surface = native_camera[native_camera.index("void rgds_camera_reset("):]
+# z_camera.c is pristine: the delta no longer binds surface/init/view into the donor.
+assert "rgds_camera_reset(camera);" not in code(camera)
+assert "rgds_camera_before_update(camera);" not in code(camera)
+assert "Camera_RgdsSurfaceView(camera, &viewEye, &viewAt);" not in code(camera)
+# Real surface binding lives in port/ and is compiled by the surface fixture below.
+assert "void rgds_camera_reset(" in surface
+assert "Camera_RgdsSurfaceView" in surface
 src = r'''
 #include <assert.h>
 #include <stdint.h>
@@ -521,6 +751,16 @@ int main(void){
     Camera_RgdsSurfaceView(&cam,&e,&a);
     Camera sub=cam;sub.camId=1;Camera_RgdsSurfaceView(&sub,&e,&a);
     assert(sRgdsSurfaceBlend.owner==&cam);
+    rgds_camera_reset(&sub);
+    assert(sRgdsSurfaceBlend.owner==&cam);
+    cam.status=0;
+    rgds_camera_before_update(&cam);
+    assert(!sRgdsSurfaceBlend.valid);
+    cam.status=CAM_STAT_ACTIVE;
+    Camera_RgdsSurfaceView(&cam,&e,&a);
+    rgds_camera_reset(&cam);
+    assert(!sRgdsSurfaceBlend.valid);
+    Camera_RgdsSurfaceView(&cam,&e,&a);
     enabled=0;Camera_RgdsSurfaceView(&cam,&e,&a);assert(!sRgdsSurfaceBlend.valid);
     puts("PASS: actual camera surface presentation hook, duplicate tick, collision rejection");
     return 0;
@@ -540,106 +780,21 @@ with tempfile.TemporaryDirectory(prefix="rgds-donor-surface-") as tmp:
 tk = read("src/overlays/actors/ovl_En_Tk/z_en_tk.c")
 items = read("src/code/z_en_item00.c")
 item_header = read("include/z_en_item00.h")
-assert "u8 rgdsDampeReward;" in item_header
-assert code(tk).count("EnTk_RgdsDropReward(this, play, &rewardPos, rewardParams);") == 1
-drop = one_between(tk, "static int EnTk_RgdsRewardPending(",
-                   "\n#endif\n\nvoid EnTk_Dig(")
-pickup = one_between(items,
-    "    switch (*params) {\n        case ITEM00_HEART_PIECE:",
-    "\n    if ((*params <= ITEM00_RUPEE_RED)")
-src = r'''
-#include <assert.h>
-#include <stddef.h>
-#include <stdio.h>
-#define PORT_RGDS_NATIVE 1
-typedef int s32;
-typedef struct {float x,y,z;} Vec3f;
-typedef struct Actor {
-    int id,params,live,has_parent;
-    void* update;
-    struct Actor* next;
-} Actor;
-typedef struct {Actor actor;int collectibleFlag;unsigned char rgdsDampeReward;} EnItem00;
-typedef struct {int currentReward,validDigHere;} EnTk;
-#define ACTORCAT_MISC 0
-#define ACTOR_EN_ITEM00 2
-#define ITEM00_HEART_PIECE 6
-#define ITEM00_HEART_CONTAINER 7
-#define ITEM00_SMALL_KEY 17
-#define ITEM00_SHIELD_DEKU 21
-#define ITEM00_SHIELD_HYLIAN 22
-#define ITEM00_TUNIC_ZORA 23
-#define ITEM00_TUNIC_GORON 24
-#define SCENE_GRAVEYARD 83
-#define ITEMGETINF_1C 1
-typedef struct {int sceneId;struct {struct {Actor* head;} actorLists[1];} actorCtx;} PlayState;
-static int flag,enabled,fail,spawned_count,heart_count,collectible_sets;
-#define GET_ITEMGETINF(k) (flag)
-#define SET_ITEMGETINF(k) (flag=1)
-int PortRgds_FixGravediggingTourEnabled(void){return enabled;}
-static EnItem00 pool[32];
-static EnItem00* Item_DropCollectible(PlayState* play,Vec3f* pos,s32 params){
-    (void)pos;
-    if(fail)return NULL;
-    assert(spawned_count<32);
-    EnItem00* x=&pool[spawned_count++];
-    *x=(EnItem00){.actor={.id=ACTOR_EN_ITEM00,.params=params,.live=1,.update=x,.next=play->actorCtx.actorLists[0].head}};
-    play->actorCtx.actorLists[0].head=&x->actor;
-    if(params==ITEM00_HEART_PIECE)heart_count++;
-    return x;
-}
-static int Actor_HasParent(Actor* actor,PlayState* play){(void)play;return actor->has_parent;}
-static void Flags_SetCollectible(PlayState* play,int k){(void)play;(void)k;collectible_sets++;}
-static void Actor_Kill(Actor* actor){actor->live=0;actor->update=NULL;}
-''' + drop + r'''
-static void collect(EnItem00* this,PlayState* play){
-    int* params=&this->actor.params;
-''' + pickup + r'''
-}
-static s32 rewards[]={0,1,2,20,ITEM00_HEART_PIECE};
-static EnTk dig(PlayState* play,int choice){
-    EnTk tk={choice,1};Vec3f pos={0};
-    EnTk_RgdsDropReward(&tk,play,&pos,rewards);return tk;
-}
-int main(void){
-    PlayState play={.sceneId=SCENE_GRAVEYARD};
-    enabled=1;fail=1;
-    assert(dig(&play,3).currentReward==-1&&!flag&&heart_count==0);
-    fail=0;assert(dig(&play,3).currentReward==4&&!flag&&heart_count==1);
-    EnItem00* first=&pool[0];assert(first->rgdsDampeReward);
-    assert(dig(&play,3).currentReward==3&&heart_count==1);
-    enabled=0;assert(dig(&play,3).currentReward==3&&!flag&&heart_count==1);
-    collect(first,&play);assert(!flag&&first->actor.live);
-    first->actor.has_parent=1;collect(first,&play);
-    assert(flag&&!first->actor.live&&collectible_sets==1);
-    enabled=1;assert(dig(&play,3).currentReward==3&&heart_count==1);
-    /* New unclaimed slot: abandon the live drop and return; no persistent flag. */
-    flag=0;play.actorCtx.actorLists[0].head=NULL;
-    assert(dig(&play,3).currentReward==4&&!flag&&heart_count==2);
-    EnItem00* abandoned=&pool[spawned_count-1];Actor_Kill(&abandoned->actor);
-    assert(dig(&play,3).currentReward==4&&!flag&&heart_count==3);
-    EnItem00* again=&pool[spawned_count-1];again->actor.has_parent=1;collect(again,&play);assert(flag);
-    /* Ambiguous legacy saves remain protected even if the fix is enabled. */
-    play.actorCtx.actorLists[0].head=NULL;
-    assert(dig(&play,3).currentReward==3&&heart_count==3);
-    /* Original Vanilla spawn flag; later enabling cannot duplicate it. */
-    flag=0;enabled=0;
-    assert(dig(&play,3).currentReward==4&&flag&&heart_count==4);
-    assert(!pool[spawned_count-1].rgdsDampeReward);
-    enabled=1;assert(dig(&play,3).currentReward==3&&heart_count==4);
-    /* Other heart pieces never write the Dampe flag. */
-    flag=0;EnItem00 unrelated={.actor={.params=ITEM00_HEART_PIECE,.has_parent=1}};
-    collect(&unrelated,&play);assert(!flag);
-    puts("PASS: actual Dampe drop and collection, failed spawn, abandon, duplicate, toggle, legacy flag");
-    return 0;
-}
-'''
+assert "rgdsDampeReward" not in item_header
+assert code(tk).count("Item_DropCollectible(play, &rewardPos, rewardParams[this->currentReward]);") == 1
+assert code(tk).count("SET_ITEMGETINF(ITEMGETINF_1C)") == 1
+pickup = one_between(items, "    switch (*params) {\n        case ITEM00_HEART_PIECE:",
+                     "\n    if ((*params <= ITEM00_RUPEE_RED)")
+assert "if (Actor_HasParent(&this->actor, play))" in pickup
+assert "Flags_SetCollectible(play, this->collectibleFlag);" in pickup
 with tempfile.TemporaryDirectory(prefix="rgds-donor-dampe-") as tmp:
-    path = pathlib.Path(tmp)
-    (path / "fixture.c").write_text(src)
-    subprocess.run(["cc", "-std=c11", "-O2", "-Wall", "-Wextra", "-Werror",
-                    str(path / "fixture.c"), "-o", str(path / "fixture")], check=True)
-    subprocess.run([str(path / "fixture")], check=True)
+    subprocess.run(["bash", "-ec", r'''
+        repo=$1 donor=$2 tmp=$3 cc=gcc qemu=env
+        cd "$donor"
+        mapfile -t flags < <(make -s --no-print-directory -f "$repo/Makefile.native" CC=gcc ARCH= native-game-flags)
+        source "$repo/tools/native-donor-options.sh"
+        source "$repo/tools/test-native-dampe.sh"
+    ''', "dampe", str(root), str(donor.resolve()), tmp], check=True)
 
 # Independent P0 regression shares this ROM-free patched-donor CI entry point.
 # It does not use the Miyoo option fixtures or change the release baseline.

@@ -2,6 +2,9 @@
 """Storage layout, migration, save backups, log rotation, and preflight checks."""
 import ctypes
 import errno
+import fcntl
+import functools
+import stat
 import hashlib
 import json
 import os
@@ -10,9 +13,10 @@ import shutil
 import tempfile
 
 from check_rom import DECOMPRESSED, RETAIL
-from native_local_output import cleanup_stale_temps
+from native_local_output import cleanup_stale_temps_locked
 
 SRAM_FILE = "oot-native.sram"
+SRAM_BYTES = 0x8000
 SRAM_BAK = "oot-native.sram.bak"
 OPTIONS_FILE = "options.txt"
 DECOMPRESSED_FILE = "baserom-decompressed.z64"
@@ -65,14 +69,23 @@ def _classify_os_error(exc, context):
     return PrepError("IO_ERROR", "STORAGE READ/WRITE ERROR", f"I/O ERROR ON {context}", str(exc).upper()[:44])
 
 
-def _copy_atomic_verified(src, dst):
-    """Copy src to dst atomically with byte-length and SHA-256 verification."""
+def _sync_directory(directory):
+    """Confirm directory-entry durability; a failed sync is an uncertain commit."""
+    fd = os.open(directory, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+
+def _stage_copy(src, dst):
+    """Write, sync, and verify a same-directory temporary without publishing it."""
     dst.parent.mkdir(parents=True, exist_ok=True)
     h_src = hashlib.sha256()
     fd, tmp_name = tempfile.mkstemp(prefix=f".rgds-migrate-{dst.name}-", dir=dst.parent)
     tmp_path = Path(tmp_name)
     try:
-        with src.open("rb") as fin, os.fdopen(fd, "wb") as fout:
+        with os.fdopen(fd, "wb") as fout, src.open("rb") as fin:
             while True:
                 chunk = fin.read(1024 * 1024)
                 if not chunk:
@@ -90,7 +103,21 @@ def _copy_atomic_verified(src, dst):
                 h_dst.update(chunk)
         if h_src.digest() != h_dst.digest():
             raise OSError(errno.EIO, "migration verification mismatch")
+        return tmp_path
+    except BaseException:
+        try:
+            tmp_path.unlink()
+        except OSError:
+            pass
+        raise
+
+
+def _publish_staged(tmp_path, dst):
+    """Atomically publish a verified temp and sync its directory."""
+    try:
         os.replace(tmp_path, dst)
+        # A successful rename without this sync is visible, not confirmed durable.
+        _sync_directory(dst.parent)
     finally:
         if tmp_path.exists():
             try:
@@ -99,19 +126,62 @@ def _copy_atomic_verified(src, dst):
                 pass
 
 
+def _copy_atomic_verified(src, dst):
+    """Copy src to dst atomically with byte-length, hash, and directory sync."""
+    tmp_path = _stage_copy(src, dst)
+    _publish_staged(tmp_path, dst)
+
+
 def _migrate_file(src, dst, remove_src=True):
     """Safely migrate a legacy file to its structured directory."""
     if not src.is_file() or dst.exists():
         return False
     _copy_atomic_verified(src, dst)
     if remove_src:
-        try:
-            src.unlink()
-        except OSError:
-            pass
+        # The destination directory itself may have just been created.
+        _sync_directory(dst.parent.parent)
+        src.unlink()
+        _sync_directory(src.parent)
     return True
 
 
+def _locked_storage(operation):
+    """Share the game's stable lock inode; never race a native commit."""
+    @functools.wraps(operation)
+    def locked(data_dir, **kwargs):
+        data = Path(data_dir)
+        data.mkdir(parents=True, exist_ok=True)
+        fd = os.open(data / ".oot-native.sram.lock",
+                     os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            return operation(data, **kwargs)
+        finally:
+            os.close(fd)
+    return locked
+
+
+def _image_exists(path):
+    try:
+        info = path.lstat()
+    except FileNotFoundError:
+        return False
+    if not stat.S_ISREG(info.st_mode) or info.st_size != SRAM_BYTES:
+        raise ValueError(f"Invalid SRAM image: {path.name}")
+    return True
+
+
+def _live_image(data, allow_recovery=True):
+    try:
+        return _image_exists(data / SRAM_FILE)
+    except ValueError:
+        # The native loader owns recovery. Never rotate a damaged primary.
+        if allow_recovery and _image_exists(data / SRAM_BAK):
+            return False
+        raise
+
+
+@_locked_storage
 def migrate_legacy_layout(data_dir):
     """Migrate flat oot-rgds-native/ files into cache/, saves/, config/, logs/."""
     paths = ensure_layout(data_dir)
@@ -131,14 +201,14 @@ def migrate_legacy_layout(data_dir):
     # Permanent saves: keep canonical copy in saves/ and working copy in data/ if needed
     legacy_sram = data / SRAM_FILE
     saved_sram = paths["saves"] / SRAM_FILE
-    if legacy_sram.is_file() and not saved_sram.exists():
+    if _live_image(data) and not _image_exists(saved_sram):
         _copy_atomic_verified(legacy_sram, saved_sram)
         migrated.append(SRAM_FILE)
-    elif saved_sram.is_file() and not legacy_sram.exists():
+    elif not os.path.lexists(legacy_sram) and _image_exists(saved_sram):
         _copy_atomic_verified(saved_sram, legacy_sram)
 
     legacy_bak = data / SRAM_BAK
-    if legacy_bak.is_file() and not (paths["saves"] / f"{SRAM_FILE}.bak.1").exists():
+    if not (paths["saves"] / f"{SRAM_FILE}.bak.1").exists() and _image_exists(legacy_bak):
         _copy_atomic_verified(legacy_bak, paths["saves"] / f"{SRAM_FILE}.bak.1")
         migrated.append(SRAM_BAK)
 
@@ -159,31 +229,52 @@ def migrate_legacy_layout(data_dir):
     return migrated
 
 
-def sync_saves_and_rotate_backups(data_dir):
+@_locked_storage
+def sync_saves_and_rotate_backups(data_dir, *, allow_recovery=True):
     """Sync active SRAM into saves/ and keep rotating backups when content changes."""
     paths = ensure_layout(data_dir)
     live = paths["data"] / SRAM_FILE
     canonical = paths["saves"] / SRAM_FILE
-    if not live.is_file() and canonical.is_file():
-        _copy_atomic_verified(canonical, live)
-        return False
-    if not live.is_file():
+    if not _live_image(paths["data"], allow_recovery):
+        if not os.path.lexists(live) and _image_exists(canonical):
+            _copy_atomic_verified(canonical, live)
         return False
 
     live_bytes = live.read_bytes()
-    if canonical.is_file() and canonical.read_bytes() == live_bytes:
+    canonical_exists = _image_exists(canonical)
+    if canonical_exists and canonical.read_bytes() == live_bytes:
+        # A previous run may have published the file but failed its directory sync.
+        _sync_directory(canonical.parent)
         return False
 
-    if canonical.is_file():
-        # Rotate .bak.(N-1) -> .bak.N, then canonical -> .bak.1
-        for i in range(MAX_SAVE_BACKUPS, 1, -1):
-            src = paths["saves"] / f"{SRAM_FILE}.bak.{i - 1}"
-            dst = paths["saves"] / f"{SRAM_FILE}.bak.{i}"
-            if src.is_file():
-                os.replace(src, dst)
-        _copy_atomic_verified(canonical, paths["saves"] / f"{SRAM_FILE}.bak.1")
+    backup_paths = [paths["saves"] / f"{SRAM_FILE}.bak.{i}"
+                    for i in range(1, MAX_SAVE_BACKUPS + 1)]
+    # Publish oldest first. An interrupted shift leaves adjacent duplicates
+    # (e.g. A,A,B); collapse those on retry so B is not rotated out twice.
+    history = []
+    if canonical_exists:
+        for src in [canonical, *backup_paths]:
+            if not _image_exists(src):
+                continue
+            content = src.read_bytes()
+            if not history or history[-1][1] != content:
+                history.append((src, content))
+            if len(history) == MAX_SAVE_BACKUPS:
+                break
 
-    _copy_atomic_verified(live, canonical)
+    # Reserve and verify all copies before the first rename. No files move
+    # when a temporary write fails, even on repeated ENOSPC.
+    staged = []
+    try:
+        staged.append((_stage_copy(live, canonical), canonical))
+        for (src, content), dst in zip(history, backup_paths):
+            if not _image_exists(dst) or dst.read_bytes() != content:
+                staged.append((_stage_copy(src, dst), dst))
+        for tmp_path, dst in reversed(staged):
+            _publish_staged(tmp_path, dst)
+    finally:
+        for tmp_path, _ in staged:
+            tmp_path.unlink(missing_ok=True)
     return True
 
 
@@ -290,8 +381,8 @@ def recover_interrupted_prep(cache_dir):
     cache_dir = Path(cache_dir)
     marker = cache_dir / PREP_MARKER
     was_interrupted = marker.is_file()
-    removed = cleanup_stale_temps(cache_dir)
-    removed += cleanup_stale_temps(cache_dir.parent)
+    removed = cleanup_stale_temps_locked(cache_dir)
+    removed += cleanup_stale_temps_locked(cache_dir.parent)
     return was_interrupted or removed > 0
 
 
@@ -309,4 +400,4 @@ if __name__ == "__main__":
     p.add_argument("--sync-saves", type=Path, help="Sync live SRAM to saves/ with rotating backups")
     a = p.parse_args()
     if a.sync_saves:
-        sync_saves_and_rotate_backups(a.sync_saves)
+        sync_saves_and_rotate_backups(a.sync_saves, allow_recovery=False)

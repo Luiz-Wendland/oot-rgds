@@ -65,7 +65,7 @@ fixture_target: .zero 8
     elf=p/"unsealed"
     subprocess.run([cc,"-O2","-g","-fno-pie","-no-pie","-Wl,-Ttext-segment=0x20000000,-z,max-page-size=65536,--no-undefined",
         "-Wl,-T,"+str(p/"layout.ld"),"-Wl,--defsym=__rgds_external_boot=gRgdsExternalBootTrust",
-        "-I"+str(ROOT/"port"),str(p/"main.c"),str(p/"reserve.s"),str(ROOT/"port/native_external_boot.c"),
+        "-I"+str(ROOT/"port"),str(p/"main.c"),str(p/"reserve.s"),str(ROOT/"port/native_external_boot.c"),str(ROOT/"port/native_external_auth.c"),str(ROOT/"port/native_external_file.c"),
         str(ROOT/"port/native_external_load.c"),"-o",str(elf)],check=True)
     player=p/"game.elf"
     # Sealing is independent of ROM, even in the fixture.

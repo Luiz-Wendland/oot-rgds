@@ -9,6 +9,9 @@ int main(void){
     assert(rgds_board_from_model("Anbernic RG DS")==RGDS_BOARD_ORIGINAL);
     assert(rgds_board_from_model("Anbernic RG DS Plus")==RGDS_BOARD_PLUS);
     assert(rgds_board_from_model("Other RG DS")==RGDS_BOARD_UNKNOWN);
+    assert(rgds_board_from_model("ANBERNIC RG DS PLUS rev2")==RGDS_BOARD_PLUS);
+    assert(rgds_board_from_model("Anbernic rg ds Rev A")==RGDS_BOARD_ORIGINAL);
+    assert(rgds_board_from_model("Anbernic RG DS PlusX")==RGDS_BOARD_UNKNOWN);
     assert(rgds_board_from_cmdline("foo banana.board=rgds root=/dev/a")==RGDS_BOARD_ORIGINAL);
     assert(rgds_board_from_cmdline("banana.board=rgds-plus\n")==RGDS_BOARD_PLUS);
     assert(rgds_board_from_cmdline("foo=banana.board=rgds banana.board=rgds-plus-foo")==RGDS_BOARD_UNKNOWN);

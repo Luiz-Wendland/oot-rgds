@@ -14,23 +14,30 @@ def between(s, a, b):
     start = s.index(a)
     return s[start:s.index(b, start)]
 
-effects = read("src/audio/internal/effects.c")
-mix = between(effects, "void Audio_SequencePlayerProcessSound(SequencePlayer* seqPlayer) {", "\n/**")
+effects = (root / "port/native_audio.c").read_text()
+mix = between(effects, "void rgds_audio_mix_player(SequencePlayer *p) {", "\n/* Sequence envelopes")
 sc = read("src/overlays/actors/ovl_En_Kakasi2/z_en_kakasi2.c")
-assert sc.count("extern int PortRgds_InstantScarecrowEnabled(void);") == 1
+motion = (root / "port/native_motion.h").read_text()
+assert sc.count("OCARINA_MODE_0B") == 1
 assert "play->msgCtx.ocarinaMode = OCARINA_MODE_04;" in sc
 assert "GET_EVENTCHKINF(EVENTCHKINF_9C)" in sc
-scarecrow = between(sc, "#ifdef PORT_RGDS_NATIVE\n        extern int PortRgds_InstantScarecrowEnabled", "\n            if (this->switchFlag >= 0)")
+scarecrow = between(sc, "if (play->msgCtx.ocarinaMode == OCARINA_MODE_0B)", "\n            if (this->switchFlag >= 0)")
+summon_mode = between(motion,"static inline int rgds_summon_mode(","#else")
 kz = read("src/overlays/actors/ovl_En_Kz/z_en_kz.c")
-assert kz.count("extern int PortRgds_FastKingZoraEnabled(void);") == 1
+assert kz.count("Actor_MoveXZGravity(") == 1
 assert "SET_EVENTCHKINF(EVENTCHKINF_GAVE_LETTER_TO_KING_ZORA);" in kz
-king = between(kz, "#ifdef PORT_RGDS_NATIVE\n    extern int PortRgds_FastKingZoraEnabled", "\n    subCamAt = this->actor.world.pos;")
+gameplay = (root / "port/native_gameplay.c").read_text()
+# Stop at the function's unindented closing brace, not the end of the module.
+king = between(gameplay, "void rgds_king_move(", "\n}") + "\n}"
+alarm = between(gameplay,"void rgds_health_sound(","void rgds_switch_focus(")
 pl = read("src/overlays/actors/ovl_player_actor/z_player.c")
 chest = between(pl, "#ifdef PORT_RGDS_NATIVE\n                extern int PortRgds_FastChestsEnabled", "\n                    Player_AnimPlayOnceAdjusted")
 msg = read("src/code/z_message.c")
 ocarina = between(msg, "#ifdef PORT_RGDS_NATIVE\n                        {\n                            extern int PortRgds_FastOcarinaEnabled", "\n                        if (msgCtx->ocarinaAction == OCARINA_ACTION_CHECK_NOWARP)")
 obj = read("src/overlays/actors/ovl_Obj_Oshihiki/z_obj_oshihiki.c")
-block = between(obj, "#ifdef PORT_RGDS_NATIVE\n    {\n        extern int PortRgds_FastBlockPushEnabled", "\n    pushDistSigned =")
+assert obj.count("CLAMP_MAX(") == 1
+block = between(obj,"    this->pushSpeed += 0.5f;", "\n    pushDistSigned =")
+block_limit = between(motion,"static inline float rgds_block_limit(","#elif")
 src = r'''
 #include "rgds_settings.h"
 #include <assert.h>
@@ -39,6 +46,7 @@ src = r'''
 #include <math.h>
 #include <string.h>
 #define PORT_RGDS_NATIVE 1
+#define Audio_SequencePlayerProcessSound rgds_audio_mix_player
 typedef int s32;
 typedef float f32;
 typedef struct {int enabled;} SequenceChannel;
@@ -60,21 +68,35 @@ static void init_player(SequencePlayer *p){
     memset(p,0,sizeof *p);p->fadeVolume=1;p->fadeVolumeScale=0.8f;
     for(int i=0;i<16;i++)p->channels[i]=&channel;
 }
-#define OCARINA_MODE_0B 11
+enum { OCARINA_MODE_0B = 11 };
 #define MSGMODE_OCARINA_PLAYING 2
 #define OCARINA_ACTION_FREE_PLAY 1
 typedef struct {int ocarinaMode,msgMode,ocarinaAction,stateTimer;} Message;
 typedef struct {Message msgCtx;} PlayState;
 static struct {struct {struct {int scarecrowSpawnSongSet;} info;} save;} gSaveContext;
+''' + summon_mode + r'''
 static int summon(PlayState *play){
 ''' + scarecrow + r'''
         return 1;
     }
     return 0;
 }
-typedef struct {struct {float speed;} actor;} King;
-static void king_speed(King *this){
+#undef OCARINA_MODE_0B
+typedef unsigned short u16;
+#define NA_SE_SY_HITPOINT_ALARM 99
+static int sound;
+static void Sfx_PlaySfxCentered(u16 id){sound=id;}
+''' + alarm + r'''
+typedef struct {float speed;} Actor;
+typedef struct {Actor actor;void (*actionFunc)(void);} EnKz;
+static void EnKz_Mweep(void){}
+static float moved;
+static void Actor_MoveXZGravity(Actor *a){moved=a->speed;}
 ''' + king + r'''
+static void king_speed(EnKz *king){
+    float prior=king->actor.speed;
+    rgds_king_move(&king->actor);
+    assert(moved==prior);
 }
 #define ITEM_NONE 0
 typedef struct {int itemId,gi;} GetItemEntry;
@@ -92,7 +114,7 @@ static int song_wait(void){
     return m.stateTimer;
 }
 #define PUSHBLOCK_PUSH 4
-#define CLAMP_MAX(a,b) ((a)<(b)?(a):(b))
+''' + block_limit + r'''
 typedef struct {float pushSpeed,pushDist;unsigned stateFlags;} Block;
 static int Math_StepToF(float *v,float target,float step){
     if(target-*v<=step){*v=target;return 1;}*v+=step;return 0;
@@ -140,7 +162,11 @@ int main(void){
     gSaveContext.save.info.scarecrowSpawnSongSet=1;play.msgCtx.ocarinaAction=9;assert(!summon(&play));
     play.msgCtx.ocarinaAction=OCARINA_ACTION_FREE_PLAY;play.msgCtx.msgMode=9;assert(!summon(&play));
     play.msgCtx.ocarinaMode=OCARINA_MODE_0B;assert(summon(&play));
-    King king={0};king_speed(&king);eq(king.actor.speed,0.1f);
+    assert(rgds_settings_set(RGDS_LOW_HEALTH_ALARM,0));
+    rgds_health_sound(15);rgds_health_sound(99);assert(sound==15);
+    assert(rgds_settings_set(RGDS_LOW_HEALTH_ALARM,1));rgds_health_sound(99);assert(sound==99);
+    EnKz king={0};king_speed(&king);eq(king.actor.speed,0);
+    king.actionFunc=EnKz_Mweep;king_speed(&king);eq(king.actor.speed,0.1f);
     assert(rgds_settings_set(RGDS_FAST_KING_ZORA,1));king_speed(&king);eq(king.actor.speed,0.5f);
     assert(rgds_settings_set(RGDS_FAST_KING_ZORA,0));king_speed(&king);eq(king.actor.speed,0.1f);
     GetItemEntry entry={1,1};obtainable=0;assert(long_chest(&entry));
@@ -151,7 +177,7 @@ int main(void){
     Block b={0};int ticks=0;while(!block_tick(&b)&&++ticks<30){}assert(ticks<30&&b.pushDist==20);
     int slow=ticks;assert(rgds_settings_set(RGDS_FAST_BLOCK_PUSH,1));
     b=(Block){0};ticks=0;while(!block_tick(&b)&&++ticks<30){}assert(ticks<slow&&b.pushDist==20&&b.stateFlags==PUSHBLOCK_PUSH);
-    puts("PASS: actual donor mixer, fades/reset, scarecrow gate, King Zora speed, chest branch, ocarina wait, block endpoint");
+    puts("PASS: native mixer, fades/reset, scarecrow gate, King Zora speed, chest branch, ocarina wait, block endpoint");
     return 0;
 }
 '''
@@ -160,6 +186,6 @@ with tempfile.TemporaryDirectory(prefix="rgds-mixer-actions-") as tmp:
     exe=pathlib.Path(tmp)/"fixture"
     c.write_text(src)
     subprocess.run(["cc","-std=c11","-Wall","-Wextra","-Werror","-O2",
-                    "-I",str(root/"port"),str(c),str(root/"port/rgds_settings.c"),
+                    "-I",str(root/"port"),str(c),str(root/"port/rgds_settings.c"),str(root/"port/rgds_settings_store.c"),
                     "-lm","-o",str(exe)],check=True)
     subprocess.run([str(exe)],check=True)

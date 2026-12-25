@@ -26,15 +26,16 @@ assert player.count("extern int PortRgds_FastCrawlEnabled(void);") == 1
 assert player.index("void Player_Action_8084BF1C(Player* this, PlayState* play) {") < player.index("extern int PortRgds_FastClimbEnabled(void);")
 assert player.index("void Player_Action_8084C760(Player* this, PlayState* play) {") < player.index("extern int PortRgds_FastCrawlEnabled(void);")
 assert msg.count("msgCtx->textDrawPos = PortRgds_TextAdvance(") == 1
-assert msg.count("tid == 0x2066 || tid == 0x607B || tid == 0x10C2") == 2
+assert msg.count("rgds_dialogue_choice(msgCtx);") == 2
 assert "R_PAUSE_UI_ANIMS_DURATION = sRgdsPauseDuration;" in pause
 climb = between(player, "    this->skelAnime.playSpeed = phi_f2 * phi_f0;", "\n\n    if (this->av2.actionVar2 >= 0)")
 crawl = between(player, "                this->speedXZ = sControlInput->rel.stick_y * 0.03f;", "\n            }")
-putaway = between(player, "        if (doAction != DO_ACTION_PUTAWAY) {", "\n\n        Interface_SetDoAction")
+putaway = between(player, "#ifdef PORT_RGDS_NATIVE\n        {\n            extern int PortRgds_InstantPutawayEnabled", "\n\n        Interface_SetDoAction")
 bottle = between(player, "void Player_Action_8084EFC0(Player* this, PlayState* play) {", "\n\n    if (LinkAnimation_Update")
 rupee = between(param, "    if (gSaveContext.rupeeAccumulator != 0) {", "\n\n    switch (interfaceCtx->unk_1EC)")
 src = r'''
 #include "rgds_settings.h"
+#include "rgds_fix_rules.h"
 #include <assert.h>
 #include <stdint.h>
 #include <math.h>
@@ -43,10 +44,10 @@ src = r'''
 #define DO_ACTION_PUTAWAY 1
 #define DO_ACTION_NONE 0
 typedef int16_t s16;
-typedef struct { struct {float playSpeed,curFrame;} skelAnime; float speedXZ; int putAwayCooldownTimer; } Player;
+typedef struct { struct {float playSpeed,curFrame;} skelAnime; float speedXZ; uint8_t putAwayCooldownTimer; } Player;
 typedef struct {int unused;} PlayState;
 static struct {struct {int stick_y;} rel;} input, *sControlInput=&input;
-static struct {int rupeeAccumulator; struct {struct {struct {int rupees;} playerData;} info;} save;} gSaveContext;
+static struct {s16 rupeeAccumulator; struct {struct {struct {s16 rupees;} playerData;} info;} save;} gSaveContext;
 #define CUR_CAPACITY(...) 99
 #define SFX_PLAY_CENTERED(...) ((void)0)
 #define PRINTF(...) ((void)0)
@@ -106,7 +107,7 @@ with tempfile.TemporaryDirectory(prefix="rgds-enhancements-") as tmp:
     exe = pathlib.Path(tmp) / "fixture"
     c.write_text(src)
     subprocess.run(["cc", "-std=c11", "-Wall", "-Wextra", "-Werror", "-O2",
-                    "-I", str(root / "port"), str(c), str(root / "port/rgds_settings.c"),
+                    "-I", str(root / "port"), str(c), str(root / "port/rgds_settings.c"), str(root / "port/rgds_settings_store.c"),
                     "-lm", "-o", str(exe)], check=True)
     subprocess.run([str(exe)], check=True)
 
@@ -123,6 +124,7 @@ src = r'''
 #include <assert.h>
 #include <stdio.h>
 #include "rgds_settings.h"
+#include "rgds_fix_rules.h"
 #define PORT_RGDS_NATIVE 1
 typedef int s32;
 #define PAUSE_SAVE_PROMPT_STATE_SAVED 2
@@ -149,7 +151,7 @@ static int manual_save(PlayState *play,PauseContext *pauseCtx,int *delay){
     *delay=sDelayTimer;
     return pauseCtx->savePromptState;
 }
-typedef struct {struct {int appearTimer;} av2;struct {void(*draw)(void);
+typedef struct {struct {short appearTimer;} av2;struct {void(*draw)(void);
     struct {struct {float y;} pos;} world;} actor;} Player;
 static void Player_Draw(void){}
 static void func_80837B9C(Player *p,PlayState *play){(void)p;(void)play;finish++;}
@@ -192,6 +194,6 @@ with tempfile.TemporaryDirectory(prefix="rgds-save-transition-") as tmp:
     exe=pathlib.Path(tmp)/"fixture"
     c.write_text(src)
     subprocess.run(["cc","-std=c11","-Wall","-Wextra","-Werror","-O2",
-                    "-I",str(root/"port"),str(c),str(root/"port/rgds_settings.c"),
+                    "-I",str(root/"port"),str(c),str(root/"port/rgds_settings.c"),str(root/"port/rgds_settings_store.c"),
                     "-o",str(exe)],check=True)
     subprocess.run([str(exe)],check=True)

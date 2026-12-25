@@ -16,18 +16,33 @@
 #include "native_diag.h"
 #include "native_external_load.h"
 #include "rgds_settings.h"
+#include "p3_diag.h"
+#include "p3_profile.h"
 
 extern void PortDma_Init(const char*),Locale_Init(void),Main(void*),Graph_ThreadEntry(void*);
 extern void Audio_ResetSfx(void),Audio_PortInitTables(void),Audio_Init(void),Audio_InitSound(void);
 extern void PortOverlayStatics_Init(void);
-extern int PortSram_FlushVerified(void);
+#include "native_sram.h"
 extern unsigned char gViConfigModeType;
 extern unsigned char gAudioHeap[];
 extern int PortRgds_ExitStatus(void);
 extern int PortRgds_AddDesktopCapture(unsigned tick);
 extern const char gRgdsBuildIdentity[];
-void PortDbg(const char *s){fprintf(stderr,"[game] %s\n",s);}
-void PortDbgX(const char *s,unsigned v){fprintf(stderr,"[game] %s %08x\n",s,v);}
+static int port_debug_trace(void){
+    static int checked,enabled;
+    if(!checked){
+        const char *trace=getenv("RGDS_INPUT_TRACE");
+        enabled=trace&&!strcmp(trace,"1");
+        checked=1;
+    }
+    return enabled;
+}
+void PortDbg(const char *s){if(port_debug_trace())fprintf(stderr,"[game] %s\n",s);}
+void PortDbgX(const char *s,unsigned v){
+    /* Keep an unexpected graph-init target visible even in normal runs. */
+    if(port_debug_trace()||(s&&!strcmp(s,"graph: unknown next init")))
+        fprintf(stderr,"[game] %s %08x\n",s?s:"(null)",v);
+}
 
 static int panel_probe(void){
     rgds_diag_stage(DIAG_PROBE);
@@ -97,17 +112,51 @@ int main(int argc,char **argv){
     rgds_settings_capabilities(RGDS_CAP(RGDS_FAST_TEXT)|RGDS_CAP(RGDS_SKIP_CS)|RGDS_CAP(RGDS_FPS)|RGDS_CAP(RGDS_FILTER_MODE)|RGDS_CAP(RGDS_FILTER_INTENSITY));
     const char *options_path=rgds_settings_default_path();
     if(!rgds_settings_load(options_path)){fprintf(stderr,"[settings] cannot read %s; using defaults\n",options_path);}
+    if(getenv("RGDS_P3_PROFILE")||getenv("RGDS_P3_NATIVE_DEFAULT")){
+        struct RgdsP3Resolved resolved;
+        rgds_p3_profile_resolve_env(&resolved);
+        char line[768];
+        if(rgds_p3_profile_format(&resolved,line,sizeof line))fprintf(stderr,"%s\n",line);
+    }
     fprintf(stderr,"[settings] options=%s data_dir=oot-rgds-native capabilities=%016llx fast_text=%d skip_cutscenes=%d deadzone=%d sensitivity=%d\n",
             options_path,(unsigned long long)rgds_settings_available(),PortRgds_FastTextEnabled(),PortRgds_SkipCutsceneEnabled(),
             rgds_settings_get(RGDS_DEADZONE),rgds_settings_get(RGDS_SENSITIVITY));
     if(desktop){
         fprintf(stderr,"[desktop] development SDL/GLES mode; not a physical BananaOS validation\n");
     }
-    if(!rgds_platform_open(desktop)){free(rom);return 1;}
+    int diag_active=rgds_p3_diag_start(NULL,gRgdsBuildIdentity,NULL);
+    if(!rgds_platform_install_shutdown()||!rgds_platform_open(desktop)){
+        const char *kms_req=getenv("RGDS_DISPLAY_KMS");
+        int rc=(kms_req&&!strcmp(kms_req,"1"))?77:1;
+        if(diag_active){rgds_p3_diag_error("platform open failed");rgds_p3_diag_stop(rc);}
+        free(rom);return rc;
+    }
+    if(diag_active){
+        const char *actual_backend=NULL,*actual_reason=NULL;
+        int win_w=0,win_h=0;
+        rgds_platform_display_info(&actual_backend,&actual_reason,&win_w,&win_h);
+        const char *requested=getenv("RGDS_P3_BACKEND");
+        if(!requested){
+            const char *kms=getenv("RGDS_DISPLAY_KMS");
+            requested=(kms&&!strcmp(kms,"1"))?"kms":desktop?"sdl-desktop":"sdl-handheld";
+        }
+        const char *effective=actual_backend?actual_backend:"unavailable";
+        const char *fallback=(!strcmp(effective,"sdl")&&!strcmp(requested,"kms"))?
+            (actual_reason&&*actual_reason?actual_reason:"kms fallback to sdl"):NULL;
+        rgds_p3_diag_set_backend(requested,effective,fallback);
+        struct RgdsDisplayGeometry geometry=rgds_platform_display_geometry();
+        rgds_p3_diag_set_platform(desktop,rgds_gles_renderer(),
+                                  win_w,win_h,geometry.width,geometry.height,
+                                  geometry.panel_width,geometry.panel_height,
+                                  geometry.stacked_4_3);
+    }
     fprintf(stderr,"[settings] runtime capabilities=%02x overlay=%d\n",rgds_settings_available(),rgds_settings_get(RGDS_OVERLAY));
     gfx_init(&gfx_rgds_window_api,&gfx_rgds_gles_api);
     Port3ds_AudioInit();
-    if(!Port3ds_AudioReady()){rgds_platform_close();free(rom);return 1;}
+    if(!Port3ds_AudioReady()){
+        if(diag_active){rgds_p3_diag_error("audio init failed");rgds_p3_diag_stop(1);}
+        rgds_platform_close();free(rom);return 1;
+    }
     PortOverlayStatics_Init();
     PortDma_Init(rom);free(rom);
     Locale_Init();gViConfigModeType=0;
@@ -119,5 +168,7 @@ int main(int argc,char **argv){
     int save_ok=PortSram_FlushVerified();
     rgds_platform_close();
     PortRgds_LowShutdown();
-    int status=PortRgds_ExitStatus();if(!save_ok&&status==0)status=1;fprintf(stderr,"[boot] process exit status=%d\n",status);return status;
+    int status=PortRgds_ExitStatus();if(!save_ok&&status==0)status=1;fprintf(stderr,"[boot] process exit status=%d\n",status);
+    if(diag_active)rgds_p3_diag_stop(status);
+    return status;
 }

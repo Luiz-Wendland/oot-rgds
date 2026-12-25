@@ -1,0 +1,14 @@
+# G5 static prohibition grep on base 187bb92 (2026-12-25T16:22:31Z)
+## Vulkan / compute / SSBO / mediump in port/*.c,*.h
+## glFinish / glFlush / fences in port/*.c,*.h
+## fixed card0 or writeback/syncobj/async flip in port/*.c,*.h
+## Bilinear/VOP2 scaler references in port sources
+## forbidden hot-path calls in port (diagnostic opt-in context search)
+12:int rgds_display_protect_zero_copy(void){
+16:        return SDL_setenv("SDL_BANANA_READBACK","1",1)==0;
+18:    if(getenv("SDL_BANANA_READBACK")){
+19:        fprintf(stderr,"[platform] clearing inherited SDL_BANANA_READBACK\n");
+20:        return unsetenv("SDL_BANANA_READBACK")==0;
+30:    if(unsetenv("EGL_PLATFORM")||!rgds_display_protect_zero_copy()||
+33:       SDL_setenv("SDL_JOYSTICK_ALLOW_BACKGROUND_EVENTS","1",0))return 0;
+36:            getenv("SDL_BANANA_READBACK")!=NULL,getenv("SDL_BANANA_TRACE")!=NULL);

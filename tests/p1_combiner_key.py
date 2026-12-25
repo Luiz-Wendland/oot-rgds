@@ -12,7 +12,7 @@ source = (donor / "port/src/gfx/gfx_pc.c").read_text()
 gbi = (donor / "include/ultra64/gbi.h").read_text()
 defs = "\n".join(re.findall(r"^#define G_[CA]CMUX_\w+\s+\d+[ \t]*$", gbi, re.M))
 assert defs.count("#define") >= 30
-start = source.index("static uint8_t cc_rgb_src(")
+start = source.index("static uint64_t gfx_cc_key(")
 end = source.index("\n}\n", source.index("static uint32_t gfx_cc_usage(", start)) + 3
 code = r'''
 #include <assert.h>
@@ -22,8 +22,9 @@ code = r'''
 #include <string.h>
 #include "gfx_cc.h"
 #define PORT_RGDS_NATIVE 1
+#include "rgds_cc_key.h"
 static struct {uint64_t combine_mode;} rdp;
-''' + defs + "\n" + source[start:end] + r'''
+''' + source[start:end] + r'''
 /* Independent packing of the raw G_SETCOMBINE fields. Cycle indices here
  * are the hardware mux sets, not the two internal shader expressions. */
 static uint64_t raw(const unsigned m[2][2][4]){
@@ -116,8 +117,12 @@ int main(void){
 '''
 with tempfile.TemporaryDirectory(prefix="rgds-p1-combiner-") as tmp:
     p = Path(tmp)
+    # Only import donor mux constants into the hosted UBSan fixture.
+    (p/"PR").mkdir()
+    (p/"PR/gbi.h").write_text(defs + "\n")
     (p/"fixture.c").write_text(code)
     subprocess.run(["cc","-std=c11","-O2","-Wall","-Wextra","-Werror",
                     "-fsanitize=undefined","-fno-sanitize-recover=undefined",
-                    "-I",str(root/"contracts"),str(p/"fixture.c"),"-o",str(p/"fixture")],check=True)
+                    "-I",str(p),"-I",str(root/"port"),"-I",str(root/"contracts"),
+                    str(p/"fixture.c"),"-o",str(p/"fixture")],check=True)
     subprocess.run([str(p/"fixture")],check=True)

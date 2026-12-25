@@ -14,6 +14,7 @@ import zipfile
 
 from check_rom import RETAIL, identify
 from mips_toolchain import resolve_prefix
+from native_workspace import materialize
 
 ROOT = Path(__file__).resolve().parents[1]
 PIN = '2e5f586466b95fd64eb82914a1fc5e83e3de3f94'
@@ -126,10 +127,8 @@ def main():
         decompressed = work/'baseroms/ntsc-1.0/baserom-decompressed.z64'
         if 'decompressed' not in identify(decompressed):
             raise ValueError('unexpected decompressed ROM')
-        for patch in sorted((ROOT/'patches').glob('[0-9][0-9][0-9][0-9]-*.patch')):
-            run(['git', 'apply', '--check', patch], work)
-            run(['git', 'apply', patch], work)
-        print('Donor assets generated privately; native patches applied.', flush=True)
+        tree = materialize(work)
+        print('Donor assets generated privately; verified native tree:', tree, flush=True)
         if a.stage == 'prepare':
             return 0
         make=['make','-f',ROOT/'Makefile.native','-j'+str(a.jobs),

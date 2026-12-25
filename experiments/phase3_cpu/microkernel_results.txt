@@ -1,0 +1,100 @@
+# Phase-3 offline microkernels (2026-12-25T16:37:42Z)
+root=/home/luiz/dev/oot-rgds-phase3/work/wt-cpu
+toolchain=aarch64-buildroot-linux-gnu-gcc.br_real (Buildroot 2021.11-18033-g83947c7bb6) 14.3.0
+qemu=qemu-aarch64 version 11.2.0  # parity only; NOT A55 timing
+
+decode_neon_base(qemu): rgba16 parity PASS (1024 bytes)
+ia4 parity PASS (1024 bytes)
+ia8 parity PASS (1024 bytes)
+ia16 parity PASS (1024 bytes)
+i4 parity PASS (1024 bytes)
+i8 parity PASS (1024 bytes)
+ci4-rgb5 parity PASS (1024 bytes)
+ci4-ia16 parity PASS (1024 bytes)
+TOTAL PASS fail=0
+decode_neon_a55(qemu): rgba16 parity PASS (1024 bytes)
+ia4 parity PASS (1024 bytes)
+ia8 parity PASS (1024 bytes)
+ia16 parity PASS (1024 bytes)
+i4 parity PASS (1024 bytes)
+i8 parity PASS (1024 bytes)
+ci4-rgb5 parity PASS (1024 bytes)
+ci4-ia16 parity PASS (1024 bytes)
+TOTAL PASS fail=0
+pack_bench_base(qemu): pack parity PASS (64 trials incl. same_uv full/partial/none, 4-byte alignment)
+pack_bench_a55(qemu): pack parity PASS (64 trials incl. same_uv full/partial/none, 4-byte alignment)
+audio_kernels_base(qemu): mix parity PASS (7 gains x 6 sizes)
+adpcm parity PASS (flags4 x 4 trials, 64 frames x 32 bytes, random table/block)
+envmix parity PASS (32 trials, swap/neg combos, 8..128 samples)
+envmix alias fallback PASS
+TOTAL PASS fail=0
+audio_kernels_a55(qemu): mix parity PASS (7 gains x 6 sizes)
+adpcm parity PASS (flags4 x 4 trials, 64 frames x 32 bytes, random table/block)
+envmix parity PASS (32 trials, swap/neg combos, 8..128 samples)
+envmix alias fallback PASS
+TOTAL PASS fail=0
+material_memo_base(qemu): material memo parity PASS (200000 states, 200000 calls)
+material_memo_a55(qemu): material memo parity PASS (200000 states, 200000 calls)
+ranges_cache_host(x86-64 --bench-fast):
+maps_ranges=4 parsed=1
+parity linear=cached=fast PASS (0 mismatches/200000)
+host_bench maps_reparse+linear=25984.3 ns/task cached_lookup=3.2 ns fast_lookup=0.5 ns (checksum 6000)
+host_bench fast_only_mixed=2.43 ns/lookup (checksum 1005758)
+ranges_cache_base(qemu --bench-fast; qemu timing is NOT A55):
+maps_ranges=3 parsed=1
+parity linear=cached=fast PASS (0 mismatches/200000)
+host_bench maps_reparse+linear=213556.8 ns/task cached_lookup=33.3 ns fast_lookup=33.4 ns (checksum 6000)
+host_bench fast_only_mixed=9.43 ns/lookup (checksum 1005758)
+ranges_cache_a55(qemu --bench-fast; qemu timing is NOT A55):
+maps_ranges=3 parsed=1
+parity linear=cached=fast PASS (0 mismatches/200000)
+host_bench maps_reparse+linear=208615.1 ns/task cached_lookup=33.2 ns fast_lookup=22.2 ns (checksum 6000)
+host_bench fast_only_mixed=8.16 ns/lookup (checksum 1005758)
+
+# pack_header_probe (real port/rgds_replay_vertices.h)
+pack_header_base_def0(qemu): pack_header parity PASS (RGDS_P6_VERTEX_PACK=0, 64 trials)
+pack_header_a55_def0(qemu): pack_header parity PASS (RGDS_P6_VERTEX_PACK=0, 64 trials)
+pack_header_base_def1(qemu): pack_header parity PASS (RGDS_P6_VERTEX_PACK=1, 64 trials)
+pack_header_a55_def1(qemu): pack_header parity PASS (RGDS_P6_VERTEX_PACK=1, 64 trials)
+pack_header_probe base def0 object function sizes/instructions:
+0000000000000000 0000000000000068 t wrap_reference
+0000000000000000 0000000000000068 t wrap_selected
+0000000000000068 00000000000000c8 t wrap_specialized
+  wrap_reference instructions=26
+  wrap_specialized instructions=50
+  wrap_selected instructions=26
+pack_header_probe a55 def0 object function sizes/instructions:
+0000000000000000 0000000000000060 t wrap_reference
+0000000000000000 0000000000000060 t wrap_selected
+0000000000000060 00000000000000b8 t wrap_specialized
+  wrap_reference instructions=24
+  wrap_specialized instructions=46
+  wrap_selected instructions=24
+pack_header_probe os def0 object function sizes/instructions:
+0000000000000000 0000000000000088 t wrap_reference
+0000000000000000 0000000000000088 t wrap_selected
+0000000000000088 00000000000000fc t wrap_specialized
+  wrap_reference instructions=34
+  wrap_specialized instructions=63
+  wrap_selected instructions=34
+pack_header_probe base def1 object function sizes/instructions:
+0000000000000000 0000000000000068 t wrap_reference
+0000000000000068 00000000000000c8 t wrap_selected
+0000000000000068 00000000000000c8 t wrap_specialized
+  wrap_reference instructions=26
+  wrap_specialized instructions=50
+  wrap_selected instructions=50
+pack_header_probe a55 def1 object function sizes/instructions:
+0000000000000000 0000000000000060 t wrap_reference
+0000000000000060 00000000000000b8 t wrap_selected
+0000000000000060 00000000000000b8 t wrap_specialized
+  wrap_reference instructions=24
+  wrap_specialized instructions=46
+  wrap_selected instructions=46
+pack_header_probe os def1 object function sizes/instructions:
+0000000000000000 0000000000000088 t wrap_reference
+0000000000000088 00000000000000fc t wrap_selected
+0000000000000088 00000000000000fc t wrap_specialized
+  wrap_reference instructions=34
+  wrap_specialized instructions=63
+  wrap_selected instructions=63

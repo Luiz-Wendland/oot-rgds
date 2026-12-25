@@ -1,0 +1,5 @@
+# Start on the ledge near the falls and sweep across the basin.
+201 92 0 0 44
+293 100 0 42 30
+393 100 0 -36 34
+493 108 0 24 42

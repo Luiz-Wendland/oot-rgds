@@ -9,7 +9,10 @@ import warnings
 import zipfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
-from audit_package import check_package_tree, check_zip_members, expected_members, MAX_RUNTIME_BYTES
+from audit_package import (
+    audit_dir, check_package_tree, check_runtime_permissions, check_zip_members,
+    expected_members, MAX_RUNTIME_BYTES,
+)
 
 
 def reject(fn, label):
@@ -34,6 +37,17 @@ with tempfile.TemporaryDirectory(prefix="rgds-package-boundary-") as tmp:
     assert set(check_package_tree(root)) == {
         Path(f).name for f in sources if "/prep/" in f
     }
+    launcher = root / "Ocarina of Time.sh"
+    game = root / "oot-rgds-plus/game.elf"
+    launcher.chmod(0o755)
+    game.chmod(0o755)
+    check_runtime_permissions(root)
+    for path, other in ((launcher, game), (game, launcher)):
+        path.chmod(0o644)
+        reject(lambda: audit_dir(root), f"non-executable {path.name}")
+        other.chmod(0o755)
+        path.chmod(0o755)
+        check_runtime_permissions(root)
     for name in ("private.dat", "oot-rgds-plus/extra.txt",
                  "oot-rgds-plus/prep/extra.py"):
         p = root / name

@@ -66,7 +66,10 @@ def release_panel_policy(marker=Path("/run/banana/panel-off"),classdir=Path("/sy
             data=f.read(257)
     except FileNotFoundError:
         return "no-marker"
-    match=re.fullmatch(rb"/sys/class/backlight/([A-Za-z0-9._-]+)\n",data)
+    # v0.6.0 and v0.7.0 write one line; dae0cb4a adds the optional
+    # connector after v0.7.0. Match the C limits (255 bytes total,
+    # 62 connector bytes); the first line alone selects the backlight.
+    match=re.fullmatch(rb"/sys/class/backlight/([A-Za-z0-9._-]+)\n(?:([A-Za-z0-9._-]{1,62})\n)?",data)
     if len(data)>255 or not match or match[1] in (b".",b".."):
         raise ValueError("invalid BananaOS panel-off marker")
     name=match[1].decode("ascii")
@@ -87,6 +90,15 @@ def release_panel_policy(marker=Path("/run/banana/panel-off"),classdir=Path("/sy
     except OSError as exc:
         print(f"[prep-ui] backlight readback unavailable: {exc}",file=sys.stderr,flush=True)
     return name
+
+
+def protect_zero_copy():
+    """The BananaOS SDL treats even READBACK=0 as a forced fallback."""
+    if os.environ.get("RGDS_DIAG_READBACK")=="1":
+        os.environ["SDL_BANANA_READBACK"]="1"
+        print("[prep-ui] explicit diagnostic readback override",file=sys.stderr,flush=True)
+    elif os.environ.pop("SDL_BANANA_READBACK",None) is not None:
+        print("[prep-ui] clearing inherited SDL_BANANA_READBACK",file=sys.stderr,flush=True)
 
 
 def lower_panel_visible(dt=Path("/proc/device-tree"),
@@ -268,10 +280,10 @@ def decode_action(event,window,drawable,rect):
         if event[13]:return None  # repeated key
         sym=struct.unpack_from("=i",event,20)[0]
         return "retry" if sym in (13,32) else "exit" if sym in (27,8) else None
-    if kind==0x651:
+    if kind==0x651 and event[13]==1:
         button=event[12]
         return "retry" if button==0 else "exit" if button in (1,6) else None
-    if kind==0x401 and event[16]==1:
+    if kind==0x401 and event[16]==1 and event[17]==1:
         x,y=struct.unpack_from("=ii",event,20)
         ww,wh=window
         dw,dh=drawable
@@ -325,9 +337,11 @@ class StatusScreen:
                 # must not accidentally suppress physical setup output.
                 if os.environ.pop("EGL_PLATFORM",None) is not None:
                     print("[prep-ui] clearing inherited EGL_PLATFORM",file=sys.stderr,flush=True)
+                protect_zero_copy()
                 os.environ["SDL_VIDEODRIVER"]="offscreen"
                 os.environ["SDL_BANANA_PANELS"]="stack"
-                os.environ.setdefault("SDL_BANANA_TRACE","1")
+                if os.environ.get("RGDS_DIAG_TRACE")=="1":
+                    os.environ["SDL_BANANA_TRACE"]="1"
             self.sdl=C.CDLL("libSDL2-2.0.so.0")
             self.gl=C.CDLL("libGLESv2.so.2")
             P,I,U=C.c_void_p,C.c_int,C.c_uint
@@ -347,6 +361,11 @@ class StatusScreen:
             for name,(ret,args) in sig.items():bind(self.sdl,name,ret,args)
             self.sdl.SDL_SetHint(b"SDL_TOUCH_MOUSE_EVENTS",b"0")
             self.sdl.SDL_SetHint(b"SDL_MOUSE_TOUCH_EVENTS",b"0")
+            # BananaOS 0.8.1 SDL 0004 gives the offscreen window mouse focus but
+            # not keyboard focus; allow background joystick events before init
+            # so gamepad-driven UI/retry stays responsive (honor explicit env).
+            if not os.environ.get("SDL_JOYSTICK_ALLOW_BACKGROUND_EVENTS"):
+                self.sdl.SDL_SetHint(b"SDL_JOYSTICK_ALLOW_BACKGROUND_EVENTS",b"1")
             if self.sdl.SDL_Init(0x6020)<0:raise RuntimeError("SDL_Init failed: "+self.sdl.SDL_GetError().decode(errors="replace"))
             mode=DisplayMode()
             w,h=(640,480)

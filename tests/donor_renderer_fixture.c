@@ -12,8 +12,9 @@
 #include "native_texture_order.h"
 #include <PR/gbi.h>
 #include "ultra64/gs2dex.h"
-#include "gfx_pc.h"
+#include "native_frame_record.h"
 #include "gfx_rgds_gles.h"
+#include "rgds_batch_census_log.h"
 #include "banana_platform.h"
 #include "rgds_settings.h"
 #include "port_minimap.h"
@@ -1142,7 +1143,22 @@ static void test_room_background(void){
     ((uint8_t*)bad_room)[4^7]=0;((uint8_t*)bad_room)[5^7]=1;
     require(PortJpeg_DecodeRoomImageInPlace(bad_room)<0,"reject malformed segment length");
     require(((uint8_t*)bad_room)[0^7]==255&&((uint8_t*)bad_room)[1^7]==216,"failed JPEG does not overwrite source");
-    require(PortJpeg_DecodeRoomImageInPlace(room_image)==1,"decode actual donor baseline JPEG");
+    /* Interrupt the scan after multiple MCUs have been decoded. */
+    size_t scan=2;
+    while(scan+4<n && jpg[scan+1]!=0xda)
+        scan+=2+256u*jpg[scan+2]+jpg[scan+3];
+    require(scan+4<n,"locate room scan");
+    scan+=2+256u*jpg[scan+2]+jpg[scan+3];
+    require(scan+16<n,"room entropy stream");
+    size_t cut=(scan+n)/2;
+    memcpy(bad_room,room_image,sizeof room_image);
+    ((uint8_t*)bad_room)[cut^7]=255;
+    ((uint8_t*)bad_room)[(cut+1)^7]=217;
+    require(PortJpeg_DecodeRoomImageInPlace(bad_room)<0,"reject premature end of scan");
+    ((uint8_t*)bad_room)[cut^7]=jpg[cut];
+    ((uint8_t*)bad_room)[(cut+1)^7]=jpg[cut+1];
+    require(!memcmp(bad_room,room_image,sizeof room_image),"partial decode leaves all guest bytes intact");
+    require(PortJpeg_DecodeRoomImageInPlace(room_image)==1,"decode native room baseline JPEG");
     require(PortJpeg_DecodeRoomImageInPlace(room_image)==0,"second visit does not decode RGBA5551");
     require(sizeof(room_bg)==40&&offsetof(uObjBg_t,imagePtr)==16,"S2DEX descriptor ABI");
     memset(&room_bg,0,sizeof room_bg);
@@ -1434,7 +1450,7 @@ static void test_cpu_depth_last(void){
     uint16_t near=PortZBuf_Read(160,60),far=PortZBuf_Read(160,180);
     require(near>=0x0ff4&&near<=0x0ffc&&far==0xfffc,"native depth orientation and N64 z encoding");
     require(PortZBuf_Read(160,60)==near&&rgds_gles_stats().depth_readbacks==reads+1,"one snapshot shared by all canonical queries");
-    puts("PASS: actual donor CPU depth reader from GLES canonical D24 target; no intermediate snapshots");
+    puts("PASS: native CPU depth reader from GLES canonical D24 target; no intermediate snapshots");
 }
 
 /* Same palette bytes, same CI source and same tile state. Only TLUT
@@ -1504,7 +1520,9 @@ static Gfx palette_collisions[]={
     gsDPLoadTLUT_pal256(0x09000000),COLLISION_RECT(96),
     gsSPEndDisplayList()
 };
-static unsigned expand_collision5(unsigned v){return (v*255+15)/31;}
+/* FID-05: match the production CI decoder's standard 5->8 bit replication
+ * oracle (port/rgds_texture_key.h) instead of a separate rounding formula. */
+static unsigned expand_collision5(unsigned v){return (v<<3)|(v>>2);}
 static void check_palette_collisions(void){
     for(unsigned k=0;k<6;k++){
         uint16_t c=collision_colors[k%3==1][0];
@@ -2768,6 +2786,24 @@ int main(void){
     test_dither();
     test_cache_churn();
     test_cpu_depth_last();
+    const char *census_env=getenv("RGDS_P6_BATCH_CENSUS");
+    struct RgdsBatchCensus census={0},zero={0};
+    int enabled=rgds_gles_batch_census(&census);
+    require(enabled==(census_env&&strcmp(census_env,"1")==0),"batch census explicit opt-in");
+    if(enabled){
+        struct RgdsRenderStats stats=rgds_gles_stats();
+        uint64_t input=0,triangles=0,sealed=rgds_batch_total(census.sealed.batches);
+        for(unsigned i=0;i<RGDS_BATCH_INPUT_CLASSES;i++){
+            input+=rgds_batch_total(census.input[i].batches);
+            triangles+=rgds_batch_total(census.input[i].triangles);
+        }
+        require(census.records==stats.replay_records&&census.records>0&&
+            census.vertex_bytes==stats.replay_upload_bytes&&census.vertex_bytes==triangles*240&&
+            triangles==rgds_batch_total(census.sealed.triangles)&&
+            census.records<=census.target_runs&&census.target_runs<=census.program_runs&&
+            census.program_runs<=sealed&&sealed<=input,"sealed batch census partition");
+        rgds_batch_census_log(stderr,"p6-fixture-batch-census",0,&census,&zero);
+    }
     rgds_platform_close();
     puts("PASS: pinned donor F3DEX2 gfx_run -> SDL/GLES, RGB fills, scissor, signed Mtx and segmented Vtx triangle, three distinct drawn frames; donor interpolation of matrix and skinned positions, one walk and one upload for three poses");
     return 0;

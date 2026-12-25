@@ -230,11 +230,13 @@ def main():
             make += ["SDL_CFLAGS=-I"+str(sdl/"SDL2")+" -I"+str(sdl/"aarch64-linux-gnu")+" -I"+str(sdl)]
         sources = subprocess.check_output(make+["native-game-census"], text=True).splitlines()
         flags = subprocess.check_output(make+["native-game-flags"], text=True).splitlines()
+        from native_build_contract import GAME_LOCAL
+        local_sources = {"native/" + name + ".c" for name in GAME_LOCAL}
         sources = [s for s in sources if s]
         flags = [s for s in flags if s]
         if not sources or len(sources) != len(set(sources)) or not all(
                 s.endswith(".c") and not Path(s).is_absolute() and
-                (donor/s).is_file() for s in sources):
+                (ROOT/"port"/Path(s).name if s in local_sources else donor/s).is_file() for s in sources):
             raise SystemExit("invalid native game source census")
         if "-DPORT_RGDS_REPACKED_ASSETS" not in flags or "-DPORT_RGDS_NATIVE" not in flags:
             raise SystemExit("missing native second-pass flags")
@@ -256,7 +258,11 @@ def main():
                     (ROOT/"port"/Path(s).name if s.startswith("native/") else donor/s).is_file()
                     for s in hosts):
                 raise SystemExit("invalid hosted source census")
-        jobs = [(s, flags, False) for s in sources] + [(s, host_flags, True) for s in hosts]
+        selected = set(subprocess.check_output(make+["native-donor-paths"],text=True).splitlines())
+        donor_flags = flags + ["-include", str(ROOT/"port/native_donor_paths.h")]
+        bindings = dict(line.split("\t",1) for line in subprocess.check_output(
+            make+["native-service-bindings"],text=True).splitlines())
+        jobs = [(s, (donor_flags if s in selected else flags) + bindings.get(s, "").split(), False) for s in sources] + [(s, host_flags, True) for s in hosts]
         print(f"ROM-free census: {len(sources)} game/port TUs, {len(hosts)} hosted TUs, {a.jobs} workers", flush=True)
         results = []
         with ThreadPoolExecutor(max_workers=a.jobs) as pool:

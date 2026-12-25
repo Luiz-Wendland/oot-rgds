@@ -1,47 +1,81 @@
-# Installation — Ocarina of Time RG DS Plus
+# Installation — Ocarina of Time RG DS
 
-Technical review candidate for Anbernic RG DS Plus on BananaOS (AArch64,
-0.6.0 SDK; earlier builds played on 0.6.0.1). No ROM or prepared cache included.
-Not a compatibility guarantee for other devices/firmware. Python 3 and the
-firmware SDL2/GLES libraries are required; no kernel changes are needed.
+The same BananaOS Ports package supports the Anbernic RG DS Plus and original
+RG DS experimentally. It contains no ROM or prepared game assets. Provide your
+own matching USA 1.0 N64 ROM. This candidate was built with the BananaOS 0.6.0
+SDK; earlier builds were played on the Plus with BananaOS 0.6.0.1. Neither fact
+certifies this exact candidate or every firmware/model combination.
 
-## Install or update
+## Install or update safely
 
-1. Close the game. Back up the existing oot-rgds-plus directory, especially
-   the ROM, oot-rgds-native/config, oot-rgds-native/saves and the active
-   oot-rgds-native/oot-native.sram (including backups), if present.
-2. If downloading a GitHub Actions artifact, extract its outer archive,
-   then the inner oot-rgds-plus-p2-candidate.zip into the BananaOS Ports
-   directory. Keep the supplied Ocarina of Time.sh and oot-rgds-plus/
-   together. Overwrite only supplied package members; do not delete the
-   existing data tree or mix the ELF and recipe from different builds.
-3. Place your own matching USA 1.0 N64 ROM, named baserom.z64, alongside
-   game.elf inside oot-rgds-plus/. The first launch verifies and prepares
-   assets locally. Keep the device powered during preparation.
-4. Use Ocarina of Time in Ports. An unchanged valid cache skips rebuilding;
-   an updated runtime can legitimately require a new verified cache.
-   Do not delete your saves or settings to repair the cache.
+Download a release package from
+[GitHub Releases](https://github.com/Luiz-Wendland/oot-rgds/releases/latest),
+or use the specifically identified Actions candidate only for its intended
+review/testing.
 
-## Play and settings
+1. Exit the game normally. Before installing or updating, make an independent
+   backup of the whole existing `oot-rgds-plus/` folder to other storage,
+   including your ROM and all of `oot-rgds-native/`.
+2. For a GitHub Actions candidate, extract the outer artifact archive, then
+   extract `oot-rgds-plus-p2-candidate.zip` into the BananaOS Ports directory.
+   Keep the supplied `Ocarina of Time.sh` beside `oot-rgds-plus/`. When
+   updating, overwrite supplied package files, but do not delete the existing
+   `oot-rgds-native/` data directory. Keep `game.elf` and `recipe.json` from
+   one package together.
+3. Place your own `baserom.z64` beside `game.elf` in `oot-rgds-plus/`. Keep the
+   device powered during first-run verification/preparation. A valid cache may
+   be reused; a runtime update may require verification or reconstruction.
+   Do not delete saves or settings to repair/rebuild the cache.
+4. The supplied launcher has input tracing off by default. If an earlier
+   diagnostic left an empty `.rgds-input-trace` file in `oot-rgds-plus/`,
+   remove that file to restore the default. `RGDS_INPUT_TRACE=1` in the
+   launch environment also explicitly enables tracing.
 
-F2 + Start opens settings. L/R changes tabs, D-pad navigates, A edits,
-B goes back/cancels, Start applies. F1 + Start exits normally.
-Original: 320x240/20 target. Recommended: 320x240/60 target.
-My setup: your last applied non-factory image settings. No preset resets
-volume, controls or gameplay preferences. The higher resolutions are
-optional, and presentation targets are not guaranteed physical FPS.
+Persistent data is inside the package directory, **not** in a separate
+`oot-rgds-native` sibling:
 
-Save normally in the game, then exit before removing the SD card.
-Do not run two instances against the same data directory. No save states
-or autosave in the normal package.
+```text
+oot-rgds-plus/
+  baserom.z64
+  game.elf
+  recipe.json
+  oot-rgds-native/
+    config/options.txt
+    oot-native.sram
+    saves/oot-native.sram
+    saves/oot-native.sram.bak.1
+    cache/
+    logs/
+```
 
-## Troubleshooting and final acceptance
+The canonical game save is `oot-rgds-native/saves/oot-native.sram`; the active
+SRAM image is `oot-rgds-native/oot-native.sram`. On preparation, changed SRAM
+is synchronized and up to three previous canonical images are rotated in
+`saves/` as `.bak.1`–`.bak.3`. Keep these files, but also keep your own
+independent backup. Settings are in `config/options.txt`; generated cache and
+logs are safe to recreate/rotate, but should not be confused with save data.
+Use the game's normal save and exit before removing the SD card; do not run two
+instances against the same data directory.
 
-Check oot-rgds-plus/oot-rgds-native/logs/launch.log for a failed launch.
-Record the firmware version, build identity and resolution. Do not upload
-the ROM, cache, full game data directory or saves. Share only necessary
-logs after checking them for personal paths.
-Verify cold/warm start, lower touch, menu and personal-preset recall,
-one explicit save/reload and lid close/open. Report any regression.
-The exact device test and redistribution review are separate from CI.
-See THIRD_PARTY_NOTICES.md for credits and licensing limitations.
+There are no save-state slots in the normal package. The optional
+safe-point autosave is disabled in the normal package; builds that enable it
+show the in-game **SAVED** notice only after durable file and directory sync.
+This is separate from the launcher's SRAM synchronization and rotating copies.
+
+## Model-specific limits
+
+The RG DS Plus has two 1024×768 panels; the original RG DS has two 640×480
+panels. Combined stacked drawable sizes are 1024×1536 and 640×960,
+respectively. The package folder name remains `oot-rgds-plus/` on both.
+
+Earlier physical evidence covers the Plus on BananaOS 0.6.0.1 with earlier
+builds, not certification of this exact candidate. The original RG DS has
+early gameplay reports for a modified older build, not equivalent validation
+of this package. CI/build results do not prove physical operation on either
+unit. Do not treat presentation targets as guaranteed panel FPS.
+
+For launch errors, check `oot-rgds-native/logs/launch.log` under the installed
+`oot-rgds-plus/`. Share only necessary, reviewed log excerpts; never upload the
+ROM, saves, cache, or complete data directory. See `THIRD_PARTY_NOTICES.md`
+for credits and licensing limitations. See the project Controls guide for
+input instructions.

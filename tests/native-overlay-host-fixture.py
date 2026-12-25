@@ -149,7 +149,7 @@ int main(int argc,char** argv){
     run([cc, "-std=c11", "-O2", "-Wall", "-Wextra", "-Werror", "-fno-pie", "-no-pie",
          f"-DBASE={BASE}u", f"-DPAGE={PAGE}u", "-I", ROOT / "port",
          "-Wl,--defsym=__rgds_external_boot=gRgdsExternalBootTrust",
-         "fixture.c", "src/overlay_statics.c", ROOT / "port/native_external_boot.c",
+         "fixture.c", "src/overlay_statics.c", ROOT / "port/native_external_boot.c", ROOT / "port/native_external_auth.c", ROOT / "port/native_external_file.c",
          ROOT / "port/native_external_load.c", "-o", "unsealed"], temp)
     run([objcopy, "--update-section", ".rgds_boot_trust=trust",
          "--update-section", ".rgds_overlay_restore=restore",

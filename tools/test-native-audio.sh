@@ -106,9 +106,11 @@ cat >"$tmp/include/assets/audio/soundfont_table.h" <<'EOF'
 DEFINE_SOUNDFONT(Soundfont_0, MEDIUM_CART, CACHE_LOAD_PERMANENT, 1, 2, 3, 4, 5)
 EOF
 cc=aarch64-linux-gnu-gcc
+source "$repo/tools/native-donor-options.sh"
 inc="$("$cc" -print-file-name=include)"
 flags=(-std=gnu90 -O2 -fno-pie -fno-builtin -funsigned-char -fno-toplevel-reorder
-    -nostdinc -isystem "$inc" -I"$tmp/include" -I"$donor/port/include" -I"$donor/port/src/gfx"
+    -nostdinc -isystem "$inc" -include "$repo/port/native_platform_abi.h"
+    -I"$repo/port/abi" -I"$repo/port/abi/freestanding" -I"$tmp/include" -I"$donor/port/include" -I"$donor/port/src/gfx"
     -I"$donor/include" -I"$donor/include/libc" -I"$donor/include/audio" -I"$donor/src" -I"$repo/port"
     -DPORT_RGDS_NATIVE -D_LANGUAGE_C -DF3DEX_GBI_2
     -DCOMPILER_GCC -DNON_MATCHING -DAVOID_UB -DPLATFORM_N64=1 -DPLATFORM_GC=0
@@ -116,7 +118,7 @@ flags=(-std=gnu90 -O2 -fno-pie -fno-builtin -funsigned-char -fno-toplevel-reorde
     -DLIBULTRA_VERSION=LIBULTRA_VERSION_I -DLIBULTRA_PATCH=1 -DDEBUG_FEATURES=0
     -D_MIPS_SZINT=32 -D_MIPS_SZLONG=64 -D_MIPS_SZPTR=64)
 for table in samplebank sequence soundfont; do
-    "$cc" "${flags[@]}" -c "$donor/src/audio/tables/${table}_table.c" -o "$tmp/$table.o"
+    "$cc" "${flags[@]}" -c "$repo/port/native_${table}_table.c" -o "$tmp/$table.o"
 done
 # Inspect actual compiled table objects, not a mock C layout.
 PYTHONPATH="$repo/tools" python3 - "$tmp" <<'PY'
@@ -146,12 +148,20 @@ PY
 
 # The scalar receive bug is independent of ROM extraction. Compile the actual
 # patched donor functions and exercise their word decoding under AArch64 QEMU.
-if grep -E 'osRecvMesg.*\(OSMesg\*\)&(sp4C|sp1C|specId|preloadIndex|sp20)' \
-    "$donor/src/audio/internal/thread.c" "$donor/src/audio/internal/load.c"; then
-    echo 'unsafe scalar queue receive remains' >&2; exit 1
+if grep -E 'osRecvMesg.*\(OSMesg\*\)&(preloadIndex|sp20)' "$donor/src/audio/internal/load.c"; then
+    echo 'unsafe load scalar queue receive remains' >&2; exit 1
 fi
+donor_options src/audio/internal/thread.c
+[[ " ${extra[*]} " == *" -include $repo/port/native_audio_thread.h "* ]] || {
+    echo 'missing native audio thread binding' >&2; exit 1;
+}
+"$cc" "${flags[@]}" -ffunction-sections -fdata-sections \
+    -c "$repo/port/native_soundfont.c" -o "$tmp/soundfont.o"
+"$cc" "${flags[@]}" -ffunction-sections -fdata-sections \
+    -c "$repo/port/native_audio.c" -o "$tmp/native_audio.o"
 for src in thread load; do
-    "$cc" "${flags[@]}" -ffunction-sections -fdata-sections \
+    donor_options "src/audio/internal/$src.c"
+    "$cc" "${flags[@]}" "${extra[@]}" -ffunction-sections -fdata-sections \
         -c "$donor/src/audio/internal/$src.c" -o "$tmp/$src.o"
 done
 "$cc" "${flags[@]}" -ffunction-sections -fdata-sections \
@@ -160,9 +170,15 @@ for src in font64 font64_cache; do
     "$cc" -std=c11 -O2 -Wall -Wextra -Werror -ffunction-sections -fdata-sections \
         -c "$repo/port/$src.c" -o "$tmp/$src.o"
 done
-"${cc}" -static -no-pie -Wl,--gc-sections "$tmp/queues.o" "$tmp/thread.o" "$tmp/load.o" "$tmp/font64.o" "$tmp/font64_cache.o" -o "$tmp/queues"
+donor_options src/audio/internal/thread.c
+"$cc" "${flags[@]}" "${extra[@]}" -c "$repo/tests/native-audio-receive.c" -o "$tmp/receive.o"
+"${cc}" -static -no-pie -Wl,--gc-sections "$tmp/receive.o" "$tmp/queues.o" "$tmp/thread.o" "$tmp/load.o" "$tmp/native_audio.o" "$tmp/soundfont.o" "$tmp/font64.o" "$tmp/font64_cache.o" -o "$tmp/queues"
 qemu-aarch64 "$tmp/queues"
-echo 'PASS: donor ARM64 scalar audio queue messages'
+status=0
+qemu-aarch64 "$tmp/queues" missing >"$tmp/frame.log" 2>&1 || status=$?
+test "$status" -ge 128
+grep -Fq '[native-audio] FRAME vrom=00000000 size=00000002:' "$tmp/frame.log"
+echo 'PASS: donor ARM64 scalar and pointer queue messages and missing frame fault'
 
 # Decode synthetic N64 data with the reused bounded decoder, then compile its
 # exact native layouts against the pinned donor headers.
@@ -176,15 +192,23 @@ done
 echo 'PASS: donor LP64 soundfont graph layout and native envelopes'
 
 # Compile the other actual audio units affected by native graph/cache changes.
-for src in heap effects playback; do
-    "$cc" "${flags[@]}" -ffunction-sections -fdata-sections \
+for src in heap effects playback seqplayer; do
+    donor_options "src/audio/internal/$src.c"
+    if [[ "$src" == seqplayer ]]; then extra+=(-DMML_VERSION=MML_VERSION_OOT); fi
+    "$cc" "${flags[@]}" "${extra[@]}" -ffunction-sections -fdata-sections \
         -c "$donor/src/audio/internal/$src.c" -o "$tmp/$src.o"
 done
-"$cc" "${flags[@]}" -c "$donor/src/buffers/audio_heap.c" -o "$tmp/audio_heap.o"
+aarch64-linux-gnu-nm -u "$tmp/playback.o" | grep -w rgds_audio_envelope
+aarch64-linux-gnu-nm -u "$tmp/seqplayer.o" | grep -w rgds_audio_mix_player
+"$cc" "${flags[@]}" -c "$repo/tests/native-envelope.c" -o "$tmp/envelope.o"
+"$cc" -static -no-pie -Wl,--gc-sections "$tmp/envelope.o" "$tmp/native_audio.o" "$tmp/effects.o" -o "$tmp/envelope"
+qemu-aarch64 "$tmp/envelope"
+echo 'PASS: aliased sequence ADSR, jump bounds, cycle rejection and native envelope'
+"$cc" "${flags[@]}" -c "$repo/port/native_audio_heap.c" -o "$tmp/audio_heap.o"
 "$cc" "${flags[@]}" -ffunction-sections -fdata-sections \
     -c "$repo/tests/native-font64-runtime.c" -o "$tmp/font-runtime.o"
 "$cc" -static -no-pie -Wl,--gc-sections,-Ttext-segment=0x20000000 \
-    "$tmp/font-runtime.o" "$tmp/load.o" "$tmp/font64.o" "$tmp/font64_cache.o" -o "$tmp/font-runtime"
+    "$tmp/font-runtime.o" "$tmp/load.o" "$tmp/native_audio.o" "$tmp/soundfont.o" "$tmp/font64.o" "$tmp/font64_cache.o" -o "$tmp/font-runtime"
 qemu-aarch64 "$tmp/font-runtime"
 echo 'PASS: actual donor soundfont relocation, native bitfields, preload cancellation and cache reuse'
 
@@ -195,7 +219,7 @@ ulimit -c 0
 "$cc" "${flags[@]}" -ffunction-sections -fdata-sections \
     -c "$repo/tests/native-audio-dma.c" -o "$tmp/dma-test.o"
 "$cc" -static -no-pie -Wl,--gc-sections,-Ttext-segment=0x20000000 \
-    "$tmp/dma-test.o" "$tmp/load.o" "$tmp/font64.o" "$tmp/font64_cache.o" -o "$tmp/dma-test"
+    "$tmp/dma-test.o" "$tmp/load.o" "$tmp/native_audio.o" "$tmp/soundfont.o" "$tmp/font64.o" "$tmp/font64_cache.o" -o "$tmp/dma-test"
 qemu-aarch64 "$tmp/dma-test"
 for mode in rejected missing full; do
     if qemu-aarch64 "$tmp/dma-test" "$mode" >"$tmp/dma-fault.log" 2>&1; then
@@ -204,18 +228,22 @@ for mode in rejected missing full; do
     grep -F '[native-audio]' "$tmp/dma-fault.log"
 done
 "$cc" "${flags[@]}" -DPORT_RGDS_REPACKED_ASSETS \
-    -c "$donor/port/src/dma_shim.c" -o "$tmp/dma-shim.o"
+    -I"$repo/port" -c "$repo/port/native_dma.c" -o "$tmp/dma-shim.o"
 echo 'PASS: actual donor audio DMA admission, saturation, completion and error propagation'
 
 # Native boot helpers used by banana_main and banana_game_loop are real
 # donor definitions, not unresolved 3DS-only declarations.
 for src in general session_init session_config; do
-    "$cc" "${flags[@]}" -DMML_VERSION=MML_VERSION_OOT -ffunction-sections -fdata-sections \
+    donor_options "src/audio/game/$src.c"
+    "$cc" "${flags[@]}" "${extra[@]}" -DMML_VERSION=MML_VERSION_OOT -ffunction-sections -fdata-sections \
         -c "$donor/src/audio/game/$src.c" -o "$tmp/$src.o"
 done
 aarch64-linux-gnu-nm -g --defined-only "$tmp/general.o" >"$tmp/audio-game-symbols.txt"
 for sym in Audio_Init Audio_InitSound Audio_PortEnsureNullChannels Audio_PortInitTables; do
-    grep -E " [Tt] $sym$" "$tmp/audio-game-symbols.txt"
+    grep -E " [Tt] $sym$" "$tmp/audio-game-symbols.txt" || {
+        echo "Missing native audio boot symbol: $sym" >&2
+        exit 1
+    }
 done
 echo 'PASS: actual donor audio boot helpers and session configuration in native build'
 

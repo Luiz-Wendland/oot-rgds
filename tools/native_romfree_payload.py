@@ -28,7 +28,7 @@ from native_asset_pack import generate
 IDENT = r"[A-Za-z_][A-Za-z0-9_]*"
 CTYPE = rf"(?:const[ \t]+)?(?:struct[ \t]+)?{IDENT}(?:[ \t]+const)?(?:[ \t]*\*+[ \t]*(?:const[ \t]*)?)*"
 DECL = rf"(?P<local>static\s+)?(?P<type>{CTYPE})(?:\s+|(?<=\*))(?P<name>{IDENT})\s*(?P<bound>\[[^\[\]{{}};#]*\])?"
-MARKED = re.compile(rf"(?m)^[ \t]*{DECL}\s+RGDS_ROM_PAYLOAD\s*=\s*\{{\s*#include\s+\"(?P<include>assets/[A-Za-z0-9_./+-]+\.inc\.c)\"\s*\}}\s*;")
+MARKED = re.compile(rf"(?m)^[ \t]*{DECL}\s*=\s*\{{\s*#include\s+\"(?P<include>assets/[A-Za-z0-9_./+-]+\.inc\.c)\"\s*\}}\s*;")
 OVERLAY = re.compile(r'(?m)^[ \t]*#include "((?:assets/overlays/ovl_[A-Za-z0-9_]+/)(?:ovl_[A-Za-z0-9_]+)\.c)"')
 INC = re.compile(r'(?m)^[ \t]*#include[ \t]+"([^"\r\n]+)"[ \t]*$')
 SOURCE = re.compile(r"(?:src/code|src/overlays(?:/[A-Za-z0-9_]+)+)/[A-Za-z0-9_]+\.c")
@@ -61,10 +61,17 @@ def row_for(m, path, ordinal):
 
 def marked(text,path):
     matches=list(MARKED.finditer(text))
-    occurrences=len(re.findall(r"\bRGDS_ROM_PAYLOAD\s*=",text))
+    occurrences=len(re.findall(r'(?m)^[ \t]*#include\s+"assets/[^"\n]+\.inc\.c"',text))
     if len(matches)!=occurrences:
         raise ValueError("unclassified marked initializer in "+path)
     return [(m.start(),m.end(),row_for(m,path,i)) for i,m in enumerate(matches)]
+
+
+def private_sections(text):
+    """Place embedded asset definitions in the private ELF's counted section."""
+    def place(m):
+        return f'__attribute__((section("{INLINE}"))) ' + m[0]
+    return MARKED.sub(place,text)
 
 
 def generated(text,path):
@@ -299,7 +306,7 @@ def export_reference(donor,native_root,cc,layout_contract,jobs):
                 tmp=Path(d)
                 raw,fixed,obj=[tmp/n for n in ("raw.i","fixed.i","unit.o")]
                 try:
-                    path.write_text(instrument(text,marked_rows))
+                    path.write_text(private_sections(instrument(text,marked_rows)))
                     for inc in incs:
                         (base/inc).write_text(instrument(overlays[inc][0],overlays[inc][2]))
                     subprocess.run([cc,*flags,"-DPORT_RGDS_STATIC_FIXUPS","-E","-P",name,"-o",str(raw)],
@@ -521,6 +528,8 @@ def materialize(data,donor,sources_out,includes_out):
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     sub=p.add_subparsers(dest="mode",required=True)
+    private=sub.add_parser("private-sections")
+    private.add_argument("source",type=Path)
     e=sub.add_parser("export-reference")
     e.add_argument("--native-root",type=Path,required=True)
     e.add_argument("--cc",required=True)
@@ -534,7 +543,11 @@ def main():
     for s in (e,m):s.add_argument("--donor",type=Path,required=True)
     a=p.parse_args()
     try:
-        if a.mode=="export-reference":
+        if a.mode=="private-sections":
+            text=a.source.read_text()
+            marked(text,str(a.source))
+            print(private_sections(text),end="")
+        elif a.mode=="export-reference":
             if not 1<=a.jobs<=8:raise ValueError("invalid probe concurrency")
             data=export_reference(a.donor.resolve(),a.native_root.resolve(),a.cc,a.layout,a.jobs)
             with a.out.open("x") as f:json.dump(data,f,sort_keys=True,separators=(",",":"));f.write("\n")

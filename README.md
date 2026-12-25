@@ -70,7 +70,9 @@ First launch, gameplay and settings were tested on the **RG DS Plus with Banana 
 
 The 60 FPS option is an interpolation target, not a locked frame rate. Earlier physical-device benchmarks recorded about 59 host swaps/s at 320×240; Zora's Domain dropped to 39.82 at 640×480 and 18.76 at 1024×768. Higher resolutions are substantially more demanding. These measurements are from earlier builds and are not independent measurements of panel FPS or a certification of v1.0.0.
 
-Start with 320×240 and adjust the resolution and target to your preference. [Full performance results](docs/performance.md).
+**Experimental candidate in this checkout — not the published release ZIP:** the default profile is Balanced (480×360, 60 FPS presentation target). The other image-only presets are Performance (320×240/60), Quality (640×480/30), and Original (320×240/20); presets do not change controls, audio, or gameplay preferences. F2 + Start opens settings; Start applies staged changes. F1 + Start opens an exit confirmation.
+
+See the candidate’s [controls guide](docs/controls.md) for its current menu behavior. These candidate details do not describe the published release. [Historical performance results](docs/performance.md).
 
 ## Screenshots
 
@@ -85,6 +87,8 @@ Start with 320×240 and adjust the resolution and target to your preference. [Fu
 This was the result of several native ARM32 and ARM64 attempts, an ARM32/ARM64 GPU worker, RGDS64 and Dobra renderer experiments, and a separate Shipwright investigation. The integrated 3DS-derived native architecture was selected as the strongest engineering foundation for this device.
 
 [Development retrospective](docs/development/history/architecture.md) · [Historical evidence](docs/development/history/README.md) · [Build guide](docs/building.md) · [Release review](docs/release-review.md) · [Contributing](CONTRIBUTING.md)
+
+The experimental modular branch is documented in the [native architecture and maintainer guide](docs/development/native-monolith-guide.md). This branch's CI results are separate from physical compatibility and release claims above.
 
 ## Credits
 

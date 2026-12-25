@@ -1,0 +1,10 @@
+BananaOS 0.8.1 — SD card boot hotfix (#582)	Latest	v0.8.1	2026-12-18T15:38:11Z
+BananaOS 0.8.0		v0.8.0	2026-12-16T22:10:28Z
+BananaOS 0.7.0 (beta)	Pre-release	v0.7.0	2026-12-10T03:51:46Z
+BananaOS 0.6.0.1 (beta)	Pre-release	v0.6.0.1	2026-12-04T10:42:50Z
+BananaOS 0.6.0 (beta)	Pre-release	v0.6.0	2026-12-03T11:51:53Z
+BananaOS 0.5.3.6 (beta)	Pre-release	v0.5.3.6	2026-11-17T17:06:16Z
+BananaOS 0.5.3.4 (beta)	Pre-release	v0.5.3.4	2026-11-10T08:10:56Z
+BananaOS 0.5.2.2 (beta)	Pre-release	v0.5.2.2	2026-11-02T19:45:11Z
+BananaOS 0.5.0.1 (hotfix)	Pre-release	v0.5.0.1	2026-10-28T19:56:15Z
+BananaOS 0.5.0 (beta)	Pre-release	v0.5.0	2026-10-28T14:35:28Z
