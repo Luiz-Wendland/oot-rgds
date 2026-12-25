@@ -1,0 +1,308 @@
+{
+  "schema": 1,
+  "audit": "final_zip_audit",
+  "date": "2026-12-25",
+  "worktree": "/home/luiz/dev/oot-rgds-phase3/work/wt-finalverify",
+  "branch": "p3/finalverify",
+  "base_commit": "501cdf5c3cd3e0ab99edd2f1f0f11ed42d5a32a9",
+  "source_commit": "9f0ce0520948d056e16cdc16dbcf228f30b6c48d",
+  "scope": {
+    "offline_read_only": true,
+    "hardware": false,
+    "ssh": false,
+    "network": false,
+    "game_executed": false,
+    "dist_modified": false,
+    "only_reports_written": [
+      "reports/FINAL_ZIP_AUDIT.md",
+      "reports/evidence/final_zip_audit.json"
+    ]
+  },
+  "artifacts": {
+    "experimental_zip": {
+      "path": "/home/luiz/dev/oot-rgds-phase3/dist/oot-rgds-plus-1024-phase3-experimental.zip",
+      "bytes": 17114224,
+      "sha256": "6bc16bd352d3b567925ffd2196916d8c28579fbf82e5a208df3d3b35ce510dec",
+      "mode": "0600"
+    },
+    "runtime_fixed": {
+      "path": "/home/luiz/dev/oot-rgds-phase3/work/player-final-1/runtime.fixed",
+      "bytes": 58944728,
+      "sha256": "9a60dbd1f2c631335b161cab7430d7c6a007fe60836d5f5691d63f7e71615f54"
+    },
+    "link_report": {
+      "path": "/home/luiz/dev/oot-rgds-phase3/work/player-final-1/link-report.json",
+      "bytes": 751,
+      "sha256": "6474c71f64af592a46c3fe3aa22ef2cdf962e78078b23a45e1418b2e7cdcfabe",
+      "equals_build_log_copy": true
+    },
+    "package_report": {
+      "path": "/home/luiz/dev/oot-rgds-phase3/reports/evidence/final-package-report.json",
+      "bytes": 2571,
+      "sha256": "cff5a4134a6fdeef38046dc11ea379f2ab0471f80915087974a013c569148330"
+    },
+    "reference_zip": {
+      "path": "/home/luiz/dev/oot-rgds-phase3/dist/oot-rgds-plus-phase3-reference.zip",
+      "bytes": 16873512,
+      "sha256": "acfa94e5b127b30c662283dc22bd1b5c85e16a3274bd190d30a33991ddb918e4",
+      "matches_baseline_sha256sums": true
+    },
+    "reference_baseline_sha256sums_all_verified": true,
+    "game_elf_in_zip": {
+      "sha256": "99682f4613bf0404427d442f2b947054101fd57138e17cbec51176db6f11e4c5",
+      "bytes": 11207800
+    },
+    "recipe_json_in_zip": {
+      "sha256": "f61656b0bc124ecf46677f82f2dd6171546df494274393f09599a6b4df21374a",
+      "bytes": 5541780,
+      "format": 2,
+      "unresolved": [],
+      "ranges": 1179,
+      "runtime_sha256": "99682f4613bf0404427d442f2b947054101fd57138e17cbec51176db6f11e4c5",
+      "reference_contract_sha256": "95ee1f7a518d27f6bc7ecd4ffd1e7f34fca54b06539470d78f973462de853c7d"
+    }
+  },
+  "hash_binding": {
+    "report_zip_sha256_matches_zip": true,
+    "report_zip_bytes_matches_zip": true,
+    "report_elf_sha256_matches_zip_game_elf": true,
+    "report_and_audit_elf_sha256_equal": true,
+    "report_recipe_sha256_matches_zip_recipe": true,
+    "report_and_audit_recipe_sha256_equal": true,
+    "recipe_runtime_sha256_matches_zip_game_elf": true,
+    "report_link_report_sha256_matches_link_report": true,
+    "report_source_commit_equals_link_report_source_commit": true,
+    "runtime_fixed_sha256_matches_link_report_runtime_sha256": true,
+    "runtime_fixed_bytes_matches_link_report_runtime_bytes": true,
+    "reference_contract_sha256_matches_recipe_and_report": true
+  },
+  "commands": [
+    {
+      "command": "sha256sum dist/oot-rgds-plus-1024-phase3-experimental.zip dist/oot-rgds-plus-phase3-reference.zip work/player-final-1/runtime.fixed work/player-final-1/link-report.json reports/evidence/final-package-report.json",
+      "rc": 0,
+      "result": "hashes conferem com report, link-report e BASELINE_SHA256SUMS"
+    },
+    {
+      "command": "python3 tools/phase3/verify_phase3_zip.py <ZIP> --json",
+      "rc": 0,
+      "result": "status=phase3_archive_verified; files=40; directories=2; elfa=99682f...; output idêntico a logs/final-verify-phase3-zip.json e report.audit"
+    },
+    {
+      "command": "bash tools/phase3/verify-package.sh --zip <ZIP> --report <final-package-report.json> --link-report <link-report.json> --runtime <runtime.fixed>",
+      "rc": 0,
+      "result": "PASS: ZIP/ELF/runtime/report Fase 3 auditados; PASS verify-package OK; p19 legado não se aplica"
+    },
+    {
+      "command": "python3 tools/phase3/audit_compat.py <ZIP> --sdk <sdk> --json-out /tmp/... --md-out /tmp/...",
+      "rc": 0,
+      "result": "status=warn; targets=1; errors=0; warnings=1 (LICENSE ausente/não amplo, G6); 55 checks; idêntico à evidência existente exceto caminhos temporários"
+    },
+    {
+      "command": "bash -n <seis launchers extraídos> && bash -n <phase3-launch.sh>",
+      "rc": 0,
+      "result": "7/7 scripts com sintaxe válida"
+    },
+    {
+      "command": "python3 -m py_compile <phase3_coexist.py> <26 módulos prep>",
+      "rc": 0,
+      "result": "todos os 27 arquivos Python compilam"
+    },
+    {
+      "command": "python3 tests/p3_profiles_launcher_fixture.py",
+      "rc": 0,
+      "result": "PASS: launchers/perfis, fallback KMS->SDL único, diagnósticos e coexistência; usa game.elf mock em diretório temporário, sem executar jogo real"
+    },
+    {
+      "command": "python3 tests/p3_profiles_module_fixture.py",
+      "rc": 0,
+      "result": "PASS: tabela C de perfis iguala tabela Python/launchers"
+    },
+    {
+      "command": "extração e verify_phase3_zip.py em /tmp/opencode com espaços no caminho",
+      "rc": 0,
+      "result": "PASS; modos preservados 755/644"
+    },
+    {
+      "command": "cd reference && sha256sum -c BASELINE_SHA256SUMS",
+      "rc": 0,
+      "result": "5/5 SUCESSO (runtime baseline, link-report, pacote baseline, ZIP referência, tar.gz)"
+    }
+  ],
+  "elf": {
+    "file": "ELF 64-bit LSB executable, ARM aarch64, version 1 (SYSV), dynamically linked, interpreter /lib/ld-linux-aarch64.so.1, for GNU/Linux 3.7.0, not stripped",
+    "class": "ELF64",
+    "endian": "little",
+    "type": "ET_EXEC",
+    "machine": "AArch64",
+    "entry": "0x20004480",
+    "e_flags": 0,
+    "interpreter": "/lib/ld-linux-aarch64.so.1",
+    "needed": [
+      "libSDL2-2.0.so.0",
+      "libm.so.6",
+      "libc.so.6",
+      "ld-linux-aarch64.so.1"
+    ],
+    "needed_exactly_four_allowed": true,
+    "rpath": false,
+    "runpath": false,
+    "soname": false,
+    "textrel": false,
+    "vulkan_references": 0,
+    "glibc_max": "2.34",
+    "glibc_vers": ["2.17", "2.27", "2.33", "2.34"],
+    "host_path_hits_in_elf": 0,
+    "host_path_hits_in_elf_members": ["/home", "/tmp", "/root", "/Users", "/mnt", "/opt", "/workspace"],
+    "asset_sections": 1006,
+    "nobits_sections": 1152,
+    "overlay_spans": 173,
+    "recipe_ranges": 1179,
+    "page_size": 4096,
+    "romfree": true,
+    "section_count": 1651,
+    "program_header_count": 9,
+    "debug_sections": [],
+    "symtab_present": true,
+    "stripped": false
+  },
+  "lic03_symbols": [
+    {"name": "Camera_Normal1", "address": "0x20005da0", "size": 2600, "type": "FUNC", "present_in_sealed_elf": true, "present_in_runtime_fixed": true},
+    {"name": "Camera_Unique1", "address": "0x20006910", "size": 1104, "type": "FUNC", "present_in_sealed_elf": true, "present_in_runtime_fixed": true},
+    {"name": "Minimap_Draw", "address": "0x20008cd0", "size": 2044, "type": "FUNC", "present_in_sealed_elf": true, "present_in_runtime_fixed": true},
+    {"name": "EnEncount1_SpawnStalchildOrWolfos", "address": "0x2000d410", "size": 972, "type": "FUNC", "present_in_sealed_elf": true, "present_in_runtime_fixed": true}
+  ],
+  "closure": {
+    "members": 42,
+    "files": 40,
+    "directories": 2,
+    "launchers": 6,
+    "prep_modules": 26,
+    "launcher_modes_755": true,
+    "game_elf_mode_755": true,
+    "phase3_launch_mode_755": true,
+    "phase3_coexist_mode_755": true,
+    "docs_recipe_prep_mode_644": true,
+    "forbidden_name_hits": [],
+    "rom_magic_hits": [],
+    "secret_pattern_hits": [],
+    "zip_crc_ok": true,
+    "timestamps_normalized": "2026-01-01 00:00:00"
+  },
+  "profiles": {
+    "profiles_json_exact_match_profile_table": true,
+    "launchers_exact_match_profile_table": true,
+    "recommended": "optimized",
+    "names": ["reference", "optimized", "experimental_gles", "direct_kms", "max_experimental", "diagnostic"],
+    "planned_flags": ["RGDS_DISPLAY_KMS", "RGDS_P3_SHADER_EXACT", "RGDS_P3_TEXTURE_CONST"],
+    "optimized_shader_exact": "0",
+    "optimized_texture_const": "0",
+    "optimized_display_kms": "0",
+    "optimized_audio_first": "1",
+    "optimized_budget": "0",
+    "experimental_gles_shader_exact": "1",
+    "experimental_gles_texture_const": "1",
+    "direct_kms_display_kms": "1",
+    "direct_kms_sdl_fallback": true,
+    "max_experimental_shader_exact": "1",
+    "max_experimental_texture_const": "1",
+    "max_experimental_display_kms": "1",
+    "max_experimental_sdl_fallback": true,
+    "diagnostic_collect_logs": true,
+    "diagnostic_trace_flags": {"RGDS_INPUT_TRACE": "1", "RGDS_DIAG_TRACE": "1"},
+    "packaged_install_md_byte_matches_repo": true,
+    "packaged_readme_phase3_md_byte_matches_repo": true,
+    "packaged_third_party_notices_byte_matches_repo": true
+  },
+  "flags": {
+    "report": {
+      "runtime_reconstruction_verified": false,
+      "package_approved": "missing_key",
+      "physical_test": false,
+      "public_release_approved": false
+    },
+    "link_report": {
+      "runtime_reconstruction_verified": false,
+      "package_approved": false,
+      "physical_test": false,
+      "public_release_approved": "missing_key"
+    },
+    "runtime_vs_physical_flags_confirmed_false": true
+  },
+  "source_commit_relation": {
+    "package_source_commit": "9f0ce0520948d056e16cdc16dbcf228f30b6c48d",
+    "head_commit": "501cdf5c3cd3e0ab99edd2f1f0f11ed42d5a32a9",
+    "source_commit_is_ancestor_of_head": true,
+    "commits_after_source_commit": 1,
+    "changed_files_after_source_commit": [
+      "tools/native_architecture_gate.py",
+      "tools/phase3/golden_expected.json"
+    ],
+    "runtime_port_sources_changed_after_source_commit": false,
+    "interpretation": "pacote vinculado ao commit 9f0ce05; HEAD 501cdf5 difere apenas em ferramenta de gate e golden de teste; não há declaração de runtime reconstruído a partir do HEAD nem validação física"
+  },
+  "deliverables_dist": {
+    "dist_dir_exists": true,
+    "present": [
+      "dist/oot-rgds-plus-1024-phase3-experimental.zip",
+      "dist/oot-rgds-plus-phase3-reference.zip"
+    ],
+    "missing": [
+      "dist/final/oot-rgds-phase3-debug-symbols.zip",
+      "dist/final/oot-rgds-phase3-review.zip",
+      "dist/final/SHA256SUMS",
+      "dist/final/INSTALL.md"
+    ],
+    "expected_output_dir_for_make_deliverables": "dist/final",
+    "dist_final_dir_exists": false
+  },
+  "checks": [
+    {"id": "sha256_zip_report", "status": "PASS", "detail": "6bc16bd352d3b567925ffd2196916d8c28579fbf82e5a208df3d3b35ce510dec; 17114224 bytes"},
+    {"id": "hash_runtime_link_report", "status": "PASS", "detail": "runtime 9a60dbd... == link.runtime_sha256; link report 6474c71f... == report.link_report_sha256"},
+    {"id": "hash_reference_zip_baseline", "status": "PASS", "detail": "acfa94e... confere com reference/BASELINE_SHA256SUMS (5/5) e baseline-package-report.json"},
+    {"id": "hash_report_fields", "status": "PASS", "detail": "elf/recipe/reference_contract/source_commit batem com ZIP e link-report"},
+    {"id": "verify_phase3_zip", "status": "PASS", "detail": "RC=0; status phase3_archive_verified; 40 arquivos/2 diretórios"},
+    {"id": "verify_package_sh", "status": "PASS", "detail": "RC=0; PASS ZIP/ELF/runtime/report; p19 legado não se aplica"},
+    {"id": "audit_compat_regen", "status": "PASS", "detail": "RC=0; status warn; 0 erros, 1 warning (LICENSE/G6); reproduz evidência existente"},
+    {"id": "elf_aarch64_exec", "status": "PASS", "detail": "ELF64 LE ET_EXEC AArch64; e_flags=0; entry 0x20004480"},
+    {"id": "elf_interpreter", "status": "PASS", "detail": "/lib/ld-linux-aarch64.so.1"},
+    {"id": "elf_needed_allowlist", "status": "PASS", "detail": "exatamente 4 NEEDED permitidos; sem Vulkan"},
+    {"id": "elf_dynamic_hardening", "status": "PASS", "detail": "sem RPATH/RUNPATH/SONAME/TEXTREL; BIND_NOW+GNU_RELRO; ROM-free sealed"},
+    {"id": "elf_glibc_abi", "status": "PASS", "detail": "GLIBC máx 2.34; base AArch64; objdump SDK reconhece"},
+    {"id": "elf_no_host_paths", "status": "PASS", "detail": "0 hits /home,/tmp,/root,/Users,/mnt,/opt,/workspace; sem seções debug"},
+    {"id": "closure_permissions", "status": "PASS", "detail": "40 arquivos+2 dirs exatos; 6 launchers/game.elf/core/coexist 755; docs/recipe/prep 644"},
+    {"id": "safety_no_forbidden_payload", "status": "PASS", "detail": "sem ROM (.z64/.n64/.v64), saves, cache, logs, options, imagens/artes, credenciais; 0 magias ROM"},
+    {"id": "syntax_checks", "status": "PASS", "detail": "bash -n 7/7 RC0; py_compile coexist+26 prep RC0"},
+    {"id": "profiles_vs_profile_table", "status": "PASS", "detail": "profiles.json e 6 launchers byte-exatos vs profile_table; optimized shader/texture/KMS off; GLES/Max opt-in"},
+    {"id": "docs_content", "status": "PASS", "detail": "INSTALL/README-PHASE3/THIRD_PARTY_NOTICES presentes e byte-idênticos ao repo"},
+    {"id": "bundled_smoke_mock", "status": "PASS", "detail": "fixture de launcher com game.elf mock em temp RC0; nenhum jogo real executado"},
+    {"id": "path_with_spaces", "status": "PASS", "detail": "extração+verificação em caminho com espaços RC0; modos preservados"},
+    {"id": "source_commit_relation", "status": "PASS", "detail": "9f0ce05 ancestral de 501cdf5; só gate tooling e golden de teste mudaram depois"},
+    {"id": "release_flags_false", "status": "PASS", "detail": "runtime_reconstruction_verified/physical_test/public_release_approved false no report; package_approved false no link-report"},
+    {"id": "g6_license_readiness", "status": "FAIL", "detail": "LICENSE ausente no ZIP e não é licença ampla; LIC-03 4 símbolos compilados; THIRD_PARTY_NOTICES sem Dobra/texto completo stb/zlib SDL2"},
+    {"id": "g7_physical_campaign", "status": "WARN", "detail": "não executada; physical_test=false; nenhuma alegação de 60 Hz/scanout físico"},
+    {"id": "install_md_stale_template", "status": "WARN", "detail": "INSTALL.md empacotado ainda diz que não contém ZIP final e 'hash a preencher no build final'"},
+    {"id": "core_fallback_defaults_drift", "status": "WARN", "detail": "defaults internos de phase3-launch.sh para d_shader/d_texture estão invertidos vs profile_table; launchers exportam valores corretos, então caminho normal não é afetado"},
+    {"id": "report_missing_package_approved", "status": "WARN", "detail": "final-package-report.json não tem chave package_approved; valor false consta no link-report"},
+    {"id": "phase3_profiles_doc_drift", "status": "WARN", "detail": "tabela em reports/PHASE3_PROFILES_AND_PACKAGING.md diverge de profile_table/README-PHASE3 para optimized/experimental_gles"},
+    {"id": "final_deliverables_missing", "status": "WARN", "detail": "dist/final ausente: faltam debug-symbols.zip, review.zip, SHA256SUMS e INSTALL.md; não gerados nesta auditoria"}
+  ],
+  "blockers": {
+    "G6": {
+      "status": "bloqueado",
+      "reason": "decisão humana de licença/proveniência; LICENSE não amplo/ausente no ZIP; LIC-03 quatro funções não liberadas compiladas; LIC-04 recipe derivado de referência privada; LIC-06 avisos incompletos; LIC-05/LIC-07 fora do ZIP mas no repo",
+      "lic03_symbols": ["Camera_Normal1", "Camera_Unique1", "Minimap_Draw", "EnEncount1_SpawnStalchildOrWolfos"]
+    },
+    "G7": {
+      "status": "não executado / pendente",
+      "reason": "campanha física/autorizada futura não realizada; sem hardware/SSH/rede nesta auditoria"
+    }
+  },
+  "limitations": [
+    "Auditoria estática/offline; não executa jogo nem valida boot, scanout, 60 imagens distintas/s, áudio, touch, suspend ou térmica.",
+    "runtime.fixed é unsealed com debug_info e não é o artefato distribuído; game.elf selado tem sha diferente do runtime.fixed.",
+    "SDK local é subset rootfs v0.5.0 incompleto; compatibilidade ABI estática com toolchain glibc 2.41 não substitui BananaOS 0.8.1 real.",
+    "Época do ZIP normalizada para 2026-01-01; mtime extraído não reflete build.",
+    "tools/audit_package.py legado não aceita o layout Phase 3 (RC=1, membro inesperado); foi substituído por verify_phase3_zip.py/audit_compat.py."
+  ],
+  "verdict": "candidato de revisão offline (offline review candidate); ZIP estruturalmente verificado e hash-bound ao runtime/link-report, porém NÃO é release público nem aprovado fisicamente; G6 bloqueado e G7 não executado."
+}
