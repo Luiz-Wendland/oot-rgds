@@ -278,6 +278,7 @@ test-renderer: build/gles_fixture.so build/compositor_fixture build/render_targe
 	./build/compositor_fixture; \
 	./build/render_targets_fixture; \
 	./build/panel_fixture; \
+	if [ -f tests/phase3_pass_census_fixture.py ]; then python3 tests/phase3_pass_census_fixture.py; fi; \
 	found=0; \
 	for f in tests/phase3_*render*.py tests/phase3_*render*.sh; do \
 	  [ -f "$$f" ] || continue; found=1; \
