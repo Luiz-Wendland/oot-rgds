@@ -22,12 +22,12 @@ Os perfis são conjuntos fixos (não combinações arbitrárias). Todos selecion
 
 | Perfil / launcher | Uso e ressalvas |
 |---|---|
-| **Optimized 1024** | Recomendado para avaliação; SDL, áudio-first ON, budget preditivo OFF e caminho exato de efeitos. |
-| **Reference 1024** | Controle de referência; SDL, áudio-first OFF, budget ON e toggles explícitos de clear/depth/raw registers. |
-| **Experimental GLES** | Opt-in; exercita flags experimentais de shader/textura. |
-| **Direct KMS** | Opt-in; tenta KMS direto e retorna uma vez ao SDL se o backend falhar. |
-| **Max Experimental** | Opt-in máximo; KMS + flags de shader/textura experimental + budget preditivo. |
-| **Diagnostic** | SDL com tracing e coleta limitada de logs de texto; não inclui ROM, saves, cache ou credenciais. |
+| **Optimized 1024** | Recomendado para avaliação; SDL, áudio-first ON, budget preditivo OFF e GPU probe exato; **todos os flags P3 de shader/textura/KMS off**. |
+| **Reference 1024** | Controle de referência; SDL, áudio-first OFF, budget ON e toggles explícitos de clear/depth/raw registers; flags P3 off. |
+| **Experimental GLES** | Opt-in; `RGDS_P3_SHADER_EXACT=1` (clamps exatos CC9, domínio finito) + `RGDS_P3_TEXTURE_CONST=1` (bypass de textura constante). |
+| **Direct KMS** | Opt-in KMS/lower com shader/textura off; retorna ao SDL apenas no código de saída dedicado de falha de backend (77), sem loop. |
+| **Max Experimental** | Opt-in máximo compatível: KMS + flags de shader/textura experimental + budget preditivo. |
+| **Diagnostic** | SDL com tracing e coleta limitada de logs de texto; shader/textura off; não inclui ROM, saves, cache ou credenciais. |
 
 Fonte da tabela e dos valores exatos: `tools/phase3/profile_table.py`, launchers e `tools/phase3/README_PHASE3.md`. A variável `RGDS_P3_PASS_CENSUS=1` ativa o censo opt-in; por padrão não acrescenta esse trabalho ao hot path. Diagnóstico, shader exato e KMS têm limites descritos nos relatórios: não confundir flag/configuração com aprovação física.
 

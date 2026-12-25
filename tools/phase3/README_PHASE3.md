@@ -4,18 +4,18 @@ Os seis launchers exportam conjuntos fixos de flags e selecionam 1024×768, alvo
 
 | Perfil (launcher em Ports) | Backend pedido | Resumo |
 |---|---|---|
-| `optimized` — `Ocarina of Time - Optimized 1024.sh` | SDL | Recomendado para avaliação; audio-first=1, budget=0, shader exact=1. |
-| `reference` — `Ocarina of Time - Reference 1024.sh` | SDL | Controle; audio-first=0, budget=1, compose clear/keep upper depth/raw registers=1. |
-| `experimental_gles` — `Ocarina of Time - Experimental GLES.sh` | SDL | Shader exact=0 e texture const=1, opt-in experimental. |
-| `direct_kms` — `Ocarina of Time - Direct KMS.sh` | KMS com fallback SDL | Opt-in. Em falha de backend, uma única tentativa SDL, sem loop. |
-| `max_experimental` — `Ocarina of Time - Max Experimental.sh` | KMS com fallback SDL | Flags experimentais + budget=1; escolha mais agressiva. |
-| `diagnostic` — `Ocarina of Time - Diagnostic.sh` | SDL | Tracing e coleta limitada de logs; nunca coleta ROM/save/cache. |
+| `optimized` — `Ocarina of Time - Optimized 1024.sh` | SDL | Recomendado para avaliação; P2 defaults seguros (audio-first=1, budget=0), **todos os flags P3 de shader/textura/KMS off**. |
+| `reference` — `Ocarina of Time - Reference 1024.sh` | SDL | Controle; toggles de referência P2 (audio-first=0, budget=1, compose clear/keep upper depth/raw registers=1), flags P3 off. |
+| `experimental_gles` — `Ocarina of Time - Experimental GLES.sh` | SDL | Opt-in experimental: `RGDS_P3_SHADER_EXACT=1` (clamps exatos) + `RGDS_P3_TEXTURE_CONST=1` (bypass constante). |
+| `direct_kms` — `Ocarina of Time - Direct KMS.sh` | KMS com fallback SDL | Opt-in KMS/lower isolado; shader/textura off. Retry SDL único apenas no código de saída dedicado 77 (falha de abertura de backend), sem loop. |
+| `max_experimental` — `Ocarina of Time - Max Experimental.sh` | KMS com fallback SDL | Combinação compatível: shader exact + textura constante + KMS + budget=1. |
+| `diagnostic` — `Ocarina of Time - Diagnostic.sh` | SDL | P2 defaults + tracing/coleta limitada de logs; shader/textura off; nunca coleta ROM/save/cache. |
 
 ## Flags e reversão
 
 `tools/phase3/profile_table.py` e os launchers são a fonte de verdade para os mapas completos. Flags de runtime preexistentes exportadas: `RGDS_P2R_AUDIO_FIRST`, `RGDS_P2R_BUDGET`, `RGDS_P2R_PRIME_MS=32`, `RGDS_P2R_COMPOSE_CLEAR`, `RGDS_P2R_KEEP_UPPER_DEPTH`, `RGDS_P2R_RAW_REGISTERS`, `RGDS_P2_GPU_PROBE=exact`. Flags Phase 3 incluem `RGDS_P3_PROFILE`, `RGDS_P3_NATIVE_DEFAULT`, `RGDS_P3_SHADER_EXACT`, `RGDS_P3_TEXTURE_CONST`, `RGDS_DISPLAY_KMS` e `RGDS_P3_DIAG`; `RGDS_INPUT_TRACE`/`RGDS_DIAG_TRACE` são marcadores de diagnóstico.
 
-O backend KMS está integrado no código e compilado pela configuração experimental; fica opt-in e mantém SDL como fallback. Shader exact/textura constante são opt-in. O censo de passes não pertence ao mapa normal de perfis e só é ativado com `RGDS_P3_PASS_CENSUS=1` (opcionalmente `RGDS_P3_PASS_CENSUS_OUT=arquivo.json|jsonl`). Para voltar ao comportamento de referência, escolha o launcher **Reference 1024** para controle ou **Optimized 1024** para SDL com configuração recomendada. Para desligar experimentos manualmente, use `RGDS_DISPLAY_KMS=0`, `RGDS_P3_SHADER_EXACT=0`, `RGDS_P3_TEXTURE_CONST=0` e não habilite o censo; mais simples e menos sujeito a misturas é selecionar perfil explícito.
+O backend KMS está integrado no código e compilado pela configuração experimental; fica opt-in e mantém SDL como fallback. `RGDS_P3_SHADER_EXACT=1` controla os clamps exatos CC9 (point/final, domínio finito de bytes) e `RGDS_P3_TEXTURE_CONST=1` controla independentemente a detecção/bypass de textura constante R2-041; se `RGDS_P3_TEXTURE_CONST` não for exportado, o comportamento legado de `RGDS_P3_SHADER_EXACT=1` liga ambos. O censo de passes não pertence ao mapa normal de perfis e só é ativado com `RGDS_P3_PASS_CENSUS=1` (opcionalmente `RGDS_P3_PASS_CENSUS_OUT=arquivo.json|jsonl`). Para voltar ao comportamento de referência, escolha o launcher **Reference 1024** para controle ou **Optimized 1024** para SDL com configuração recomendada (P3 shaders off). Para desligar experimentos manualmente, use `RGDS_DISPLAY_KMS=0`, `RGDS_P3_SHADER_EXACT=0`, `RGDS_P3_TEXTURE_CONST=0` e não habilite o censo; mais simples e menos sujeito a misturas é selecionar perfil explícito.
 
 Flags exportadas são parâmetros de execução/configuração, não prova de que o dispositivo aceitou o caminho. Veja `reports/PHASE3_PROFILES_AND_PACKAGING.md`, `reports/DIRECT_SCANOUT_IMPLEMENTATION.md` e `reports/SHADER_OPTIMIZATION_REPORT.md` para consumidores e limitações.
 

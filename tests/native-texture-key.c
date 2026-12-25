@@ -72,9 +72,10 @@ static int check_decode(void) {
     rgds_texture_decode_ci(c, false, 0x8010);
     if (c[0] != 0x84 || c[1] != 0x00 || c[2] != 0x42 || c[3] != 0) return 4;
     rgds_texture_decode_ci(c, false, 0x001F);
-    if (c[0] != 0x00 || c[1] != 0x00 || c[1] != 0x00 || c[2] != 0x7B || c[3] != 255) return 5;
+    if (c[0] != 0x00 || c[1] != 0x00 || c[2] != 0x7B || c[3] != 255) return 5;
     /* FID-05: exhaustive 32 levels per RGB component and both alpha bits,
-     * plus every 8-bit IA16 pair, using standard 5->8 bit replication. */
+     * plus every 8-bit IA16 pair, using bit replication (internal oracle;
+     * external pin/licence decision remains open). */
     for (uint32_t v = 0; v < 0x10000u; v++) {
         unsigned r = v >> 11, g = (v >> 6) & 31u, b = (v >> 1) & 31u, a = v & 1u;
         rgds_texture_decode_ci(c, false, (uint16_t)v);

@@ -127,7 +127,7 @@ int rgds_settings_native_default_active(void){
 const char *rgds_settings_effective_profile_name(void){
     static const char *const known[]={"reference","optimized","experimental_gles","direct_kms","max_experimental","diagnostic"};
     const char *raw=getenv("RGDS_P3_PROFILE");
-    if(!raw||!*raw)return "legacy";
+    if(!raw||!*raw)return rgds_settings_native_default_active()?"optimized":"legacy";
     for(unsigned i=0;i<sizeof known/sizeof known[0];i++)
         if(!strcmp(raw,known[i]))return known[i];
     return "optimized"; /* unknown requests fail closed to the recommended profile */

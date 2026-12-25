@@ -4,6 +4,15 @@ Data: 2026-12-25. Escopo restrito ao worktree `work/wt-donor` (branch `p3/donor`
 base `187bb92`). Nenhuma alteração no repo principal, noutros worktrees, audits originais
 ou sistema. Evidência offline C3/D1 de host; sem ROM, sem aparelho, sem GPU Panfrost/Mali.
 
+Classificação de equivalência: **E** (separação do buffer de pausa) é determinístico e
+preserva o contrato de saída; **F** (bounds de `gZBuffer`) é uma **correção de segurança**
+para coordenadas fora de 0..319/0..239 — para coordenadas válidas a fórmula N64 é exata,
+mas OOB no N64 original era leitura/UB/aliasing (p.ex. `gZBuffer[y][400]`), não o clamp à
+borda; portanto F não é rotulado como equivalência D1 ampla. **FID-05** permanece decisão
+condicionada a oráculo externo pinado (LIC/proveniência), mesmo com a fixture exaustiva
+interna: o renderer ainda usa replicação no CI e `SCALE_5_8` floor em RGBA16/fill; essa
+divergência de 1 LSB em 15/32 níveis fica explicitamente aberta até o pin externo.
+
 ## 1. FID-16 — E + F (concluído offline; C não implementada)
 
 ### Corrigido
@@ -50,10 +59,12 @@ estáticas das atribuições e do caminho sem readback/replay.
   **15 dos 32 níveis** (`0..31`), enquanto a replicação mapeia 0→0, 31→255, é monotônica
   e é a expansão padrão de 5 bits do N64/RDP (mesma convenção de `(q<<3)|(q>>2)` já usada
   no contrato para quantização/dither 5-bit).
-- Decisão: **manter a fórmula experimental de replicação** (nenhuma mudança no decode de
-  runtime), documentando que a justificativa é aritmética/hardware e que um pin externo
-  independente (Miyoo/ParaLLEl) com licença/proveniência registrada ainda é recomendável
-  antes de declarar fidelidade visual de texturas CI em cena.
+- Decisão interna (não fecha FID-05): **manter a fórmula experimental de replicação** no
+  CI (nenhuma mudança no decode de runtime), mas **não** declarar o oráculo decidido; a
+  reivindicação de “expansão padrão N64/RDP” exige pin externo independente
+  (Miyoo/ParaLLEl/RDP) com licença/proveniência registrada. O mesmo renderer ainda usa
+  `SCALE_5_8` floor para RGBA16 e `rdp.fill_color`; unificar ou justificar essa diferença
+  de 1 LSB em 15/32 níveis é condição aberta antes de qualquer promoção.
 - `expand_collision5` no fixture de renderer foi alinhado ao mesmo oracle de replicação
   (antes usava `(v*255+15)/31`). A checagem de pixels do fixture GL continua com sua
   tolerância histórica de ±3 para outros efeitos; o novo teste exaustivo é exato no

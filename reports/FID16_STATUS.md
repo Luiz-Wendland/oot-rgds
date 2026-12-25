@@ -5,6 +5,13 @@ Natureza: evidência offline C3/D1 (host), sem ROM, sem aparelho, sem Panfrost/M
 execução do jogo. O `donor/` é uma cópia descartável materializada; o contrato de donor
 foi atualizado para reproduzir as mudanças numa build limpa.
 
+Nota de contrato (revisão adversarial 2): **E** preserva D1 no contrato de saída (captura
+5551 não altera `gZBuffer`). **F** é correção de segurança/bounds para coordenadas fora de
+0..319/0..239; para coordenadas válidas a fórmula N64 é preservada, mas OOB no N64
+original não era clamp à borda (era leitura/UB/aliasing, p.ex. `[y][400]` → `[y+1][80]`),
+então F não é equivalência D1 ampla com o N64. Clamp é aprovado como correção defensiva
+do port; o `gZBuffer` nativo continua sem depth real do renderer e C/C6 permanecem abertos.
+
 ## Concluído
 
 ### E — buffer de pausa/transição separado de `gZBuffer`

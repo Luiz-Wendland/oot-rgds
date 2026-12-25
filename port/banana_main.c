@@ -17,6 +17,7 @@
 #include "native_external_load.h"
 #include "rgds_settings.h"
 #include "p3_diag.h"
+#include "p3_profile.h"
 
 extern void PortDma_Init(const char*),Locale_Init(void),Main(void*),Graph_ThreadEntry(void*);
 extern void Audio_ResetSfx(void),Audio_PortInitTables(void),Audio_Init(void),Audio_InitSound(void);
@@ -111,6 +112,12 @@ int main(int argc,char **argv){
     rgds_settings_capabilities(RGDS_CAP(RGDS_FAST_TEXT)|RGDS_CAP(RGDS_SKIP_CS)|RGDS_CAP(RGDS_FPS)|RGDS_CAP(RGDS_FILTER_MODE)|RGDS_CAP(RGDS_FILTER_INTENSITY));
     const char *options_path=rgds_settings_default_path();
     if(!rgds_settings_load(options_path)){fprintf(stderr,"[settings] cannot read %s; using defaults\n",options_path);}
+    if(getenv("RGDS_P3_PROFILE")||getenv("RGDS_P3_NATIVE_DEFAULT")){
+        struct RgdsP3Resolved resolved;
+        rgds_p3_profile_resolve_env(&resolved);
+        char line[768];
+        if(rgds_p3_profile_format(&resolved,line,sizeof line))fprintf(stderr,"%s\n",line);
+    }
     fprintf(stderr,"[settings] options=%s data_dir=oot-rgds-native capabilities=%016llx fast_text=%d skip_cutscenes=%d deadzone=%d sensitivity=%d\n",
             options_path,(unsigned long long)rgds_settings_available(),PortRgds_FastTextEnabled(),PortRgds_SkipCutsceneEnabled(),
             rgds_settings_get(RGDS_DEADZONE),rgds_settings_get(RGDS_SENSITIVITY));

@@ -44,8 +44,7 @@ int main(int argc, char **argv) {
     puts(buf);
     /* Small buffer fails closed and clears the buffer. */
     char tiny[8] = "x";
-    assert(rgds_p3_profile_format(&r, tiny, sizeof tiny) >= 0 || tiny[0] == 0);
-    if (rgds_p3_profile_format(&r, tiny, sizeof tiny) == 0) assert(sizeof tiny == 8);
+    assert(rgds_p3_profile_format(&r, tiny, sizeof tiny) == 0 && tiny[0] == 0);
     char one = 'x';
     assert(rgds_p3_profile_format(&r, &one, 1) == 0 && one == 0);
     return 0;
