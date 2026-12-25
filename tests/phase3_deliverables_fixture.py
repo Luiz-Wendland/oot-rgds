@@ -67,7 +67,7 @@ def main():
         for line in sums:
             digest, name = line.split("  ", 1)
             src = {"oot-rgds-plus-1024-phase3-experimental.zip": experimental,
-                   "oot-rgds-plus-reference.zip": reference}.get(name, out1 / name)
+                   "oot-rgds-plus-phase3-reference.zip": reference}.get(name, out1 / name)
             assert hashlib.sha256(src.read_bytes()).hexdigest() == digest
 
         badreview = base / "bad review"

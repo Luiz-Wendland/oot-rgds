@@ -58,7 +58,7 @@ int main(void)
     assert(!rgds_identity_firmware_ok(fake_read, &f, RGDS_BOARD_UNKNOWN));
     f.values[4] = "0.6.0";
     assert(rgds_identity_firmware_ok(fake_read, &f, RGDS_BOARD_ORIGINAL));
-    static const char *const recognized[]={"0.7.0","0.7.1","0.7.0.1","0.8.0"};
+    static const char *const recognized[]={"0.7.0","0.7.1","0.7.0.1","0.8.0","0.8.2-rc2"};
     for(unsigned i=0;i<sizeof recognized/sizeof *recognized;i++){
         f.values[4]=recognized[i];
         assert(rgds_identity_firmware_ok(fake_read,&f,RGDS_BOARD_ORIGINAL));

@@ -133,8 +133,53 @@ def debug_sources(items):
 
 
 def final_install():
-    return '''# Ocarina of Time RG DS — Phase III experimental package\n\nThis is an experimental, ROM-free distribution archive, not a stable release. Supply your own matching USA 1.0 N64 ROM locally; never include or upload ROMs, saves, caches, credentials, or private captures.\n\n## BananaOS installation\n\n1. Exit the game. Back up the existing stable `oot-rgds-plus/` directory and its user data independently.\n2. Extract `oot-rgds-plus-1024-phase3-experimental.zip` into the BananaOS Ports directory. Keep all six generated `.sh` launchers beside `oot-rgds-plus-1024-phase3/`; do not rename that folder.\n3. Put your own `baserom.z64` only in the experimental folder. No build tools or network are required on device.\n4. Start **Ocarina of Time - Optimized 1024** from Ports. Other entries are opt-in experiments; Diagnostic writes bounded text logs.\n\n## Profiles and coexistence\n\nThe recommended profile targets 1024×768 at 60 Hz, 20 Hz logic, three interpolation poses, and two panels. Profile flags for KMS and experimental shader/texture paths are contracts and can remain inert until their owning modules are integrated. The experimental tree uses its own `oot-rgds-native/` state. First launch can seed regular save/config files from the stable tree once; afterward the two trees are independent. Do not run both against the same data directory. Existing user options take precedence over fresh-install defaults.\n\n## Rollback\n\nExit normally and launch the stable **Ocarina of Time** entry. To remove the experiment, first preserve any wanted experimental saves, then restore/remove only `oot-rgds-plus-1024-phase3/` and its six launchers. The stable `oot-rgds-plus/` tree is not modified by the experimental launcher.\n\n## Limits and support\n\nArchives and host-side checks do not establish physical RG DS Plus behavior, G6 compatibility, scanout rate, fidelity acceptance, or public redistribution rights. Physical-device acceptance and donor-derived code licensing review remain outstanding. Share only reviewed, bounded text excerpts; never share a full data directory.\n'''.encode()
+    return '''# Ocarina of Time RG DS — Phase III experimental package
 
+Este é um pacote experimental ROM-free para revisão interna; **não é release estável nem
+liberado para redistribuição pública**. Forneça sua própria ROM USA 1.0 local; nunca
+inclua ou envie ROMs, saves, caches, credenciais ou capturas privadas. Os hashes dos
+artefatos estão em `SHA256SUMS`.
+
+## Instalação no BananaOS
+
+1. Feche o jogo. Faça backup da instalação estável `oot-rgds-plus/` e dos dados do usuário.
+2. Extraia `oot-rgds-plus-1024-phase3-experimental.zip` no diretório de Ports do BananaOS.
+   Mantenha os seis launchers `.sh` ao lado de `oot-rgds-plus-1024-phase3/`; não renomeie a pasta.
+3. Coloque sua `baserom.z64` somente na pasta experimental. Não são necessários compilador,
+   SDK, ferramentas ou internet no aparelho.
+4. Inicie **Ocarina of Time - Optimized 1024** no menu Ports. Os outros perfis são opt-in:
+   Reference 1024 (controle), Experimental GLES (clamps exatos + textura constante),
+   Direct KMS (DRM/KMS + lower independente, fallback SDL), Max Experimental (combinação)
+   e Diagnostic (logs limitados; nunca coleta ROM/save/cache).
+
+## Perfis e coexistência
+
+O preset alvo `NATIVE 1024 — 60 FPS` configura 1024×768 internos, alvo de 60 Hz, lógica
+20 Hz, três poses interpoladas e duas telas; **é uma meta de configuração, não uma promessa
+de 60 FPS ou scanout físicos**. `Optimized 1024` mantém SDL e todos os flags P3 de
+shader/textura/KMS desligados; `Experimental GLES`/`Max Experimental` ativam os caminhos
+opt-in; `Direct KMS` tenta KMS e usa SDL como fallback seguro (retry único apenas no código
+de saída dedicado de falha de backend). A árvore experimental tem seu próprio
+`oot-rgds-native/`; no primeiro uso pode importar uma cópia de saves/config regulares da
+árvore estável, com rollback e sem sobrescrever estado experimental existente. Opções
+salvas do usuário prevalecem sobre os defaults de instalação nova.
+
+## Rollback
+
+Saia normalmente e inicie a entrada estável **Ocarina of Time**. Para remover o
+experimento, preserve saves experimentais desejados e remova apenas
+`oot-rgds-plus-1024-phase3/` e os seis launchers; `oot-rgds-plus/` não é modificado pelo
+launcher experimental.
+
+## Limites e suporte
+
+O ZIP de referência (`oot-rgds-plus-phase3-reference.zip`) é o pacote legado da baseline
+`187bb92` para comparação, não um substituto instalável do pacote Phase 3. Testes
+offline/host não estabelecem comportamento físico no RG DS Plus, G6 (licença/proveniência),
+scanout, FPS, banda, térmica ou aceitação de fidelidade retail. G6 segue bloqueado e G7
+não foi executado. Compartilhe apenas excertos revistos e limitados; nunca envie o
+diretório de dados completo.
+'''.encode()
 
 def main():
     ap=argparse.ArgumentParser(description=__doc__)
@@ -160,7 +205,7 @@ def main():
         review['README.md']=(b'# Phase III review package\n\nSelected, sanitized documentation and evidence. Manifest hashes cover selected source files, not this README or manifest. No private logs, ROM, assets, saves, caches, credentials, or captures.\n',0o644)
         write_zip(targets[0],debug); write_zip(targets[1],review)
         install=final_install(); targets[2].write_bytes(install)
-        entries=[(a.experimental,'oot-rgds-plus-1024-phase3-experimental.zip'),(a.reference,'oot-rgds-plus-reference.zip'),(targets[0],targets[0].name),(targets[1],targets[1].name),(targets[2],'INSTALL.md')]
+        entries=[(a.experimental,'oot-rgds-plus-1024-phase3-experimental.zip'),(a.reference,'oot-rgds-plus-phase3-reference.zip'),(targets[0],targets[0].name),(targets[1],targets[1].name),(targets[2],'INSTALL.md')]
         (out/'SHA256SUMS').write_text(''.join(f'{sha(p)}  {name}\n' for p,name in entries))
         print(f'created {targets[0]}\ncreated {targets[1]}\ncreated {targets[2]}\ncreated {out / "SHA256SUMS"}')
     except (OSError,ValueError,zipfile.BadZipFile,RuntimeError) as e:

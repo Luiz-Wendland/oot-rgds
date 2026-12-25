@@ -55,7 +55,17 @@ static int recognized_version(const char *value)
         if(!digits)return 0;
         p+=digits;
     }
-    return *p==0;
+    if(*p==0)return 1;
+    /* Release-candidate suffixes are used by BananaOS build branches
+     * (e.g. 0.8.2-rc2); accept only -rcN, never arbitrary suffixes. */
+    if(!strncmp(p,"-rc",3)){
+        p+=3;
+        digits=strspn(p,"0123456789");
+        if(!digits)return 0;
+        p+=digits;
+        return *p==0;
+    }
+    return 0;
 }
 int rgds_identity_firmware_ok(RgdsIdentityRead read, void *context, int board)
 {
