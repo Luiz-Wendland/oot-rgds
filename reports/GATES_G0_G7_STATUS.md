@@ -7,7 +7,7 @@ Não houve hardware, SSH ou campanha física.
 | Gate | Estado | Evidência / falta |
 |---|---|---|
 | G0 — compatibilidade/base | **Parcial, offline estrutural** | ELF/ZIP Phase 3 auditados sem erros (`audit_compat_final_zip.json`); SDK rootfs subset v0.5.0, sem certificação de rootfs 0.8.1 nem execução no aparelho. |
-| G1 — fidelidade offline | **Parcial; suite final host PASS** | `final-test-all-2.log`: 365 PASS, 0 FAIL/ERROR. Fixtures são escopos delimitados e não cobrem todas as cenas/estados/ROM. |
+| G1 — fidelidade offline | **Parcial; suite final host PASS** | `final-test-all-2.log`: RC=0; gate 42 PASS/0 FAIL/0 SKIP; 329 linhas `PASS`, 0 FAIL/ERROR (make test isolado: 175 PASS). Fixtures são escopos delimitados e não cobrem todas as cenas/estados/ROM. |
 | G2 — equivalência | **Parcial** | Há paridade/fixtures byte e pixel em domínios definidos; shader/texture e mudanças integradas não têm equivalência universal ou Mali física. FID-05 depende de oráculo externo; FID-16 C permanece aberta. |
 | G3 — ordem/determinismo | **Parcial** | Golden/pass-census/lifecycle fixtures recentes passam no log final; não é prova de toda cena, persistência longa ou backend DRM real. |
 | G4 — áudio/threading/suspend | **Parcial offline** | PCM hash fixture e testes de scheduling passam no escopo local. ALSA audível, underruns, suspend/resume e latência física não testados. |

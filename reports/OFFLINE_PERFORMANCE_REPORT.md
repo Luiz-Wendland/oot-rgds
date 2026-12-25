@@ -12,7 +12,7 @@ ISA, bytes, mocks e contadores são evidência offline/estática, não tempos de
 | GLES | 2 chamadas `ActiveTexture` em compose de 2 layers | 1 por escopo | −1 chamada estática nesse caso. |
 | Pass census | sem instrumento Phase 3 | fixtures mock/GLES passaram | contagem sintética; nenhuma prevalence real de cena. |
 | PCM | referência da fixture | hash PCM determinístico bit-exato no fixture | não é validação ALSA/output físico. |
-| Testes | `make test`: 173 PASS, 0 FAIL no baseline | `make test-all`: 365 PASS, 0 FAIL/ERROR no `final-test-all-2.log` | suites/logs não idênticos; execução anterior teve falhas corrigidas. |
+| Testes | `make test`: 173 PASS, 0 FAIL no baseline | `make test-all`: RC=0; gate 42 PASS/0 FAIL/0 SKIP; 329 linhas `PASS`, 0 FAIL/ERROR (make test isolado: 175 PASS) no `final-test-all-2.log` | suites/logs não idênticos; execução anterior teve falhas corrigidas. |
 
 ## Interpretação
 

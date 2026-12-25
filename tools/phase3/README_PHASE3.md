@@ -28,6 +28,6 @@ Nenhum resultado offline representa teste físico. G6 permanece bloqueado e G7 n
 
 ## Artefato final e ressalvas
 
-ZIP Phase 3 experimental SHA-256: `6bc16bd352d3b567925ffd2196916d8c28579fbf82e5a208df3d3b35ce510dec`. O launcher KMS tenta SDL novamente somente no exit dedicado `77`, uma vez; não repete em crash/erro genérico. O runtime linkado mede 58.944.728 B (SHA-256 `9a60dbd1f2c631335b161cab7430d7c6a007fe60836d5f5691d63f7e71615f54`); ELF selado SHA-256 `99682f4613bf0404427d442f2b947054101fd57138e17cbec51176db6f11e4c5`.
+ZIP Phase 3 experimental em `dist/oot-rgds-plus-1024-phase3-experimental.zip`; os SHA-256 finais do ZIP, runtime e ELF selado ficam nos relatórios de evidência/build e em `SHA256SUMS` (o hash do ZIP não pode estar dentro dele). O launcher KMS tenta SDL novamente somente no exit dedicado `77`, uma vez; não repete em crash/erro genérico.
 
 G6 está bloqueado, G7 não foi executado; não há validação física nem alegação de 60 FPS. Snapshot/dim de produção e lifecycle KMS conservam riscos residuais de revisão adversarial. Consulte `reports/ADVERSARIAL_REVIEW.md`.

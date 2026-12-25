@@ -133,6 +133,9 @@ def debug_sources(items):
 
 
 def final_install():
+    root_install = Path(__file__).resolve().parents[2] / "INSTALL.md"
+    if root_install.is_file():
+        return root_install.read_bytes()
     return '''# Ocarina of Time RG DS — Phase III experimental package
 
 Este é um pacote experimental ROM-free para revisão interna; **não é release estável nem

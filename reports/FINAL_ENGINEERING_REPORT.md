@@ -13,7 +13,7 @@ verificado. O runtime linkado mede 58.944.728 B (+595.416 B / +1,02% contra o li
 baseline); o ZIP mede 17.114.224 B e tem SHA-256
 `6bc16bd352d3b567925ffd2196916d8c28579fbf82e5a208df3d3b35ce510dec`. O ELF
 selado tem SHA-256 `99682f4613bf0404427d442f2b947054101fd57138e17cbec51176db6f11e4c5`.
-`make test-all` final: 365 PASS, 0 FAIL, 0 ERROR no log
+`make test-all` final: RC=0; gate 42 PASS/0 FAIL/0 SKIP; 329 linhas `PASS` no log (make test isolado: 175 PASS), 0 FAIL/ERROR no log
 `logs/final-test-all-2.log`. Isso é evidência offline no escopo daquele ambiente,
 não teste do aparelho.
 
@@ -57,13 +57,13 @@ global.
     compositor/KMS, lower, diagnóstico e ciclo de vida têm escopo limitado por
     fixtures/mocks. Não cobrem todos os estados, dispositivos, cenas ou conteúdo.
 12. **Testes:** baseline `make test` tinha 173 ocorrências PASS e 0 FAIL no log
-    baseline. No log final `final-test-all-2.log`, o resumo é 365 PASS, 0 FAIL,
+    baseline. No log final `final-test-all-2.log`, o resumo é RC=0 (gate 42 PASS, 329 linhas `PASS`; make test isolado 175 PASS), 0 FAIL,
     0 ERROR. Não são denominadores idênticos; houve ampliação. Contagens de
     ocorrências não equivalem a casos unitários únicos.
 13. **Falhas:** o log anterior `final-test-all.log` registrou falhas em
     `native_architecture_fixture.py`, `native_architecture_gate` e
     `phase3_golden_fixture.py` (resumo do gate 39 PASS/3 FAIL); essas falhas foram
-    tratadas antes do log final. O log final terminou 365/0/0. Também houve falhas
+    tratadas antes do log final. O log final terminou RC=0 (gate 42/0/0; make test isolado 175 PASS). Também houve falhas
     intermediárias documentadas de `AARCH64_CC` ausente e donor fora da base;
     não ocultar logs históricos nem chamá-los de execução verde.
 14. **Regressões corrigidas após revisão:** carregamento/fechamento KMS e lifecycle/
@@ -154,7 +154,7 @@ global.
 | GLES | 2 `ActiveTexture` no compose de 2 layers | 1 por escopo | contagem de chamadas, sem timing |
 | Pass census | sem instrumento integrado | fixtures mock e GLES; contagens por fixture (não cena real) | não inferir pass prevalence/performance real |
 | PCM | baseline e candidato com fixture/hash determinístico | hash PCM bit-exato no domínio da fixture | não valida output de hardware/ALSA |
-| Testes | `make test`: 173 PASS, 0 FAIL no log baseline | `make test-all`: 365 PASS, 0 FAIL/ERROR (`final-test-all-2.log`) | logs e conjuntos diferentes; log anterior teve falhas corrigidas |
+| Testes | `make test`: 173 PASS, 0 FAIL no log baseline | `make test-all`: RC=0; gate 42 PASS/0 FAIL/0 SKIP; 329 linhas `PASS`, 0 FAIL/ERROR (make test isolado: 175 PASS) (`final-test-all-2.log`) | logs e conjuntos diferentes; log anterior teve falhas corrigidas |
 
 ## Classes de evidência
 

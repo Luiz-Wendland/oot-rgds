@@ -36,17 +36,17 @@ export RGDS_P3_PROFILE="$profile"
 # explicit variables. Explicit launcher exports always win.
 case "$profile" in
     reference)
-        d_shader=1; d_texture=0; d_kms=0; d_diag=0; d_audio=0; d_budget=1; d_clear=1; d_depth=1; d_raw=1 ;;
+        d_shader=0; d_texture=0; d_kms=0; d_diag=0; d_audio=0; d_budget=1; d_clear=1; d_depth=1; d_raw=1 ;;
     optimized)
-        d_shader=1; d_texture=0; d_kms=0; d_diag=0; d_audio=1; d_budget=0; d_clear=0; d_depth=0; d_raw=0 ;;
+        d_shader=0; d_texture=0; d_kms=0; d_diag=0; d_audio=1; d_budget=0; d_clear=0; d_depth=0; d_raw=0 ;;
     experimental_gles)
-        d_shader=0; d_texture=1; d_kms=0; d_diag=0; d_audio=1; d_budget=0; d_clear=0; d_depth=0; d_raw=0 ;;
+        d_shader=1; d_texture=1; d_kms=0; d_diag=0; d_audio=1; d_budget=0; d_clear=0; d_depth=0; d_raw=0 ;;
     direct_kms)
-        d_shader=1; d_texture=0; d_kms=1; d_diag=0; d_audio=1; d_budget=0; d_clear=0; d_depth=0; d_raw=0 ;;
+        d_shader=0; d_texture=0; d_kms=1; d_diag=0; d_audio=1; d_budget=0; d_clear=0; d_depth=0; d_raw=0 ;;
     max_experimental)
-        d_shader=0; d_texture=1; d_kms=1; d_diag=0; d_audio=1; d_budget=1; d_clear=0; d_depth=0; d_raw=0 ;;
+        d_shader=1; d_texture=1; d_kms=1; d_diag=0; d_audio=1; d_budget=1; d_clear=0; d_depth=0; d_raw=0 ;;
     diagnostic)
-        d_shader=1; d_texture=0; d_kms=0; d_diag=1; d_audio=1; d_budget=0; d_clear=0; d_depth=0; d_raw=0 ;;
+        d_shader=0; d_texture=0; d_kms=0; d_diag=1; d_audio=1; d_budget=0; d_clear=0; d_depth=0; d_raw=0 ;;
 esac
 export RGDS_P3_SHADER_EXACT="${RGDS_P3_SHADER_EXACT:-$d_shader}"
 export RGDS_P3_TEXTURE_CONST="${RGDS_P3_TEXTURE_CONST:-$d_texture}"

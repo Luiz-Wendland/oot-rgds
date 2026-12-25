@@ -27,7 +27,7 @@ cobertura offline e validação física. Não é certificação de KMS nem licen
 - `9f0ce05`: metadados reais no diagnóstico e hardening de input/boot.
 - `501cdf5`: dependências KMS aceitas no gate de arquitetura e goldens atualizados.
 - As correções de tooling/verificador/perfis e documentação foram testadas no
-  `final-test-all-2.log` (365 PASS, 0 FAIL/ERROR); o ZIP final passou
+  `final-test-all-2.log` (RC=0; gate 42 PASS/0 FAIL/0 SKIP; 329 linhas `PASS`, 0 FAIL/ERROR (make test isolado: 175 PASS)); o ZIP final passou
   `verify_phase3_zip.py` e `audit_compat` sem erros. Isso não fecha comportamento
   físico nem retira os limites do escopo.
 

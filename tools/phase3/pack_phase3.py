@@ -173,6 +173,7 @@ def build_phase3_zip(elf, recipe, output, *, report=None, runtime_basis="phase3-
         "seal_report_sha256": file_sha(seal_report) if seal_report else None,
         "audit": audit,
         "physical_test": False,
+        "package_approved": False,
         "public_release_approved": False,
         "runtime_reconstruction_verified": False,
     }

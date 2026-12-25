@@ -2,7 +2,7 @@
 
 ## Estado do artefato
 
-ZIP Phase 3 experimental disponível em `dist/oot-rgds-plus-1024-phase3-experimental.zip`; SHA-256 `6bc16bd352d3b567925ffd2196916d8c28579fbf82e5a208df3d3b35ce510dec`. ELF selado SHA-256 `99682f4613bf0404427d442f2b947054101fd57138e17cbec51176db6f11e4c5`. O ZIP de referência (`acfa94e5b127b30c662283dc22bd1b5c85e16a3274bd190d30a33991ddb918e4`) é baseline e não é o candidato Phase 3.
+ZIP Phase 3 experimental disponível em `dist/oot-rgds-plus-1024-phase3-experimental.zip`; os SHA-256 finais do ZIP, do ELF selado e do runtime ficam registrados nos relatórios de build/evidência e em `SHA256SUMS` (hashes do próprio pacote não podem ficar dentro dele). O ZIP de referência (`acfa94e5b127b30c662283dc22bd1b5c85e16a3274bd190d30a33991ddb918e4`) é baseline e não é o candidato Phase 3.
 
 ## Instalação no BananaOS Ports (pacote experimental existente)
 

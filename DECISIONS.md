@@ -55,7 +55,7 @@ Registro das decisões desta entrega (branch `p3/tooling`, base `187bb92`). Deci
 
 - **Estado consolidado (2026-12-25, snapshot `501cdf5`):** seis perfis/launchers, KMS integrado opt-in e flags de shader/textura/censo com consumidores integrados; SDL permanece caminho normal/fallback. Perfis em `tools/phase3/profile_table.py`.
 - **Build/pacote final disponíveis:** runtime linkado em `9f0ce05`, 58.944.728 B, SHA-256 `9a60dbd1f2c631335b161cab7430d7c6a007fe60836d5f5691d63f7e71615f54`; ZIP Phase 3 SHA-256 `6bc16bd352d3b567925ffd2196916d8c28579fbf82e5a208df3d3b35ce510dec`; ELF selado SHA-256 `99682f4613bf0404427d442f2b947054101fd57138e17cbec51176db6f11e4c5`.
-- **Verificação:** `make test-all` final 365 PASS, 0 FAIL/ERROR (`logs/final-test-all-2.log`); ZIP e `audit_compat` finais sem erros estruturais. O log anterior tinha falhas; ambas as execuções permanecem evidência histórica separada.
+- **Verificação:** `make test-all` final RC=0; gate 42 PASS/0 FAIL/0 SKIP; 329 linhas `PASS`, 0 FAIL/ERROR (make test isolado: 175 PASS) (`logs/final-test-all-2.log`); ZIP e `audit_compat` finais sem erros estruturais. O log anterior tinha falhas; ambas as execuções permanecem evidência histórica separada.
 - **Limite:** G6 bloqueado e G7 não executado. Build/fixtures não provam equivalência global, execução em rootfs 0.8.1 ou 60 FPS. `reports/FINAL_ENGINEERING_REPORT.md` é a referência de estado.
 
 ## D-FINAL-02 — Instalação e coexistência do pacote experimental
@@ -80,7 +80,7 @@ Registro das decisões desta entrega (branch `p3/tooling`, base `187bb92`). Deci
   `99682f4613bf0404427d442f2b947054101fd57138e17cbec51176db6f11e4c5`. O ZIP
   reference legado `acfa94e5b127b30c662283dc22bd1b5c85e16a3274bd190d30a33991ddb918e4`
   não é Phase 3 instalável.
-- `make test-all` final registra 365 PASS, 0 FAIL/ERROR. Não apaga o histórico de
+- `make test-all` final registra RC=0; gate 42 PASS/0 FAIL/0 SKIP; 329 linhas `PASS`, 0 FAIL/ERROR (make test isolado: 175 PASS). Não apaga o histórico de
   falhas do run anterior nem fecha equivalência ampla, G6 ou G7.
 - Perfis: shader exact e texture const OFF em optimized/reference/direct_kms/diagnostic;
   ambos ON em experimental_gles/max_experimental. KMS retry de SDL somente no exit

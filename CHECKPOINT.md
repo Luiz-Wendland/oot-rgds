@@ -9,7 +9,7 @@
 - ZIP experimental `dist/oot-rgds-plus-1024-phase3-experimental.zip`, SHA-256
   `6bc16bd352d3b567925ffd2196916d8c28579fbf82e5a208df3d3b35ce510dec`; ELF selado
   SHA-256 `99682f4613bf0404427d442f2b947054101fd57138e17cbec51176db6f11e4c5`.
-- `make test-all`: 365 PASS, 0 FAIL, 0 ERROR em `logs/final-test-all-2.log`.
+- `make test-all`: RC=0; gate 42 PASS/0 FAIL/0 SKIP; 329 linhas `PASS` no log (make test isolado: 175 PASS), 0 FAIL/ERROR em `logs/final-test-all-2.log`.
   Execução anterior `final-test-all.log` contém falhas históricas corrigidas; não
   misturar seus resultados com o log final.
 - ZIP final passou auditoria estrutural, mas `runtime_reconstruction_verified=false`,
