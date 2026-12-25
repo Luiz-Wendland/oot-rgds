@@ -245,8 +245,8 @@ test-shaders: build/shader_pool_fixture build/shader_pool_reference_fixture buil
 	./build/material_key_fixture; \
 	./build/material_key_reference_fixture; \
 	./build/alpha_proof_fixture; \
-	if [ -f tools/phase3/test_shaders.py ]; then python3 tools/phase3/test_shaders.py; fi; \
-	found=0; \
+	if [ -f tools/phase3/test_shaders.py ]; then python3 tools/phase3/test_shaders.py; found=1; fi; \
+	found=$${found:-0}; \
 	for f in tests/phase3_*shader*.py tests/phase3_*shader*.sh; do \
 	  [ -f "$$f" ] || continue; found=1; \
 	  case "$$f" in *.py) python3 "$$f" ;; *.sh) bash "$$f" ;; esac; \
@@ -261,8 +261,8 @@ test-audio: build/audio_pump_clock_fixture build/runtime_audio_fixture build/pha
 	./build/audio_pump_clock_fixture; \
 	./build/runtime_audio_fixture; \
 	SDL_VIDEODRIVER=offscreen SDL_AUDIODRIVER=dummy SDL_VIDEO_GL_DRIVER=$(SDL_TEST_GL_DRIVER) EGL_PLATFORM=surfaceless LIBGL_ALWAYS_SOFTWARE=1 ./build/phase3_fixture; \
-	if [ -f tools/phase3/test_diag.sh ]; then bash tools/phase3/test_diag.sh; fi; \
-	found=0; \
+	if [ -f tools/phase3/test_diag.sh ]; then bash tools/phase3/test_diag.sh; found=1; fi; \
+	found=$${found:-0}; \
 	for f in tests/phase3_*audio*.py tests/phase3_*audio*.sh tests/phase3_*pcm*.py tests/phase3_*pcm*.sh; do \
 	  [ -f "$$f" ] || continue; found=1; \
 	  case "$$f" in *.py) python3 "$$f" ;; *.sh) bash "$$f" ;; esac; \
@@ -322,6 +322,7 @@ test-presentation: build/compositor_fixture build/render_targets_fixture build/p
 test-kms-mock:
 	@set -e; \
 	found=0; \
+	if [ -f tools/phase3/kms_check.sh ]; then bash tools/phase3/kms_check.sh; found=1; fi; \
 	for f in tests/phase3_*kms*.py tests/phase3_*kms*.sh; do \
 	  [ -f "$$f" ] || continue; found=1; \
 	  case "$$f" in *.py) python3 "$$f" ;; *.sh) bash "$$f" ;; esac; \

@@ -49,8 +49,9 @@ GAME_INC := $(NATIVE_ABI) -I$(NATIVE_ROOT)/port/abi/freestanding -I$(BUILD)/gene
  -Iport/src/gfx -Iport/src/gfx/PR -Iinclude -Iinclude/libc -Iinclude/audio -Isrc -I$(NATIVE_ROOT)/port $(GEN_INC)
 GAME_FLAGS := $(ARCH) $(OPT) -std=gnu90 -fno-builtin -fno-toplevel-reorder \
  -Werror=implicit-function-declaration -Wno-multichar $(GAME_DEFS) $(GAME_INC)
+PHASE3_LIBDRM_INC ?= $(abspath $(NATIVE_ROOT)/../sdk/libdrm)
 HOST_FLAGS := $(NATIVE_ABI) $(ARCH) $(OPT) -std=gnu11 $(PLAN_INC) $(PLAN_DEFS) -DPORT_RGDS_NATIVE -D_LANGUAGE_C \
- -DF3DEX_GBI_2 -Iport/src/gfx -Iport/include -Iinclude \
+ -DF3DEX_GBI_2 -DRGDS_P3_KMS=1 -I$(PHASE3_LIBDRM_INC) -I$(PHASE3_LIBDRM_INC)/include/drm -Iport/src/gfx -Iport/include -Iinclude \
  -I$(NATIVE_ROOT)/port $(GEN_INC) $(SDL_CFLAGS)
 # Private opt-in; clean build required when changing this flag.
 ifeq ($(RGDS_PRIVATE_AUTOSAVE),1)
@@ -103,7 +104,7 @@ DONOR_HOST_SRCS := port/src/gfx/gfx_pc.c \
  port/src/overlay_statics.c
 NATIVE_MODULES := native_room_jpeg native_depth gfx_rgds_gles rgds_shader_source rgds_texture_resources rgds_replay_record rgds_replay_state rgds_compositor rgds_render_targets rgds_panel banana_platform platform_identity platform_controller platform_evdev platform_lifecycle platform_display platform_settings platform_ui banana_audio dobra_frame \
  frame_clock banana_game_loop runtime_capture runtime_audio runtime_telemetry banana_main native_cartridge native_sram native_lowmem native_arena font64 font64_cache native_printf native_diag \
- p3_profile p3_diag \
+ p3_profile p3_diag p3_present p3_kms \
  native_external_boot native_external_auth native_external_file native_external_load rgds_settings rgds_settings_store rgds_settings_panel perf_overlay rgds_autosave rgds_savestate
 ifneq ($(strip $(PLAN)),)
 NATIVE_MODULES += native_vrom native_vrom_lookup native_texture_order native_messages
