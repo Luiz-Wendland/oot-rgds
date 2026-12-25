@@ -73,7 +73,7 @@ skip_step() {
   local name="$1" why="$2"
   skip_n=$((skip_n+1)); record "$name" "SKIP" "$why"
 }
-BASE_TREE=97f23445d370e9279d7ff03d760adc7039143870
+BASE_TREE="$DONOR_BASE_TREE"
 donor_reason=""
 donor_usable() {
   donor_reason=""
@@ -221,6 +221,31 @@ for t in "$WORKTREE"/tests/phase3_*.py "$WORKTREE"/tests/phase3_*.sh; do
   base="$(basename "$t")"
   [[ -n "${seen_phase3[$base]:-}" ]] && continue
   seen_phase3[$base]=1
+  if [[ "$base" == *.py ]]; then
+    run_cmd "$base" "$PYTHON" "$t"
+  else
+    run_cmd "$base" bash "$t"
+  fi
+done
+shopt -u nullglob
+
+# 8b. wrappers das equipes (shaders/diag/KMS) e fixtures p3_* (perfis, diag tools).
+for wrapper in "test_shaders.py|$PYTHON" "test_diag.sh|bash" "kms_check.sh|bash"; do
+  file="${wrapper%%|*}"; interp="${wrapper##*|}"
+  if [[ -f "$WORKTREE/tools/phase3/$file" ]]; then
+    if [[ "$interp" == "$PYTHON" ]]; then
+      run_cmd "tools/phase3/$file" "$PYTHON" "$WORKTREE/tools/phase3/$file"
+    else
+      run_cmd "tools/phase3/$file" bash "$WORKTREE/tools/phase3/$file"
+    fi
+  else
+    skip_step "tools/phase3/$file" "script ausente"
+  fi
+done
+shopt -s nullglob
+for t in "$WORKTREE"/tests/p3_*.py "$WORKTREE"/tests/p3_*.sh; do
+  base="$(basename "$t")"
+  [[ "$base" == p3_profiles_package_fixture.py ]] || true
   if [[ "$base" == *.py ]]; then
     run_cmd "$base" "$PYTHON" "$t"
   else

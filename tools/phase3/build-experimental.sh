@@ -66,7 +66,7 @@ fi
 PLAYER_DIR="$DONOR/build/rgds-romfree/player"
 MAKE_CMD=(make -C "$DONOR" -f "$WORKTREE/Makefile.native" -j"$JOBS"
   RGDS_ROMFREE=1 RGDS_ASSET_PLAN="$PLAN_EXPERIMENTAL" TARGET_PAGE_SIZE="$TARGET_PAGE_SIZE"
-  RGDS_PRIVATE_AUTOSAVE=0 CC="$CC" OBJCOPY="$OBJCOPY"
+  RGDS_PRIVATE_AUTOSAVE=0 PHASE3_LIBDRM_INC="$SDK_ROOT/libdrm" CC="$CC" OBJCOPY="$OBJCOPY"
   SDL_CFLAGS="$SDL_CFLAGS" SDL_LIBS="$SDL_LIBS" native-romfree-player)
 PREP_CMD=("$PYTHON" "$WORKTREE/tools/native_romfree_build.py" prepare
   --donor "$DONOR" --plan "$PLAN_EXPERIMENTAL" --cc "$CC")

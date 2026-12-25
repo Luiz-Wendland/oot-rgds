@@ -44,14 +44,21 @@ def git_head():
     return subprocess.check_output(["git", "-C", str(ROOT), "rev-parse", "HEAD"], text=True).strip()
 
 
-def verify_link_receipt(receipt, runtime, contracts_root):
-    """Like native_romfree_package.verify_link_receipt, allowing a Phase 3
-    branch whose link receipt was produced at an ancestor commit."""
+def verify_link_receipt(receipt, runtime, contracts_root, *, allow_ancestor=False):
+    """Like native_romfree_package.verify_link_receipt. For a real Phase 3
+    runtime the receipt must be from the exact HEAD being packaged; an
+    ancestor receipt is accepted only for the explicit read-only reference
+    baseline packaging test (runtime_basis=reference-baseline)."""
     head = git_head()
     commit = receipt.get("source_commit")
     if not isinstance(commit, str) or len(commit) != 40:
         raise ValueError("invalid or missing link receipt source_commit")
     if commit != head:
+        if not allow_ancestor:
+            raise ValueError(
+                "link receipt source_commit does not match HEAD for a Phase 3 runtime; "
+                "rebuild the runtime from this exact commit (ancestor receipts accepted "
+                "only for runtime_basis=reference-baseline)")
         proc = subprocess.run(["git", "-C", str(ROOT), "merge-base", "--is-ancestor", commit, head],
                               capture_output=True)
         if proc.returncode != 0:
@@ -68,9 +75,9 @@ def verify_link_receipt(receipt, runtime, contracts_root):
     return commit
 
 
-def prepare_sealed_recipe(runtime, link_report, strip, work):
+def prepare_sealed_recipe(runtime, link_report, strip, work, *, allow_ancestor=False):
     receipt = json.loads(Path(link_report).read_text())
-    verify_link_receipt(receipt, runtime, ROOT / "contracts")
+    verify_link_receipt(receipt, runtime, ROOT / "contracts", allow_ancestor=allow_ancestor)
     data, digest = reference_contract(ROOT / "contracts")
     game = work / "game.elf"
     recipe = seal(Path(runtime), data, digest, str(strip), game, 4096)
@@ -213,7 +220,8 @@ def main():
             with tempfile.TemporaryDirectory(prefix="rgds-p3-seal-") as tmp:
                 work = Path(tmp)
                 game, recipe_path, receipt = prepare_sealed_recipe(
-                    a.runtime, a.link_report, a.strip, work)
+                    a.runtime, a.link_report, a.strip, work,
+                    allow_ancestor=(a.runtime_basis == "reference-baseline"))
                 result = build_phase3_zip(game, recipe_path, a.output, report=a.report,
                                           runtime_basis=a.runtime_basis,
                                           runtime_input="unsealed-link-receipt",

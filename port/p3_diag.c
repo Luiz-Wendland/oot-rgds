@@ -21,6 +21,39 @@
 #include <sys/types.h>
 
 int gRgdsP3DiagEnabled=0;
+
+/* Local decimal parsers: avoid glibc 2.38 __isoc23_strtoll/strtoull redirects
+ * pulled in by _GNU_SOURCE on newer toolchains; keep baseline GLIBC_2.34. */
+static unsigned long long p3_strtoull(const char *nptr,char **endptr,int base){
+    const char *s=nptr;
+    while(isspace((unsigned char)*s))s++;
+    if(base!=10||!isdigit((unsigned char)*s)){if(endptr)*endptr=(char*)nptr;return 0;}
+    unsigned long long v=0;
+    while(isdigit((unsigned char)*s)){
+        unsigned d=(unsigned)(*s-'0');
+        if(v>(~0ULL-d)/10ULL){errno=ERANGE;while(isdigit((unsigned char)*s))s++;if(endptr)*endptr=(char*)s;return ~0ULL;}
+        v=v*10ULL+d;s++;
+    }
+    if(endptr)*endptr=(char*)s;
+    return v;
+}
+static long long p3_strtoll(const char *nptr,char **endptr,int base){
+    const char *s=nptr;
+    while(isspace((unsigned char)*s))s++;
+    int neg=0;
+    if(*s=='+'||*s=='-'){neg=(*s=='-');s++;}
+    if(base!=10||!isdigit((unsigned char)*s)){if(endptr)*endptr=(char*)nptr;return 0;}
+    unsigned long long limit=neg?(1ULL<<63):((1ULL<<63)-1ULL),v=0;
+    while(isdigit((unsigned char)*s)){
+        unsigned d=(unsigned)(*s-'0');
+        if(v>(limit-d)/10ULL){errno=ERANGE;while(isdigit((unsigned char)*s))s++;if(endptr)*endptr=(char*)s;return neg?(-(long long)(~0ULL>>1)-1):(long long)(~0ULL>>1);}
+        v=v*10ULL+d;s++;
+    }
+    if(endptr)*endptr=(char*)s;
+    if(neg&&v==(1ULL<<63))return (-9223372036854775807LL-1LL);
+    return neg?-(long long)v:(long long)v;
+}
+
 #define P3_PATH 768
 #define P3_NAME 64
 #define P3_JSONBUF 4096
@@ -161,7 +194,7 @@ static int mkdir_p(const char *path){
 static int parse_env_u64(const char *name,uint64_t def,uint64_t lo,uint64_t hi){
     const char *v=getenv(name);
     if(!v||!*v)return (int)def;
-    errno=0;char *end=NULL;unsigned long long n=strtoull(v,&end,10);
+    errno=0;char *end=NULL;unsigned long long n=p3_strtoull(v,&end,10);
     if(errno||end==v||*end||n<lo||n>hi)return (int)def;
     return (int)n;
 }
@@ -446,7 +479,7 @@ static int read_first_line(const char *path,char *line,size_t cap){
 static int parse_u64_str(const char *s,uint64_t *out){
     while(isspace((unsigned char)*s))s++;
     if(!isdigit((unsigned char)*s))return 0;
-    errno=0;char *end=NULL;unsigned long long n=strtoull(s,&end,10);
+    errno=0;char *end=NULL;unsigned long long n=p3_strtoull(s,&end,10);
     if(errno||end==s)return 0;
     *out=(uint64_t)n;return 1;
 }
@@ -457,7 +490,7 @@ static int read_u64_file(const char *path,uint64_t *out){
 static int read_temp_c(const char *path,double *out){
     char line[64];
     if(!read_first_line(path,line,sizeof line))return 0;
-    errno=0;char *end=NULL;long long raw=strtoll(line,&end,10);
+    errno=0;char *end=NULL;long long raw=p3_strtoll(line,&end,10);
     if(errno||end==line||*end||raw<-40000||raw>150000)return 0;
     *out=(double)raw/1000.0;return 1;
 }
@@ -475,7 +508,7 @@ static int parse_engine_line(const char *line,struct P3Engine *e,int *saw_driver
         if(strncmp(line,engine_keys[i],n))continue;
         const char *s=line+n;while(isspace((unsigned char)*s))s++;
         if(!isdigit((unsigned char)*s))return 1;
-        errno=0;char *end=NULL;unsigned long long v=strtoull(s,&end,10);
+        errno=0;char *end=NULL;unsigned long long v=p3_strtoull(s,&end,10);
         if(errno||end==s)return 1;
         while(*end==' '||*end=='\t')end++;
         if(strncmp(end,"ns",2)||(end[2]&&!isspace((unsigned char)end[2])))return 1;
@@ -489,7 +522,7 @@ static int parse_engine_line(const char *line,struct P3Engine *e,int *saw_driver
         size_t n=strlen(keys[i]);if(strncmp(line,keys[i],n))continue;
         const char *s=line+n;while(isspace((unsigned char)*s))s++;
         if(!isdigit((unsigned char)*s))return 1;
-        errno=0;char *end=NULL;unsigned long long v=strtoull(s,&end,10);
+        errno=0;char *end=NULL;unsigned long long v=p3_strtoull(s,&end,10);
         if(errno||end==s)return 1;
         while(isspace((unsigned char)*end))end++;
         uint64_t mul=1;
@@ -541,7 +574,7 @@ static int kb_line(const char *line,const char *key,uint64_t *out){
     size_t n=strlen(key);
     if(strncmp(line,key,n))return 0;
     const char *s=line+n;while(isspace((unsigned char)*s))s++;
-    errno=0;char *end=NULL;unsigned long long v=strtoull(s,&end,10);
+    errno=0;char *end=NULL;unsigned long long v=p3_strtoull(s,&end,10);
     if(errno||end==s)return 0;
     while(*end==' '||*end=='\t')end++;
     if(strncmp(end,"kB",2))return 0;
@@ -576,7 +609,7 @@ static int read_proc_stat(uint64_t *total,uint64_t *busy){
         while(n<8){
             while(isspace((unsigned char)*s))s++;
             if(!isdigit((unsigned char)*s))break;
-            errno=0;char *end=NULL;unsigned long long v=strtoull(s,&end,10);
+            errno=0;char *end=NULL;unsigned long long v=p3_strtoull(s,&end,10);
             if(errno||end==s)break;
             vals[n++]=(uint64_t)v;s=end;
         }

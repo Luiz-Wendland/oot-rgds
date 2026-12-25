@@ -52,6 +52,7 @@ phase3_require_file "link-report" "$LINK"
 phase3_require_file "runtime" "$RUNTIME"
 if [[ -z "$EXPECTED" ]]; then EXPECTED="$(phase3_sha256 "$ZIP")"; fi
 export VZ_ZIP="$ZIP" VZ_REPORT="$REPORT" VZ_LINK="$LINK" VZ_RUNTIME="$RUNTIME" VZ_EXPECTED="$EXPECTED"
+export VZ_VERIFY="$SCRIPT_DIR/verify_phase3_zip.py"
 "$PYTHON" - <<'PY'
 import hashlib, json, os, subprocess, sys, tempfile, zipfile
 from pathlib import Path
@@ -69,11 +70,32 @@ if sha(rt_p) != link.get("runtime_sha256"):
     raise SystemExit(f"FALHA: runtime sha256 {sha(rt_p)} != link-report.runtime_sha256 {link.get('runtime_sha256')}")
 if rep.get("source_commit") != link.get("source_commit"):
     raise SystemExit("FALHA: source_commit difere entre report e link-report")
-if rep.get("status") != "source_only_zip_review_candidate":
-    raise SystemExit(f"FALHA: status inesperado no report: {rep.get('status')}")
 for k in ("physical_test", "public_release_approved", "runtime_reconstruction_verified"):
     if rep.get(k) is not False:
         raise SystemExit(f"FALHA: report.{k} deve ser false (obtido {rep.get(k)!r}); release/física não aprovados")
+
+if rep.get("status") == "phase3_experimental_zip_built":
+    audit = rep.get("audit", {})
+    runtime = audit.get("runtime", {})
+    if rep.get("elf_sha256") != runtime.get("elf_sha256"):
+        raise SystemExit("FALHA: report.elf_sha256 difere de audit.runtime.elf_sha256")
+    if rep.get("recipe_sha256") != runtime.get("recipe_sha256"):
+        raise SystemExit("FALHA: report.recipe_sha256 difere de audit.runtime.recipe_sha256")
+    if rep.get("link_report_sha256") != sha(link_p):
+        raise SystemExit("FALHA: link_report_sha256 difere do link-report informado")
+    if runtime.get("asset_sections") != 1006 or runtime.get("overlay_spans") != 173:
+        raise SystemExit(f"FALHA: audit de overlay/asset sections inesperado: {runtime}")
+    if runtime.get("page_size") != 4096 or runtime.get("recipe_format") != 2 or runtime.get("recipe_ranges") != 1179:
+        raise SystemExit(f"FALHA: audit de page_size/recipe inesperado: {runtime}")
+    proc = subprocess.run([sys.executable, os.environ["VZ_VERIFY"], str(zip_p)],
+                          text=True, capture_output=True)
+    if proc.returncode != 0:
+        raise SystemExit("FALHA: verify_phase3_zip.py: " + (proc.stdout + proc.stderr).strip())
+    print(f"PASS: ZIP/ELF/runtime/report Fase 3 auditados: zip={actual} elf={rep.get('elf_sha256')} runtime={link.get('runtime_sha256')} source_commit={rep.get('source_commit')}")
+    raise SystemExit(0)
+
+if rep.get("status") != "source_only_zip_review_candidate":
+    raise SystemExit(f"FALHA: status inesperado no report: {rep.get('status')}")
 audit = rep.get("audit", {})
 if not audit.get("overlay_provenance") or audit.get("asset_sections") != 1006 or audit.get("overlay_spans") != 173:
     raise SystemExit(f"FALHA: audit de overlay/asset sections inesperado: {audit}")
@@ -108,6 +130,11 @@ with zipfile.ZipFile(zip_p) as z:
         subprocess.run(["bash", "-n", str(Path(d) / "Ocarina of Time.sh")], check=True)
 print(f"PASS: ZIP/ELF/runtime/report auditados: zip={actual} elf={audit.get('elf_sha256')} runtime={link.get('runtime_sha256')} source_commit={rep.get('source_commit')}")
 PY
+REPORT_STATUS="$("$PYTHON" -c 'import json,sys; print(json.load(open(sys.argv[1])).get("status",""))' "$REPORT")"
+if [[ "$REPORT_STATUS" == "phase3_experimental_zip_built" ]]; then
+  echo "PASS: verify-package OK ($ZIP) [Phase 3 phase3_experimental_zip_built; p19 legado não se aplica]"
+  exit 0
+fi
 if [[ "$NO_ARCHIVE" -eq 0 && -f "$WORKTREE/tests/p19_archive_gate.py" ]]; then
   REPORT_COMMIT="$("$PYTHON" -c 'import json,sys; print(json.load(open(sys.argv[1]))["source_commit"])' "$REPORT")"
   HEAD_COMMIT="$(git -C "$WORKTREE" rev-parse HEAD 2>/dev/null || echo none)"

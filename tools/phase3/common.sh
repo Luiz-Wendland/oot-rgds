@@ -6,7 +6,9 @@ set -euo pipefail
 P3_COMMON_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 DEFAULT_WORKTREE="$(cd "$P3_COMMON_DIR/../.." && pwd)"
 DONOR_PIN="2e5f586466b95fd64eb82914a1fc5e83e3de3f94"
+DONOR_BASE_TREE="d39a497172a977b08415267a320190f54729fa52"
 BASELINE_COMMIT="187bb92"
+BASELINE_FULL="187bb92e49466f5586a6da11594ab156d599702b"
 
 find_p3_root() {
   local start="$1" d
@@ -99,6 +101,12 @@ phase3_check_donor() {
   if [[ -e "$donor/extracted" || -e "$donor/baseroms/ntsc-1.0/baserom.z64" || -e "$donor/baseroms/ntsc-1.0/baserom-decompressed.z64" || -e "$donor/build/ntsc-1.0" ]]; then
     echo "ERRO: donor contém entradas privadas proibidas (extracted/baserom/build/ntsc-1.0)" >&2; return 1
   fi
+  if ! git -C "$donor" cat-file -e "${DONOR_BASE_TREE}^{tree}" 2>/dev/null; then
+    echo "ERRO: donor não contém a BASE_TREE preparada $DONOR_BASE_TREE; rode tools/native_workspace.py prepare" >&2; return 1
+  fi
+  if ! git -C "$donor" diff --exit-code --quiet "$DONOR_BASE_TREE" -- 2>/dev/null; then
+    echo "ERRO: donor difere da BASE_TREE preparada $DONOR_BASE_TREE; valide/limpe o donor (tools/native_workspace.py prepare) antes do build" >&2; return 1
+  fi
 }
 
 phase3_check_plan() {
@@ -131,7 +139,7 @@ make_romfree_player() {
   set +e
   make -C "$donor" -f "$wt/Makefile.native" -j"$JOBS" \
     RGDS_ROMFREE=1 RGDS_ASSET_PLAN="$plan" TARGET_PAGE_SIZE="$TARGET_PAGE_SIZE" \
-    RGDS_PRIVATE_AUTOSAVE=0 \
+    RGDS_PRIVATE_AUTOSAVE=0 PHASE3_LIBDRM_INC="$SDK_ROOT/libdrm" \
     CC="$CC" OBJCOPY="$OBJCOPY" SDL_CFLAGS="$SDL_CFLAGS" SDL_LIBS="$SDL_LIBS" \
     native-romfree-player >> "$log" 2>&1
   local rc=$?

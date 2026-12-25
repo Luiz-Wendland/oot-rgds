@@ -223,7 +223,7 @@ clean:
 PHASE3_STRICT ?= 0
 PHASE3_UB_DIR := build/phase3-ubsan
 .PHONY: test-fidelity test-shaders test-audio test-renderer test-replay \
-        test-presentation test-kms-mock test-sanitizers test-all \
+        test-presentation test-kms-mock test-profiles test-sanitizers test-all \
         shader-isa-report shader-diff check-phase3-coverage
 
 check-phase3-coverage:
@@ -320,6 +320,18 @@ test-presentation: build/compositor_fixture build/render_targets_fixture build/p
 	  [ "$(PHASE3_STRICT)" != 1 ] || exit 2; \
 	fi
 
+test-profiles:
+	@set -e; \
+	found=0; \
+	for f in tests/p3_profiles_*_fixture.py tests/p3_profiles_*_fixture.sh; do \
+	  [ -f "$$f" ] || continue; found=1; \
+	  case "$$f" in *.py) python3 "$$f" ;; *.sh) bash "$$f" ;; esac; \
+	done; \
+	if [ "$$found" = 0 ]; then \
+	  echo "SKIP: nenhum tests/p3_profiles_*_fixture.{py,sh} presente" >&2; \
+	  [ "$(PHASE3_STRICT)" != 1 ] || exit 2; \
+	fi
+
 test-kms-mock:
 	@set -e; \
 	found=0; \
@@ -369,5 +381,5 @@ shader-diff:
 	@test -n "$(SHADER_DIFF_SCRIPT)" || { echo "ERRO: shader-diff sem script (esperado tools/phase3/shader_diff.py|.sh); passe SHADER_DIFF_SCRIPT=... e SHADER_DIFF_ARGS=... ou aguarde a entrega da equipe de shaders" >&2; exit 2; }
 	@case "$(SHADER_DIFF_SCRIPT)" in *.py) python3 "$(SHADER_DIFF_SCRIPT)" $(SHADER_DIFF_ARGS) ;; *.sh) bash "$(SHADER_DIFF_SCRIPT)" $(SHADER_DIFF_ARGS) ;; *) echo "ERRO: script diff não suportado: $(SHADER_DIFF_SCRIPT)" >&2; exit 2 ;; esac
 
-test-all: test test-fidelity test-shaders test-audio test-renderer test-replay test-presentation test-kms-mock test-sanitizers
+test-all: test test-fidelity test-shaders test-audio test-renderer test-replay test-presentation test-kms-mock test-profiles test-sanitizers
 	@echo "PASS: test-all concluído (com eventuais SKIPs explícitos de fixtures ausentes)"

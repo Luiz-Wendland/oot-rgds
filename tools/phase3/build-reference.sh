@@ -53,6 +53,10 @@ phase3_check_plan "$PLAN_BASELINE"
 phase3_require_file "Makefile.native" "$WORKTREE/Makefile.native"
 
 WT_HEAD="$(git -C "$WORKTREE" rev-parse HEAD 2>/dev/null || echo unknown)"
+if [[ "$WT_HEAD" != "$BASELINE_FULL" ]]; then
+  echo "ERRO: build-reference exige o worktree da baseline $BASELINE_FULL (atual=$WT_HEAD); use um checkout/worktree da baseline (ex.: git worktree add work/wt-baseline $BASELINE_FULL) ou o build experimental para HEAD." >&2
+  exit 2
+fi
 MAKE_CMD=(make -C "$DONOR" -f "$WORKTREE/Makefile.native" -j"$JOBS"
   RGDS_ROMFREE=1 RGDS_ASSET_PLAN="$PLAN_BASELINE" TARGET_PAGE_SIZE="$TARGET_PAGE_SIZE"
   RGDS_PRIVATE_AUTOSAVE=0 CC="$CC" OBJCOPY="$OBJCOPY"

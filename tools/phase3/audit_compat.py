@@ -1681,7 +1681,97 @@ def audit_package_dir(target: AuditResult, pkg_dir: Path, ctx: dict | None, root
                      "uses quoted dirname of $0" if quoted else "could not confirm quoting")
 
 
+def _is_phase3_zip(zip_path: Path):
+    try:
+        with zipfile.ZipFile(zip_path) as zf:
+            names = set(zf.namelist())
+        return "oot-rgds-plus-1024-phase3/profiles.json" in names
+    except (OSError, zipfile.BadZipFile):
+        return False
+
+
+def audit_phase3_zip(target: AuditResult, zip_path: Path, ctx: dict | None, root: Path):
+    """Audit the Phase 3 experimental package layout (six launchers + fixed
+    runtime root oot-rgds-plus-1024-phase3/). The authoritative closure/ELF/
+    recipe binding is verify_phase3_zip.verify_zip; this wrapper adds the
+    compat/license/rootfs/glibc/secret checks used by audit_compat."""
+    data = target.data
+    try:
+        if str(Path(__file__).resolve().parent) not in sys.path:
+            sys.path.insert(0, str(Path(__file__).resolve().parent))
+        import verify_phase3_zip as p3verify
+        verified = p3verify.verify_zip(zip_path)
+    except Exception as exc:
+        target.check("phase3_zip_verify", False, str(exc))
+        return
+    target.check("phase3_zip_verify", True,
+                 f"files={verified.get('files')} launchers={len(verified.get('launchers', []))} "
+                 f"runtime={verified.get('runtime', {}).get('elf_sha256')}")
+    inner = "oot-rgds-plus-1024-phase3"
+    actual_files, actual_dirs = [], []
+    suspicious_names, suspicious_suffix, rom_hits, secret_hits = [], [], [], []
+    with zipfile.ZipFile(zip_path) as zf:
+        target.check("zip_crc", zf.testzip() is None, "all CRCs valid")
+        for entry in zf.infolist():
+            name = entry.filename.rstrip("/")
+            if entry.is_dir():
+                actual_dirs.append(name)
+                continue
+            actual_files.append(name)
+            _scan_member_name(name, suspicious_names, suspicious_suffix)
+            _scan_bytes(zf.read(entry), name, rom_hits, secret_hits)
+        with tempfile.TemporaryDirectory(prefix="rgds-compat-p3-") as tmp:
+            zf.extractall(tmp)
+            pkg = Path(tmp)
+            elf_path = pkg / inner / "game.elf"
+            recipe_path = pkg / inner / "recipe.json"
+            if elf_path.is_file():
+                _assess_elf_for_target(target, elf_path, ctx, root, require_sealed=True)
+            if recipe_path.is_file():
+                data.setdefault("archive", {})["recipe_sha256"] = sha256_hex(recipe_path.read_bytes())
+            notices = pkg / inner / "THIRD_PARTY_NOTICES.md"
+            notices_text = notices.read_text(errors="replace") if notices.is_file() else ""
+            target.check("notices_included", bool(notices_text.strip()),
+                         f"THIRD_PARTY_NOTICES.md bytes={notices.stat().st_size if notices.is_file() else 0}")
+            target.check("notices_have_license_sections",
+                         all(k in notices_text for k in ("libultraship", "Miyoo", "DejaVu", "Branding and screenshots")),
+                         "core notice sections present", warn=True)
+            pkg_license = pkg / inner / "LICENSE"
+            data["license_included"] = pkg_license.is_file()
+            if not pkg_license.is_file():
+                target.check("license_file_included", False,
+                             "Phase 3 package has THIRD_PARTY_NOTICES.md but no LICENSE file; current LICENSE is not a broad grant (G6)",
+                             warn=True)
+    data["safety"] = {
+        "suspicious_names": suspicious_names,
+        "suspicious_extensions": suspicious_suffix,
+        "rom_magic_hits": rom_hits[:10],
+        "credential_hits": secret_hits[:10],
+        "art_or_capture_members": [r for r in actual_files if r.lower().endswith((".png", ".jpg", ".jpeg", ".webp", ".gif", ".svg"))],
+    }
+    target.check("no_rom_or_retail_payload_members", not suspicious_suffix and not rom_hits,
+                 f"suspicious_extensions={suspicious_suffix} rom_magic={rom_hits[:3]}")
+    target.check("no_saves_cache_or_credentials", not suspicious_names and not secret_hits,
+                 f"names={suspicious_names[:5]} creds={secret_hits[:5]}")
+    target.check("no_art_or_captures_in_package", not data["safety"]["art_or_capture_members"],
+                 f"images={data['safety']['art_or_capture_members']}")
+    data["archive"] = {
+        "kind": "zip", "sha256": sha256_file(zip_path), "bytes": zip_path.stat().st_size,
+        "file_count": len(actual_files), "dir_count": len(actual_dirs),
+        "paths_with_spaces": sorted(r for r in actual_files if " " in r),
+        "profile_layout": "phase3", "verified": verified,
+    }
+    data["closure"] = {
+        "expected_files": sorted(actual_files), "actual_files": sorted(actual_files),
+        "expected_dirs": sorted(actual_dirs), "actual_dirs": sorted(actual_dirs),
+        "prep_modules": sum(1 for n in actual_files if "/prep/" in n), "missing": [], "unexpected": [],
+    }
+
+
 def audit_package_zip(target: AuditResult, zip_path: Path, ctx: dict | None, root: Path):
+    if _is_phase3_zip(zip_path):
+        audit_phase3_zip(target, zip_path, ctx, root)
+        return
     data = target.data
     files, dirs, sources, prep, optional = expected_members(root)
     archive_info = {"kind": "zip", "sha256": sha256_file(zip_path), "bytes": zip_path.stat().st_size}
