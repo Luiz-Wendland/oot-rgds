@@ -16,6 +16,7 @@
 #include "native_diag.h"
 #include "native_external_load.h"
 #include "rgds_settings.h"
+#include "p3_diag.h"
 
 extern void PortDma_Init(const char*),Locale_Init(void),Main(void*),Graph_ThreadEntry(void*);
 extern void Audio_ResetSfx(void),Audio_PortInitTables(void),Audio_Init(void),Audio_InitSound(void);
@@ -116,11 +117,30 @@ int main(int argc,char **argv){
     if(desktop){
         fprintf(stderr,"[desktop] development SDL/GLES mode; not a physical BananaOS validation\n");
     }
-    if(!rgds_platform_install_shutdown()||!rgds_platform_open(desktop)){free(rom);return 1;}
+    int diag_active=rgds_p3_diag_start(NULL,gRgdsBuildIdentity,NULL);
+    if(!rgds_platform_install_shutdown()||!rgds_platform_open(desktop)){
+        if(diag_active){rgds_p3_diag_error("platform open failed");rgds_p3_diag_stop(1);}
+        free(rom);return 1;
+    }
+    if(diag_active){
+        const char *requested=getenv("RGDS_P3_BACKEND");
+        if(!requested)requested=desktop?"sdl-desktop":"sdl-handheld";
+        const char *effective=getenv("SDL_VIDEODRIVER");
+        if(!effective||!*effective)effective="unavailable";
+        rgds_p3_diag_set_backend(requested,effective,NULL);
+        struct RgdsDisplayGeometry geometry=rgds_platform_display_geometry();
+        rgds_p3_diag_set_platform(desktop,rgds_gles_renderer(),
+                                  0,0,geometry.width,geometry.height,
+                                  geometry.panel_width,geometry.panel_height,
+                                  geometry.stacked_4_3);
+    }
     fprintf(stderr,"[settings] runtime capabilities=%02x overlay=%d\n",rgds_settings_available(),rgds_settings_get(RGDS_OVERLAY));
     gfx_init(&gfx_rgds_window_api,&gfx_rgds_gles_api);
     Port3ds_AudioInit();
-    if(!Port3ds_AudioReady()){rgds_platform_close();free(rom);return 1;}
+    if(!Port3ds_AudioReady()){
+        if(diag_active){rgds_p3_diag_error("audio init failed");rgds_p3_diag_stop(1);}
+        rgds_platform_close();free(rom);return 1;
+    }
     PortOverlayStatics_Init();
     PortDma_Init(rom);free(rom);
     Locale_Init();gViConfigModeType=0;
@@ -132,5 +152,7 @@ int main(int argc,char **argv){
     int save_ok=PortSram_FlushVerified();
     rgds_platform_close();
     PortRgds_LowShutdown();
-    int status=PortRgds_ExitStatus();if(!save_ok&&status==0)status=1;fprintf(stderr,"[boot] process exit status=%d\n",status);return status;
+    int status=PortRgds_ExitStatus();if(!save_ok&&status==0)status=1;fprintf(stderr,"[boot] process exit status=%d\n",status);
+    if(diag_active)rgds_p3_diag_stop(status);
+    return status;
 }

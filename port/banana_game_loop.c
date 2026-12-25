@@ -20,6 +20,7 @@
 #include "native_diag.h"
 #include "runtime_capture.h"
 #include "logic_trace_timing.h"
+#include "p3_diag.h"
 
 /* Actual donor scheduler/Graph_Update boundary. No emulator, no 3DS
  * opaque OSTask copies. All game/mixer submissions are on this thread. */
@@ -37,6 +38,8 @@ static uint64_t last_mode_epoch;
 static int audio_first=1,budget_admission=0,last_resolution=-1,last_mode_rate=-1;
 static int initialized,failed,in_update,recorded,task_count;
 static unsigned audio_tasks;
+static unsigned diag_last_pose;
+static uint64_t diag_swap_seq;
 static struct RgdsCaptureState captures;
 static int input_trace_active;
 static uint64_t input_trace_record_ns;
@@ -197,6 +200,9 @@ static int pump_due_audio(uint64_t now,uint64_t until,int boundary){
     if(now<audio.audio_due)return 1;
     if(in_update){failed=1;return 0;}
     rgds_runtime_audio_pump(&audio,now,until,boundary,clock_state.logic_updates,audio_first);
+    if(rgds_p3_diag_enabled())
+        rgds_p3_diag_audio_pump(now,PortRgds_MonotonicNs(),clock_state.logic_updates,
+                                boundary,audio_first);
     return !PortRgds_ShouldQuit();
 }
 static int poll_presentation_owner(void *ctx){
@@ -244,9 +250,11 @@ static int pause_for_suspend(int present_now){
         uint64_t now=PortRgds_MonotonicNs();
         rgds_frame_clock_resume(&clock_state,now);
         rgds_runtime_audio_rebase(&audio,now);
+        if(rgds_p3_diag_enabled())rgds_p3_diag_event("resume",now,1);
         return 1;
     }
     PortSram_FlushNow();
+    if(rgds_p3_diag_enabled())rgds_p3_diag_event("suspend",PortRgds_MonotonicNs(),1);
     rgds_platform_on_suspend();
     const struct timespec delay={0,50000000};
     while(rgds_platform_is_suspended()&&!PortRgds_ShouldQuit()){
@@ -258,10 +266,12 @@ static int pause_for_suspend(int present_now){
     uint64_t now=PortRgds_MonotonicNs();
     rgds_frame_clock_resume(&clock_state,now);
     rgds_runtime_audio_rebase(&audio,now);
+    if(rgds_p3_diag_enabled())rgds_p3_diag_event("resume",now,0);
     return 1;
 }
 static int pause_for_settings(void){
     if(!rgds_platform_menu_open())return 1;
+    if(rgds_p3_diag_enabled())rgds_p3_diag_event("menu_open",PortRgds_MonotonicNs(),0);
     rgds_audio_set_paused(1);
     const struct timespec delay={0,16000000};
     while(rgds_platform_menu_open()&&!PortRgds_ShouldQuit()){
@@ -276,6 +286,7 @@ static int pause_for_settings(void){
     rgds_frame_clock_resume(&clock_state,now);
     rgds_runtime_audio_rebase(&audio,now);
     rgds_audio_set_paused(0);
+    if(rgds_p3_diag_enabled())rgds_p3_diag_event("menu_close",now,0);
     return 1;
 }
 static int logic_record(void *data){
@@ -316,6 +327,10 @@ static int logic_record(void *data){
         fprintf(stderr,"[p2r-mode] tick=%llu monotonic_ns=%llu resolution=%dx%d preset=%d target=%u audio_first=%d budget_admission=%d\n",
             (unsigned long long)(clock_state.logic_updates+1),
             (unsigned long long)PortRgds_MonotonicNs(),w,h,resolution,rate,audio_first,budget_admission);
+        if(rgds_p3_diag_enabled())
+            rgds_p3_diag_set_mode(rate,(unsigned)rgds_settings_get(RGDS_FPS),
+                rgds_settings_get(RGDS_RESOLUTION),resolution,w,h,
+                rgds_settings_get(RGDS_OVERLAY),budget_admission,audio_first);
         last_resolution=resolution;last_mode_rate=(int)rate;
         last_mode_epoch=clock_state.presentation_epoch;
     }
@@ -351,10 +366,15 @@ static int prepare_canonical(void *ctx){
 }
 static int draw_pose(void *ctx,unsigned n,unsigned d){
     (void)ctx;rgds_diag_stage(DIAG_DRAW);
+    uint64_t diag_start=rgds_p3_diag_enabled()?PortRgds_MonotonicNs():0;
     /* Donor suppresses interpolated poses for a capture update. Do not
      * count duplicate frames or expose incomplete offscreen RAM effects. */
     /* Defense against an unexpected request outside the declared policy. */
-    if(canonical_only(ctx)&&n<3)return 0;
+    if(canonical_only(ctx)&&n<3){
+        if(rgds_p3_diag_enabled())rgds_p3_diag_presentation("pose_suppressed",
+            diag_start,PortRgds_MonotonicNs(),clock_state.logic_updates,n,d,0,0,0);
+        return 0;
+    }
     if(n==3&&rgds_capture_needs_visible(&captures,clock_state.logic_updates))
         rgds_gles_require_canonical();
     int ok=d==3&&rgds_platform_draw_pose(n);
@@ -362,6 +382,11 @@ static int draw_pose(void *ctx,unsigned n,unsigned d){
         failed=1;ok=0;
     }
     if(!ok)fprintf(stderr,"[native-game] pose %u failed: %s\n",n,rgds_gles_error());
+    if(rgds_p3_diag_enabled()){
+        diag_last_pose=n;
+        rgds_p3_diag_presentation("pose",diag_start,PortRgds_MonotonicNs(),
+            clock_state.logic_updates,n,d,0,ok?1:0,0);
+    }
     return ok;
 }
 static int draw_hidden_canonical(void *ctx){
@@ -370,12 +395,36 @@ static int draw_hidden_canonical(void *ctx){
     if(!RGDS_P2_HIDDEN_CANONICAL||rgds_capture_needs_visible(&captures,clock_state.logic_updates))
         return draw_pose(ctx,3,3);
     rgds_diag_stage(DIAG_DRAW);
+    uint64_t diag_start=rgds_p3_diag_enabled()?PortRgds_MonotonicNs():0;
     int ok=rgds_platform_draw_hidden_canonical();
     if(!ok)fprintf(stderr,"[native-game] hidden canonical failed: %s\n",rgds_gles_error());
+    if(rgds_p3_diag_enabled()){
+        diag_last_pose=3;
+        rgds_p3_diag_presentation("hidden_canonical",diag_start,PortRgds_MonotonicNs(),
+            clock_state.logic_updates,3,3,0,ok?1:0,1);
+    }
     return ok;
 }
-static int present(void *ctx){(void)ctx;rgds_diag_stage(DIAG_PRESENT);return rgds_platform_present_pose();}
-static void discard(void *ctx){(void)ctx;rgds_platform_discard_pose();}
+static int present(void *ctx){
+    (void)ctx;rgds_diag_stage(DIAG_PRESENT);
+    uint64_t diag_start=rgds_p3_diag_enabled()?PortRgds_MonotonicNs():0;
+    int ok=rgds_platform_present_pose();
+    if(rgds_p3_diag_enabled()){
+        uint64_t swap_id=0;
+        if(ok)swap_id=++diag_swap_seq;
+        rgds_p3_diag_presentation(ok?"present":"present_rejected",diag_start,
+            PortRgds_MonotonicNs(),clock_state.logic_updates,
+            diag_last_pose?diag_last_pose:3,3,swap_id,ok?1:0,0);
+    }
+    return ok;
+}
+static void discard(void *ctx){
+    (void)ctx;
+    rgds_platform_discard_pose();
+    if(rgds_p3_diag_enabled())
+        rgds_p3_diag_presentation("discard",0,PortRgds_MonotonicNs(),
+            clock_state.logic_updates,diag_last_pose,3,0,0,0);
+}
 int PortRgds_RunUpdate(void (*update)(void*),void *data){
     if(!update||PortRgds_ShouldQuit())return 0;
     if(!initialized){
@@ -388,6 +437,8 @@ int PortRgds_RunUpdate(void (*update)(void*),void *data){
          * demonstrates a benefit. All other runtime policies remain. */
         budget_admission=budget_env&&strcmp(budget_env,"1")==0;
         fprintf(stderr,"[p2r-policy] audio_first=%d budget_admission=%d\n",audio_first,budget_admission);
+        if(rgds_p3_diag_enabled())
+            rgds_p3_diag_event("policy",now,audio_first*2+budget_admission);
     }
     static const struct RgdsFrameOps ops={now_ns,wait_until,logic_record,draw_pose,present,canonical_only,discard,draw_hidden_canonical};
     struct Tick tick={update,data};
@@ -400,8 +451,10 @@ int PortRgds_RunUpdate(void (*update)(void*),void *data){
     if(!rgds_frame_clock_step_runtime(&clock_state,&ops,&runtime,&tick)){
         if(!rgds_platform_should_quit())failed=1;
         fprintf(stderr,"[native-game] step stopped logic=%llu failed=%d platform_quit=%d platform_failed=%d\n",(unsigned long long)clock_state.logic_updates,failed,rgds_platform_should_quit(),rgds_platform_failed());
+        if(rgds_p3_diag_enabled())rgds_p3_diag_event("step_stopped",PortRgds_MonotonicNs(),failed);
         return 0;
     }
     rgds_runtime_report_update(&clock_state,&audio,audio_tasks,gPortPerfAudioUnderruns,gPortPerfAudioDrops);
+    if(rgds_p3_diag_enabled())rgds_p3_diag_update(&clock_state,PortRgds_MonotonicNs());
     return 1;
 }
