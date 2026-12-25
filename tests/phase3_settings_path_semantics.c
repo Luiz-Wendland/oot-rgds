@@ -7,7 +7,7 @@
 #include <unistd.h>
 
 int main(void) {
-    char root[] = "/tmp/opencode/rgds-phase3-settings-XXXXXX";
+    char root[] = "/tmp/rgds-phase3-settings-XXXXXX";
     if (!mkdtemp(root) || chdir(root)) return 1;
     if (strcmp(rgds_settings_default_path(), "options.txt")) return 2;
     if (mkdir("config", 0700)) return 3;

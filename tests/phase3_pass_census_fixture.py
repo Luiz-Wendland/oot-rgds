@@ -239,7 +239,7 @@ def check_tool(summary_path: Path, mock_path: Path, jsonl_path: Path, gl_path: P
 
 
 def main():
-    tmp = Path(tempfile.mkdtemp(prefix="p3-pass-census-", dir="/tmp/opencode"))
+    tmp = Path(tempfile.mkdtemp(prefix="p3-pass-census-"))
     try:
         summary_path, mock_path, jsonl_path = build_mock(tmp)
         gl_path = build_and_run_real_gles(tmp)
