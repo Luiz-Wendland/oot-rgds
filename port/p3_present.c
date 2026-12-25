@@ -177,6 +177,25 @@ int p3_present_acquire_upper(struct P3Present *p, uint64_t now_ns, int *slot) {
     (void)now_ns;
     return acquire_slot(p, P3_PANEL_TOP, slot);
 }
+int p3_present_acquire_upper_excluding(struct P3Present *p, uint64_t now_ns,
+                                       int excluded_slot, int *slot) {
+    (void)now_ns;
+    if (!p || !slot || p->state != P3_STATE_ACTIVE ||
+        p->effective != P3_BACKEND_KMS) return 0;
+    p3_present_reap(p);
+    struct P3PanelPool *pool=&p->panel[P3_PANEL_TOP];
+    for(int i=0;i<pool->count;i++) {
+        if(i==excluded_slot)continue;
+        if(pool->slot[i].state==P3_SLOT_FREE) {
+            pool->slot[i].state=P3_SLOT_DRAWING;
+            pool->slot[i].seq=0;
+            pool->slot[i].ever_shown=0;
+            *slot=i;
+            return 1;
+        }
+    }
+    return 0;
+}
 
 int p3_present_acquire_lower(struct P3Present *p, uint64_t now_ns, int *slot) {
     (void)now_ns;
@@ -334,6 +353,25 @@ int p3_present_resume_complete(struct P3Present *p) {
     return 1;
 }
 
+int p3_present_resume_failed(struct P3Present *p) {
+    if(!p || p->state!=P3_STATE_RECOVERING)return 0;
+    clear_panel(&p->panel[0]);clear_panel(&p->panel[1]);
+    p->state=P3_STATE_SUSPENDED;
+    return 1;
+}
+
+int p3_present_adopt_active_slots(struct P3Present *p) {
+    if(!p || p->state!=P3_STATE_ACTIVE)return 0;
+    for(int i=0;i<P3_PANEL_COUNT;i++) {
+        struct P3PanelPool *pool=&p->panel[i];
+        clear_panel(pool);
+        pool->slot[0].state=P3_SLOT_SHOWN;
+        pool->slot[0].ever_shown=1;
+        pool->shown=0;
+    }
+    return 1;
+}
+
 int p3_present_recover_begin(struct P3Present *p, const char *reason) {
     if (!p) return 0;
     if (p->state != P3_STATE_ACTIVE && p->state != P3_STATE_RECOVERING)
@@ -435,7 +473,8 @@ int p3_discovery_select(const struct P3DiscoveredPanel *cand, int n,
         int duplicate = 0;
         for (int k = 0; k < count; k++) {
             if (cand[picked[k]].crtc_id == cand[i].crtc_id ||
-                cand[picked[k]].plane_id == cand[i].plane_id) {
+                cand[picked[k]].plane_id == cand[i].plane_id ||
+                cand[picked[k]].connector_id == cand[i].connector_id) {
                 duplicate = 1;
                 break;
             }

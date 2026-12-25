@@ -131,6 +131,8 @@ int p3_present_fail(struct P3Present *p, const char *reason, uint64_t now_ns);
 
 int p3_present_acquire_upper(struct P3Present *p, uint64_t now_ns, int *slot);
 int p3_present_acquire_lower(struct P3Present *p, uint64_t now_ns, int *slot);
+int p3_present_acquire_upper_excluding(struct P3Present *p, uint64_t now_ns,
+                                       int excluded_slot, int *slot);
 int p3_present_cancel_slot(struct P3Present *p, int panel, int slot);
 int p3_present_commit_begin(struct P3Present *p, int panel, int slot,
                             uint64_t seq, uint32_t fb, uint64_t now_ns);
@@ -145,6 +147,8 @@ int p3_present_pending_count(const struct P3Present *p);
 int p3_present_suspend(struct P3Present *p);
 int p3_present_resume_begin(struct P3Present *p);
 int p3_present_resume_complete(struct P3Present *p);
+int p3_present_resume_failed(struct P3Present *p);
+int p3_present_adopt_active_slots(struct P3Present *p);
 int p3_present_recover_begin(struct P3Present *p, const char *reason);
 /* dropped=1 is valid only after hardware released display ownership
  * (master dropped / panels reacquired); otherwise a pending BO is kept. */

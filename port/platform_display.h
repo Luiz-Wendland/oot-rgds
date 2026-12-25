@@ -34,7 +34,7 @@ const char *rgds_display_open(struct RgdsDisplay *d,int desktop);
 void rgds_display_close_context(struct RgdsDisplay *d);
 void rgds_display_close_window(struct RgdsDisplay *d);
 int rgds_display_restore_context(struct RgdsDisplay *d);
-int rgds_display_set_vsync(void);
+int rgds_display_set_vsync(const struct RgdsDisplay *d);
 void rgds_display_drawable(const struct RgdsDisplay *d,int *w,int *h);
 void rgds_display_window_size(const struct RgdsDisplay *d,int *w,int *h);
 struct RgdsDisplayGeometry rgds_display_geometry(const struct RgdsDisplay *d);
@@ -48,7 +48,7 @@ int rgds_display_finish_compose(struct RgdsDisplay *d,int measured,
 int rgds_display_draw_pose(struct RgdsDisplay *d,unsigned pose);
 int rgds_display_draw_hidden(struct RgdsDisplay *d);
 /* Consume before swap, including when the caller forbids presentation. */
-void rgds_display_consume(struct RgdsDisplay *d,int allowed);
+int rgds_display_consume(struct RgdsDisplay *d,int allowed);
 /* Menu/resume/probe use a direct swap after their own composition. */
 void rgds_display_swap(struct RgdsDisplay *d);
 /* KMS-aware helpers; SDL backend preserves previous behavior/no-op. */

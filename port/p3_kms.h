@@ -10,6 +10,8 @@
  * final ELF adds no DT_NEEDED beyond the existing SDL2/libc/libm baseline.
  * All calls stay on the owning game thread. */
 struct P3Kms;
+/* Exported runtime symbol corresponding to an internal loader field. */
+const char *p3_kms_loader_symbol(const char *library, const char *field);
 struct P3KmsTouch { int event; int64_t contact; double x, y; }; /* event: 0 down, 1 move, 2 up */
 
 /* Opens one /dev/dri/card* (scanned, never fixed), acquires master with a
@@ -64,6 +66,8 @@ int p3_kms_touch_poll(struct P3Kms *k, struct P3KmsTouch *out);
 /* Pure helpers covered by host tests. */
 int p3_kms_scan_cards(const char *dir, char paths[][64], int max_paths);
 int p3_kms_touch_axis_scale(int value, int min, int max, double *out);
+int p3_kms_touch_capable(int have_mt, int have_st, int btn_touch,
+                         int mt_tracking, int input_prop_direct);
 int p3_kms_validate_bo_geometry(int width, int height, uint32_t stride,
                                 uint64_t modifier, uint32_t offset);
 

@@ -148,7 +148,7 @@ int rgds_platform_open(int desktop){
         reject("graphics settings registration");goto error;
     }
     if(!desktop&&!rgds_banana_enable_panels("/run/banana/panel-off","/sys/class/backlight")){platform_failed=quit=1;goto error;}
-    if(!desktop&&!rgds_display_set_vsync())fprintf(stderr,"[platform] swap interval unavailable; native pacing must be measured\n");
+    if(!desktop&&!rgds_display_set_vsync(&display))fprintf(stderr,"[platform] swap interval unavailable; native pacing must be measured\n");
     rgds_ui_init_panels(&ui);
     rgds_controller_scan(&controller,handheld_input,f2.down);if(handheld_input){rgds_f2_scan(&f2);rgds_lifecycle_scan(&lifecycle,handheld_input);}
     fprintf(stderr,"[platform] stacked drawable %dx%d renderer=%s\n",dw,dh,rgds_gles_renderer());return 1;
@@ -268,14 +268,14 @@ void rgds_platform_menu_tick(void){
             if(changed){
                 if(!rgds_gles_bottom(rgds_ui_pixels(&ui))){reject("exit confirmation bottom upload failed");return;}
             }
-            rgds_display_present_lower(&display,0);
+            rgds_display_present_lower(&display,changed);
             if(changed||ui.needs_present){
                 rgds_display_discard(&display);
                 rgds_gles_set_menu_visible(1);
                 if(rgds_display_present_menu(&display,0)){
                     ui.needs_present=0;ui.exit_restore_pending=0;
                 }
-                else reject("exit confirmation presentation failed");
+                else fprintf(stderr,"[platform] exit confirmation presentation deferred; retrying\n");
             }
             ui.touch.queued=0;return;
         }
@@ -300,7 +300,7 @@ void rgds_platform_menu_tick(void){
     if(changed){
         if(!rgds_gles_bottom(rgds_ui_pixels(&ui))){reject("menu bottom upload failed");return;}
     }
-    rgds_display_present_lower(&display,0);
+    rgds_display_present_lower(&display,changed);
     if(changed||ui.needs_present){
         /* Direct menu composition consumes the backbuffer; never leave
          * a prior native-pose token available for a second swap. */
@@ -309,7 +309,7 @@ void rgds_platform_menu_tick(void){
         if(rgds_display_present_menu(&display,0)){
             ui.needs_present=0;ui.exit_restore_pending=0;
         }
-        else reject("menu presentation failed");
+        else fprintf(stderr,"[platform] menu presentation deferred; retrying\n");
     }
     ui.touch.queued=0;
 }
@@ -502,7 +502,7 @@ void rgds_platform_logic_input(void){
         if(!rgds_gles_bottom(rgds_ui_pixels(&ui)))reject("bottom upload failed");
         else{
             panel_stats.uploads+=rgds_gles_stats().bottom_uploads-uploads;
-            rgds_display_present_lower(&display,0);
+            rgds_display_present_lower(&display,1);
         }
         uint64_t end=mono_ns();
         if(drawn&&end>=drawn)panel_stats.upload_ns+=end-drawn;
@@ -523,7 +523,8 @@ static bool wm_start(void){return !rgds_platform_should_quit();}
 static void wm_begin(void){
     if(!rgds_display_finish_compose(&display,0,0,0))reject("frame composition failed");
 }
-static void wm_end(void){rgds_display_consume(&display,!rgds_platform_should_quit());}
+static int wm_last_presented;
+static void wm_end(void){wm_last_presented=rgds_display_consume(&display,!rgds_platform_should_quit());}
 /* The 20 Hz loop records once, then calls these at presentation deadlines. */
 int rgds_platform_draw_pose(unsigned pose){
     if(quit)return 0;
@@ -539,7 +540,8 @@ int rgds_platform_present_pose(void){
     /* Final defense: the native clock checks ownership immediately
      * before this call. No polling or GL work is nested in this test. */
     if(rgds_platform_presentation_blocked()){rgds_display_discard(&display);return 0;}
-    wm_end();return !rgds_platform_should_quit();
+    wm_end();
+    return wm_last_presented&&!rgds_platform_should_quit();
 }
 uint8_t *rgds_platform_debug_capture_stack(int *w,int *h){
     return quit?NULL:rgds_display_capture(&display,w,h);

@@ -455,8 +455,18 @@ void rgds_gles_set_rdp_dither(unsigned mode){
 }
 void rgds_gles_set_dither_enabled(int enabled){s.dither_disabled=!enabled;}
 void rgds_gles_set_vanishing_paths(int enabled){s.vanishing_paths=!!enabled;}
-void rgds_gles_set_presentation_filter(int mode,int intensity_pct){rgds_compositor_set_filter(&compositor,mode,intensity_pct);}
-void rgds_gles_set_menu_visible(int visible){rgds_compositor_set_menu(&compositor,visible);}
+void rgds_gles_set_presentation_filter(int mode,int intensity_pct){
+    int old_mode=compositor.filter_mode;
+    float old_intensity=compositor.filter_intensity;
+    rgds_compositor_set_filter(&compositor,mode,intensity_pct);
+    if(old_mode!=compositor.filter_mode||old_intensity!=compositor.filter_intensity)
+        s.presentation_epoch++;
+}
+void rgds_gles_set_menu_visible(int visible){
+    int old=compositor.menu_visible;
+    rgds_compositor_set_menu(&compositor,visible);
+    if(old!=compositor.menu_visible)s.presentation_epoch++;
+}
 /* CC9's byte texture path rounds RGBA8 nearest fetches into the
  * same exact byte domain as its 3/4-tap filter. With a 1x1 image all
  * taps are the same texel, under every supported wrap mode. This is
@@ -1098,10 +1108,23 @@ int rgds_gles_can_direct_upper(int width,int height){
            !rgds_perf_overlay_enabled();
 }
 int rgds_gles_presentation_epoch(void){return (int)s.presentation_epoch;}
+int rgds_gles_present_top_scanout_slot(void){
+    if(!targets.present_top)return -1;
+    for(int i=0;i<targets.scanout_upper_count;i++)
+        if(targets.scanout_upper[i].color==targets.present_top)return i;
+    return -1;
+}
+void rgds_gles_restore_present_top(int slot){
+    if(slot>=0&&slot<targets.scanout_upper_count)
+        targets.present_top=targets.scanout_upper[slot].color;
+    else
+        targets.present_top=targets.top;
+}
 int rgds_gles_compose_scanout_upper(int slot,int width,int height,int with_overlay){
     if(!s.ready||s.frame||s.error[0]||slot<0||slot>=targets.scanout_upper_count||
        !targets.scanout_upper[slot].fbo)return fail("invalid scanout upper compose");
     GLuint top=targets.present_top?targets.present_top:targets.top;
+    if(top==targets.scanout_upper[slot].color)return fail("scanout compose feedback loop rejected");
     if(!rgds_compositor_upper_to_fbo(&compositor,&compose_services,top,
             targets.scanout_upper[slot].fbo,width,height,with_overlay))return 0;
     if(s.current)gl.UseProgram(s.current->id);

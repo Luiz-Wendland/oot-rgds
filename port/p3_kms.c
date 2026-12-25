@@ -161,6 +161,8 @@ struct P3Kms {
     void (*glClear)(unsigned);
     void (*glViewport)(int, int, int, int);
     void (*glDisable)(unsigned);
+    void (*glDepthMask)(unsigned char);
+    void (*glColorMask)(unsigned char, unsigned char, unsigned char, unsigned char);
     unsigned (*glGetError)(void);
 
     P3EGLDisplay dpy;
@@ -199,7 +201,7 @@ struct P3Kms {
     struct P3BoSlot upper[P3_UPPER_SLOTS], lower[P3_LOWER_SLOTS];
 
     uint64_t seq_counter;
-    int active;
+    int active, planes_configured;
     int recover_attempts;
     uint64_t recover_after_ns;
     struct P3Present present;
@@ -208,12 +210,13 @@ struct P3Kms {
 
     /* evdev touch for independent lower panel when SDL panels are off */
     struct {
-        int opened;
+        int opened, disabled;
         int fd[4];
         char path[4][64];
         int minx[4], maxx[4], miny[4], maxy[4];
         int have_mt[4];
         int cur_slot[4];
+        int syn_dropped[4];
         int32_t sx[4][10], sy[4][10];
         int active[4][10], last_active[4][10];
         int32_t last_x[4][10], last_y[4][10];
@@ -245,39 +248,76 @@ static int load_fn(void *lib, const char *name, void *dst, size_t sz) {
     memcpy(dst, &p, sz);
     return 1;
 }
-#define LOAD_FN(lib, name) do { if (!load_fn((lib), #name, &k->name, sizeof k->name)) { \
-    kms_set_err(k, "missing symbol %s", #name); return 0; } } while (0)
+struct P3LoaderSymbol { const char *library, *field, *symbol; };
+static const struct P3LoaderSymbol loader_symbols[] = {
+    {"drm","set_client_cap","drmSetClientCap"},{"drm","set_master","drmSetMaster"},
+    {"drm","drop_master","drmDropMaster"},{"drm","get_resources","drmModeGetResources"},
+    {"drm","free_resources","drmModeFreeResources"},{"drm","get_connector","drmModeGetConnector"},
+    {"drm","free_connector","drmModeFreeConnector"},{"drm","get_encoder","drmModeGetEncoder"},
+    {"drm","free_encoder","drmModeFreeEncoder"},{"drm","get_plane_resources","drmModeGetPlaneResources"},
+    {"drm","free_plane_resources","drmModeFreePlaneResources"},{"drm","get_plane","drmModeGetPlane"},
+    {"drm","free_plane","drmModeFreePlane"},{"drm","get_object_props","drmModeObjectGetProperties"},
+    {"drm","free_object_props","drmModeFreeObjectProperties"},{"drm","get_property","drmModeGetProperty"},
+    {"drm","free_property","drmModeFreeProperty"},{"drm","create_blob","drmModeCreatePropertyBlob"},
+    {"drm","destroy_blob","drmModeDestroyPropertyBlob"},{"drm","add_fb2_modifiers","drmModeAddFB2WithModifiers"},
+    {"drm","add_fb2","drmModeAddFB2"},{"drm","rm_fb","drmModeRmFB"},
+    {"drm","atomic_alloc","drmModeAtomicAlloc"},{"drm","atomic_free","drmModeAtomicFree"},
+    {"drm","atomic_add_prop","drmModeAtomicAddProperty"},{"drm","atomic_commit","drmModeAtomicCommit"},
+    {"gbm","gbm_create_device","gbm_create_device"},{"gbm","gbm_device_destroy","gbm_device_destroy"},
+    {"gbm","gbm_bo_create_with_modifiers","gbm_bo_create_with_modifiers"},
+    {"gbm","gbm_bo_create","gbm_bo_create"},{"gbm","gbm_bo_destroy","gbm_bo_destroy"},
+    {"gbm","gbm_bo_get_handle","gbm_bo_get_handle"},{"gbm","gbm_bo_get_stride","gbm_bo_get_stride"},
+    {"gbm","gbm_bo_get_modifier","gbm_bo_get_modifier"},
+    {"egl","egl_get_display","eglGetDisplay"},{"egl","egl_initialize","eglInitialize"},
+    {"egl","egl_terminate","eglTerminate"},{"egl","egl_bind_api","eglBindAPI"},
+    {"egl","egl_choose_config","eglChooseConfig"},{"egl","egl_create_context","eglCreateContext"},
+    {"egl","egl_destroy_context","eglDestroyContext"},{"egl","egl_make_current","eglMakeCurrent"},
+    {"egl","egl_get_proc_address","eglGetProcAddress"},{"egl","egl_query_string","eglQueryString"},
+    {"egl","egl_get_error","eglGetError"},{"egl","egl_create_image","eglCreateImage"},
+    {"egl","egl_destroy_image","eglDestroyImage"}
+};
+const char *p3_kms_loader_symbol(const char *library,const char *field){
+    if(!library||!field)return NULL;
+    for(size_t i=0;i<sizeof loader_symbols/sizeof loader_symbols[0];i++)
+        if(!strcmp(loader_symbols[i].library,library)&&!strcmp(loader_symbols[i].field,field))
+            return loader_symbols[i].symbol;
+    return NULL;
+}
+#define LOAD_FN(lib, field, library) do { \
+    const char *symbol=p3_kms_loader_symbol((library),#field); \
+    if (!symbol || !load_fn((lib), symbol, &k->field, sizeof k->field)) { \
+    kms_set_err(k, "missing symbol %s", symbol ? symbol : #field); return 0; } } while (0)
 
 static int load_drm(struct P3Kms *k) {
     k->libdrm = SDL_LoadObject("libdrm.so.2");
     if (!k->libdrm) k->libdrm = SDL_LoadObject("libdrm.so");
     if (!k->libdrm) { kms_set_err(k, "libdrm.so.2 unavailable"); return 0; }
-    LOAD_FN(k->libdrm, set_client_cap);
-    LOAD_FN(k->libdrm, set_master);
-    LOAD_FN(k->libdrm, drop_master);
-    LOAD_FN(k->libdrm, get_resources);
-    LOAD_FN(k->libdrm, free_resources);
-    LOAD_FN(k->libdrm, get_connector);
-    LOAD_FN(k->libdrm, free_connector);
-    LOAD_FN(k->libdrm, get_encoder);
-    LOAD_FN(k->libdrm, free_encoder);
-    LOAD_FN(k->libdrm, get_plane_resources);
-    LOAD_FN(k->libdrm, free_plane_resources);
-    LOAD_FN(k->libdrm, get_plane);
-    LOAD_FN(k->libdrm, free_plane);
-    LOAD_FN(k->libdrm, get_object_props);
-    LOAD_FN(k->libdrm, free_object_props);
-    LOAD_FN(k->libdrm, get_property);
-    LOAD_FN(k->libdrm, free_property);
-    LOAD_FN(k->libdrm, create_blob);
-    LOAD_FN(k->libdrm, destroy_blob);
-    LOAD_FN(k->libdrm, add_fb2_modifiers);
-    LOAD_FN(k->libdrm, add_fb2);
-    LOAD_FN(k->libdrm, rm_fb);
-    LOAD_FN(k->libdrm, atomic_alloc);
-    LOAD_FN(k->libdrm, atomic_free);
-    LOAD_FN(k->libdrm, atomic_add_prop);
-    LOAD_FN(k->libdrm, atomic_commit);
+    LOAD_FN(k->libdrm, set_client_cap, "drm");
+    LOAD_FN(k->libdrm, set_master, "drm");
+    LOAD_FN(k->libdrm, drop_master, "drm");
+    LOAD_FN(k->libdrm, get_resources, "drm");
+    LOAD_FN(k->libdrm, free_resources, "drm");
+    LOAD_FN(k->libdrm, get_connector, "drm");
+    LOAD_FN(k->libdrm, free_connector, "drm");
+    LOAD_FN(k->libdrm, get_encoder, "drm");
+    LOAD_FN(k->libdrm, free_encoder, "drm");
+    LOAD_FN(k->libdrm, get_plane_resources, "drm");
+    LOAD_FN(k->libdrm, free_plane_resources, "drm");
+    LOAD_FN(k->libdrm, get_plane, "drm");
+    LOAD_FN(k->libdrm, free_plane, "drm");
+    LOAD_FN(k->libdrm, get_object_props, "drm");
+    LOAD_FN(k->libdrm, free_object_props, "drm");
+    LOAD_FN(k->libdrm, get_property, "drm");
+    LOAD_FN(k->libdrm, free_property, "drm");
+    LOAD_FN(k->libdrm, create_blob, "drm");
+    LOAD_FN(k->libdrm, destroy_blob, "drm");
+    LOAD_FN(k->libdrm, add_fb2_modifiers, "drm");
+    LOAD_FN(k->libdrm, add_fb2, "drm");
+    LOAD_FN(k->libdrm, rm_fb, "drm");
+    LOAD_FN(k->libdrm, atomic_alloc, "drm");
+    LOAD_FN(k->libdrm, atomic_free, "drm");
+    LOAD_FN(k->libdrm, atomic_add_prop, "drm");
+    LOAD_FN(k->libdrm, atomic_commit, "drm");
     k->have_drm = 1;
     return 1;
 }
@@ -285,14 +325,14 @@ static int load_gbm(struct P3Kms *k) {
     k->libgbm = SDL_LoadObject("libgbm.so.1");
     if (!k->libgbm) k->libgbm = SDL_LoadObject("libgbm.so");
     if (!k->libgbm) { kms_set_err(k, "libgbm.so.1 unavailable"); return 0; }
-    LOAD_FN(k->libgbm, gbm_create_device);
-    LOAD_FN(k->libgbm, gbm_device_destroy);
-    LOAD_FN(k->libgbm, gbm_bo_create_with_modifiers);
-    LOAD_FN(k->libgbm, gbm_bo_create);
-    LOAD_FN(k->libgbm, gbm_bo_destroy);
-    LOAD_FN(k->libgbm, gbm_bo_get_handle);
-    LOAD_FN(k->libgbm, gbm_bo_get_stride);
-    LOAD_FN(k->libgbm, gbm_bo_get_modifier);
+    LOAD_FN(k->libgbm, gbm_create_device, "gbm");
+    LOAD_FN(k->libgbm, gbm_device_destroy, "gbm");
+    LOAD_FN(k->libgbm, gbm_bo_create_with_modifiers, "gbm");
+    LOAD_FN(k->libgbm, gbm_bo_create, "gbm");
+    LOAD_FN(k->libgbm, gbm_bo_destroy, "gbm");
+    LOAD_FN(k->libgbm, gbm_bo_get_handle, "gbm");
+    LOAD_FN(k->libgbm, gbm_bo_get_stride, "gbm");
+    LOAD_FN(k->libgbm, gbm_bo_get_modifier, "gbm");
     /* gbm_bo_get_offset may be absent on older libgbm; not fatal. */
     {
         void *p = SDL_LoadFunction(k->libgbm, "gbm_bo_get_offset");
@@ -305,19 +345,19 @@ static int load_egl(struct P3Kms *k) {
     k->libegl = SDL_LoadObject("libEGL.so.1");
     if (!k->libegl) k->libegl = SDL_LoadObject("libEGL.so");
     if (!k->libegl) { kms_set_err(k, "libEGL.so.1 unavailable"); return 0; }
-    LOAD_FN(k->libegl, egl_get_display);
-    LOAD_FN(k->libegl, egl_initialize);
-    LOAD_FN(k->libegl, egl_terminate);
-    LOAD_FN(k->libegl, egl_bind_api);
-    LOAD_FN(k->libegl, egl_choose_config);
-    LOAD_FN(k->libegl, egl_create_context);
-    LOAD_FN(k->libegl, egl_destroy_context);
-    LOAD_FN(k->libegl, egl_make_current);
-    LOAD_FN(k->libegl, egl_get_proc_address);
-    LOAD_FN(k->libegl, egl_query_string);
-    LOAD_FN(k->libegl, egl_get_error);
-    LOAD_FN(k->libegl, egl_create_image);
-    LOAD_FN(k->libegl, egl_destroy_image);
+    LOAD_FN(k->libegl, egl_get_display, "egl");
+    LOAD_FN(k->libegl, egl_initialize, "egl");
+    LOAD_FN(k->libegl, egl_terminate, "egl");
+    LOAD_FN(k->libegl, egl_bind_api, "egl");
+    LOAD_FN(k->libegl, egl_choose_config, "egl");
+    LOAD_FN(k->libegl, egl_create_context, "egl");
+    LOAD_FN(k->libegl, egl_destroy_context, "egl");
+    LOAD_FN(k->libegl, egl_make_current, "egl");
+    LOAD_FN(k->libegl, egl_get_proc_address, "egl");
+    LOAD_FN(k->libegl, egl_query_string, "egl");
+    LOAD_FN(k->libegl, egl_get_error, "egl");
+    LOAD_FN(k->libegl, egl_create_image, "egl");
+    LOAD_FN(k->libegl, egl_destroy_image, "egl");
     k->have_egl = 1;
     return 1;
 }
@@ -388,6 +428,11 @@ int p3_kms_touch_axis_scale(int value, int min, int max, double *out) {
     if (v > 1.0) v = 1.0;
     *out = v;
     return 1;
+}
+int p3_kms_touch_capable(int have_mt,int have_st,int btn_touch,
+                         int mt_tracking,int input_prop_direct) {
+    if(!have_mt&&!have_st)return 0;
+    return input_prop_direct||btn_touch||(have_mt&&mt_tracking);
 }
 
 /* ---- DRM discovery ------------------------------------------------------- */
@@ -747,11 +792,14 @@ static int load_gl_import(struct P3Kms *k) {
     p = k->egl_get_proc_address("glClear"); memcpy(&k->glClear, &p, sizeof p);
     p = k->egl_get_proc_address("glViewport"); memcpy(&k->glViewport, &p, sizeof p);
     p = k->egl_get_proc_address("glDisable"); memcpy(&k->glDisable, &p, sizeof p);
+    p = k->egl_get_proc_address("glDepthMask"); memcpy(&k->glDepthMask, &p, sizeof p);
+    p = k->egl_get_proc_address("glColorMask"); memcpy(&k->glColorMask, &p, sizeof p);
     p = k->egl_get_proc_address("glGetError"); memcpy(&k->glGetError, &p, sizeof p);
     if (!k->glGenTextures || !k->glDeleteTextures || !k->glBindTexture ||
         !k->glTexParameteri || !k->glEGLImageTargetTexture2DOES || !k->glFlush ||
         !k->glFinish || !k->glBindFramebuffer || !k->glClearColor || !k->glClear ||
-        !k->glViewport || !k->glDisable || !k->glGetError) {
+        !k->glViewport || !k->glDisable || !k->glDepthMask || !k->glColorMask ||
+        !k->glGetError) {
         kms_set_err(k, "required GLES import/clear entry points unavailable");
         return 0;
     }
@@ -768,12 +816,20 @@ static int egl_setup(struct P3Kms *k) {
     const char *vendor = k->egl_query_string(k->dpy, P3EGL_VENDOR);
     const char *ver = k->egl_query_string(k->dpy, P3EGL_VERSION);
     k->native_fence_ext = exts && strstr(exts, "EGL_ANDROID_native_fence_sync");
+    /* EGL extension entry points are specified through eglGetProcAddress;
+     * SDL_LoadFunction is only for core exported symbols. */
+    {
+        void (*p)(void) = k->egl_get_proc_address("eglCreateImageKHR");
+        if (p) memcpy(&k->egl_create_image, &p, sizeof p);
+        p = k->egl_get_proc_address("eglDestroyImageKHR");
+        if (p) memcpy(&k->egl_destroy_image, &p, sizeof p);
+    }
     if (k->native_fence_ext) {
-        void *p = SDL_LoadFunction(k->libegl, "eglCreateSyncKHR");
+        void (*p)(void) = k->egl_get_proc_address("eglCreateSyncKHR");
         if (p) memcpy(&k->egl_create_sync, &p, sizeof p);
-        p = SDL_LoadFunction(k->libegl, "eglDestroySyncKHR");
+        p = k->egl_get_proc_address("eglDestroySyncKHR");
         if (p) memcpy(&k->egl_destroy_sync, &p, sizeof p);
-        p = SDL_LoadFunction(k->libegl, "eglDupNativeFenceFDANDROID");
+        p = k->egl_get_proc_address("eglDupNativeFenceFDANDROID");
         if (p) memcpy(&k->egl_dup_native_fence_fd, &p, sizeof p);
         if (!k->egl_create_sync || !k->egl_destroy_sync || !k->egl_dup_native_fence_fd)
             k->native_fence_ext = 0;
@@ -854,6 +910,8 @@ static void clear_all_slots(struct P3Kms *k) {
     k->glDisable(GL_DEPTH_TEST);
     k->glDisable(GL_SCISSOR_TEST);
     k->glDisable(GL_BLEND);
+    k->glDepthMask(GL_TRUE);
+    k->glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
     k->glViewport(0, 0, k->width, k->height);
     k->glClearColor(0, 0, 0, 1);
     for (int i = 0; i < P3_UPPER_SLOTS; i++) {
@@ -864,7 +922,7 @@ static void clear_all_slots(struct P3Kms *k) {
         if (!rgds_gles_bind_scanout_fbo(1, i)) continue;
         k->glClear(GL_COLOR_BUFFER_BIT);
     }
-    k->glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    rgds_gles_select_scanout_upper(-1);
 }
 
 /* ---- Atomic request construction / TEST_ONLY / activation --------------- */
@@ -1024,6 +1082,7 @@ static int activate_live(struct P3Kms *k, uint64_t now_ns, int tracking) {
     }
     if (tracking) p3_present_activate_complete(&k->present);
     k->active = 1;
+    k->planes_configured = 1;
     return 1;
 }
 
@@ -1081,6 +1140,7 @@ int p3_kms_open(struct P3Kms **out, char *reason, size_t reason_sz) {
     struct P3Kms *k = calloc(1, sizeof *k);
     if (!k) { if (reason && reason_sz) snprintf(reason, reason_sz, "kms allocation failed"); return 0; }
     k->fd = -1;
+    for (int i = 0; i < 4; i++) k->touch.fd[i] = -1;
     k->width = KMS_W; k->height = KMS_H;
     p3_present_init(&k->present);
     uint64_t now = kms_mono_ns();
@@ -1192,8 +1252,9 @@ void p3_kms_close(struct P3Kms *k) {
         if (p3_present_pending_count(&k->present))
             fprintf(stderr, "[kms] teardown with %d unresolved flip(s); closing master releases scanout\n",
                     p3_present_pending_count(&k->present));
-        if (k->active) {
+        if (k->planes_configured && k->master) {
             disable_and_reset_planes(k);
+            k->planes_configured = 0;
             k->active = 0;
         }
     }
@@ -1281,13 +1342,16 @@ void p3_kms_wait_panel(struct P3Kms *k, int panel, int timeout_ms, uint64_t now_
     p3_present_reap(&k->present);
 }
 
-static int acquire_slot_wait(struct P3Kms *k, int panel, int wait_ms, uint64_t now_ns, int *slot) {
+static int acquire_slot_wait(struct P3Kms *k, int panel, int wait_ms, uint64_t now_ns,
+                             int excluded_slot, int *slot) {
     uint64_t end = kms_mono_ns() + (uint64_t)(wait_ms > 0 ? wait_ms : 0) * 1000000ull;
     for (;;) {
         read_events(k, now_ns);
         p3_present_reap(&k->present);
         int ok = panel == 0 ?
-            p3_present_acquire_upper(&k->present, now_ns, slot) :
+            (excluded_slot >= 0 ?
+                p3_present_acquire_upper_excluding(&k->present, now_ns, excluded_slot, slot) :
+                p3_present_acquire_upper(&k->present, now_ns, slot)) :
             p3_present_acquire_lower(&k->present, now_ns, slot);
         if (ok) return 1;
         if (kms_mono_ns() >= end) return 0;
@@ -1309,7 +1373,7 @@ int p3_kms_upper_direct_allowed(const struct P3Kms *k, int width, int height,
 int p3_kms_begin_direct_upper(struct P3Kms *k, uint64_t now_ns) {
     if (!k || !k->active) return -1;
     int slot = -1;
-    if (!acquire_slot_wait(k, 0, 8, now_ns, &slot)) {
+    if (!acquire_slot_wait(k, 0, 8, now_ns, -1, &slot)) {
         fprintf(stderr, "[kms] upper pool busy (3 BOs still drawing/queued/shown); pose not drawn\n");
         return -1;
     }
@@ -1325,6 +1389,8 @@ void p3_kms_discard_upper(struct P3Kms *k, int slot, uint64_t now_ns) {
     if (!k || slot < 0) return;
     rgds_gles_select_scanout_upper(-1);
     p3_present_cancel_slot(&k->present, 0, slot);
+    if(rgds_gles_present_top_scanout_slot()==slot)
+        rgds_gles_restore_present_top(k->present.panel[0].shown);
     p3_kms_poll(k, now_ns);
 }
 
@@ -1354,9 +1420,31 @@ static int present_upper_slot(struct P3Kms *k, int slot, uint64_t now_ns) {
                 (void *)(uintptr_t)seq);
     int e = errno;
     k->atomic_free(req);
+    if (ret != 0 && fd >= 0) {
+        /* Some atomic drivers expose IN_FENCE_FD but reject native fence
+         * descriptors. Retry this unchanged frame once after a CPU wait. */
+        fprintf(stderr, "[kms] top IN_FENCE_FD rejected (%s); retrying with glFinish\n",
+                strerror(e ? e : EINVAL));
+        close(fd); fd = -1;
+        k->glFinish();
+        fences[0] = -1;
+        req = build_req(k, 1 << panel, fbs, fences, 0, k->rotation_variant, 0);
+        if (req) {
+            errno = 0;
+            ret = k->atomic_commit(k->fd, req,
+                    DRM_MODE_ATOMIC_NONBLOCK | DRM_MODE_PAGE_FLIP_EVENT,
+                    (void *)(uintptr_t)seq);
+            e = errno;
+            k->atomic_free(req);
+            k->native_fence_ext = 0;
+            k->glfinish_fallback++;
+        }
+    }
     if (fd >= 0) close(fd);
     p3_present_commit_result(&k->present, panel, ret == 0);
     if (ret != 0) {
+        if(rgds_gles_present_top_scanout_slot()==slot)
+            rgds_gles_restore_present_top(k->present.panel[0].shown);
         fprintf(stderr, "[kms] top flip rejected: %s (slot=%d)\n", strerror(e ? e : EINVAL), slot);
         return 0;
     }
@@ -1371,8 +1459,15 @@ int p3_kms_present_upper(struct P3Kms *k, int slot, uint64_t now_ns) {
 
 int p3_kms_begin_composed_upper(struct P3Kms *k, uint64_t now_ns, int with_overlay) {
     if (!k || !k->active) return -1;
+    if (k->present.panel[P3_PANEL_TOP].flip.pending) {
+        struct pollfd pf = { .fd = k->fd, .events = POLLIN };
+        (void)poll(&pf, 1, 8);
+        read_events(k, kms_mono_ns());
+        if (k->present.panel[P3_PANEL_TOP].flip.pending) return -1;
+    }
     int slot = -1;
-    if (!acquire_slot_wait(k, 0, 8, now_ns, &slot)) {
+    int source_slot=rgds_gles_present_top_scanout_slot();
+    if (!acquire_slot_wait(k, 0, 8, now_ns, source_slot, &slot)) {
         fprintf(stderr, "[kms] composed upper pool busy\n");
         return -1;
     }
@@ -1394,7 +1489,7 @@ int p3_kms_present_composed_upper(struct P3Kms *k, uint64_t now_ns, int with_ove
 int p3_kms_present_lower(struct P3Kms *k, uint64_t now_ns) {
     if (!k || !k->active) return 1;
     int slot = -1;
-    if (!acquire_slot_wait(k, 1, 30, now_ns, &slot)) {
+    if (!acquire_slot_wait(k, 1, 30, now_ns, -1, &slot)) {
         fprintf(stderr, "[kms] lower pool busy (>30ms); dirty update retained for retry\n");
         return 0;
     }
@@ -1426,6 +1521,24 @@ int p3_kms_present_lower(struct P3Kms *k, uint64_t now_ns) {
                 (void *)(uintptr_t)seq);
     int e = errno;
     k->atomic_free(req);
+    if (ret != 0 && fd >= 0) {
+        fprintf(stderr, "[kms] lower IN_FENCE_FD rejected (%s); retrying with glFinish\n",
+                strerror(e ? e : EINVAL));
+        close(fd); fd = -1;
+        k->glFinish();
+        fences[1] = -1;
+        req = build_req(k, 1 << panel, fbs, fences, 0, k->rotation_variant, 0);
+        if (req) {
+            errno = 0;
+            ret = k->atomic_commit(k->fd, req,
+                    DRM_MODE_ATOMIC_NONBLOCK | DRM_MODE_PAGE_FLIP_EVENT,
+                    (void *)(uintptr_t)seq);
+            e = errno;
+            k->atomic_free(req);
+            k->native_fence_ext = 0;
+            k->glfinish_fallback++;
+        }
+    }
     if (fd >= 0) close(fd);
     p3_present_commit_result(&k->present, panel, ret == 0);
     if (ret != 0) {
@@ -1474,12 +1587,12 @@ static int kms_try_recover(struct P3Kms *k, uint64_t now_ns) {
         return 0;
     }
     k->rotation_variant = rot;
-    clear_all_slots(k);
     if (!activate_live(k, now_ns, 0)) {
         fprintf(stderr, "[kms] recover: re-activate failed: %s\n", k->err);
         return 0;
     }
     if (!p3_present_recover_complete(&k->present, 1)) return 0;
+    if (!p3_present_adopt_active_slots(&k->present)) return 0;
     k->active = 1;
     k->recover_attempts = 0;
     k->recover_after_ns = 0;
@@ -1531,9 +1644,14 @@ int p3_kms_resume(struct P3Kms *k, uint64_t now_ns, char *reason, size_t reason_
         if (reason && reason_sz) snprintf(reason, reason_sz, "not suspended");
         return 0;
     }
-    k->egl_make_current(k->dpy, P3EGL_NO_SURFACE, P3EGL_NO_SURFACE, k->ctx);
+    if (!k->egl_make_current(k->dpy, P3EGL_NO_SURFACE, P3EGL_NO_SURFACE, k->ctx)) {
+        if (reason && reason_sz) snprintf(reason, reason_sz, "eglMakeCurrent failed (0x%x)", k->egl_get_error());
+        p3_present_resume_failed(&k->present);
+        return 0;
+    }
     if (!rgds_gles_verify_state()) {
         if (reason && reason_sz) snprintf(reason, reason_sz, "GLES state invalid after resume: %s", rgds_gles_error());
+        p3_present_resume_failed(&k->present);
         return 0;
     }
     if (!k->master) {
@@ -1545,12 +1663,14 @@ int p3_kms_resume(struct P3Kms *k, uint64_t now_ns, char *reason, size_t reason_
         }
         if (!got) {
             if (reason && reason_sz) snprintf(reason, reason_sz, "DRM master unavailable on resume");
+            p3_present_resume_failed(&k->present);
             return 0;
         }
         k->master = 1;
     }
     if (!make_mode_blobs(k)) {
         if (reason && reason_sz) snprintf(reason, reason_sz, "%s", k->err);
+        p3_present_resume_failed(&k->present);
         return 0;
     }
     int e0 = 0, e1 = 0;
@@ -1559,19 +1679,26 @@ int p3_kms_resume(struct P3Kms *k, uint64_t now_ns, char *reason, size_t reason_
     int rot = p3_choose_rotation(upright, reflect, k->req_reflect);
     if (rot < 0) {
         if (reason && reason_sz) snprintf(reason, reason_sz, "resume TEST_ONLY rejected both rotations");
+        p3_present_resume_failed(&k->present);
         return 0;
     }
     k->rotation_variant = rot;
-    clear_all_slots(k);
     if (!activate_live(k, now_ns, 0)) {
         if (reason && reason_sz) snprintf(reason, reason_sz, "%s", k->err);
+        p3_present_resume_failed(&k->present);
         return 0;
     }
     if (!p3_present_resume_complete(&k->present)) {
         if (reason && reason_sz) snprintf(reason, reason_sz, "resume state rejected");
+        p3_present_resume_failed(&k->present);
         return 0;
     }
     k->active = 1;
+    if (!p3_present_adopt_active_slots(&k->present)) {
+        if (reason && reason_sz) snprintf(reason, reason_sz, "resume slot adoption failed");
+        p3_present_resume_failed(&k->present);
+        return 0;
+    }
     fprintf(stderr, "[kms] resumed: master/mode/planes revalidated, TEST_ONLY passed, rotation=%s\n",
             rot ? "REFLECT_Y" : "ROTATE_0");
     return 1;
@@ -1585,10 +1712,16 @@ static void touch_close(struct P3Kms *k) {
     k->touch.qhead = k->touch.qtail = 0;
 }
 
+static void touch_enqueue(struct P3Kms *k, int ev, int64_t contact, double x, double y);
 static void touch_scan(struct P3Kms *k) {
+    if (!k || k->touch.disabled) return;
     for (int i = 0; i < 4; i++) {
+        for(int s=0;s<10;s++)if(k->touch.last_active[i][s])
+            touch_enqueue(k,2,1000+(int64_t)i*100+s,0.0,0.0);
         if (k->touch.fd[i] >= 0) close(k->touch.fd[i]);
         k->touch.fd[i] = -1;
+        memset(k->touch.active[i],0,sizeof k->touch.active[i]);
+        memset(k->touch.last_active[i],0,sizeof k->touch.last_active[i]);
     }
     DIR *d = opendir("/dev/input");
     if (!d) return;
@@ -1607,6 +1740,22 @@ static void touch_scan(struct P3Kms *k) {
         int have_st = (absbits[ABS_X / (sizeof(long) * 8)] >> (ABS_X % (sizeof(long) * 8))) & 1 &&
                       (absbits[ABS_Y / (sizeof(long) * 8)] >> (ABS_Y % (sizeof(long) * 8))) & 1;
         if (!have_mt && !have_st) { close(fd); continue; }
+        unsigned long keybits[(KEY_MAX + sizeof(long) * 8) / (sizeof(long) * 8)] = {0};
+        unsigned long propbits[(INPUT_PROP_MAX + sizeof(long) * 8) / (sizeof(long) * 8)] = {0};
+        if (ioctl(fd, EVIOCGBIT(EV_KEY, sizeof keybits), keybits) < 0 ||
+            ioctl(fd, EVIOCGPROP(sizeof propbits), propbits) < 0) {
+            close(fd); continue;
+        }
+        int btn_touch = (keybits[BTN_TOUCH / (sizeof(long) * 8)] >> (BTN_TOUCH % (sizeof(long) * 8))) & 1;
+        int mt_tracking = (absbits[ABS_MT_TRACKING_ID / (sizeof(long) * 8)] >>
+                           (ABS_MT_TRACKING_ID % (sizeof(long) * 8))) & 1;
+        int direct = (propbits[INPUT_PROP_DIRECT / (sizeof(long) * 8)] >>
+                      (INPUT_PROP_DIRECT % (sizeof(long) * 8))) & 1;
+        /* ABS_X/Y alone is common on the ADC gamepad. Accept only a real
+         * direct touchscreen or a BTN_TOUCH/MT tracking touchscreen. */
+        if (!p3_kms_touch_capable(have_mt,have_st,btn_touch,mt_tracking,direct)) {
+            close(fd); continue;
+        }
         if (rgds_evdev_touch_source(fd) == RGDS_TOUCH_SOURCE_UPPER) {
             fprintf(stderr, "[kms-touch] ignoring upper-panel touch device %s\n", path);
             close(fd); continue;
@@ -1638,6 +1787,7 @@ void p3_kms_touch_open(struct P3Kms *k) {
     k->touch.opened = 1;
     const char *mode = getenv("RGDS_KMS_INPUT");
     if (mode && !strcmp(mode, "none")) {
+        k->touch.disabled = 1;
         fprintf(stderr, "[kms-touch] disabled by RGDS_KMS_INPUT=none (input requires external path)\n");
         return;
     }
@@ -1650,7 +1800,20 @@ void p3_kms_touch_close(struct P3Kms *k) { if (k) touch_close(k); }
 
 static void touch_enqueue(struct P3Kms *k, int ev, int64_t contact, double x, double y) {
     int next = (k->touch.qtail + 1) % 32;
-    if (next == k->touch.qhead) return; /* bounded queue; drop only if consumer stalled */
+    if (next == k->touch.qhead) {
+        if(ev!=2)return; /* drop MOVE/DOWN before losing an UP */
+        int victim=-1;
+        for(int pos=k->touch.qhead;pos!=k->touch.qtail;pos=(pos+1)%32)
+            if(k->touch.queue[pos].event==1){victim=pos;break;}
+        if(victim<0)victim=k->touch.qhead;
+        for(int pos=victim;pos!=k->touch.qtail;pos=(pos+1)%32){
+            int following=(pos+1)%32;
+            if(following==k->touch.qtail)break;
+            k->touch.queue[pos]=k->touch.queue[following];
+        }
+        k->touch.qtail=(k->touch.qtail+31)%32;
+        next=(k->touch.qtail+1)%32;
+    }
     k->touch.queue[k->touch.qtail] = (struct P3KmsTouch){ ev, contact, x, y };
     k->touch.qtail = next;
 }
@@ -1662,7 +1825,7 @@ int p3_kms_touch_poll(struct P3Kms *k, struct P3KmsTouch *out) {
         k->touch.qhead = (k->touch.qhead + 1) % 32;
         return 1;
     }
-    if (k->touch.fd[0] < 0) {
+    if (!k->touch.disabled && k->touch.fd[0] < 0) {
         uint64_t now = kms_mono_ns();
         if (now >= k->touch.rescan_after) {
             k->touch.rescan_after = now + 2000000000ull;
@@ -1683,7 +1846,18 @@ int p3_kms_touch_poll(struct P3Kms *k, struct P3KmsTouch *out) {
                 else if (ev.code == ABS_MT_TRACKING_ID) k->touch.active[di][slot] = ev.value >= 0;
             } else if (ev.type == EV_KEY && ev.code == BTN_TOUCH && !k->touch.have_mt[di]) {
                 k->touch.active[di][0] = ev.value != 0;
+            } else if (ev.type == EV_SYN && ev.code == SYN_DROPPED) {
+                k->touch.syn_dropped[di] = 1;
+                memset(k->touch.active[di], 0, sizeof k->touch.active[di]);
+                for (int s = 0; s < 10; s++) if (k->touch.last_active[di][s]) {
+                    touch_enqueue(k, 2, 1000 + (int64_t)di * 100 + s, 0.0, 0.0);
+                    k->touch.last_active[di][s] = 0;
+                }
             } else if (ev.type == EV_SYN && ev.code == SYN_REPORT) {
+                if (k->touch.syn_dropped[di]) {
+                    k->touch.syn_dropped[di] = 0;
+                    continue;
+                }
                 for (int s = 0; s < 10; s++) {
                     int old = k->touch.last_active[di][s];
                     int now = k->touch.active[di][s];
@@ -1705,7 +1879,7 @@ int p3_kms_touch_poll(struct P3Kms *k, struct P3KmsTouch *out) {
                 }
             }
         }
-        if (n == 0 || (n < 0 && errno != EAGAIN && errno != EWOULDBLOCK)) {
+        if (n == 0 || (n < 0 && errno != EAGAIN && errno != EWOULDBLOCK && errno != EINTR)) {
             fprintf(stderr, "[kms-touch] %s disconnected\n", k->touch.path[di]);
             close(k->touch.fd[di]); k->touch.fd[di] = -1;
             memset(k->touch.active[di], 0, sizeof k->touch.active[di]);

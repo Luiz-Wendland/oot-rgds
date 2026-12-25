@@ -140,6 +140,7 @@ int rgds_targets_open_scanout_upper(struct RgdsRenderTargets *t,const struct Rgd
         if(!u.fbo){
             for(int k=0;k<i;k++)svc->gl->DeleteFramebuffers(1,&t->scanout_upper[k].fbo);
             svc->gl->DeleteTextures(1,&depth);
+            memset(t->scanout_upper,0,sizeof t->scanout_upper);
             return svc->fail("scanout upper framebuffer allocation");
         }
         rgds_target_bind(svc,GL_FRAMEBUFFER,u.fbo);
@@ -166,8 +167,9 @@ int rgds_targets_open_scanout_lower(struct RgdsRenderTargets *t,const struct Rgd
         return 0;
     if(t->scanout_lower_count)
         return svc->fail("scanout lower targets already open");
-    for(int i=0;i<count;i++){
+    for(int i=0;i<count;i++)
         if(!colors[i])return svc->fail("scanout lower color texture missing");
+    for(int i=0;i<count;i++){
         struct RgdsScanoutLower l={.color=colors[i],.width=width,.height=height};
         svc->gl->GenFramebuffers(1,&l.fbo);
         if(!l.fbo){

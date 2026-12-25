@@ -334,6 +334,8 @@ int rgds_gles_select_scanout_upper(int slot);
 int rgds_gles_bind_scanout_fbo(int panel,int slot);
 int rgds_gles_can_direct_upper(int width,int height);
 int rgds_gles_presentation_epoch(void);
+int rgds_gles_present_top_scanout_slot(void);
+void rgds_gles_restore_present_top(int slot);
 /* Compose one layer to a scanout slot FBO after a draw or menu change. */
 int rgds_gles_compose_scanout_upper(int slot,int width,int height,int with_overlay);
 int rgds_gles_draw_lower_scanout(int slot,int width,int height);

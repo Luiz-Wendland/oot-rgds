@@ -279,6 +279,7 @@ int rgds_compositor_upper_to_fbo(struct RgdsCompositor *c,const struct RgdsCompo
     compose_layer(svc,h,(DobraRect){0,0,w,h},top,0,
                   upper_plain?c->compose_plain_flip:c->compose_flip,upper_plain);
     if(with_overlay){
+        if(plain&&!upper_plain)compose_use(svc,c->compose_plain);
         GLint flip=plain?c->compose_plain_flip:c->compose_flip;
         int overlay=rgds_perf_overlay_compose(svc->gl,h,0,0,w,h,flip);
         if(overlay){

@@ -40,9 +40,13 @@ int rgds_display_prepare_handheld(void){
      * unset or SDL's dummy/offscreen driver would open the same DRM card.
      * If KMS fails before activation, rgds_display_open reinitializes the
      * SDL video subsystem with SDL_BANANA_PANELS=stack for safe fallback. */
+#ifdef RGDS_P3_KMS
     if(kms){
         if(unsetenv("SDL_BANANA_PANELS"))return 0;
     }else if(SDL_setenv("SDL_BANANA_PANELS","stack",1))return 0;
+#else
+    if(SDL_setenv("SDL_BANANA_PANELS","stack",1))return 0;
+#endif
     /* Preserve an explicit process setting; otherwise SDL's default focus gate
      * can discard joystick state updates for Banana's offscreen window. */
     if(unsetenv("EGL_PLATFORM")||!rgds_display_protect_zero_copy()||
@@ -259,8 +263,8 @@ int rgds_display_restore_context(struct RgdsDisplay *d){
     if(d->egl_probe)probe_egl(d->swaps);
     return 1;
 }
-int rgds_display_set_vsync(void){
-    if(kms_requested()&&getenv("SDL_BANANA_PANELS")==NULL)return 1;
+int rgds_display_set_vsync(const struct RgdsDisplay *d){
+    if(d&&d->kms)return 1;
     return SDL_GL_SetSwapInterval(1)==0;
 }
 int rgds_display_pending(const struct RgdsDisplay *d){return d->pending;}
@@ -277,24 +281,27 @@ void rgds_display_swap(struct RgdsDisplay *d){
     SDL_GL_SwapWindow(d->window);d->swaps++;
     if(d->egl_probe&&d->swaps<=4)probe_egl(d->swaps);
 }
-void rgds_display_consume(struct RgdsDisplay *d,int allowed){
+int rgds_display_consume(struct RgdsDisplay *d,int allowed){
     d->pending=0; /* consume exactly once, before requesting the swap */
 #ifdef RGDS_P3_KMS
     if(d->kms){
         int slot=d->kms_pending_slot;
         d->kms_pending_slot=-1;d->kms_pending_kind=0;
         if(slot>=0){
-            if(!allowed){p3_kms_discard_upper(d->kms,slot,mono_ns());return;}
+            if(!allowed){p3_kms_discard_upper(d->kms,slot,mono_ns());return 0;}
             /* Retry a retained lower dirty update independently if needed. */
             if(d->kms_lower_dirty)rgds_display_present_lower(d,0);
-            if(p3_kms_present_upper(d->kms,slot,mono_ns()))d->swaps++;
+            int accepted=p3_kms_present_upper(d->kms,slot,mono_ns());
+            if(accepted)d->swaps++;
             else fprintf(stderr,"[native-display] kms upper flip rejected (slot=%d)\n",slot);
             p3_kms_poll(d->kms,mono_ns());
+            return accepted;
         }
-        return;
+        return 0;
     }
 #endif
-    if(d->window&&allowed)rgds_display_swap(d);
+    if(d->window&&allowed){rgds_display_swap(d);return 1;}
+    return 0;
 }
 
 #ifdef RGDS_P3_KMS
@@ -382,6 +389,14 @@ int rgds_display_finish_compose(struct RgdsDisplay *d,int measured,uint64_t star
         if(!rgds_gles_finish_top())return 0;
         uint64_t finished=measured?mono_ns():0;
         int slot=p3_kms_begin_composed_upper(d->kms,mono_ns(),rgds_perf_overlay_enabled());
+        if(slot<0) {
+            /* A busy pool/pending flip is a skipped presentation, not a GL
+             * failure. Keep the game loop alive and retry on a later tick. */
+            d->pending=0;
+            d->kms_pending_slot=-1;
+            d->kms_pending_kind=0;
+            return 1;
+        }
         d->pending=slot>=0;
         d->kms_pending_slot=slot;
         d->kms_pending_kind=slot>=0?2:0;
@@ -436,7 +451,12 @@ int rgds_display_draw_pose(struct RgdsDisplay *d,unsigned pose){
             int timing=d->gpu_timer.id&&!d->gpu_timer.composition_only&&rgds_gpu_timer_start(&d->gpu_timer);
             uint64_t start=mono_ns();
             int slot=p3_kms_begin_direct_upper(d->kms,mono_ns());
-            if(slot<0){if(timing)rgds_gpu_timer_end(&d->gpu_timer,0);return 0;}
+            if(slot<0){
+                if(timing)rgds_gpu_timer_end(&d->gpu_timer,0);
+                /* Temporary pool pressure is a skipped pose, not a platform
+                 * failure. The next scheduled pose will retry. */
+                return 1;
+            }
             int ok=rgds_gles_draw_recorded(pose);
             uint64_t drawn=mono_ns();
             if(ok&&!rgds_gles_finish_top())ok=0;
