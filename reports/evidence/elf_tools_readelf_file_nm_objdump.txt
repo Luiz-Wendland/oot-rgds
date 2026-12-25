@@ -1,0 +1,120 @@
+# date: 2026-12-25T16:22:01Z
+## tool versions
+GNU readelf (GNU Binutils) 2.47
+file-5.48
+GNU nm (GNU Binutils) 2.47
+GNU objdump (GNU Binutils) 2.43.1
+
+## runtime_fixed
+sha256: 0ffc4f6021761e6e0416bb0c3491e2484e2154c2d74f07f4412dc2462fee8c1b
+## file
+/home/luiz/dev/oot-rgds-phase3/reference/baseline-player/runtime.fixed: ELF 64-bit LSB executable, ARM aarch64, version 1 (SYSV), dynamically linked, interpreter /lib/ld-linux-aarch64.so.1, for GNU/Linux 3.7.0, with debug_info, not stripped
+## readelf -hW (key)
+  Class:                             ELF64
+  Data:                              2's complement, little endian
+  Type:                              EXEC (Executable file)
+  Machine:                           AArch64
+  Entry point address:               0x20004000
+  Flags:                             0x0
+  Number of program headers:         9
+  Number of section headers:         1659
+## readelf -lW (INTERP / LOAD / RELRO / STACK)
+  INTERP         0x000238 0x0000000020000238 0x0000000020000238 0x00001b 0x00001b R   0x1
+      [Requesting program interpreter: /lib/ld-linux-aarch64.so.1]
+  LOAD           0x000000 0x0000000020000000 0x0000000020000000 0x466dd4 0x466dd4 R E 0x10000
+  LOAD           0x46f8c8 0x000000002047f8c8 0x000000002047f8c8 0x09e708 0x3295c78 RW  0x10000
+  GNU_STACK      0x000000 0x0000000000000000 0x0000000000000000 0x000000 0x000000 RW  0x10
+  GNU_RELRO      0x46f8c8 0x000000002047f8c8 0x000000002047f8c8 0x000738 0x000738 R   0x1
+## readelf -dW (dynamic)
+ 0x0000000000000001 (NEEDED)             Shared library: [libSDL2-2.0.so.0]
+ 0x0000000000000001 (NEEDED)             Shared library: [libm.so.6]
+ 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]
+ 0x0000000000000001 (NEEDED)             Shared library: [ld-linux-aarch64.so.1]
+ 0x0000000000000018 (BIND_NOW)           
+ 0x000000006ffffffb (FLAGS_1)            Flags: NOW
+## readelf -V (version need section)
+Version needs section '.gnu.version_r' contains 3 entries:
+ Addr: 0x0000000020001f08  Offset: 0x00001f08  Link: 6 (.dynstr)
+  000000: Version: 1  File: ld-linux-aarch64.so.1  Cnt: 1
+  0x0010:   Name: GLIBC_2.17  Flags: none  Version: 7
+  0x0020: Version: 1  File: libm.so.6  Cnt: 1
+  0x0030:   Name: GLIBC_2.17  Flags: none  Version: 4
+  0x0040: Version: 1  File: libc.so.6  Cnt: 4
+  0x0050:   Name: GLIBC_2.27  Flags: none  Version: 6
+  0x0060:   Name: GLIBC_2.34  Flags: none  Version: 5
+  0x0070:   Name: GLIBC_2.33  Flags: none  Version: 3
+  0x0080:   Name: GLIBC_2.17  Flags: none  Version: 2
+## readelf -p .comment
+  [     0]  GCC: (Buildroot 2021.11-18033-g83947c7bb6) 14.3.0
+## readelf --dyn-syms --wide summaries
+dynsym header: 159
+undefined (GLOBAL, UND): 149
+undefined (WEAK, UND): 3
+defined dynamic symbols: 7
+SDL imports: 50
+## nm -D summary
+6
+## objdump -f (SDK aarch64 binutils)
+
+/home/luiz/dev/oot-rgds-phase3/reference/baseline-player/runtime.fixed:     file format elf64-littleaarch64
+architecture: aarch64, flags 0x00000112:
+EXEC_P, HAS_SYMS, D_PAGED
+start address 0x0000000020004000
+
+
+## game_elf_reference_zip
+sha256: 23e3520b401223d3fe5763f132f8661c7a3de22c1ebf32c8f5d8ef7551c8f553
+## file
+/tmp/opencode/p3docs-ref/oot-rgds-plus/game.elf: ELF 64-bit LSB executable, ARM aarch64, version 1 (SYSV), dynamically linked, interpreter /lib/ld-linux-aarch64.so.1, for GNU/Linux 3.7.0, not stripped
+## readelf -hW (key)
+  Class:                             ELF64
+  Data:                              2's complement, little endian
+  Type:                              EXEC (Executable file)
+  Machine:                           AArch64
+  Entry point address:               0x20004000
+  Flags:                             0x0
+  Number of program headers:         9
+  Number of section headers:         1651
+## readelf -lW (INTERP / LOAD / RELRO / STACK)
+  INTERP         0x000238 0x0000000020000238 0x0000000020000238 0x00001b 0x00001b R   0x1
+      [Requesting program interpreter: /lib/ld-linux-aarch64.so.1]
+  LOAD           0x000000 0x0000000020000000 0x0000000020000000 0x466dd4 0x466dd4 R E 0x10000
+  LOAD           0x46f8c8 0x000000002047f8c8 0x000000002047f8c8 0x09e708 0x3295c78 RW  0x10000
+  GNU_STACK      0x000000 0x0000000000000000 0x0000000000000000 0x000000 0x000000 RW  0x10
+  GNU_RELRO      0x46f8c8 0x000000002047f8c8 0x000000002047f8c8 0x000738 0x000738 R   0x1
+## readelf -dW (dynamic)
+ 0x0000000000000001 (NEEDED)             Shared library: [libSDL2-2.0.so.0]
+ 0x0000000000000001 (NEEDED)             Shared library: [libm.so.6]
+ 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]
+ 0x0000000000000001 (NEEDED)             Shared library: [ld-linux-aarch64.so.1]
+ 0x0000000000000018 (BIND_NOW)           
+ 0x000000006ffffffb (FLAGS_1)            Flags: NOW
+## readelf -V (version need section)
+Version needs section '.gnu.version_r' contains 3 entries:
+ Addr: 0x0000000020001f08  Offset: 0x00001f08  Link: 6 (.dynstr)
+  000000: Version: 1  File: ld-linux-aarch64.so.1  Cnt: 1
+  0x0010:   Name: GLIBC_2.17  Flags: none  Version: 7
+  0x0020: Version: 1  File: libm.so.6  Cnt: 1
+  0x0030:   Name: GLIBC_2.17  Flags: none  Version: 4
+  0x0040: Version: 1  File: libc.so.6  Cnt: 4
+  0x0050:   Name: GLIBC_2.27  Flags: none  Version: 6
+  0x0060:   Name: GLIBC_2.34  Flags: none  Version: 5
+  0x0070:   Name: GLIBC_2.33  Flags: none  Version: 3
+  0x0080:   Name: GLIBC_2.17  Flags: none  Version: 2
+## readelf -p .comment
+  [     0]  GCC: (Buildroot 2021.11-18033-g83947c7bb6) 14.3.0
+## readelf --dyn-syms --wide summaries
+dynsym header: 159
+undefined (GLOBAL, UND): 149
+undefined (WEAK, UND): 3
+defined dynamic symbols: 7
+SDL imports: 50
+## nm -D summary
+6
+## objdump -f (SDK aarch64 binutils)
+
+/tmp/opencode/p3docs-ref/oot-rgds-plus/game.elf:     file format elf64-littleaarch64
+architecture: aarch64, flags 0x00000112:
+EXEC_P, HAS_SYMS, D_PAGED
+start address 0x0000000020004000
+
