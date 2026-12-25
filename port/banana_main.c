@@ -132,14 +132,21 @@ int main(int argc,char **argv){
         free(rom);return rc;
     }
     if(diag_active){
+        const char *actual_backend=NULL,*actual_reason=NULL;
+        int win_w=0,win_h=0;
+        rgds_platform_display_info(&actual_backend,&actual_reason,&win_w,&win_h);
         const char *requested=getenv("RGDS_P3_BACKEND");
-        if(!requested)requested=desktop?"sdl-desktop":"sdl-handheld";
-        const char *effective=getenv("SDL_VIDEODRIVER");
-        if(!effective||!*effective)effective="unavailable";
-        rgds_p3_diag_set_backend(requested,effective,NULL);
+        if(!requested){
+            const char *kms=getenv("RGDS_DISPLAY_KMS");
+            requested=(kms&&!strcmp(kms,"1"))?"kms":desktop?"sdl-desktop":"sdl-handheld";
+        }
+        const char *effective=actual_backend?actual_backend:"unavailable";
+        const char *fallback=(!strcmp(effective,"sdl")&&!strcmp(requested,"kms"))?
+            (actual_reason&&*actual_reason?actual_reason:"kms fallback to sdl"):NULL;
+        rgds_p3_diag_set_backend(requested,effective,fallback);
         struct RgdsDisplayGeometry geometry=rgds_platform_display_geometry();
         rgds_p3_diag_set_platform(desktop,rgds_gles_renderer(),
-                                  0,0,geometry.width,geometry.height,
+                                  win_w,win_h,geometry.width,geometry.height,
                                   geometry.panel_width,geometry.panel_height,
                                   geometry.stacked_4_3);
     }

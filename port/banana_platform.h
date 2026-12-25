@@ -38,6 +38,8 @@ int rgds_platform_draw_hidden_canonical(void);
 #include "platform_display_types.h"
 struct RgdsPoseHostStats rgds_platform_pose_host_stats(void);
 struct RgdsDisplayGeometry rgds_platform_display_geometry(void);
+/* Actual display backend metadata for diagnostics (never a hardware claim). */
+void rgds_platform_display_info(const char **backend,const char **reason,int *ww,int *wh);
 int rgds_platform_present_pose(void);
 /* Private debug capture of actual pre-swap composed framebuffer; caller frees. */
 uint8_t *rgds_platform_debug_capture_stack(int *w,int *h);

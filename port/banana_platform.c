@@ -96,6 +96,13 @@ static void trace_f2_state(const char *stage){
 struct RgdsPanelStats rgds_platform_panel_stats(void){return panel_stats;}
 struct RgdsPoseHostStats rgds_platform_pose_host_stats(void){return display.stats;}
 struct RgdsDisplayGeometry rgds_platform_display_geometry(void){return rgds_display_geometry(&display);}
+void rgds_platform_display_info(const char **backend,const char **reason,int *ww,int *wh){
+    if(backend)*backend=rgds_display_backend(&display)?"kms":"sdl";
+    if(reason)*reason=rgds_display_backend_reason(&display);
+    int w=0,h=0;rgds_display_window_size(&display,&w,&h);
+    if(ww)*ww=w;
+    if(wh)*wh=h;
+}
 /* These symbols used to live in 3ds_main.c. The donor game exports their
  * values directly. They do not replace game-side handling. */
 int gPortInCutscene,gPortMenuInput;
@@ -150,7 +157,9 @@ int rgds_platform_open(int desktop){
     if(!desktop&&!rgds_banana_enable_panels("/run/banana/panel-off","/sys/class/backlight")){platform_failed=quit=1;goto error;}
     if(!desktop&&!rgds_display_set_vsync(&display))fprintf(stderr,"[platform] swap interval unavailable; native pacing must be measured\n");
     rgds_ui_init_panels(&ui);
-    rgds_controller_scan(&controller,handheld_input,f2.down);if(handheld_input){rgds_f2_scan(&f2);rgds_lifecycle_scan(&lifecycle,handheld_input);}
+    if(handheld_input){rgds_f2_scan(&f2);rgds_lifecycle_scan(&lifecycle,handheld_input);}
+    rgds_controller_scan(&controller,handheld_input,f2.down);
+    if(handheld_input)rgds_controller_f2_event(&controller,f2.down,0);
     fprintf(stderr,"[platform] stacked drawable %dx%d renderer=%s\n",dw,dh,rgds_gles_renderer());return 1;
 error:rgds_platform_close();return 0;
 }
