@@ -7,3 +7,9 @@
 *.zip
 *.ppm
 __pycache__/
+*.eep
+*.sra
+*.fla
+*.srm
+*.pyc
+launch.log

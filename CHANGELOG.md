@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased — independent platform modules
+## v1.1.1 (2026-12-29) — independent platform modules
 
 - Replaced the vendored Dobra files (`port/dobra.h`, `port/dobra_frame.c`, `port/dobra_frame.h`) with the first-party module `port/panel_frame.c`/`port/panel_frame.h`. Layout, retained panels, cadence and touch mapping are byte-identical in behaviour (normalised source diff shows only an added provenance comment); the unused Dobra presentation backend (`dobra_present`, `DobraOutput`, `DobraBackend`, `DobraMetrics`, `DobraResult`) was removed because the port owns its display backend.
 - Removed the last references to the private `dobra-rgds` and `rgds64` repositories from code, tools and CI lists. No other project checkout is needed to build or test this port.
