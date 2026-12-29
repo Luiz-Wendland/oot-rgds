@@ -27,14 +27,15 @@ bootlin=aarch64--glibc--stable-2025.08-1.tar.xz
 sdl=SDL2-2.32.10.tar.gz
 drm=libdrm-2.4.131.tar.xz
 # GLES2 headers: gl2*.h from OpenGL-Registry, KHR/khrplatform.h from EGL-Registry.
-gles=OpenGL-Registry-6af574a14089ccfee87efe230ebcdd8742859813.tar.gz
-khronos=EGL-Registry-aa39a34729e6d20b0b982e279c351976a5c91075.tar.gz
+# codeload names the file after the commit, so the pins double as file names.
+gles=6af574a14089ccfee87efe230ebcdd8742859813
+khronos=aa39a34729e6d20b0b982e279c351976a5c91075
 fetch "https://github.com/JorreFog/BananaLinux/releases/download/v0.8.1/$release" 73a969749ce540553363baa963409e3b6470daa26b7cfdc2c3c9b2316607bd7c
 fetch "https://toolchains.bootlin.com/downloads/releases/toolchains/aarch64/tarballs/$bootlin" dfb47eee874eef9e8a7fc042eee4e0a183f444b6bcde6a82fef8f009918389c9
 fetch "https://www.libsdl.org/release/$sdl" 5f5993c530f084535c65a6879e9b26ad441169b3e25d789d83287040a9ca5165
 fetch "https://dri.freedesktop.org/libdrm/$drm" 45ba9983b51c896406a3d654de81d313b953b76e6391e2797073d543c5f617d5
-fetch "https://codeload.github.com/KhronosGroup/OpenGL-Registry/tar.gz/6af574a14089ccfee87efe230ebcdd8742859813" fa80b86e5c2d91c3088b67a128d4070f2520dac6bb823f0538f4870ec9e50942
-fetch "https://codeload.github.com/KhronosGroup/EGL-Registry/tar.gz/aa39a34729e6d20b0b982e279c351976a5c91075" 30de85cedb5be74632ac283c9a645705016e2779845fc4e15d8bea0dd0ad44c4
+fetch "https://codeload.github.com/KhronosGroup/OpenGL-Registry/tar.gz/$gles" fa80b86e5c2d91c3088b67a128d4070f2520dac6bb823f0538f4870ec9e50942
+fetch "https://codeload.github.com/KhronosGroup/EGL-Registry/tar.gz/$khronos" 30de85cedb5be74632ac283c9a645705016e2779845fc4e15d8bea0dd0ad44c4
 
 member="$(tar -tf "$sdk/downloads/$release" | grep -E '(^|/)rootfs\.squashfs$')"
 [[ -n "$member" && "$member" != *$'\n'* ]]
