@@ -275,8 +275,10 @@ $(ASSET_OBJS): CC_FLAGS := $(GAME_FLAGS) -fno-zero-initialized-in-bss -Dconst=
 $(BUILD)/port/src_gen/gameplay_keep_blob.o: CC_FLAGS := $(GAME_FLAGS) -O0 -Dconst= -fno-zero-initialized-in-bss
 $(BUILD)/%.o: %.c
 	@mkdir -p $(dir $@)
-	@set -e; input="$<"; quote=; \
-	  if [ "$(RGDS_ROMFREE)" = 1 ] && [ -f "$(PLAN)/sources/$<" ]; then \
+	@set -e; input="$<"; quote=; orig="$${input#build/$(VERSION)/}"; \
+	  if [ "$(RGDS_ROMFREE)" != 1 ] && [ -f "$$orig" ] && [ "$$orig" != "$$input" ]; then \
+	    input="$$orig"; quote=; \
+	  elif [ "$(RGDS_ROMFREE)" = 1 ] && [ -f "$(PLAN)/sources/$<" ]; then \
 	    input="$(PLAN)/sources/$<"; quote="-iquote$(CURDIR)/$(dir $<)"; \
 	  elif [ "$(RGDS_ROMFREE)" != 1 ] && echo "$<" | grep -Eq '^src/(code|overlays)/' && grep -q 'assets/.*\.inc\.c"' "$<"; then \
 	    input="$@.inline.c"; quote="-iquote$(CURDIR)/$(dir $<)"; \
