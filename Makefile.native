@@ -103,7 +103,7 @@ endif
 
 DONOR_HOST_SRCS := port/src/gfx/gfx_pc.c \
  port/src/overlay_statics.c
-NATIVE_MODULES := native_room_jpeg native_depth gfx_rgds_gles rgds_shader_source rgds_texture_resources rgds_replay_record rgds_replay_state rgds_compositor rgds_render_targets rgds_panel banana_platform platform_identity platform_controller platform_evdev platform_lifecycle platform_display platform_settings platform_ui banana_audio dobra_frame \
+NATIVE_MODULES := native_room_jpeg native_depth gfx_rgds_gles rgds_shader_source rgds_texture_resources rgds_replay_record rgds_replay_state rgds_compositor rgds_render_targets rgds_panel banana_platform platform_identity platform_controller platform_evdev platform_lifecycle platform_display platform_settings platform_ui banana_audio panel_frame \
  frame_clock banana_game_loop runtime_capture runtime_audio runtime_telemetry banana_main native_cartridge native_sram native_lowmem native_arena font64 font64_cache native_printf native_diag \
  p3_profile p3_diag p3_present p3_kms p3_pass_census \
  native_external_boot native_external_auth native_external_file native_external_load rgds_settings rgds_settings_store rgds_settings_panel perf_overlay rgds_autosave rgds_savestate
@@ -275,8 +275,10 @@ $(ASSET_OBJS): CC_FLAGS := $(GAME_FLAGS) -fno-zero-initialized-in-bss -Dconst=
 $(BUILD)/port/src_gen/gameplay_keep_blob.o: CC_FLAGS := $(GAME_FLAGS) -O0 -Dconst= -fno-zero-initialized-in-bss
 $(BUILD)/%.o: %.c
 	@mkdir -p $(dir $@)
-	@set -e; input="$<"; quote=; \
-	  if [ "$(RGDS_ROMFREE)" = 1 ] && [ -f "$(PLAN)/sources/$<" ]; then \
+	@set -e; input="$<"; quote=; orig="$${input#build/$(VERSION)/}"; \
+	  if [ "$(RGDS_ROMFREE)" != 1 ] && [ -f "$$orig" ] && [ "$$orig" != "$$input" ]; then \
+	    input="$$orig"; quote=; \
+	  elif [ "$(RGDS_ROMFREE)" = 1 ] && [ -f "$(PLAN)/sources/$<" ]; then \
 	    input="$(PLAN)/sources/$<"; quote="-iquote$(CURDIR)/$(dir $<)"; \
 	  elif [ "$(RGDS_ROMFREE)" != 1 ] && echo "$<" | grep -Eq '^src/(code|overlays)/' && grep -q 'assets/.*\.inc\.c"' "$<"; then \
 	    input="$@.inline.c"; quote="-iquote$(CURDIR)/$(dir $<)"; \

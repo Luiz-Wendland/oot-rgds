@@ -1,5 +1,5 @@
 #include "rgds_panel.h"
-#include "dobra_frame.h"
+#include "panel_frame.h"
 #include <string.h>
 #include <math.h>
 #include <stdio.h>
@@ -79,11 +79,11 @@ int rgds_touch_bottom(struct RgdsTouch *t,int event,int64_t contact,int x,int y)
 }
 int rgds_touch_stacked(struct RgdsTouch *t,int event,int64_t contact,int x,int y,int w,int h){
     if(w<4||h<8||w>16384||h>16384)return 0;
-    DobraLayout layout;
-    const DobraLayer image={1,320,240,0};
+    PanelLayout layout;
+    const PanelLayer image={1,320,240,0};
     int lx,ly;
-    if(!dobra_layout(w,h,w,h/2,&image,&image,&layout)||
-       !dobra_touch_map(layout.lower,x,y,320,240,0,&lx,&ly))
+    if(!panel_layout(w,h,w,h/2,&image,&image,&layout)||
+       !panel_touch_map(layout.lower,x,y,320,240,0,&lx,&ly))
         return rgds_touch_bottom(t,event,contact,-1,-1);
     return rgds_touch_bottom(t,event,contact,lx,ly);
 }

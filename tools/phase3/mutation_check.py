@@ -44,7 +44,7 @@ REPLAY_CMD = (
 )
 COMPOSITOR_CMD = (
     "mkdir -p build && cc -std=c11 -O2 -g -Wall -Wextra -Werror -Icontracts -Iport "
-    "port/rgds_compositor.c port/dobra_frame.c tests/compositor_fixture.c -lm -o build/mut_comp "
+    "port/rgds_compositor.c port/panel_frame.c tests/compositor_fixture.c -lm -o build/mut_comp "
     "&& ./build/mut_comp"
 )
 CLOCK_CMD = (

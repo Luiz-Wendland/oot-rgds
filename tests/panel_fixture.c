@@ -1,4 +1,4 @@
-#include "dobra_frame.h"
+#include "panel_frame.h"
 #include "rgds_panel.h"
 #include <assert.h>
 #include <stdio.h>
@@ -30,14 +30,14 @@ static uint8_t *at(int x,int y){return panel.rgba+(y*320+x)*4;}
 static int grain(int x,int y){uint32_t h=(uint32_t)x*374761393u+(uint32_t)y*668265263u;h=(h^(h>>13))*1274126177u;return (int)((h>>24)&15u)-8;}
 static int parchment_red(int x,int y){int e=x-66;if(253-x<e)e=253-x;if(y-34<e)e=y-34;if(203-y<e)e=203-y;return 206-(e<10?(10-e)*7:0)+grain(x>>1,y>>1)*2;}
 int main(void){
-    assert(dobra_stacked_4_3(640,960));
-    assert(dobra_stacked_4_3(1024,1536));
-    assert(dobra_stacked_4_3(800,1200));
-    assert(!dobra_stacked_4_3(640,480));
-    assert(!dobra_stacked_4_3(642,963));
-    assert(!dobra_stacked_4_3(640,961));
-    assert(!dobra_stacked_4_3(0,0));
-    assert(!dobra_stacked_4_3(-640,-960));
+    assert(panel_stacked_4_3(640,960));
+    assert(panel_stacked_4_3(1024,1536));
+    assert(panel_stacked_4_3(800,1200));
+    assert(!panel_stacked_4_3(640,480));
+    assert(!panel_stacked_4_3(642,963));
+    assert(!panel_stacked_4_3(640,961));
+    assert(!panel_stacked_4_3(0,0));
+    assert(!panel_stacked_4_3(-640,-960));
     for(int model=0;model<2;model++){
         int w=model?1024:640,h=model?1536:960;
         struct RgdsTouch check;rgds_touch_reset(&check);

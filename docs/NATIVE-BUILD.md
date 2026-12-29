@@ -13,12 +13,43 @@ uses the pinned donor's documented extraction/source-generation commands and
 applies all numbered patches in order. It leaves the reference checkout and
 existing port/saves alone. Generated assets and executable stay local.
 
+## SDK provenance (public, pinned)
+
+No SDK ships in the repository, and none is needed to clone or review it. A build needs a cross
+compiler and target SDL2, and each part comes from a public source. `tools/ci_banana_sdk.sh` already
+fetches, checksums and validates a complete SDK for CI:
+
+| Part | Public source and pin used by `tools/ci_banana_sdk.sh` |
+| --- | --- |
+| Cross toolchain | Bootlin `aarch64--glibc--stable-2025.08-1.tar.xz`, <https://toolchains.bootlin.com/downloads/releases/toolchains/aarch64/tarballs/>, sha256 `dfb47eee874eef9e8a7fc042eee4e0a183f444b6bcde6a82fef8f009918389c9` |
+| Target rootfs and SDL2 runtime | Banana OS release `v0.8.1`, asset `banana-rgds-plus-0.8.1.update.tar` (<https://github.com/JorreFog/BananaLinux/releases>), sha256 `73a969749ce540553363baa963409e3b6470daa26b7cfdc2c3c9b2316607bd7c` |
+| SDL2 headers | `SDL2-2.32.10.tar.gz`, <https://www.libsdl.org/release/>, sha256 `5f5993c530f084535c65a6879e9b26ad441169b3e25d789d83287040a9ca5165`; `configure` generates `SDL_config.h` for the target |
+| libdrm headers (opt-in KMS path only) | `libdrm-2.4.131.tar.xz`, <https://dri.freedesktop.org/libdrm/>, sha256 `45ba9983b51c896406a3d654de81d313b953b76e6391e2797073d543c5f617d5` (same version as the `libdrm.so.2.131.0` in the 0.8.1 rootfs) |
+| GLES2/KHR headers | `OpenGL-Registry` commit `6af574a1` (sha256 `fa80b86e...`) and `EGL-Registry` commit `aa39a347` (sha256 `30de85ce...`), fetched from codeload.github.com |
+
+    bash tools/ci_banana_sdk.sh /path/to/new-sdk   # pins and checksums are inside the script
+
+The script needs no root. It extracts `rootfs.squashfs` with `unsquashfs` when installed and falls back to
+`7z`; both run as the current user. It produces the layout the phase III gates expect
+(`sdk/toolchain`, `sdk/rootfs`, `sdk/SDL2/include`, `sdk/libdrm`, `sdk/include`) and the compatibility layout the
+port build scripts expect (`sdk/bootlin/bin/aarch64-linux-gcc`, `sdk/sdl-sdk/headers/include`,
+`sdk/sdl-sdk/runtime/usr/lib/libSDL2-2.0.so.0`). The gates take it through `P3_ROOT` or `RGDS_PHASE3_SDK`.
+
+Without any SDK, `kms_check.sh` falls back to the host `<include>/libdrm` (see its 2026-12-29 change).
+
+The native linker builds the opt-in KMS module, so it needs the libdrm headers. Pass
+`--libdrm-include "$SDK/libdrm"` (or export `PHASE3_LIBDRM_INC`) when the SDK does not sit at
+`../sdk/libdrm` next to the build worktree. A fresh clone plus this script needs nothing else.
+
+The pinned donor and ROM are separate inputs; see the sections below.
+
     python3 tools/build_native.py \
       --donor /home/luiz/dev/oot-3ds-reference \
       --worktree /home/luiz/dev/oot-rgds-native-full \
       --rom '/home/luiz/Downloads/Legend of Zelda, The - Ocarina of Time (USA).zip' \
       --cc "$BANANA_CC" --objcopy "$BANANA_OBJCOPY" \
-      --sdl-cflags="$BANANA_SDL_CFLAGS" --sdl-libs="$BANANA_SDL_LIBS"
+      --sdl-cflags="$BANANA_SDL_CFLAGS" --sdl-libs="$BANANA_SDL_LIBS" \
+      --libdrm-include "$SDK/libdrm"
 
 Set the four variables to the real cross compiler, objcopy, SDL headers and
 link flags already used by the local SDK agent. Do not substitute host SDL

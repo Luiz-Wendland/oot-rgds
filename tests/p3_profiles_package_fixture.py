@@ -24,19 +24,26 @@ from profile_table import ARCHIVE_NAME, RUNTIME_ROOT, PROFILES
 from verify_phase3_zip import verify_zip
 
 def _find_phase3_root():
-    candidates = [Path(os.environ["P3_ROOT"])] if os.environ.get("P3_ROOT") else []
+    # The reference runtime is a built game binary with private assets. A public
+    # clone cannot reproduce its pinned digest, so the tree is an explicit
+    # external input: point RGDS_P3_REFERENCE_ROOT or P3_ROOT at it. There is no
+    # hardcoded fallback path, and no assumption about another user's home.
+    candidates = []
+    for var in ("RGDS_P3_REFERENCE_ROOT", "P3_ROOT"):
+        if os.environ.get(var):
+            candidates.append(Path(os.environ[var]))
     candidates.extend([ROOT, *ROOT.parents])
     for cand in candidates:
         if (cand / "sdk/toolchain").is_dir() and (cand / "reference/baseline-player").is_dir():
             return cand
-    return Path("/home/luiz/dev/oot-rgds-phase3")
+    return None
 
 
 PHASE3 = _find_phase3_root()
-BASELINE_RUNTIME = PHASE3 / "reference/baseline-player/runtime.fixed"
-BASELINE_LINK = PHASE3 / "reference/baseline-player/link-report.json"
-STRIP = PHASE3 / "sdk/toolchain/bin/aarch64-linux-strip"
-REFERENCE_ZIP = PHASE3 / "dist/oot-rgds-plus-phase3-reference.zip"
+BASELINE_RUNTIME = PHASE3 / "reference/baseline-player/runtime.fixed" if PHASE3 else None
+BASELINE_LINK = PHASE3 / "reference/baseline-player/link-report.json" if PHASE3 else None
+STRIP = PHASE3 / "sdk/toolchain/bin/aarch64-linux-strip" if PHASE3 else None
+REFERENCE_ZIP = PHASE3 / "dist/oot-rgds-plus-phase3-reference.zip" if PHASE3 else None
 EXPECTED_BASELINE_ELF = "23e3520b401223d3fe5763f132f8661c7a3de22c1ebf32c8f5d8ef7551c8f553"
 
 
@@ -78,6 +85,10 @@ def reject_zip(path):
 
 
 def test_package_with_reference_runtime():
+    assert PHASE3 is not None, (
+        "no Phase 3 reference tree found; set RGDS_P3_REFERENCE_ROOT to a tree with "
+        "sdk/toolchain and reference/baseline-player (a public clone cannot supply "
+        "the private reference runtime)")
     assert BASELINE_RUNTIME.is_file() and BASELINE_LINK.is_file() and STRIP.is_file()
     before_runtime, before_link = sha(BASELINE_RUNTIME), sha(BASELINE_LINK)
     before_ref_zip = sha(REFERENCE_ZIP) if REFERENCE_ZIP.is_file() else None

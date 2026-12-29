@@ -3524,7 +3524,7 @@ int run_fixture(RgdsGetProc get){
 
 /* Run on a pbuffer whose actual size equals w/h, not a smaller viewport
  * in the main test surface. Each case has hand-specified fitted
- * rectangles, independent of dobra_layout. Poison the old image twice
+ * rectangles, independent of panel_layout. Poison the old image twice
  * and verify every RGBA byte with filters/dim off and on. Bars must be
  * opaque black. A partial write mask must preserve its disabled bytes. */
 int run_p2_composition_fixture(RgdsGetProc get,int w,int h){

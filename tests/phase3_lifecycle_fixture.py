@@ -44,7 +44,7 @@ def compile_lifecycle():
     sources = [
         "port/platform_identity.c", "port/platform_lifecycle.c", "port/frame_clock.c",
         "port/p3_profile.c", "port/rgds_settings.c", "port/rgds_settings_store.c",
-        "port/rgds_render_targets.c", "port/rgds_compositor.c", "port/dobra_frame.c",
+        "port/rgds_render_targets.c", "port/rgds_compositor.c", "port/panel_frame.c",
         "port/rgds_texture_resources.c", "port/rgds_replay_record.c",
     ]
     exe = BUILD / "phase3_lifecycle_fixture"

@@ -1,7 +1,7 @@
 #define _POSIX_C_SOURCE 200809L
 #include "platform_display.h"
 #include "gfx_rgds_gles.h"
-#include "dobra_frame.h"
+#include "panel_frame.h"
 #include "perf_overlay.h"
 #ifdef RGDS_P3_KMS
 #include "p3_kms.h"
@@ -113,7 +113,7 @@ const char *rgds_display_backend_reason(const struct RgdsDisplay *d){
 }
 int rgds_display_is_open(const struct RgdsDisplay *d){return d&&(d->window!=NULL||d->kms!=NULL);}
 struct RgdsDisplayGeometry rgds_display_classify_geometry(int w,int h){
-    struct RgdsDisplayGeometry g={.width=w,.height=h,.stacked_4_3=dobra_stacked_4_3(w,h)};
+    struct RgdsDisplayGeometry g={.width=w,.height=h,.stacked_4_3=panel_stacked_4_3(w,h)};
     if(g.stacked_4_3){g.panel_width=w;g.panel_height=h/2;}
     return g;
 }
@@ -139,7 +139,7 @@ struct RgdsDisplayGeometry rgds_display_geometry(const struct RgdsDisplay *d){
 
 static const char *open_sdl(struct RgdsDisplay *d,int desktop){
     int w=640,h=960;SDL_DisplayMode mode;
-    if(!desktop){if(SDL_GetCurrentDisplayMode(0,&mode)<0||!dobra_stacked_4_3(mode.w,mode.h)){return "expected two vertically stacked 4:3 panels";}w=mode.w;h=mode.h;}
+    if(!desktop){if(SDL_GetCurrentDisplayMode(0,&mode)<0||!panel_stacked_4_3(mode.w,mode.h)){return "expected two vertically stacked 4:3 panels";}w=mode.w;h=mode.h;}
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK,SDL_GL_CONTEXT_PROFILE_ES);SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION,3);SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION,0);SDL_GL_SetAttribute(SDL_GL_RED_SIZE,8);SDL_GL_SetAttribute(SDL_GL_GREEN_SIZE,8);SDL_GL_SetAttribute(SDL_GL_BLUE_SIZE,8);SDL_GL_SetAttribute(SDL_GL_ALPHA_SIZE,8);SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE,0);SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER,1);
     d->window=SDL_CreateWindow("OoT RGDS native (development)",SDL_WINDOWPOS_UNDEFINED,SDL_WINDOWPOS_UNDEFINED,w,h,SDL_WINDOW_OPENGL|SDL_WINDOW_SHOWN|(desktop?0:SDL_WINDOW_FULLSCREEN));
     if(!d->window)return "SDL_CreateWindow";

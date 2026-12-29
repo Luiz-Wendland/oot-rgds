@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased — independent platform modules
+
+- Replaced the vendored Dobra files (`port/dobra.h`, `port/dobra_frame.c`, `port/dobra_frame.h`) with the first-party module `port/panel_frame.c`/`port/panel_frame.h`. Layout, retained panels, cadence and touch mapping are byte-identical in behaviour (normalised source diff shows only an added provenance comment); the unused Dobra presentation backend (`dobra_present`, `DobraOutput`, `DobraBackend`, `DobraMetrics`, `DobraResult`) was removed because the port owns its display backend.
+- Removed the last references to the private `dobra-rgds` and `rgds64` repositories from code, tools and CI lists. No other project checkout is needed to build or test this port.
+- Attribution for the derived dual-panel code moved to `THIRD_PARTY_NOTICES.md`.
+- `make test`: 178 PASS, RC=0, same count as before the change. `make test-presentation`, `make test-sanitizers` and `tools/native_architecture_gate.py` also pass.
+
 ## v1.1 (2026-12-25) — Phase 3 experimental package and benchmark
 
 - Integrated the Phase 3 native runtime with six launcher profiles (Optimized, Reference, Experimental GLES, Direct KMS, Max Experimental and Diagnostic), bounded diagnostics, save reliability hardening and an on-device 3-map × 6-preset benchmark harness.

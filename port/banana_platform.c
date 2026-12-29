@@ -6,7 +6,7 @@
 #include "rgds_panel.h"
 #include "rgds_settings_panel.h"
 #include "perf_overlay.h"
-#include "dobra_frame.h"
+#include "panel_frame.h"
 #include "port_minimap.h"
 #include "desktop_input.h"
 #include "banana_physical_input.h"

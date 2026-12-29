@@ -54,7 +54,7 @@ jobs:
           bash tools/test-native-audio.sh donor
       - name: Sanitized lower panel
         run: |
-          cc -std=c11 -Wall -Wextra -Werror -g -O1 -fsanitize=address,undefined -fno-omit-frame-pointer -Icontracts -Iport port/dobra_frame.c port/rgds_panel.c tests/panel_fixture.c -lm -o build/panel_sanitized
+          cc -std=c11 -Wall -Wextra -Werror -g -O1 -fsanitize=address,undefined -fno-omit-frame-pointer -Icontracts -Iport port/panel_frame.c port/rgds_panel.c tests/panel_fixture.c -lm -o build/panel_sanitized
           ./build/panel_sanitized
 
       - name: Consolidation payload boundary and legacy P0 coverage

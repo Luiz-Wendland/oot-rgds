@@ -51,7 +51,7 @@ EXTRA_MODULES = [
     ("perf_overlay", "port/perf_overlay.c", "host"),
     ("native_sram", "port/native_sram.c", "host"),
     ("frame_clock", "port/frame_clock.c", "host"),
-    ("dobra_frame", "port/dobra_frame.c", "host"),
+    ("panel_frame", "port/panel_frame.c", "host"),
     ("rgds_compositor", "port/rgds_compositor.c", "host"),
     ("rgds_render_targets", "port/rgds_render_targets.c", "host"),
     ("rgds_shader_source", "port/rgds_shader_source.c", "host"),

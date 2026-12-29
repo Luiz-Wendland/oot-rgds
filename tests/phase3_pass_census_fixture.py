@@ -40,7 +40,7 @@ def build_mock(tmp: Path):
          "-I" + str(ROOT / "port"), "-I" + str(ROOT / "contracts"),
          str(ROOT / "port/p3_pass_census.c"),
          str(ROOT / "port/rgds_compositor.c"),
-         str(ROOT / "port/dobra_frame.c"),
+         str(ROOT / "port/panel_frame.c"),
          str(ROOT / "tests/p3_pass_census_fixture.c"),
          "-lm", "-o", str(exe)])
     data_dir = tmp / "mock-data"
@@ -164,7 +164,7 @@ def build_and_run_real_gles(tmp: Path):
     source.write_text(GL_FIXTURE_C, encoding="utf-8")
     so = tmp / "p3_pass_census_gl.so"
     sources = [
-        "port/perf_overlay.c", "port/dobra_frame.c", "port/gfx_rgds_gles.c",
+        "port/perf_overlay.c", "port/panel_frame.c", "port/gfx_rgds_gles.c",
         "port/rgds_shader_source.c", "port/rgds_texture_resources.c",
         "port/rgds_replay_record.c", "port/rgds_replay_state.c",
         "port/rgds_compositor.c", "port/rgds_render_targets.c",

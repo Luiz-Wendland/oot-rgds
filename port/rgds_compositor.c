@@ -1,5 +1,5 @@
 #include "rgds_compositor.h"
-#include "dobra_frame.h"
+#include "panel_frame.h"
 #include "perf_overlay.h"
 #include <stdlib.h>
 #include <string.h>
@@ -148,7 +148,7 @@ int rgds_compositor_bottom(struct RgdsCompositor *c,const struct RgdsComposeServ
     if(p3pc_enabled())rgds_p3_pass_census_note_bottom_upload((unsigned)bytes,partial,0);
     return 1;
 }
-/* Dobra coordinates are top-left, GLES viewports bottom-left. The
+/* Panel coordinates are top-left, GLES viewports bottom-left. The
  * framebuffer texture has its top at v=1; CPU rows have top at v=0. */
 /* All composition calls below are within one renderer-owned scope.
  * No cached global GL bindings or uniforms across external draws. */
@@ -161,7 +161,7 @@ static void compose_i(const struct RgdsComposeServices *svc,GLint loc,int value)
 static void compose_f(const struct RgdsComposeServices *svc,GLint loc,float value){
     if(loc>=0){svc->gl->Uniform1f(loc,value);svc->stats->compose_uniform_calls++;}
 }
-static void compose_layer(const struct RgdsComposeServices *svc,int h,DobraRect r,GLuint tex,int top_at_v0,GLint flip,int plain){
+static void compose_layer(const struct RgdsComposeServices *svc,int h,PanelRect r,GLuint tex,int top_at_v0,GLint flip,int plain){
     svc->gl->Viewport(r.x,h-r.y-r.h,r.w,r.h);bind_active0(svc->gl,tex);
     if(flip>=0)compose_i(svc,flip,top_at_v0);
     else svc->stats->compose_flip_skips++;
@@ -180,7 +180,7 @@ static void compose_layer(const struct RgdsComposeServices *svc,int h,DobraRect 
  * dropping the clear can force a load of the previous image. Discard
  * its old contents instead when every channel will be overwritten.
  * This is an optional core GLES3 hint, not a measured Mali speedup. */
-static int compose_full_overwrite(const struct RgdsCompositor *c,const struct RgdsComposeServices *svc,const DobraLayout *l,int w,int h){
+static int compose_full_overwrite(const struct RgdsCompositor *c,const struct RgdsComposeServices *svc,const PanelLayout *l,int w,int h){
     if(!RGDS_P2_COMPOSE_DISCARD||c->force_compose_clear||!l->has_lower||
        l->upper.x!=0||l->lower.x!=0||l->upper.w!=w||l->lower.w!=w||
        l->upper.y!=0||l->upper.h<=0||l->upper.h>=h||
@@ -190,9 +190,9 @@ static int compose_full_overwrite(const struct RgdsCompositor *c,const struct Rg
     return mask[0]&&mask[1]&&mask[2]&&mask[3];
 }
 int rgds_compositor_draw(struct RgdsCompositor *c,const struct RgdsComposeServices *svc,GLuint top,int w,int h){
-    DobraLayout l;
-    DobraLayer upper={top,RGDS_W,RGDS_H,0},lower={c->bottom,RGDS_W,RGDS_H,0};
-    if(w<4||h<8||!dobra_layout(w,h,w,h/2,&upper,&lower,&l))
+    PanelLayout l;
+    PanelLayer upper={top,RGDS_W,RGDS_H,0},lower={c->bottom,RGDS_W,RGDS_H,0};
+    if(w<4||h<8||!panel_layout(w,h,w,h/2,&upper,&lower,&l))
         return svc->fail("invalid composition");
     if(p3pc_enabled())rgds_p3_pass_census_note_compose_begin(0,(unsigned)w,(unsigned)h);
     svc->gl->BindFramebuffer(GL_FRAMEBUFFER,0);svc->stats->work.fbo_binds++;
@@ -276,7 +276,7 @@ int rgds_compositor_upper_to_fbo(struct RgdsCompositor *c,const struct RgdsCompo
         compose_i(svc,c->compose_filter_mode,c->filter_mode);
         compose_f(svc,c->compose_filter_intensity,c->filter_intensity);
     }
-    compose_layer(svc,h,(DobraRect){0,0,w,h},top,0,
+    compose_layer(svc,h,(PanelRect){0,0,w,h},top,0,
                   upper_plain?c->compose_plain_flip:c->compose_flip,upper_plain);
     if(with_overlay){
         if(plain&&!upper_plain)compose_use(svc,c->compose_plain);
@@ -298,14 +298,14 @@ int rgds_compositor_lower_to_fbo(struct RgdsCompositor *c,const struct RgdsCompo
         compose_use(svc,c->compose_plain);svc->gl->BindVertexArray(c->cvao);
         svc->gl->BindSampler(0,0);
         svc->gl->ActiveTexture(GL_TEXTURE0);
-        compose_layer(svc,h,(DobraRect){0,0,w,h},c->bottom,1,c->compose_plain_flip,1);
+        compose_layer(svc,h,(PanelRect){0,0,w,h},c->bottom,1,c->compose_plain_flip,1);
     }else{
         compose_use(svc,c->compose);svc->gl->BindVertexArray(c->cvao);
         svc->gl->BindSampler(0,0);
         svc->gl->ActiveTexture(GL_TEXTURE0);
         compose_i(svc,c->compose_dim,0);compose_i(svc,c->compose_filter_mode,0);
         compose_f(svc,c->compose_filter_intensity,0);
-        compose_layer(svc,h,(DobraRect){0,0,w,h},c->bottom,1,c->compose_flip,0);
+        compose_layer(svc,h,(PanelRect){0,0,w,h},c->bottom,1,c->compose_flip,0);
     }
     if(p3pc_enabled())rgds_p3_pass_census_note_compose_end();
     return 1;

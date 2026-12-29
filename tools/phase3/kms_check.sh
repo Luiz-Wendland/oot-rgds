@@ -7,7 +7,10 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 SDK="${RGDS_PHASE3_SDK:-}"
 if [[ -z "$SDK" ]]; then
-  for d in "$ROOT" "$ROOT/.." "$ROOT/../.."; do
+  # P3_ROOT is exported by run_fidelity_gate.sh; honour it so a worktree that
+  # lives outside the phase3 tree still finds the pinned SDK.
+  for d in "$ROOT" "$ROOT/.." "$ROOT/../.." "${P3_ROOT:-}"; do
+    [[ -n "$d" ]] || continue
     if [[ -d "$d/sdk/toolchain" ]]; then SDK="$(cd "$d/sdk" && pwd)"; break; fi
   done
 fi
@@ -20,6 +23,15 @@ mkdir -p "$OUT"
 COMMON_INC=(-I"$ROOT/port" -I"$ROOT/contracts")
 SDL_TEST_INC=(-I"$ROOT/contracts/sdl2")
 DRM_INC=(-I"$SDK/libdrm" -I"$SDK/libdrm/include/drm")
+# Without the pinned SDK, fall back to the host libdrm headers. On Arch and on
+# Debian/Ubuntu, drm.h, drm_mode.h and drm_fourcc.h live in <include>/libdrm
+# while xf86drm.h stays in <include>, so only <include>/libdrm is added. The
+# SDK paths stay first, so CI images that ship the SDK keep using it.
+if [[ ! -f "$SDK/libdrm/xf86drm.h" ]]; then
+  for drm_dir in /usr/include/libdrm /usr/local/include/libdrm; do
+    if [[ -f "$drm_dir/drm.h" ]]; then DRM_INC+=(-I"$drm_dir"); fi
+  done
+fi
 WARN=(-std=c11 -Wall -Wextra -Werror -O2)
 SAN=(-fsanitize=undefined -fno-sanitize-recover=undefined)
 
@@ -32,7 +44,7 @@ echo "== host: p3_present state machine fixture"
 echo "== host: scanout target + compositor per-panel FBO fixture"
 "$HOSTCC" "${WARN[@]}" "${COMMON_INC[@]}" \
     "$ROOT/port/rgds_render_targets.c" "$ROOT/port/rgds_compositor.c" \
-    "$ROOT/port/dobra_frame.c" "$ROOT/tests/p3_present_scanout_fixture.c" \
+    "$ROOT/port/panel_frame.c" "$ROOT/tests/p3_present_scanout_fixture.c" \
     -o "$OUT/p3_present_scanout_fixture"
 "$OUT/p3_present_scanout_fixture"
 

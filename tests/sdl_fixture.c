@@ -6,7 +6,7 @@ int rgds_platform_test_settings_feedback(void);
 #include "rgds_settings.h"
 #include "rgds_settings_panel.h"
 #include "perf_overlay.h"
-#include "dobra_frame.h"
+#include "panel_frame.h"
 #include "banana_platform.h"
 #include "platform_display.h"
 #include "platform_ui.h"
@@ -557,14 +557,14 @@ int main(void){
     rgds_platform_logic_input();
     assert(rgds_platform_panel_stats().uploads==uploads+1);
     assert(rgds_gles_compose(w,h)&&rgds_gles_debug_capture_stacked(w,h,after,bytes));
-    DobraLayer layer={1,320,240,0};DobraLayout layout;
-    assert(dobra_layout(w,h,w,h/2,&layer,&layer,&layout));
+    PanelLayer layer={1,320,240,0};PanelLayout layout;
+    assert(panel_layout(w,h,w,h/2,&layer,&layer,&layout));
     int changed_pixels=0;
     for(int y=0;y<h/2;y++)for(int x=0;x<w;x++){
         size_t i=((size_t)y*w+x)*4u;
         if(!memcmp(before+i,after+i,4))continue;
         int lx,ly;
-        assert(dobra_touch_map(layout.lower,x,h-1-y,320,240,0,&lx,&ly));
+        assert(panel_touch_map(layout.lower,x,h-1-y,320,240,0,&lx,&ly));
         assert(lx>=66&&lx<254&&ly>=34&&ly<204);
         changed_pixels++;
     }

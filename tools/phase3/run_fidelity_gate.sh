@@ -245,7 +245,15 @@ done
 shopt -s nullglob
 for t in "$WORKTREE"/tests/p3_*.py "$WORKTREE"/tests/p3_*.sh; do
   base="$(basename "$t")"
-  [[ "$base" == p3_profiles_package_fixture.py ]] || true
+  # The packager fixture seals the non-public reference runtime (a built game
+  # ELF with private assets) and checks its pinned digest. A public checkout
+  # cannot supply it, so skip with an explicit reason instead of failing.
+  if [[ "$base" == p3_profiles_package_fixture.py && \
+        ( ! -f "$P3_ROOT/reference/baseline-player/runtime.fixed" || \
+          ! -f "$P3_ROOT/reference/baseline-player/link-report.json" ) ]]; then
+    skip_step "$base" "requer reference/baseline-player (runtime privado, não público)"
+    continue
+  fi
   if [[ "$base" == *.py ]]; then
     run_cmd "$base" "$PYTHON" "$t"
   else

@@ -79,6 +79,8 @@ def main():
     p.add_argument('--objcopy')
     p.add_argument('--sdl-cflags')
     p.add_argument('--sdl-libs')
+    p.add_argument('--libdrm-include', default=os.environ.get('PHASE3_LIBDRM_INC') or None,
+                   help='libdrm header tree for the opt-in KMS module (default: $PHASE3_LIBDRM_INC or sdk/libdrm beside the worktree)')
     p.add_argument('--jobs', type=int, default=min(os.cpu_count() or 1, 8))
     a = p.parse_args()
     donor, work = a.donor.resolve(), a.worktree.resolve()
@@ -134,6 +136,8 @@ def main():
         make=['make','-f',ROOT/'Makefile.native','-j'+str(a.jobs),
               'CC='+a.cc,'OBJCOPY='+a.objcopy,
               'SDL_CFLAGS='+a.sdl_cflags,'SDL_LIBS='+a.sdl_libs]
+        if a.libdrm_include:
+            make.append('PHASE3_LIBDRM_INC='+str(Path(a.libdrm_include).resolve()))
         if a.stage=='code':
             run(make+['native-code'],work)
         else:
