@@ -22,20 +22,20 @@ fetches, checksums and validates a complete SDK for CI:
 | Part | Public source and pin used by `tools/ci_banana_sdk.sh` |
 | --- | --- |
 | Cross toolchain | Bootlin `aarch64--glibc--stable-2025.08-1.tar.xz`, <https://toolchains.bootlin.com/downloads/releases/toolchains/aarch64/tarballs/>, sha256 `dfb47eee874eef9e8a7fc042eee4e0a183f444b6bcde6a82fef8f009918389c9` |
-| Target SDL2 runtime | Banana OS release `v0.6.0`, asset `banana-rgds-plus-0.6.0.update.tar` (<https://github.com/JorreFog/BananaLinux/releases>), sha256 `fcbaaff771f76364ffe3042ffdaffca75da243eccb18a5051fe58330bc0e7569` |
-| SDL2 headers | `SDL2-2.32.10.tar.gz`, <https://www.libsdl.org/release/>, sha256 `5f5993c530f084535c65a6879e9b26ad441169b3e25d789d83287040a9ca5165` |
-| libdrm headers (opt-in KMS path only) | libdrm 2.4.131 source, <https://gitlab.freedesktop.org/mesa/drm> tag `libdrm-2.4.131` (same version as the `libdrm.so.2.131.0` in the Banana OS rootfs) |
+| Target rootfs and SDL2 runtime | Banana OS release `v0.8.1`, asset `banana-rgds-plus-0.8.1.update.tar` (<https://github.com/JorreFog/BananaLinux/releases>), sha256 `73a969749ce540553363baa963409e3b6470daa26b7cfdc2c3c9b2316607bd7c` |
+| SDL2 headers | `SDL2-2.32.10.tar.gz`, <https://www.libsdl.org/release/>, sha256 `5f5993c530f084535c65a6879e9b26ad441169b3e25d789d83287040a9ca5165`; `configure` generates `SDL_config.h` for the target |
+| libdrm headers (opt-in KMS path only) | `libdrm-2.4.131.tar.xz`, <https://dri.freedesktop.org/libdrm/>, sha256 `45ba9983b51c896406a3d654de81d313b953b76e6391e2797073d543c5f617d5` (same version as the `libdrm.so.2.131.0` in the 0.8.1 rootfs) |
+| GLES2/KHR headers | `OpenGL-Registry` commit `6af574a1` (sha256 `fa80b86e...`) and `EGL-Registry` commit `aa39a347` (sha256 `30de85ce...`), fetched from codeload.github.com |
 
     bash tools/ci_banana_sdk.sh /path/to/new-sdk   # pins and checksums are inside the script
 
-Two limits to know:
+The script needs no root. It extracts `rootfs.squashfs` with `unsquashfs` when installed and falls back to
+`7z`; both run as the current user. It produces the layout the phase III gates expect
+(`sdk/toolchain`, `sdk/rootfs`, `sdk/SDL2/include`, `sdk/libdrm`, `sdk/include`) and the compatibility layout the
+port build scripts expect (`sdk/bootlin/bin/aarch64-linux-gcc`, `sdk/sdl-sdk/headers/include`,
+`sdk/sdl-sdk/runtime/usr/lib/libSDL2-2.0.so.0`). The gates take it through `P3_ROOT` or `RGDS_PHASE3_SDK`.
 
-- The CI script pins Banana OS **0.6.0** and needs `sudo unsquashfs` for the read-only rootfs. The phase III
-gates (`run_fidelity_gate.sh`, `kms_check.sh`) read a separate layout with `sdk/toolchain`, `sdk/SDL2/include`,
-`sdk/rootfs/usr/lib` and `sdk/libdrm`. Point `P3_ROOT` (or `RGDS_PHASE3_SDK`) at a directory that matches, or
-reuse the CI SDK by copying those four paths; no script builds that layout yet.
-- The gates also need the libdrm headers, which the CI script does not fetch. Without the SDK they now fall
-back to the host `<include>/libdrm` (see `tools/phase3/kms_check.sh`).
+Without any SDK, `kms_check.sh` falls back to the host `<include>/libdrm` (see its 2026-12-29 change).
 
 The pinned donor and ROM are separate inputs; see the sections below.
 
