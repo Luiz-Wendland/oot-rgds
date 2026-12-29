@@ -22,8 +22,11 @@ import subprocess
 import sys
 from pathlib import Path
 
-DEFAULT_TOOLCHAIN = Path("/home/luiz/dev/oot-rgds-phase3/sdk/toolchain/bin")
-DEFAULT_DONOR = Path("/home/luiz/dev/oot-rgds-audit-phase2-20261225/repos/donor-exp")
+# No machine-specific defaults: pass --toolchain/--donor or set
+# RGDS_TOOLCHAIN/RGDS_DONOR. The SDK can be built from public sources
+# with tools/ci_banana_sdk.sh.
+DEFAULT_TOOLCHAIN = Path(os.environ.get("RGDS_TOOLCHAIN", "sdk/toolchain/bin"))
+DEFAULT_DONOR = Path(os.environ.get("RGDS_DONOR", "donor"))
 
 # (logical name, relative source path in repo, kind)
 CORE_MODULES = [

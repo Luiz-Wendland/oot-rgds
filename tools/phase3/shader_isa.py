@@ -31,7 +31,7 @@ import sys
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_P2 = Path("/home/luiz/dev/oot-rgds-audit-phase2-20261225")
+DEFAULT_P2 = Path(os.environ.get("RGDS_PHASE2_ROOT", "phase2-audit"))
 GEN_KEYS = ["point", "final", "all"]
 EXACT_MASK = {"base": 0, "point": 1, "final": 2, "all": 3}
 
@@ -602,8 +602,8 @@ def write_reports(args, data, json_path):
     a("")
     a("## 6. Reprodução")
     a("```bash")
-    a("cd /home/luiz/dev/oot-rgds-phase3/work/wt-shaders")
-    a("python3 tools/phase3/shader_isa.py --phase2-root /home/luiz/dev/oot-rgds-audit-phase2-20261225 \\")
+    a("cd <oot-rgds checkout>")
+    a("python3 tools/phase3/shader_isa.py --phase2-root <phase2-audit-dir> \\")
     a("  --json /tmp/opencode/p3-shaders-isa.json \\")
     a("  --md-shader reports/SHADER_OPTIMIZATION_REPORT.md \\")
     a("  --md-isa reports/BIFROST_ISA_COMPARISON.md")

@@ -51,6 +51,12 @@ Based on [Andresac90's Ocarina of Time N64 3DS Port](https://github.com/Andresac
 
 ## Download and installation
 
+> **Note (2026-12-29):** the v1.1.1 release has no installable package
+> attached yet. The latest installable release is
+> [v1.1](https://github.com/Luiz-Wendland/oot-rgds/releases/tag/v1.1);
+> download `oot-rgds-prebuilt.zip` from there until a v1.1.1 package is
+> published.
+
 | Banana OS · RG DS Plus | |
 | --- | --- |
 | **[Download oot-rgds-prebuilt.zip](https://github.com/Luiz-Wendland/oot-rgds/releases/latest/download/oot-rgds-prebuilt.zip)** | Prebuilt ARM64 package |

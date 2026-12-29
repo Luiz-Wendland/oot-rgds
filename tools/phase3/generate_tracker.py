@@ -3,8 +3,8 @@
 
 Uso:
   python3 tools/phase3/generate_tracker.py \
-      --audit-dir /home/luiz/dev/oot-rgds-audit-phase2-20261225/audit \
-      --phase1-audit-dir /home/luiz/dev/oot-rgds-audit-20261225/audit \
+      --audit-dir <phase2-audit-dir>/audit \
+      --phase1-audit-dir <phase1-audit-dir>/audit \
       --out IMPLEMENTATION_TRACKER.md
 
 O tracker gerado é um ponto de partida auditável: o lead atualiza ao final
@@ -12,6 +12,7 @@ da integração (ver nota no topo do Markdown). Nenhum ID é omitido.
 """
 from __future__ import annotations
 import argparse
+import os
 import re
 from collections import Counter, OrderedDict
 from pathlib import Path
@@ -880,8 +881,8 @@ def render(rows, meta):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--audit-dir", type=Path, default=Path("/home/luiz/dev/oot-rgds-audit-phase2-20261225/audit"))
-    ap.add_argument("--phase1-audit-dir", type=Path, default=Path("/home/luiz/dev/oot-rgds-audit-20261225/audit"))
+    ap.add_argument("--audit-dir", type=Path, default=Path(os.environ.get("RGDS_PHASE2_AUDIT", "phase2-audit/audit")))
+    ap.add_argument("--phase1-audit-dir", type=Path, default=Path(os.environ.get("RGDS_PHASE1_AUDIT", "phase1-audit/audit")))
     ap.add_argument("--out", type=Path, default=ROOT / "IMPLEMENTATION_TRACKER.md")
     ap.add_argument("--tooling-commit", default=None, help="commit da entrega de tooling para itens EM_ANDAMENTO (default: git HEAD atual)")
     args = ap.parse_args()
