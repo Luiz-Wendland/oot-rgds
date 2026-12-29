@@ -37,6 +37,10 @@ port build scripts expect (`sdk/bootlin/bin/aarch64-linux-gcc`, `sdk/sdl-sdk/hea
 
 Without any SDK, `kms_check.sh` falls back to the host `<include>/libdrm` (see its 2026-12-29 change).
 
+The native linker builds the opt-in KMS module, so it needs the libdrm headers. Pass
+`--libdrm-include "$SDK/libdrm"` (or export `PHASE3_LIBDRM_INC`) when the SDK does not sit at
+`../sdk/libdrm` next to the build worktree. A fresh clone plus this script needs nothing else.
+
 The pinned donor and ROM are separate inputs; see the sections below.
 
     python3 tools/build_native.py \
@@ -44,7 +48,8 @@ The pinned donor and ROM are separate inputs; see the sections below.
       --worktree /home/luiz/dev/oot-rgds-native-full \
       --rom '/home/luiz/Downloads/Legend of Zelda, The - Ocarina of Time (USA).zip' \
       --cc "$BANANA_CC" --objcopy "$BANANA_OBJCOPY" \
-      --sdl-cflags="$BANANA_SDL_CFLAGS" --sdl-libs="$BANANA_SDL_LIBS"
+      --sdl-cflags="$BANANA_SDL_CFLAGS" --sdl-libs="$BANANA_SDL_LIBS" \
+      --libdrm-include "$SDK/libdrm"
 
 Set the four variables to the real cross compiler, objcopy, SDL headers and
 link flags already used by the local SDK agent. Do not substitute host SDL
