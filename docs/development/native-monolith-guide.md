@@ -17,7 +17,7 @@ which composed frame may request a swap; the game advances at 20 Hz.
 | Boundary | Main owners | Contract |
 | --- | --- | --- |
 | Device identity and events | platform_identity, platform_controller, platform_evdev, platform_lifecycle | Probe hardware, latch input, report lifecycle; no gameplay decisions |
-| Display | platform_display, dobra_frame | Context, physical geometry, dual-screen layout and swap token |
+| Display | platform_display, panel_frame | Context, physical geometry, dual-screen layout and swap token |
 | Settings and UI | platform_settings, platform_ui, rgds_settings, rgds_settings_store, rgds_settings_panel, rgds_panel | Validated settings, owned snapshots, actions; never retain arbitrary game pointers |
 | Runtime | banana_game_loop, frame_clock, runtime_audio, runtime_capture, runtime_telemetry | Sole update/record/pose orchestration; no game update or swap from an observer |
 | Audio | banana_audio | PCM queue, pause/resync and queue observations; no new mixer thread |
@@ -259,7 +259,7 @@ fixture per candidate, then a game-specific adapter in each port.
 
 | Candidate | Reuse boundary |
 | --- | --- |
-| Identity probing, display geometry/Dobra layout, physical-input/hotkey primitives | Highest value. Share hardware facts and mapping primitives; preserve each game's semantic controls. |
+| Identity probing, display geometry/panel layout, physical-input/hotkey primitives | Highest value. Share hardware facts and mapping primitives; preserve each game's semantic controls. |
 | Frame clock and PCM queue | Reuse contracts selectively; do not impose OoT's 20 Hz logic or audio format on another game. |
 | Settings persistence and overlay presentation | Reuse mechanism, not OoT option IDs, menu contents or save format. |
 | GLES dispatch, resource lifetime and texture/target helpers | Candidate after matching GL formats, context and ownership; no forced shared renderer. |

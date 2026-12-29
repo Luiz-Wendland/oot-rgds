@@ -1,7 +1,7 @@
 #define _POSIX_C_SOURCE 200809L
 #include "gfx_rgds_gles.h"
 #include "perf_overlay.h"
-#include "dobra_frame.h"
+#include "panel_frame.h"
 #include "gl_dispatch.h"
 #include "rgds_shader_pool.h"
 #include "rgds_shader_source.h"

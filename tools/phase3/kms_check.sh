@@ -32,7 +32,7 @@ echo "== host: p3_present state machine fixture"
 echo "== host: scanout target + compositor per-panel FBO fixture"
 "$HOSTCC" "${WARN[@]}" "${COMMON_INC[@]}" \
     "$ROOT/port/rgds_render_targets.c" "$ROOT/port/rgds_compositor.c" \
-    "$ROOT/port/dobra_frame.c" "$ROOT/tests/p3_present_scanout_fixture.c" \
+    "$ROOT/port/panel_frame.c" "$ROOT/tests/p3_present_scanout_fixture.c" \
     -o "$OUT/p3_present_scanout_fixture"
 "$OUT/p3_present_scanout_fixture"
 

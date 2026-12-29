@@ -18,6 +18,7 @@ preparation scripts reconstruct and verify the external data payload on device.
 | [stb_image](https://github.com/nothings/stb) | Image decoding (`port/src/third_party/stb_image.h`) | Public domain or MIT |
 | [SDL2](https://www.libsdl.org/) | Runtime windowing, input, GLES context, and audio (`libSDL2-2.0.so.0`) | zlib |
 | [OoT Miyoo Mini](https://github.com/cacuracaptors/oot-miyoomini/tree/2a7f3799fc56d76db6587f0770b2585de25bf8a5) | Reference for optional fixes, overlay lifecycle and decal tolerance | MIT for original port code; upstream components retain their own terms |
+| Dobra (`dobra-rgds`, author's own project) | Origin of the dual-panel layout, retained panels, cadence and touch mapping now in `port/panel_frame.c`/`port/panel_frame.h` (source at `8dc8194643809ca30d0c62781a1e51421e5b89cc`) | First-party code of the same copyright holder; no third-party license to satisfy. The unused presentation-backend API was removed |
 
 The Miyoo comparison includes patches derived from Ship of Harkinian. The
 Miyoo MIT grant does not cover that upstream code or Nintendo's data. This

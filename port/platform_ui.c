@@ -1,5 +1,5 @@
 #include "platform_ui.h"
-#include "dobra_frame.h"
+#include "panel_frame.h"
 #include <stdio.h>
 #include <string.h>
 #define RGDS_MENU_FONT_BITMAP
@@ -116,10 +116,10 @@ void rgds_ui_menu_navigate(struct RgdsPlatformUi *u,unsigned edge){
 void rgds_ui_release_gate(struct RgdsUiNavigation *n,unsigned raw,int hotkey_held){if(!raw&&!hotkey_held)n->release_pending=0;}
 int rgds_ui_mouse(struct RgdsPlatformUi *u,int x,int y,int ww,int wh,int w,int h,int fallback){
     int lx,ly;
-    DobraLayout layout;const DobraLayer layer={1,320,240,0};
+    PanelLayout layout;const PanelLayer layer={1,320,240,0};
     if(ww>0&&wh>0&&x>=0&&x<ww&&y>=0&&y<wh&&
-       dobra_layout(w,h,w,h/2,&layer,&layer,&layout)&&
-       dobra_touch_map(layout.lower,x*w/ww,y*h/wh,320,240,0,&lx,&ly)){
+       panel_layout(w,h,w,h/2,&layer,&layer,&layout)&&
+       panel_touch_map(layout.lower,x*w/ww,y*h/wh,320,240,0,&lx,&ly)){
          if(u->exit_confirm){
              if(ly>=136&&ly<=164&&lx>=48&&lx<=147)u->exit_confirm=3;
              else if(ly>=136&&ly<=164&&lx>=176&&lx<=275)rgds_ui_exit_cancel(u);
@@ -140,10 +140,10 @@ struct RgdsUiTouchResult rgds_ui_finger(struct RgdsPlatformUi *u,int event,int64
     struct RgdsUiTouchResult r={0};int x,y;
     if(u->exit_confirm){
         int choice=0,lx=0,ly=0;
-        if(dobra_touch_pixel((DobraRect){0,0,w,h},nx,ny,&x,&y)){
-            DobraLayout layout;const DobraLayer layer={1,320,240,0};
-            if(dobra_layout(w,h,w,h/2,&layer,&layer,&layout)&&
-               dobra_touch_map(layout.lower,x,y,320,240,0,&lx,&ly)){
+        if(panel_touch_pixel((PanelRect){0,0,w,h},nx,ny,&x,&y)){
+            PanelLayout layout;const PanelLayer layer={1,320,240,0};
+            if(panel_layout(w,h,w,h/2,&layer,&layer,&layout)&&
+               panel_touch_map(layout.lower,x,y,320,240,0,&lx,&ly)){
                 if(ly>=136&&ly<=164&&lx>=48&&lx<=147)choice=1;
                 else if(ly>=136&&ly<=164&&lx>=176&&lx<=275)choice=2;
             }
@@ -165,7 +165,7 @@ struct RgdsUiTouchResult rgds_ui_finger(struct RgdsPlatformUi *u,int event,int64
         if(event==RGDS_TOUCH_UP)u->settings_contact=-1;
         r.swallowed=1;return r;
     }
-    if(dobra_touch_pixel((DobraRect){0,0,w,h},nx,ny,&x,&y)){
+    if(panel_touch_pixel((PanelRect){0,0,w,h},nx,ny,&x,&y)){
         r.accepted=rgds_touch_stacked(&u->touch,event,contact,x,y,w,h);
         if(r.accepted&&event==RGDS_TOUCH_DOWN&&button_visible(u,fallback)&&settings_button_hit(u->touch.tap_x,u->touch.tap_y)){
             r.opened=rgds_ui_open(u);u->settings_contact=contact;

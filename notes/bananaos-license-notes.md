@@ -42,6 +42,7 @@ Notas operacionais da frente docs; os entregáveis formais estão em `reports/`.
 - `THIRD_PARTY_NOTICES.md` sem texto completo de stb/MIT; sem menção/licença da Dobra (código `dobra.h`/`dobra_frame.c` idêntico a `dobra-rgds` main `8dc8194`, cf. `docs/UNIFICATION-LEDGER.md:205-210`); SDL2 zlib citada na tabela, lib não redistribuída no ZIP.
 - Arte no repo: `branding/icon.webp`, SVGs README, `docs/screenshots/*.png` (não no ZIP); logs/evidências em `evidence/` e `docs/development/history/` (não auditados por privacidade; não no ZIP).
 - Nada de `LICENSE`/`THIRD_PARTY_NOTICES` foi editado.
+- **Atualização 2026-12-29:** o item da Dobra foi resolvido. `port/dobra.h`/`port/dobra_frame.c`/`port/dobra_frame.h` viraram o módulo próprio `port/panel_frame.c`/`port/panel_frame.h` (mesmo titular, comportamento igual, API de backend não usada removida) e a atribuição entrou em `THIRD_PARTY_NOTICES.md`. Continua pendente o texto completo de stb/MIT e a menção zlib da SDL2.
 
 ## Decisões/gates
 

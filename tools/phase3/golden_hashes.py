@@ -24,7 +24,7 @@ EXPECTED = ROOT / "tools/phase3/golden_expected.json"
 
 CORE_SOURCES = [
     "port/rgds_shader_source.c", "port/rgds_replay_record.c", "port/rgds_replay_state.c",
-    "port/rgds_texture_resources.c", "port/rgds_compositor.c", "port/dobra_frame.c",
+    "port/rgds_texture_resources.c", "port/rgds_compositor.c", "port/panel_frame.c",
     "port/rgds_render_targets.c", "port/rgds_settings.c", "port/rgds_settings_store.c",
     "port/p3_profile.c", "port/frame_clock.c", "tests/phase3_golden_fixture.c",
 ]

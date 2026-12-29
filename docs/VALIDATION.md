@@ -90,11 +90,13 @@ Touch lower corners: a white cross follows the contact and the log records
 normalized and logical coordinates. The short test exits automatically.
 A correct pattern does not establish real game texture/matrix orientation.
 
-The layout and touch functions are the exact Dobra core source at
-8dc8194643809ca30d0c62781a1e51421e5b89cc, vendored from the owner's
-dobra-rgds project to avoid a second private checkout. The game retains
-its GLES shader and 20 Hz/60 Hz split scheduling. Dobra's swap-in-draw API
-is not used. No whole-screen flip is guessed: BananaOS v0.6.0
+The layout and touch functions live in the first-party module
+`port/panel_frame.c`/`port/panel_frame.h`, derived from the owner's Dobra
+core source at 8dc8194643809ca30d0c62781a1e51421e5b89cc. No external
+checkout, submodule or generated file from another repository is needed.
+Behaviour is unchanged; the unused Dobra presentation-backend API was
+dropped, as noted in `THIRD_PARTY_NOTICES.md`. The game retains
+its GLES shader and 20 Hz/60 Hz split scheduling. No whole-screen flip is guessed: BananaOS v0.6.0
 BP_GBM_Present uses top-left source offsets and BP_MapTouch already maps
 the lower sensor into the stacked window. The normal pre-game lower panel
 now visibly reports that it is waiting for gameplay.

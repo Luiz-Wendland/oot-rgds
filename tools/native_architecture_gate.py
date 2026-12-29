@@ -92,7 +92,7 @@ TEXTURE = GL | ports("rgds_texture_resources.h")
 RECORD = REGISTER | TEXTURE | ports(
     "rgds_replay_record.h rgds_replay_vertices.h rgds_batch_census.h rgds_alpha_proof.h")
 CLOCK = ports("frame_clock.h p2r_stall.h")
-COMPOSE = GL | CLOCK | ports("rgds_compositor.h dobra_frame.h dobra.h perf_overlay.h")
+COMPOSE = GL | CLOCK | ports("rgds_compositor.h panel_frame.h panel_frame.h perf_overlay.h")
 STD = set("assert.h stddef.h stdint.h stdbool.h limits.h stdlib.h string.h stdarg.h stdio.h math.h".split())
 
 # Small, deliberate contracts for extracted owners, not a frozen list
@@ -169,7 +169,7 @@ POLICIES = [
     ("dma","native_dma.c",ports("native_cartridge.h native_sram.h"),{"ultra64.h","dma.h"}),
     ("tmem","rgds_tmem.h",ports("native_texture_order.h"),STD),
     ("display","platform_display.c platform_display.h platform_display_types.h",
-     GL|ports("dobra.h dobra_frame.h rgds_gpu_timer.h p3_kms.h p3_present.h perf_overlay.h frame_clock.h"),STD|{"SDL.h","time.h"}),
+     GL|ports("panel_frame.h panel_frame.h rgds_gpu_timer.h p3_kms.h p3_present.h perf_overlay.h frame_clock.h"),STD|{"SDL.h","time.h"}),
     ("gpu-timer","rgds_gpu_timer.h",set(),STD),
     ("lifecycle","platform_lifecycle.c platform_lifecycle.h",set(),INPUT_OS|{"signal.h"}),
     ("controller","platform_controller.c platform_controller.h",
