@@ -42,6 +42,7 @@ jobs:
           name: menu-preview-320x240
           path: build/menu-preview/*.png
           if-no-files-found: warn
+          retention-days: 7
   census:
     if: github.event.repository.private == false
     name: census (partial ARM64 diagnostics)
