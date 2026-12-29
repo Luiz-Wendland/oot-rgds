@@ -13,6 +13,32 @@ uses the pinned donor's documented extraction/source-generation commands and
 applies all numbered patches in order. It leaves the reference checkout and
 existing port/saves alone. Generated assets and executable stay local.
 
+## SDK provenance (public, pinned)
+
+No SDK ships in the repository, and none is needed to clone or review it. A build needs a cross
+compiler and target SDL2, and each part comes from a public source. `tools/ci_banana_sdk.sh` already
+fetches, checksums and validates a complete SDK for CI:
+
+| Part | Public source and pin used by `tools/ci_banana_sdk.sh` |
+| --- | --- |
+| Cross toolchain | Bootlin `aarch64--glibc--stable-2025.08-1.tar.xz`, <https://toolchains.bootlin.com/downloads/releases/toolchains/aarch64/tarballs/>, sha256 `dfb47eee874eef9e8a7fc042eee4e0a183f444b6bcde6a82fef8f009918389c9` |
+| Target SDL2 runtime | Banana OS release `v0.6.0`, asset `banana-rgds-plus-0.6.0.update.tar` (<https://github.com/JorreFog/BananaLinux/releases>), sha256 `fcbaaff771f76364ffe3042ffdaffca75da243eccb18a5051fe58330bc0e7569` |
+| SDL2 headers | `SDL2-2.32.10.tar.gz`, <https://www.libsdl.org/release/>, sha256 `5f5993c530f084535c65a6879e9b26ad441169b3e25d789d83287040a9ca5165` |
+| libdrm headers (opt-in KMS path only) | libdrm 2.4.131 source, <https://gitlab.freedesktop.org/mesa/drm> tag `libdrm-2.4.131` (same version as the `libdrm.so.2.131.0` in the Banana OS rootfs) |
+
+    bash tools/ci_banana_sdk.sh /path/to/new-sdk   # pins and checksums are inside the script
+
+Two limits to know:
+
+- The CI script pins Banana OS **0.6.0** and needs `sudo unsquashfs` for the read-only rootfs. The phase III
+gates (`run_fidelity_gate.sh`, `kms_check.sh`) read a separate layout with `sdk/toolchain`, `sdk/SDL2/include`,
+`sdk/rootfs/usr/lib` and `sdk/libdrm`. Point `P3_ROOT` (or `RGDS_PHASE3_SDK`) at a directory that matches, or
+reuse the CI SDK by copying those four paths; no script builds that layout yet.
+- The gates also need the libdrm headers, which the CI script does not fetch. Without the SDK they now fall
+back to the host `<include>/libdrm` (see `tools/phase3/kms_check.sh`).
+
+The pinned donor and ROM are separate inputs; see the sections below.
+
     python3 tools/build_native.py \
       --donor /home/luiz/dev/oot-3ds-reference \
       --worktree /home/luiz/dev/oot-rgds-native-full \
